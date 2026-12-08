@@ -572,6 +572,34 @@ describe("a switch's tile for what a tap must not turn off", () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
+  it("is faded while what must stay on is off, and still opens", async () => {
+    const onOpen = vi.fn();
+    const fridge: Tile = {
+      ...washer,
+      name: "Kitchen Fridge",
+      status: "Off",
+      on: false,
+      look: "off",
+      faded: true,
+    };
+    await act(async () => {
+      root.render(
+        <DeviceTile
+          tile={fridge}
+          onToggle={onToggle}
+          onDim={onDim}
+          onOpen={onOpen}
+        />,
+      );
+    });
+    const surface = container.querySelector("button")!;
+    expect(surface.hasAttribute("data-offline")).toBe(true);
+    expect(surface.disabled).toBe(false);
+    await act(async () => surface.click());
+    expect(onOpen).toHaveBeenCalledWith(fridge);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
   it("does nothing where nothing opens its detail", async () => {
     await render(washer);
     const surface = container.querySelector("button")!;

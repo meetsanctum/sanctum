@@ -51,6 +51,7 @@ export const en = {
     title: "Needs Attention",
     checking: "Checking connection…",
     savingRoom: "Saving room…",
+    turningOn: "Turning on…",
     /** What Check connection did: "Connected, answered in 1.2 seconds". */
     connected: (seconds: number) =>
       `Connected, answered in ${seconds === 1 ? "1 second" : `${seconds} seconds`}`,
@@ -65,6 +66,9 @@ export const en = {
     repaired: "Repaired",
     isRepaired: (device: string) => `${device} is repaired.`,
     isRemoved: (device: string) => `${device} is removed.`,
+    turnedOn: "Turned on",
+    isOnNow: (device: string) => `${device} is on.`,
+    notTurnedOn: (device: string) => `${device} didn't turn on`,
     openSystem: "Open System",
     /** Open System on an app that stopped, for a screen reader. */
     openSystemToRestart: `Open System, to restart ${productName}`,
@@ -78,6 +82,8 @@ export const en = {
     checkAgain: "Check again",
     checkDevice: (device: string) => `Check ${device}'s connection`,
     chooseRoom: "Choose a room",
+    turnOn: "Turn on",
+    turnOnDevice: (device: string) => `Turn on ${device}`,
   },
   household: {
     name: "Name",

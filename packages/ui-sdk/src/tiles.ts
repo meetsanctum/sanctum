@@ -124,6 +124,11 @@ export type Tile = {
    * a fridge: it shows its icon alone, with no round.
    */
   opensPage?: true;
+  /**
+   * Whether it is shown faded, as an offline tile is, while it still opens
+   * its page: what must stay on, as a fridge, while it is off.
+   */
+  faded?: true;
 };
 
 export type TileSection = { id: string; title: string; tiles: Tile[] };

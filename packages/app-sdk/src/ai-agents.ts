@@ -50,6 +50,9 @@ export const aiToolRefusalSchema = z.discriminatedUnion("code", [
   none("apps_off"),
   // A device whose kind only people change, such as a lock.
   z.object({ code: z.literal("device_not_for_agents"), device: z.string() }),
+  // What must stay on, as a fridge, turned off only once the person who
+  // asked says yes.
+  z.object({ code: z.literal("needs_confirmation"), device: z.string() }),
   none("needs_person"),
   // It asks the home's AI model, which only someone at a screen can.
   none("needs_screen"),

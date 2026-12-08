@@ -1,3 +1,4 @@
+import { deviceTypeTraits } from "./device-types.js";
 import type { DeviceInfo } from "./devices.js";
 
 /**
@@ -83,10 +84,25 @@ export function maintenanceOf(
 /**
  * Why a device needs someone, the most pressing first: its network no longer
  * has it, its driver says something is wrong with it, it stopped answering,
- * or it is in no room yet. Upkeep, such as a battery to replace, is not
- * among them.
+ * what must stay on, as a fridge, is off, or it is in no room yet. Upkeep,
+ * such as a battery to replace, is not among them.
  */
-export type AttentionReason = "left" | "problem" | "offline" | "room";
+export type AttentionReason = "left" | "problem" | "offline" | "off" | "room";
+
+/**
+ * Whether a device of a type that stays on, as a fridge or a router, says
+ * one of its switches is off: the one case where being off is a problem.
+ * One that is offline says nothing of its switches.
+ */
+export function isOffButStaysOn(device: DeviceInfo) {
+  return (
+    deviceTypeTraits(device.type).staysOn &&
+    device.availability !== "offline" &&
+    device.capabilities.some(
+      (each) => each.kind === "switch" && each.state?.on === false,
+    )
+  );
+}
 
 /**
  * What a device needs someone to do, the most pressing first, or nothing.
@@ -103,6 +119,7 @@ export function attentionOf(
   const reasons: AttentionReason[] = [];
   if (device.problem) reasons.push("problem");
   if (device.availability === "offline") reasons.push("offline");
+  if (isOffButStaysOn(device)) reasons.push("off");
   if (homeHasRooms && device.roomId === null) reasons.push("room");
   return reasons;
 }

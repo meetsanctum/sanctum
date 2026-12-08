@@ -52,6 +52,11 @@ const samples: {
     en: "Only a person can change that device.",
     de: "Dieses Gerät kann nur ein Mensch ändern.",
   },
+  needs_confirmation: {
+    refusal: { code: "needs_confirmation", device: "fridge" },
+    en: "That needs a yes from you first.",
+    de: "Dafür brauche ich erst dein Ja.",
+  },
   needs_person: {
     refusal: { code: "needs_person" },
     en: "A person needs to do that.",

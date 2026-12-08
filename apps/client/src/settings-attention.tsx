@@ -54,7 +54,8 @@ import { compare, list } from "@meetsanctum/app-sdk/words";
 // is, and one that stopped opens System, where Restart is. Each device has
 // its fix in its row: Remove for one its network no longer has, Repair for
 // one whose driver says what's wrong and how to set it right, Check
-// connection for one that is offline, a room for one in none. The same on
+// connection for one that is offline, Turn on for what must stay on, as a
+// fridge, and is off, a room for one in none. The same on
 // every client, a shared one too. A row fixed from here stays, with a check
 // and what was done, until Settings closes, so every fix is answered where
 // it was asked; one that clears by itself, as a light switched back on at
@@ -62,7 +63,7 @@ import { compare, list } from "@meetsanctum/app-sdk/words";
 // Upkeep, such as a battery to replace, is not among them.
 
 // A row's fix: the first of its reasons that has one.
-type Fix = "remove" | "repair" | "probe" | "room";
+type Fix = "remove" | "repair" | "probe" | "turnOn" | "room";
 
 function fixOf(
   device: DeviceInfo,
@@ -72,6 +73,7 @@ function fixOf(
     if (reason === "left") return "remove";
     if (reason === "problem" && device.problem?.repair) return "repair";
     if (reason === "offline" && device.probe) return "probe";
+    if (reason === "off") return "turnOn";
     if (reason === "room") return "room";
   }
   return null;
@@ -181,6 +183,9 @@ export function NeedsAttentionSection(props: {
   const [results, setResults] = useState<Record<string, CheckResult>>({});
   // A room being saved, by device.
   const [moving, setMoving] = useState<Record<string, boolean>>({});
+  // What must stay on being turned on, by device.
+  const [turning, setTurning] = useState<Record<string, boolean>>({});
+  const clock = useHomeClock();
   // The device someone is about to remove, as the dialog takes it.
   const [removing, setRemoving] = useState<Editing>();
   // The device someone is repairing.
@@ -202,6 +207,7 @@ export function NeedsAttentionSection(props: {
           (done[device.id] ||
             repairing?.id === device.id ||
             moving[device.id] ||
+            turning[device.id] ||
             results[device.id]?.kind === "probing") &&
           !needing.some((each) => each.device.id === device.id),
       )
@@ -284,6 +290,40 @@ export function NeedsAttentionSection(props: {
     }
   };
 
+  // Turns on each of its switches that is off, as its page would: the
+  // live update clears the reason, and the row says it was turned on.
+  const turnOn = async (device: DeviceInfo) => {
+    setAnnouncement("");
+    keepPosition(device);
+    setTurning((current) => ({ ...current, [device.id]: true }));
+    found(device.id);
+    try {
+      for (const each of device.capabilities) {
+        if (each.kind !== "switch" || each.state?.on !== false) continue;
+        await coreJson("/api/devices/command", {
+          method: "POST",
+          json: {
+            device: device.id,
+            capability: each.id,
+            command: { on: true },
+          },
+        });
+      }
+      setDone((current) => ({
+        ...current,
+        [device.id]: { text: words.turnedOn, reason: "off" },
+      }));
+      setAnnouncement(words.isOnNow(device.name));
+    } catch (error) {
+      const title = words.notTurnedOn(device.name);
+      const reason = problemReason(language, error);
+      found(device.id, { kind: "problem", title, reason });
+      setAnnouncement(`${title}. ${reason}`);
+    } finally {
+      setTurning(({ [device.id]: _, ...rest }) => rest);
+    }
+  };
+
   const move = async (device: DeviceInfo, roomId: string | null) => {
     if (!roomId) return;
     setAnnouncement("");
@@ -336,6 +376,9 @@ export function NeedsAttentionSection(props: {
     if (moving[row.device.id]) {
       return { text: words.savingRoom, tone: "busy" };
     }
+    if (turning[row.device.id]) {
+      return { text: words.turningOn, tone: "busy" };
+    }
     if (answers(row)) return { text: row.done!.text, tone: "done" };
     if (row.reasons.length === 0 && repairing?.id === row.device.id) {
       return { text: repairing.problem!.words, tone: "problem" };
@@ -345,7 +388,7 @@ export function NeedsAttentionSection(props: {
       return { text: noAnswer(language), tone: "problem" };
     }
     return {
-      text: attentionText(language, lead, row.device),
+      text: attentionText(language, lead, row.device, clock),
       tone: isProblem(lead) ? "problem" : "plain",
     };
   };
@@ -451,6 +494,16 @@ export function NeedsAttentionSection(props: {
                       }}
                     >
                       {words.repair}
+                    </Button>
+                  ) : fix === "turnOn" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={words.turnOnDevice(device.name)}
+                      disabled={turning[device.id]}
+                      onClick={() => void turnOn(device)}
+                    >
+                      {words.turnOn}
                     </Button>
                   ) : fix === "probe" ? (
                     <Button

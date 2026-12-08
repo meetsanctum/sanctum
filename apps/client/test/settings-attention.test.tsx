@@ -545,6 +545,77 @@ describe("Needs attention", () => {
     expect(status()).toBe("Kettle plug is repaired.");
   });
 
+  describe("what must stay on", () => {
+    const switchPart = (on: boolean) =>
+      ({
+        id: "switch",
+        kind: "switch",
+        features: {},
+        state: { on },
+        observed: { on },
+        desired: null,
+        sync: "synced",
+        setBy: null,
+        changedAt: new Date().toISOString(),
+        readingError: false,
+      }) as const;
+    const fridge = device("fridge", "Kitchen Fridge", {
+      type: "fridge",
+      shownAs: "fridge",
+      ownType: "plug",
+      driverName: "Hue smart plug",
+      capabilities: [switchPart(false)],
+    });
+    const turnOn = () =>
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Turn on Kitchen Fridge"]',
+      )!;
+
+    it("says since when it is off, as a problem, and turns it on", async () => {
+      await show([fridge]);
+      const row = rowOf("Kitchen Fridge");
+      expect(row.textContent).toMatch(
+        /^Kitchen FridgeOff since \d{1,2}:\d{2}(\s?[AP]M)?: turn it on · Office · Hue smart plugTurn on$/,
+      );
+      expect(row.querySelector(".text-destructive")).not.toBeNull();
+
+      await act(async () => turnOn().click());
+      expect(requests.at(-1)).toEqual({
+        path: "/api/devices/command",
+        json: { device: "fridge", capability: "switch", command: { on: true } },
+      });
+      await show([{ ...fridge, capabilities: [switchPart(true)] }]);
+      expect(rows()).toEqual([
+        "Kitchen FridgeTurned on · Office · Hue smart plug",
+      ]);
+      expect(status()).toBe("Kitchen Fridge is on.");
+    });
+
+    it("says under the row when it didn't turn on", async () => {
+      answer = (path) => {
+        if (path === "/api/devices/command") {
+          throw new CoreError(504, "timeout");
+        }
+        return {} as never;
+      };
+      await show([fridge]);
+      await act(async () => turnOn().click());
+      const row = rowOf("Kitchen Fridge");
+      expect(problemLines(row.querySelector("[data-slot=alert]"))[0]).toBe(
+        "Kitchen Fridge didn't turn on",
+      );
+      expect(turnOn().disabled).toBe(false);
+    });
+
+    it("is offline, not off, while it doesn't answer", async () => {
+      await show([{ ...fridge, availability: "offline" }]);
+      expect(rowOf("Kitchen Fridge").textContent).toContain(
+        "Offline: check it's switched on and in range",
+      );
+      expect(turnOn()).toBeNull();
+    });
+  });
+
   it("lets a row go when it clears by itself, as a light switched back on at the wall", async () => {
     await show([heater, lamp]);
     await show([{ ...heater, availability: "online" }, lamp]);

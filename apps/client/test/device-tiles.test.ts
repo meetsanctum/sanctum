@@ -11,8 +11,9 @@ import {
   oneTilePerDevice,
   sectionsByRoom,
   sectionsOfRoom,
+  switchesSummary,
 } from "../src/device-tile-sections";
-import { tilesOf } from "../src/device-tiles";
+import { onCount, tilesOf } from "../src/device-tiles";
 import { deviceTypeIcons } from "../src/device-type-icons";
 import {
   climateMeasures,
@@ -216,6 +217,40 @@ describe("an appliance's tile", () => {
       "On",
     ]);
     expect(tileOf(as("fridge", false)).status).toBe("Off");
+  });
+
+  it("is faded while it is off, as an offline tile is, and still opens", () => {
+    const off = tileOf(as("fridge", false));
+    expect([off.faded, off.disabled, off.opensPage]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(tileOf(as("fridge")).faded).toBeUndefined();
+    expect(tileOf(as("fan", false)).faded).toBeUndefined();
+    expect(
+      tileOf({ ...as("fridge", false), availability: "offline" }).faded,
+    ).toBeUndefined();
+  });
+
+  it("never counts among what is on, on Switches' summary or anywhere", () => {
+    const devices = [
+      { ...as("fridge"), id: "fridge" },
+      { ...as("router"), id: "router" },
+      { ...as("fan"), id: "fan" },
+      { ...as("plug", false), id: "plug" },
+    ];
+    const tiles = tilesOf("en", devices, places);
+    expect(onCount(tiles, devices)).toBe(1);
+    expect(
+      switchesSummary("en", tiles, devices).map((each) => each.status),
+    ).toEqual(["1 on"]);
+    const fridgeOnly = devices.slice(0, 1);
+    expect(
+      switchesSummary("en", tilesOf("en", fridgeOnly, places), fridgeOnly).map(
+        (each) => each.status,
+      ),
+    ).toEqual(["Off"]);
   });
 
   it("looks and acts the same where its driver says what it is", () => {

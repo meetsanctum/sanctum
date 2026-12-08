@@ -504,6 +504,51 @@ describe("what needs attention", () => {
   it("never counts a device that sleeps as offline", () => {
     expect(attentionOf({ ...plug, availability: "unknown" }, true)).toEqual([]);
   });
+
+  describe("for what stays on", () => {
+    const switchPart = (on: boolean | null): CapabilityInfo => ({
+      id: "switch",
+      kind: "switch",
+      features: {},
+      state: on === null ? null : { on },
+      observed: on === null ? null : { on },
+      desired: null,
+      sync: "synced",
+      setBy: null,
+      changedAt: null,
+      readingError: false,
+    });
+    const fridge = (on: boolean | null): DeviceInfo => ({
+      ...plug,
+      type: "fridge",
+      shownAs: "fridge",
+      capabilities: [switchPart(on)],
+    });
+
+    it("says it is off, after offline and before a room", () => {
+      expect(attentionOf({ ...fridge(false), roomId: null }, true)).toEqual([
+        "off",
+        "room",
+      ]);
+      expect(attentionOf(fridge(true), true)).toEqual([]);
+    });
+
+    it("says nothing of its switch while it is offline or hasn't said", () => {
+      expect(
+        attentionOf({ ...fridge(false), availability: "offline" }, true),
+      ).toEqual(["offline"]);
+      expect(attentionOf(fridge(null), true)).toEqual([]);
+    });
+
+    it("is nothing for a plug that is off, or an appliance that may be", () => {
+      expect(
+        attentionOf({ ...fridge(false), type: "plug", shownAs: null }, true),
+      ).toEqual([]);
+      expect(
+        attentionOf({ ...fridge(false), type: "fan", shownAs: "fan" }, true),
+      ).toEqual([]);
+    });
+  });
 });
 
 describe("a light's move", () => {

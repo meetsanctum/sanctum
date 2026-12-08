@@ -313,7 +313,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
         disabled={!onOpen && !canToggle}
         data-look={look}
         data-dragging={dragging ? "" : undefined}
-        data-offline={tile.disabled ? "" : undefined}
+        data-offline={tile.disabled || tile.faded ? "" : undefined}
         {...gestures}
         onClick={(event) => {
           if (!tapped(event.nativeEvent)) return;

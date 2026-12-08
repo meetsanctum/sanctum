@@ -106,6 +106,10 @@ shown as one does. What each does on its tile:
   turns White while on.
 - **Fridge, freezer, router, always-on device:** the tile opens the
   device's page too, and never turns White: being on is what it is for.
+  The page has no round to press, but **Turn off…**, which asks first and
+  says what turning it off does. While it is off, its tile is faded and
+  **Settings → Needs Attention** lists it, with **Turn on**. It is never
+  counted in "2 on", and an AI agent turns it off only once you say yes.
 
 **Other**, at the end of the appliances and of what stays on, is for what
 the list has no type for. Picking it asks "What is it?", and the answer

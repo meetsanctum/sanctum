@@ -46,7 +46,8 @@ const rank: Record<AttentionReason, number> = {
   left: 0,
   problem: 1,
   offline: 2,
-  room: 3,
+  off: 3,
+  room: 4,
 };
 
 /** Which reasons are problems, in red with a sign; a room to choose is not. */
@@ -213,15 +214,36 @@ export function appAttentionSpoken(language: Language, app: AppInfo) {
 const problemWords = (language: Language, device: DeviceInfo) =>
   device.problem?.words ?? attentionWords[language].somethingWrong;
 
-/** What leads a device's line for a reason: what is wrong and what to do. */
+/**
+ * What leads a device's line for a reason: what is wrong and what to do.
+ * What must stay on and is off says since when, where its device has said.
+ */
 export function attentionText(
   language: Language,
   reason: AttentionReason,
   device: DeviceInfo,
+  clock?: HomeClock,
 ) {
-  return reason === "problem"
-    ? problemWords(language, device)
-    : attentionWords[language].lead[reason];
+  if (reason === "problem") return problemWords(language, device);
+  if (reason === "off" && clock) {
+    const since = offSince(device);
+    if (since) {
+      // A time today, a day before: "Off since 09:12", "Off since 3 Dec".
+      const today = clock.date(since) === clock.date();
+      return attentionWords[language].offSince(
+        today ? clock.timeText(since) : clock.dayText(since),
+      );
+    }
+  }
+  return attentionWords[language].lead[reason];
+}
+
+// When a device's switch that is off last changed, if it has said.
+function offSince(device: DeviceInfo) {
+  const off = device.capabilities.find(
+    (each) => each.kind === "switch" && each.state?.on === false,
+  );
+  return off?.changedAt ? new Date(off.changedAt) : null;
 }
 
 // What a reason says after the one that leads.
