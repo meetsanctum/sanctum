@@ -2,7 +2,7 @@
 title: Shelly
 description: What the Shelly app brings in from each Shelly device, adding one with or without a password, and devices on another network.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 The Shelly app brings Shelly's devices into Sanctum: those of the Plus, Pro

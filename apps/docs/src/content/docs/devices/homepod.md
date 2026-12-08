@@ -2,7 +2,7 @@
 title: HomePod
 description: Adding a HomePod without a code, what Sanctum can do with it, and what to check when it won't connect.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 The Apple Home Devices app brings HomePods into Sanctum as speakers, under

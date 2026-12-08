@@ -12,7 +12,7 @@ a room's page.
 
 ## Parts
 
-Each part of a device does one thing. Sanctum knows eight:
+Each part of a device does one thing. Sanctum knows ten:
 
 | Part        | What it does                                             |
 | ----------- | -------------------------------------------------------- |
@@ -22,8 +22,10 @@ Each part of a device does one thing. Sanctum knows eight:
 | Motion      | Says whether something is moving                         |
 | Contact     | Says whether something is open or closed                 |
 | Media       | Plays, and says what it is playing and how loud          |
+| Thermostat  | Heats or cools to a target temperature                   |
 | Microphones | Listens for its wake word, and can be muted              |
 | Button      | Is pressed                                               |
+| Power       | Says what its device draws, and the energy it used       |
 
 A device can have several parts, and several of the same part. A ceiling
 light is one light. A wall module with two relays is two switches. A sensor
@@ -62,8 +64,9 @@ Take a motion sensor that also measures the light level, in the Office:
 
 Sanctum doesn't talk to devices itself. Apps called drivers do: Zigbee for
 Zigbee lights, sensors and remotes, ESPHome for devices that run ESPHome,
-Shelly for Shelly's thermostats and switches.
-A driver tells Sanctum each device's parts and its type, and Sanctum checks
-that the device has the parts that type needs.
-[For driver apps](/devices/drivers/) has what a driver says and what
-Sanctum checks.
+Shelly for Shelly's thermostats and switches, and Apple Home Devices for
+Apple TVs and HomePods. A driver tells Sanctum each device's parts and its
+type, and Sanctum checks that the device has the parts that type needs.
+[Devices by app](/devices/by-app/) shows which app brings in which devices,
+and what works through each. [For driver apps](/devices/drivers/) has what
+a driver says and what Sanctum checks.
