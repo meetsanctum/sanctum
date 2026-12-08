@@ -39,10 +39,12 @@ import { logWords } from "./log-words";
 
 const kinds = ["all", "devices", "automations", "setup", "system"] as const;
 
-// Room names, for "Moved to Office", and device names for the token.
+// Room names, for "Moved to Office", device names for the token, and what
+// each thermostat can do, which some entries' words follow: null until the
+// devices have loaded, or none where they couldn't.
 function usePlacesAndDevices() {
   const [places, setPlaces] = useState<Places>();
-  const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [devices, setDevices] = useState<DeviceInfo[] | null>(null);
   useEffect(() => {
     let isCurrent = true;
     coreJson<Places>("/api/places")
@@ -50,7 +52,7 @@ function usePlacesAndDevices() {
       .catch(() => undefined);
     coreDevices()
       .then((next) => isCurrent && setDevices(next))
-      .catch(() => undefined);
+      .catch(() => isCurrent && setDevices([]));
     return () => {
       isCurrent = false;
     };
@@ -99,7 +101,7 @@ export function ActivityPage(props: {
       where: "home",
       apps: props.apps,
       rooms: roomNames(places),
-      heatsOnly: heatsOnlyIn(devices),
+      heatsOnly: heatsOnlyIn(devices ?? []),
     }),
     [props.apps, places, devices],
   );
@@ -119,7 +121,7 @@ export function ActivityPage(props: {
     }));
   }, [activity.entries, clock, language]);
   const deviceName =
-    devices.find((each) => each.id === device)?.name ??
+    devices?.find((each) => each.id === device)?.name ??
     activity.entries.find((entry) => entry.subject?.id === device)?.subject
       ?.name ??
     words.oneDevice;
@@ -158,7 +160,9 @@ export function ActivityPage(props: {
           </span>
         )}
       </div>
-      {activity.state === "loading" ? (
+      {/* Rows wait for the devices too, so a heat pump's entry doesn't
+          change its words once they come. */}
+      {activity.state === "loading" || devices === null ? (
         <Section id="activity-loading" title={words.today}>
           <ActivitySkeleton />
         </Section>
