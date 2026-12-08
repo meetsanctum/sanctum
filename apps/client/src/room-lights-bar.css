@@ -1,0 +1,46 @@
+/* A room's lights' switch on a small screen (room-lights-bar.tsx): the last
+   thing on the room's page, held 8 px above the page's foot as the page
+   scrolls under it. A sticky inset counts from inside the page's padding,
+   its 24 px foot, so 16 px back out of it is 8 px from the edge; pulled
+   16 px into the foot as well, it rests there once the page is scrolled to
+   its end, so it never moves. On a short page it sits at the foot all the
+   same. Only its button takes presses. */
+.room-lights-bar {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  display: flex;
+  margin-top: auto;
+  margin-bottom: -16px;
+  pointer-events: none;
+}
+
+.room-lights-bar > * {
+  pointer-events: auto;
+}
+
+@media (width >= 40rem) {
+  .room-lights-bar {
+    display: none;
+  }
+}
+
+/* The notification bar's tab rises above it, 8 px clear. The page then
+   keeps its own foot, as the switch keeps its place, and the switch makes
+   the room for the tab with 60 px of its own above it, which takes no
+   presses: the page's last row scrolls clear of both. */
+@media (width < 40rem) {
+  .home-screen[data-lights-bar] {
+    --bar-bottom: calc(
+      var(--frame) + 8px + 56px + 8px + env(safe-area-inset-bottom)
+    );
+  }
+
+  .home-screen[data-lights-bar][data-bar] .page {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .home-screen[data-bar] .room-lights-bar {
+    padding-top: 60px;
+  }
+}

@@ -56,6 +56,11 @@ export const en = {
   lightsIn: (room: string) => `Lights in ${room}`,
   /** What screen readers call a floor's lights' detail. */
   lightsOn: (floor: string) => `Lights on ${floor}`,
+  // The switch at the foot of a room's page on a small screen.
+  turnOnLights: "Turn on lights",
+  /** What screen readers call it: "Turn on lights in Office". */
+  turnOnLightsIn: (room: string) => `Turn on lights in ${room}`,
+  turnOffLightsIn: (room: string) => `Turn off lights in ${room}`,
   /** The level of one light that is on: "60%". */
   level: (level: number) => percent(level),
   /** How many are on, all that answer: "3 on". */

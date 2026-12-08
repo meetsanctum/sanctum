@@ -47,10 +47,12 @@ import {
 } from "./readings";
 import { roomLine, type RoomLine } from "./room-line";
 import { RoomBarStatus } from "./room-line-view";
+import { RoomLightsBar } from "./room-lights-bar";
 import {
   floorLightsKey,
   floorLightsTile,
   LightsTileOf,
+  roomLightsTile,
   useRoomLights,
 } from "./room-lights";
 import {
@@ -175,6 +177,7 @@ export function RoomPage(props: {
   const own = devices.tiles.filter((tile) => tile.roomId === room.id);
   const lights = own.filter((tile) => tile.kind === "light");
   const row = roomRowOf(props.apps, entities, room.id, lights);
+  const lightsTile = roomLightsTile(language, lights, room.id);
   return (
     // Its words' language, laid out as if it weren't there.
     <div lang={language} className="contents">
@@ -208,6 +211,13 @@ export function RoomPage(props: {
           ) : null
         }
       />
+      {lightsTile && (
+        <RoomLightsBar
+          tile={lightsTile}
+          roomName={room.name}
+          lights={roomLights}
+        />
+      )}
     </div>
   );
 }

@@ -285,7 +285,7 @@ const turningOnMs = 5_000;
 // shows on from the press. The lights take over once the core has answered
 // the press and a light shows on, when the press fails or switches none, or
 // when time runs out.
-function useLightsPress(lights: {
+export function useLightsPress(lights: {
   isOn: boolean;
   switchLights: (to: Exclude<LightsSwitch, "toggle">) => Promise<LightsResult>;
 }) {

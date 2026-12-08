@@ -431,6 +431,49 @@ describe("a room's Lights tile", () => {
   });
 });
 
+describe("a room's lights bar at the foot of its page", () => {
+  it("turns off every light while any is on, and marks the screen while it is there", async () => {
+    const screen = document.createElement("div");
+    screen.className = "home-screen";
+    document.body.append(screen);
+    screen.append(container);
+    await show();
+    expect(screen.dataset.lightsBar).toBe("");
+    const bar = button("Turn off lights in Office")!;
+    expect(bar.textContent).toBe("Turn off lights");
+    expect(bar.dataset.on).toBe("");
+    await click(bar);
+    expect(posted()).toEqual([
+      { place: { kind: "room", id: "office" }, to: "off" },
+    ]);
+    await act(async () => {
+      root.unmount();
+    });
+    expect(screen.dataset.lightsBar).toBeUndefined();
+    root = createRoot(container);
+    screen.remove();
+  });
+
+  it("turns the room on by its rule while none is, and is White from the press", async () => {
+    devices = [officeLight("desk", null), officeLight("shelf", null)];
+    await show();
+    const bar = button("Turn on lights in Office")!;
+    expect(bar.textContent).toBe("Turn on lights");
+    expect(bar.dataset.on).toBeUndefined();
+    await click(bar);
+    expect(posted()).toEqual([
+      { place: { kind: "room", id: "office" }, to: "on" },
+    ]);
+    expect(button("Turn off lights in Office")?.dataset.on).toBe("");
+  });
+
+  it("cannot be pressed while every light is offline", async () => {
+    devices = [{ ...officeLight("desk", null), availability: "offline" }];
+    await show();
+    expect(button("Turn on lights in Office")?.disabled).toBe(true);
+  });
+});
+
 it("opens from a room's page by its own key, as no device's tile", async () => {
   let opened: OpenDevice | undefined;
   function Opener() {
