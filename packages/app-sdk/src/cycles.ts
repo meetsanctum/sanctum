@@ -50,6 +50,8 @@ export type CycleSettings = Pick<
  * higher, until the household sets one.
  */
 export type DeviceCycleSettings = CycleSettings & {
+  /** Its finished line is raised by its learnt idle draw. */
+  learnt: boolean;
   own: Partial<CycleSettings>;
 };
 

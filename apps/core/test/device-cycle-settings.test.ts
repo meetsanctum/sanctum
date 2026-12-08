@@ -2,7 +2,7 @@ import { deviceTypeTraits, type DeviceInfo } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { activity } from "../src/activity/schema.js";
-import { cycleRuleOf } from "../src/devices/cycles.js";
+import { cycleRuleOf, shownCycleSettings } from "../src/devices/cycles.js";
 import { viewOf } from "../src/devices/views.js";
 import { draws, washerHome } from "./cycles-support.js";
 import { lampsCore, radio, settled } from "./devices-support.js";
@@ -38,6 +38,28 @@ describe("the rule a machine goes by", () => {
   });
 });
 
+it.each([
+  [null, undefined, false],
+  [null, 1, false],
+  [null, 6, true],
+  [{ startWatts: 4 }, undefined, false],
+  [{ startWatts: 4 }, 3, false],
+  [{ finishWatts: 8 }, 6, false],
+  [{ finishWatts: 40 }, 6, true],
+])(
+  "identifies a learnt finished line with own %j and standby %s",
+  (own, standby, learnt) => {
+    expect(
+      shownCycleSettings(
+        "washing-machine",
+        [{ kind: "switch" }, { kind: "power" }],
+        own,
+        standby === undefined ? null : { state: "idle", since: null, standby },
+      )?.learnt,
+    ).toBe(learnt);
+  },
+);
+
 const settingsOf = async (core: TestCore, token: string, id: string) =>
   ((await get(core, "/api/devices", { token })).json() as DeviceInfo[]).find(
     (each) => each.id === id,
@@ -49,6 +71,7 @@ it("tells every client a washer's settings, and takes the household's own", asyn
     startWatts: 10,
     finishWatts: 5,
     finishForMs: 5 * minute,
+    learnt: false,
     own: {},
   });
 
@@ -63,6 +86,7 @@ it("tells every client a washer's settings, and takes the household's own", asyn
     startWatts: 10,
     finishWatts: 5,
     finishForMs: 10 * minute,
+    learnt: false,
     own: { finishForMs: 10 * minute },
   });
   expect(
@@ -186,6 +210,7 @@ it("shows its settings only to a view that may see what the plug draws", () => {
       startWatts: 10,
       finishWatts: 5,
       finishForMs: 5 * minute,
+      learnt: false,
       own: {},
     },
   } as unknown as DeviceInfo;

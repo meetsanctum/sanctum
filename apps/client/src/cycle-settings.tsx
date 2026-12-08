@@ -154,13 +154,7 @@ export function CycleSettingsDialog(props: {
       label: words.finishWatts,
       // Its own line, a little above what it draws while idle, until the
       // household sets one.
-      hint:
-        settings &&
-        settings.own.finishWatts === undefined &&
-        settings.finishWatts !==
-          deviceTypeTraits(device?.type ?? "plug").cycle?.finishWatts
-          ? words.finishLearnt
-          : words.finishHint,
+      hint: settings?.learnt ? words.finishLearnt : words.finishHint,
     },
     {
       setting: "finishForMs",
@@ -212,7 +206,8 @@ export function CycleSettingsDialog(props: {
                 }))}
                 selected={value}
                 onSelect={(chosen) => {
-                  if (chosen === settings[setting]) return;
+                  if (chosen === (settings.own[setting] ?? settings[setting]))
+                    return;
                   void save(
                     { [setting]: chosen },
                     words.set(label, valueWords(language, setting, chosen)),

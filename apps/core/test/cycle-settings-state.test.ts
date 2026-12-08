@@ -61,10 +61,12 @@ async function machine() {
   const log = vi.fn();
   const bus = createEventBus({ log });
   const record = vi.fn();
+  const changing = vi.fn();
   const cycles = createCycles(db, {
     devices: {
       get,
       changing: (_id, work) => {
+        changing();
         const before = get();
         const result = work();
         const after = get();
@@ -98,6 +100,8 @@ async function machine() {
   return {
     get,
     record,
+    stored,
+    changing,
     advance(ms: number) {
       at += ms;
     },
@@ -124,6 +128,7 @@ it("keeps a finished line a new type's running line no longer clears, but doesn'
     startWatts: 10,
     finishWatts: 5,
     finishForMs: 10 * minute,
+    learnt: false,
     own: { finishWatts: 40, finishForMs: 10 * minute },
   });
   home.draws(20);
@@ -181,6 +186,18 @@ it("finishes above a fractional idle draw close to its running line", async () =
   home.advance(5 * minute);
   home.draws(9.7);
   expect(home.get().cycle?.state).toBe("finished");
+});
+
+it("stores idle draw in half-watt steps without rewriting each small increase", async () => {
+  const home = await machine();
+  home.draws(0.4);
+  expect(home.stored().cycle?.standby).toBe(0.5);
+  home.changing.mockClear();
+  for (const watts of [0.45, 0.5, 0.6, 0.7]) home.draws(watts);
+  expect(home.changing).not.toHaveBeenCalled();
+  home.draws(0.8);
+  expect(home.stored().cycle?.standby).toBe(1);
+  expect(home.changing).toHaveBeenCalledTimes(1);
 });
 
 it("keeps a higher idle reading until it leaves the learning hour", async () => {

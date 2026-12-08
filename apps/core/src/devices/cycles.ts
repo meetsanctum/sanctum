@@ -191,7 +191,11 @@ export function shownCycleSettings(
     own,
     stored?.standby,
   );
-  return { startWatts, finishWatts, finishForMs, own: { ...own } };
+  const learnt =
+    stored?.standby !== undefined &&
+    finishWatts > rule.finishWatts &&
+    (own?.finishWatts === undefined || own.finishWatts >= startWatts);
+  return { startWatts, finishWatts, finishForMs, learnt, own: { ...own } };
 }
 
 // Whether a device's cycle can be told: one switch, or one light, and a
@@ -297,9 +301,17 @@ export function createCycles(
       learning ? reading.watts! : undefined,
     );
     idleDraws.set(id, kept);
-    return learning
-      ? kept.reduce((maximum, each) => Math.max(maximum, each.watts), 0)
-      : learnt;
+    if (!learning) return learnt;
+    const maximum = kept.reduce(
+      (maximum, each) => Math.max(maximum, each.watts),
+      0,
+    );
+    const rounded = Math.round(maximum * 2) / 2;
+    // Half-watt steps avoid writes for small idle fluctuations. Keep the
+    // precision where rounding would stop it finishing at its idle draw.
+    return cycleRuleOf(rule, null, rounded).finishWatts > maximum
+      ? rounded
+      : maximum;
   }
 
   function wait(id: string, dueAt: number | null) {

@@ -63,6 +63,7 @@ const defaults: DeviceCycleSettings = {
   startWatts: 10,
   finishWatts: 5,
   finishForMs: 5 * minute,
+  learnt: false,
   own: {},
 };
 
@@ -318,6 +319,39 @@ describe("Settings → Devices' Running and finished", () => {
     expect(dialog().textContent).toContain(
       "Sanctum ran into a problem. Try again.",
     );
+  });
+
+  it.each([
+    [false, 4, 3, { startWatts: 4 }],
+    [true, 10, 9, {}],
+  ])(
+    "describes whether its finished line is learnt: %s",
+    async (learnt, startWatts, finishWatts, own) => {
+      devices = [washer({ ...defaults, learnt, startWatts, finishWatts, own })];
+      await show();
+      await openSettings();
+      const hint = document.getElementById(
+        button(`${finishWatts} W`)!.getAttribute("aria-describedby")!,
+      )!;
+      expect(hint.textContent).toBe(
+        learnt
+          ? "Set a little above what it draws while idle."
+          : "Keep it above what it draws while idle.",
+      );
+    },
+  );
+
+  it("replaces an ignored own finished line with the shown choice", async () => {
+    devices = [washer({ ...defaults, own: { finishWatts: 40 } })];
+    await show();
+    await openSettings();
+    answers["/api/devices/cycle-settings"] = () =>
+      washer({ ...defaults, own: { finishWatts: 5 } });
+    await pick("5 W", "5 W");
+    expect(requests.at(-1)).toEqual({
+      path: "/api/devices/cycle-settings",
+      json: { id: "washer", finishWatts: 5 },
+    });
   });
 
   it("keeps each setting pending and explains a failure while another saves", async () => {
