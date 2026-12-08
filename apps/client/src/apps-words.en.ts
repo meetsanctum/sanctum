@@ -161,6 +161,11 @@ export const en = {
         other: "thermostats",
         first: "Thermostats",
       },
+      power: {
+        one: "power meter",
+        other: "power meters",
+        first: "Power meters",
+      },
     } satisfies Record<
       CapabilityKind,
       { one: string; other: string; first: string }

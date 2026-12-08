@@ -143,6 +143,42 @@ describe("a week of columns", () => {
     const top = /Q-?[\d.]+,(-?[\d.]+)/.exec(bar)?.[1];
     expect(Number(top)).toBe(0);
   });
+
+  it.each([
+    [0.04, "0.1 kWh"],
+    [0.8, "1 kWh"],
+    [3.2, "5 kWh"],
+    [17, "20 kWh"],
+    [12_345, "20000 kWh"],
+  ])("tops a week of amounts up to %s at %s", async (most, top) => {
+    const now = Date.parse("2026-10-27T12:00:00+01:00");
+    const zurich = homeClock({ timeZone: "Europe/Zurich" });
+    const days = [6, 5, 4, 3, 2, 1, 0].map((back) => ({
+      start: zurich.startOfDay(now, back),
+      value: back === 1 ? most : back === 6 ? null : 0,
+    }));
+    await act(async () =>
+      root.render(
+        <HomeTimeZoneProvider timeZone="Europe/Zurich">
+          <WeekColumnsChart
+            days={days}
+            now={now}
+            scale="amounts"
+            label="Energy used each day"
+            text={(day) => `${day.value} kWh`}
+            spoken={(day) => `${day.value} kWh`}
+            topText={(shown) => `${shown} kWh`}
+          />
+        </HomeTimeZoneProvider>,
+      ),
+    );
+    const scale = [...container.querySelectorAll("span")].find((each) =>
+      each.textContent?.endsWith(" kWh"),
+    );
+    expect(scale?.textContent).toBe(top);
+    // Only the day that used some has a column.
+    expect(container.querySelectorAll("path")).toHaveLength(1);
+  });
 });
 
 describe("the hours under a day", () => {

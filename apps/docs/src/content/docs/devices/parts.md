@@ -1,6 +1,6 @@
 ---
 title: What each part does
-description: The nine parts a device can have, what each one says and what it can be asked to do.
+description: The ten parts a device can have, what each one says and what it can be asked to do.
 sidebar:
   order: 4
 ---
@@ -24,6 +24,7 @@ change colour has no colours to choose.
 | Thermostat  | `thermostat` | Its mode, its targets, its temperature, what it does   | Change its mode, set a target      |
 | Microphones | `audio`      | Whether they're muted, and when it heard its wake word | Mute or unmute them; announce      |
 | Button      | `button`     | That it was pressed, and how                           | Nothing                            |
+| Power       | `power`      | What it draws, and the energy it counted               | Nothing                            |
 
 ## Light
 
@@ -206,6 +207,32 @@ double or hold, and on a remote with several buttons, which button:
 
 A hold lasts until the button is let go, so holding a remote's button can
 brighten or dim lights until it is released.
+
+## Power
+
+A power part measures what its device draws from the mains, such as a
+plug that measures: its power now, in watts, and, where it counts it, the
+energy it has used, in kWh, as a running total. It is the device's own
+meter, not a reading of the room, so it is no sensor part: a heater's
+1,800 W doesn't belong beside the room's 21°.
+
+It is a part of its device, never a device of its own: no category holds
+it and it has no tile. While a plug that measures is on, its page says what
+it draws after **On**, such as "On · Using 42 W", or "On · Not using power"
+under a watt, as a coffee machine kept warm or a finished dishwasher draws.
+A plug shown as a fridge says it too: "On · Using 85 W". A device with more
+than one switch measures them together, so none of them says it.
+
+History keeps what it draws as a mean every 5 minutes and every hour, and
+what its count rose by. A count that drops, as a plug that restarts counts
+again from zero, counts on from its new value, so a day's use is never
+less than nothing. Where it counts, a plug's **History** has an **Energy**
+part after its own: what it used today, such as "0.8 kWh today", and the
+last 7 days as a column a day of its kWh.
+
+AI agents see what devices draw only while **See how much power your
+devices use** is on. It starts off, and asks before it turns on, since a
+TV or a kettle drawing power can show when someone is home.
 
 ## What isn't a part
 

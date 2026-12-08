@@ -113,6 +113,11 @@ export const de: Words<typeof en> = {
       title: "Sollen KI-Agenten sehen, wann deine Taster gedrückt werden?",
       why: "Ein Druck auf einen Taster kann zeigen, wann jemand zu Hause ist.",
     },
+    power: {
+      title:
+        "Sollen KI-Agenten sehen, wie viel Strom deine Geräte verbrauchen?",
+      why: "Ein Fernseher oder Wasserkocher, der Strom verbraucht, kann zeigen, wann jemand zu Hause ist.",
+    },
     activity: {
       title: "Sollen KI-Agenten sehen, was zu Hause passiert ist?",
       why: "Was zu Hause passiert ist, kann zeigen, wann jemand da war.",

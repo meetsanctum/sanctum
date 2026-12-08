@@ -34,7 +34,10 @@ const span = (changes: Partial<Span>): Span => ({
 describe("a device's History in German", () => {
   it("words every entry", () => {
     expect(
-      untranslatedEntries(historyWords.en, historyWords.de, ["Offline"]),
+      untranslatedEntries(historyWords.en, historyWords.de, [
+        "Offline",
+        "7 kWh",
+      ]),
     ).toEqual([]);
   });
 

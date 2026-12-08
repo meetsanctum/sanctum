@@ -89,6 +89,11 @@ export const de: Words<typeof en> = {
     confirm: "Ausschalten",
     cancel: "Abbrechen",
   },
+  power: {
+    using: (watts) =>
+      `Verbraucht ${number("de", watts, { maximumFractionDigits: watts < 10 ? 1 : 0 })} W`,
+    notUsing: "Verbraucht keinen Strom",
+  },
   edit: {
     renameTitle: "Dieses Gerät umbenennen",
     renameAbout: "Bleibt das Feld leer, wird es nach seinem Raum benannt.",

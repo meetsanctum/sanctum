@@ -1,5 +1,5 @@
 {
-  "version": "0.1.95",
+  "version": "0.1.96",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2553,7 +2553,7 @@
       "export type WeekColumnsChartProps<Day extends WeekColumn> = {",
       "    days: readonly Day[];",
       "    now: number;",
-      "    scale: \"hours\" | \"counts\";",
+      "    scale: \"hours\" | \"counts\" | \"amounts\";",
       "    label: string;",
       "    text: (day: Day) => string;",
       "    spoken: (day: Day) => string;",
@@ -3042,6 +3042,7 @@
       "    mixedAppearance?: boolean;",
       "    disabled?: boolean;",
       "    failures?: number;",
+      "    detail?: string;",
       "    onCommand: (command: LightCommand) => void;",
       "    pages?: readonly SwipePage[];",
       "    initial?: string;",
@@ -3051,6 +3052,7 @@
       "    name: string;",
       "    on: boolean;",
       "    disabled?: boolean;",
+      "    detail?: string;",
       "    onToggle: () => void;",
       "}): import(\"react\").JSX.Element;",
       "export declare function BrightnessSlider(props: {",

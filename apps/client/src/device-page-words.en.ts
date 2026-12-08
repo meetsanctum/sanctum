@@ -1,4 +1,4 @@
-import { plural } from "@meetsanctum/app-sdk/words";
+import { number, plural } from "@meetsanctum/app-sdk/words";
 
 import { productName } from "./brand";
 
@@ -113,6 +113,12 @@ export const en = {
     staysOff: "It stays off until someone turns it on again.",
     confirm: "Turn off",
     cancel: "Cancel",
+  },
+  // What a plug that measures draws while it is on, after On.
+  power: {
+    using: (watts: number) =>
+      `Using ${number("en", watts, { maximumFractionDigits: watts < 10 ? 1 : 0 })} W`,
+    notUsing: "Not using power",
   },
   // Renaming it, no longer keeping its history and removing it. Its app is
   // named where it is known.

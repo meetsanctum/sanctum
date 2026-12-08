@@ -7,7 +7,9 @@ import type {
 // History's roll-ups: each value of a capability over 5 minutes, and the
 // hour from its twelve 5 minutes, as a mean with its least and greatest. A
 // light reports only when it changes, so a value holds from one change to
-// the next and the mean is weighed by how long it held.
+// the next and the mean is weighed by how long it held. A counter, such as
+// a power meter's energy, is rolled up as the rate it rose at instead
+// (riseUps), so the same means, weighed by time, add up to what it counted.
 
 /** A value from `at` until the next sample; null while it is not known. */
 export type Sample = { at: number; value: number | null };
@@ -34,7 +36,8 @@ export type Recorded = {
 // and, where it has power, whether it was on. A thermostat records whether
 // it was heating and cooling, where it can tell, and on, its heating target
 // while in heat or auto, its cooling target while in cool or auto, and the
-// temperature it went by, where it measures one. A smart speaker's
+// temperature it went by, where it measures one. A power meter records
+// what it draws and, where it counts, its energy. A smart speaker's
 // microphones record nothing.
 const values: {
   [K in CapabilityKind]:
@@ -109,7 +112,24 @@ const values: {
         typeof state.temperature === "number" ? state.temperature : null,
     };
   },
+  power: ({ availability, state }) => {
+    const isKnown = known(availability, state);
+    return {
+      power: isKnown && typeof state.power === "number" ? state.power : null,
+      energy: isKnown && typeof state.energy === "number" ? state.energy : null,
+    };
+  },
 };
+
+// The fields that count, rising until a device is reset, by kind: a power
+// meter's energy, in kWh.
+const counters: Partial<Record<CapabilityKind, readonly HistoryField[]>> = {
+  power: ["energy"],
+};
+
+/** Whether a kind's field counts on, so is rolled up as its rise (riseUps). */
+export const isCounter = (kind: CapabilityKind, field: HistoryField) =>
+  counters[kind]?.includes(field) ?? false;
 
 function known(
   availability: Availability,
@@ -185,6 +205,44 @@ export function rollUps(
       max: sum.max,
       seconds: Math.round(sum.ms / 1000),
     });
+  }
+  return rollups;
+}
+
+/**
+ * A counter's roll-up of each period of `periodMs` from `from` until `to`,
+ * by its start: how fast it rose while it was known, per hour, so its mean
+ * times its hours is what it counted then, as kWh for a power meter's
+ * energy. A rise belongs to the period of the reading that shows it, so
+ * none is lost between periods rolled up apart. A reading below the one
+ * before is a device that counts again from zero, so it counts on from its
+ * value. The first sample may be before `from`, as the value it rose from.
+ */
+export function riseUps(
+  samples: readonly Sample[],
+  from: number,
+  to: number,
+  periodMs: number,
+): Map<number, Rollup> {
+  const rises = new Map<number, number>();
+  let level: number | null = null;
+  for (const sample of samples) {
+    if (sample.value === null) continue;
+    if (level !== null && sample.at >= from && sample.at < to) {
+      const rise = sample.value >= level ? sample.value - level : sample.value;
+      const start = from + Math.floor((sample.at - from) / periodMs) * periodMs;
+      rises.set(start, (rises.get(start) ?? 0) + rise);
+    }
+    level = sample.value;
+  }
+  const rollups = new Map<number, Rollup>();
+  for (const [start, known] of rollUps(samples, from, to, periodMs)) {
+    const rise = rises.get(start) ?? 0;
+    // A reading in the period's last half second still counts.
+    const seconds = Math.max(known.seconds, rise > 0 ? 1 : 0);
+    if (seconds === 0) continue;
+    const rate = (rise * 3600) / seconds;
+    rollups.set(start, { mean: rate, min: rate, max: rate, seconds });
   }
   return rollups;
 }

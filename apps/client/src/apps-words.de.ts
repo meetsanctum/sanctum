@@ -122,6 +122,11 @@ export const de: Words<typeof en> = {
         other: "Thermostate",
         first: "Thermostate",
       },
+      power: {
+        one: "Strommesser",
+        other: "Strommesser",
+        first: "Strommesser",
+      },
     },
     devicesItBrings: "Mitgebrachte Geräte",
     addThem: "Füge sie unter Einstellungen → Geräte hinzu",

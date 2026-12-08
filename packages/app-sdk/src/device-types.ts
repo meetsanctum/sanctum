@@ -1,7 +1,11 @@
 import type { DeviceCategory } from "./device-categories.js";
 import { de } from "./device-words.de.js";
 import { en } from "./device-words.en.js";
-import type { CapabilityKind, SensorMeasure } from "./devices.js";
+import {
+  partKinds,
+  type CapabilityKind,
+  type SensorMeasure,
+} from "./devices.js";
 import type { Language } from "./languages.js";
 
 // What a device is, to the household: what it is called, "Motion sensor" or
@@ -240,13 +244,16 @@ export function deviceTypeOf(kinds: Iterable<CapabilityKind>): DeclaredType {
 /**
  * Whether a device with these capability kinds may be of this type, as its
  * driver says: it has every kind the type needs. An unknown device is one
- * with no capability Sanctum uses, so only a device with none is unknown.
+ * with no capability Sanctum uses on its own, so only a device with none,
+ * or with only parts such as what it draws (partKinds), is unknown.
  */
 export function fitsType(
   type: DeviceType,
   kinds: ReadonlySet<CapabilityKind>,
 ): boolean {
-  if (type === "unknown") return kinds.size === 0;
+  if (type === "unknown") {
+    return [...kinds].every((kind) => partKinds.includes(kind));
+  }
   const { needs } = deviceTypes.find((each) => each.id === type)!;
   return needs.every((kind) => kinds.has(kind));
 }

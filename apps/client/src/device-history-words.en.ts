@@ -1,3 +1,5 @@
+import { number } from "@meetsanctum/app-sdk/words";
+
 import { productName } from "./brand";
 import { en as titles } from "./settings-title-words.en";
 
@@ -23,6 +25,12 @@ function duration(seconds: number) {
 function durationAlone(seconds: number) {
   return durationFigure(seconds, "exact") ?? "Under a minute";
 }
+
+// An amount of energy, as near as reads at a glance: "0.75", "2.4", "18".
+const kWh = (amount: number) =>
+  number("en", amount, {
+    maximumFractionDigits: amount < 1 ? 2 : amount < 10 ? 1 : 0,
+  });
 
 // About how long, near enough to read at a glance: "about 40 min".
 function about(seconds: number) {
@@ -86,5 +94,12 @@ export const en = {
     label: "How long it was on each day",
     none: "Off",
     spoken: (duration: string) => `on for ${duration}`,
+  },
+  // A plug that counts the energy it uses: a week of columns, a day's kWh.
+  energy: {
+    title: "Energy",
+    today: (amount: number) => `${kWh(amount)} kWh today`,
+    label: "How much energy it used each day",
+    amount: (amount: number) => `${kWh(amount)} kWh`,
   },
 };

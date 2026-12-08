@@ -36,7 +36,8 @@ import { everyWhileShown } from "./while-shown";
 // A light's or a switch's History page in its detail, from core History: the
 // last 24 hours as a strip, filled in the light's own colour as high as its
 // brightness while it was on, and the last 7 days as a column a day of how
-// long it was on. Each shows its value under the pointer or, with the
+// long it was on, then, for a plug that counts its energy, what it used
+// (energy-history.tsx). Each shows its value under the pointer or, with the
 // arrow keys, under a cursor, and lists its values for screen readers. It
 // reads the history when it opens and every 5 minutes, and carries what
 // the device is now to the end of the strip meanwhile.
@@ -51,13 +52,15 @@ export const width =
 
 /**
  * The History page for a light or a switch, or none, its label in the
- * language given. A sensor's detail charts its readings itself
+ * language given, with any parts of the device's own after its own, such
+ * as a plug's energy. A sensor's detail charts its readings itself
  * (sensor-detail.tsx).
  */
 export function historyPage(
   language: Language,
   device: DeviceInfo,
   capability: CapabilityInfo,
+  more?: ReactNode,
 ): SwipePage | null {
   if (capability.kind !== "light" && capability.kind !== "switch") return null;
   return {
@@ -70,6 +73,7 @@ export function historyPage(
         key={`${device.id}/${capability.id}`}
         device={device}
         capability={capability}
+        more={more}
       />
     ),
   };
@@ -177,6 +181,7 @@ export function useDayAndWeek(
 function DeviceHistoryPage(props: {
   device: DeviceInfo;
   capability: CapabilityInfo;
+  more?: ReactNode;
 }) {
   const { capability } = props;
   const { loaded, failed, now, live } = useDayAndWeek(props.device, capability);
@@ -217,6 +222,7 @@ function DeviceHistoryPage(props: {
       <Part title={words.lastWeek} headline={weekHeadline(clock, days, now)}>
         <WeekColumnsChart now={now} {...columnsOf(language, days)} />
       </Part>
+      {props.more}
     </div>
   );
 }
@@ -238,7 +244,8 @@ export function Part(props: {
   headline: string;
   /** A line under the headline, as a media player's History says. */
   sentence?: string | null;
-  children: ReactNode;
+  /** Its chart, where it has one to show. */
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -255,7 +262,7 @@ export function Part(props: {
           {props.sentence}
         </p>
       )}
-      <div className="mt-4">{props.children}</div>
+      {props.children && <div className="mt-4">{props.children}</div>}
     </section>
   );
 }

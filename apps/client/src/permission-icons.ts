@@ -24,6 +24,7 @@ import {
   Tv,
   Users,
   Workflow,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -53,4 +54,5 @@ export const permissionIconOf: Record<PermissionIcon, LucideIcon> = {
   bot: Bot,
   megaphone: Megaphone,
   flame: Flame,
+  zap: Zap,
 };

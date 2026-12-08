@@ -14,6 +14,8 @@ import {
 } from "./schema.js";
 import {
   combine,
+  isCounter,
+  riseUps,
   rollUps,
   samplesOf,
   type Recorded,
@@ -49,6 +51,27 @@ export function createRollups(db: CoreDatabase) {
         set: { through: new Date(through) },
       })
       .run();
+  }
+
+  // Keep both the latest state and the last known counter reading: an
+  // offline state ends coverage without forgetting what the count rose from.
+  function carriedIds(before: number) {
+    return sql`
+      select id from (
+        select id,
+          row_number() over (partition by series_id order by at desc, id desc) as n
+        from ${historyStates} where at < ${before}
+      ) where n = 1
+      union
+      select ${historyStates.id} from ${historySeries}
+      join ${historyStates} on ${historyStates.id} = (
+        select id from ${historyStates}
+        where series_id = ${historySeries.id} and at < ${before}
+          and availability != 'offline'
+          and json_type(state, '$.energy') in ('integer', 'real')
+        order by at desc, id desc limit 1
+      )
+      where ${historySeries.kind} = 'power'`;
   }
 
   // Where a period's roll-ups begin when none has been made: at the first
@@ -100,11 +123,9 @@ export function createRollups(db: CoreDatabase) {
       availability: Availability;
       state: string | null;
     }>(sql`
-      select series_id as seriesId, at, availability, state from (
-        select series_id, at, availability, state,
-          row_number() over (partition by series_id order by at desc, id desc) as n
-        from ${historyStates} where at < ${from}
-      ) where n = 1`);
+      select series_id as seriesId, at, availability, state
+      from ${historyStates} where id in (${carriedIds(from)})
+      order by at, id`);
     const rows = db
       .select()
       .from(historyStates)
@@ -118,13 +139,13 @@ export function createRollups(db: CoreDatabase) {
       .all();
     const bySeries = new Map<number, (Recorded & { at: number })[]>();
     for (const row of carried) {
-      bySeries.set(row.seriesId, [
-        {
-          at: row.at,
-          availability: row.availability,
-          state: row.state === null ? null : JSON.parse(row.state),
-        },
-      ]);
+      const states = bySeries.get(row.seriesId) ?? [];
+      states.push({
+        at: row.at,
+        availability: row.availability,
+        state: row.state === null ? null : JSON.parse(row.state),
+      });
+      bySeries.set(row.seriesId, states);
     }
     for (const row of rows) {
       const states = bySeries.get(row.seriesId) ?? [];
@@ -146,7 +167,8 @@ export function createRollups(db: CoreDatabase) {
       const kind = kinds.get(seriesId);
       if (!kind) continue;
       for (const [field, samples] of samplesOf(kind, states)) {
-        for (const [start, rollup] of rollUps(
+        const rollUp = isCounter(kind, field) ? riseUps : rollUps;
+        for (const [start, rollup] of rollUp(
           samples,
           from,
           to,
@@ -227,17 +249,13 @@ export function createRollups(db: CoreDatabase) {
     }
   }
 
-  // Takes out what is past keeping. Each capability keeps the last change
-  // before that, so what it was then is still known.
+  // Takes out what is past keeping, retaining the states carried into the
+  // next compilation, including the counter baseline while offline.
   function purge(at: number) {
     const states = at - times.statesKeptMs;
     db.run(sql`
-      delete from ${historyStates} where at < ${states} and id not in (
-        select id from (
-          select id, row_number() over (partition by series_id order by at desc, id desc) as n
-          from ${historyStates} where at < ${states}
-        ) where n = 1
-      )`);
+      delete from ${historyStates} where at < ${states}
+        and id not in (${carriedIds(states)})`);
     db.delete(historyStatistics)
       .where(
         and(

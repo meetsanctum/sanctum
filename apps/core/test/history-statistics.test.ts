@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { combine, rollUps, samplesOf } from "../src/history/statistics.js";
+import {
+  combine,
+  isCounter,
+  riseUps,
+  rollUps,
+  samplesOf,
+} from "../src/history/statistics.js";
 import { floorTime } from "../src/history/time.js";
 
 // History's roll-ups, weighed by time: a value holds from one change to
@@ -136,5 +142,119 @@ describe("history's roll-ups", () => {
     expect(new Date(floorTime(time, 60 * minute)).toISOString()).toBe(
       "2026-10-30T10:00:00.000Z",
     );
+  });
+});
+
+describe("a counter's roll-ups", () => {
+  // kWh used in a roll-up, from its rate over the time it was known.
+  const used = (rollup: { mean: number; seconds: number }) =>
+    (rollup.mean * rollup.seconds) / 3600;
+
+  it("are how fast it rose, so the rate over the time known is what it counted", () => {
+    const rollups = riseUps(
+      [
+        { at: at(-2), value: 10 },
+        { at: at(1), value: 10.1 },
+        { at: at(4), value: 10.25 },
+        { at: at(7), value: 10.3 },
+      ],
+      at(0),
+      at(10),
+      5 * minute,
+    );
+
+    expect(
+      [...rollups].map(([start, rollup]) => [start, used(rollup)]),
+    ).toEqual([
+      [at(0), expect.closeTo(0.25, 9)],
+      [at(5), expect.closeTo(0.05, 9)],
+    ]);
+    expect(rollups.get(at(0))).toMatchObject({ seconds: 300 });
+  });
+
+  it("count on from a device that counts again from zero", () => {
+    const rollups = riseUps(
+      [
+        { at: at(-1), value: 120 },
+        { at: at(2), value: 0.5 },
+        { at: at(3), value: 0.75 },
+      ],
+      at(0),
+      at(5),
+      5 * minute,
+    );
+
+    expect(used(rollups.get(at(0))!)).toBeCloseTo(0.75, 9);
+  });
+
+  it("count a rise once, in the period of the reading that shows it", () => {
+    const samples = [
+      { at: at(4), value: 1 },
+      { at: at(6), value: 2 },
+    ];
+    const first = riseUps(samples.slice(0, 1), at(0), at(5), 5 * minute);
+    const second = riseUps(samples, at(5), at(10), 5 * minute);
+
+    expect(used(first.get(at(0))!)).toBe(0);
+    expect(used(second.get(at(5))!)).toBeCloseTo(1, 9);
+  });
+
+  it("go over what was not known to the reading before", () => {
+    const rollups = riseUps(
+      [
+        { at: at(0), value: 3 },
+        { at: at(1), value: null },
+        { at: at(9), value: 3.5 },
+      ],
+      at(0),
+      at(10),
+      5 * minute,
+    );
+
+    expect(
+      [...rollups].map(([start, rollup]) => [start, used(rollup)]),
+    ).toEqual([
+      [at(0), 0],
+      [at(5), expect.closeTo(0.5, 9)],
+    ]);
+  });
+
+  it("add up to the hour's use when combined", () => {
+    const fives = [
+      ...riseUps(
+        [
+          { at: at(-1), value: 0 },
+          { at: at(2), value: 0.1 },
+          { at: at(31), value: 0.4 },
+          { at: at(58), value: 0.5 },
+        ],
+        at(0),
+        at(60),
+        5 * minute,
+      ).values(),
+    ];
+
+    expect(used(combine(fives)!)).toBeCloseTo(0.5, 9);
+  });
+
+  it("are a power meter's energy, never what it draws", () => {
+    expect(isCounter("power", "energy")).toBe(true);
+    expect(isCounter("power", "power")).toBe(false);
+    expect(isCounter("sensor", "value")).toBe(false);
+    const samples = samplesOf("power", [
+      { at: at(0), availability: "online", state: { power: 42, energy: 3 } },
+      { at: at(1), availability: "offline", state: { power: 42, energy: 3 } },
+      { at: at(2), availability: "online", state: { power: 0 } },
+    ]);
+    expect(samples.get("power")).toEqual([
+      { at: at(0), value: 42 },
+      { at: at(1), value: null },
+      { at: at(2), value: 0 },
+    ]);
+    expect(samples.get("energy")).toEqual([
+      { at: at(0), value: 3 },
+      { at: at(1), value: null },
+      { at: at(2), value: null },
+    ]);
   });
 });

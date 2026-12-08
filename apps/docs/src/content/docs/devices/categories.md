@@ -18,6 +18,9 @@ kinds of part:
 | Media       | `media`       | Media parts                 | How many TVs, speakers and others are playing                             |
 | Buttons     | `buttons`     | Button parts                | No page: remotes are on their rooms' pages and in **Settings → Devices**  |
 
+A power part, what a plug that measures draws, is in no category: it shows
+on its device's page (see [What each part does](/devices/parts/#power)).
+
 The sidebar lists the categories in this order under Categories, all but
 Buttons, while they have at least one part. Beside the name it shows the
 category's status, such as "2 on" or "19.5–21.5°", or a problem, such as
@@ -175,7 +178,9 @@ Opening a device shows the tabs that apply to it, in this order.
    the temperature it goes by.
 6. Content from apps, such as a remote's **Presses**. Multiple app pages
    share a **From apps** tab.
-7. **History** for the light or switch whose controls are shown.
+7. **History** for the light or switch whose controls are shown, then,
+   for a plug that counts its energy, **Energy**: what it used today and
+   each of the last 7 days.
 8. **Activity**, with what the device did and what was done to it.
 
 A room tile opens the first tab. A category tile opens the tab for its

@@ -101,6 +101,7 @@ export * from "./readings.js";
 export * from "./requests.js";
 export * from "./request-steps.js";
 export * from "./sentences.js";
+export * from "./power.js";
 export * from "./thermostat.js";
 export * from "./hearing.js";
 export * from "./action-errors.js";

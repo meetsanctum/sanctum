@@ -6,6 +6,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { crc32, deflateSync } from "node:zlib";
 
+import { createMeters } from "./meters.js";
 import { createPairing } from "./pairing.js";
 import { createThermostats } from "./thermostats.js";
 import {
@@ -23,7 +24,8 @@ import {
 // A pretend home's devices for a development stack, since a Mac has no
 // Zigbee stick: a driver app like Zigbee, whose lights, plugs and players do
 // what they're told at once, and whose contact, motion and climate sensors
-// and thermostats change by themselves (home.js, thermostats.js). Add
+// and thermostats change by themselves (home.js, thermostats.js), and most
+// of its plugs measure what they draw (meters.js). Add
 // devices can try it out: while it lets devices join, a new light joins a few
 // seconds in and another a little later, and it has found a climate sensor
 // and a plug on the network, the plug asking for its key ("sanctum"), and a
@@ -51,6 +53,7 @@ const plugs = new Map(
 );
 const contacts = new Map(contactSensors.map((each) => [each.key, each]));
 const thermostats = createThermostats();
+const meters = createMeters();
 
 // A TV box playing a show, which turns on and off and steps the TV's volume,
 // and a smart speaker with nothing on, its volume a level it can mute.
@@ -255,12 +258,14 @@ function climateReading(sensor) {
   };
 }
 
-const reportPlug = (ctx, key) =>
-  ctx.devices.report({
+const reportPlug = (ctx, key) => {
+  const meter = meters.state(key);
+  return ctx.devices.report({
     key,
     availability: "online",
-    states: { power: plugs.get(key).state },
+    states: { power: plugs.get(key).state, ...(meter && { meter }) },
   });
+};
 
 let ticking;
 // The context of its run, which lasts until it stops, for what happens
@@ -550,7 +555,10 @@ export default defineApp({
         manufacturer: "Sanctum",
         model: "Fake plug",
         type: "plug",
-        capabilities: [{ id: "power", kind: "switch" }],
+        capabilities: [
+          { id: "power", kind: "switch" },
+          ...meters.capabilities(key),
+        ],
       });
       await reportPlug(ctx, key);
     }
@@ -615,6 +623,11 @@ export default defineApp({
         void reportSensor(climateReading(sensor)).catch(() => undefined);
       }
       void thermostats.tick(ctx);
+      for (const { key, state } of meters.changed()) {
+        void ctx.devices
+          .report({ key, states: { meter: state } })
+          .catch(() => undefined);
+      }
     }, 5_000);
   },
   async stop() {
@@ -634,6 +647,7 @@ export default defineApp({
           ...plug.state,
           ...switchCapability.desired(command.command),
         };
+        meters.switched(command.key, plug.state.on);
         await reportPlug(ctx, command.key);
         return;
       }
