@@ -1,11 +1,9 @@
 import type { ZigbeeDeviceEntry } from "./devices.js";
 
-// Asking a plug what it draws while it is on and quiet. Many plugs report
-// their power on a change of a few watts, some only when asked, and what a
-// plug draws must be known at least each minute while it powers something,
-// to tell a cycle running from one that ended. So a plug that is on and has
-// said nothing for 30 seconds is asked; one that reports more often is
-// never asked, and one that is off, offline or forgotten is left alone.
+// Asking a plug what it draws while it is on. Zigbee2MQTT can repeat cached
+// power with unrelated reports, so messages cannot establish that a reading
+// is fresh. Ask every 30 seconds while any switch is on; a plug that is off,
+// offline or forgotten is left alone.
 
 export const powerPollMs = 30_000;
 
@@ -34,6 +32,7 @@ export function createPowerPolls({
   everyMs?: number;
 }) {
   const timers = new Map<string, NodeJS.Timeout>();
+  const switches = new Map<string, Record<string, boolean>>();
   let closed = false;
 
   function stop(key: string) {
@@ -73,24 +72,30 @@ export function createPowerPolls({
 
   return {
     /**
-     * A message from a plug that measures, which says whether it is on, or
-     * null where it said nothing of that: asked again only after a quiet
-     * spell, and only while on.
+     * The switches a plug's message says are on or off. Partial reports keep
+     * the other switches' states and never postpone an active poll.
      */
-    heard(key: string, on: boolean | null) {
-      if (on === false) {
+    heard(key: string, on: Record<string, boolean>) {
+      if (closed) return;
+      const combined = { ...switches.get(key), ...on };
+      switches.set(key, combined);
+      if (!Object.values(combined).includes(true)) {
         stop(key);
-      } else if (on === true || timers.has(key)) {
+      } else if (!timers.has(key)) {
         wait(key);
       }
     },
 
     /** Not asked again until it says it is on: it went offline or away. */
-    forget: stop,
+    forget(key: string) {
+      stop(key);
+      switches.delete(key);
+    },
 
     close() {
       closed = true;
       for (const key of [...timers.keys()]) stop(key);
+      switches.clear();
     },
   };
 }

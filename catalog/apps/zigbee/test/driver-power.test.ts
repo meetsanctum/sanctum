@@ -122,19 +122,6 @@ describe("a plug that measures", () => {
     expect(asked(name).length).toBeLessThanOrEqual(after + 1);
   });
 
-  it("is not asked while it reports on its own", async () => {
-    const core = await running();
-    const { key, name } = fresh("chatty_plug");
-    await bridge.add(plug(key, name), { state: "ON", power: 30, energy: 1 });
-    await core.until(() => !!core.latest(key, "power"), "reported");
-    const before = asked(name).length;
-    for (let watts = 31; watts < 37; watts++) {
-      await wait(pollMs / 2);
-      await bridge.say(name, { power: watts });
-    }
-    expect(asked(name).length).toBe(before);
-  });
-
   it("is not asked once it is offline", async () => {
     const core = await running();
     const { key, name } = fresh("unplugged_plug");

@@ -63,13 +63,14 @@ export function createDeviceReporter({
         states[capability.id] = state;
       }
     }
-    // A plug that can be asked what it draws: whether any of its switches
-    // is on, as far as the message says.
+    // The poller keeps each switch's state across partial reports.
     if (powerReadable(device).length > 0) {
-      const on = Object.values(states).flatMap((state) =>
-        isRecord(state) && typeof state.on === "boolean" ? [state.on] : [],
+      const on = Object.entries(states).flatMap(([id, state]) =>
+        isRecord(state) && typeof state.on === "boolean"
+          ? [[id, state.on]]
+          : [],
       );
-      polls.heard(device.key, on.length === 0 ? null : on.includes(true));
+      polls.heard(device.key, Object.fromEntries(on));
     }
     // A message from the device means it answers. A battery-powered one
     // says its charge with its state, and some whether it is low.

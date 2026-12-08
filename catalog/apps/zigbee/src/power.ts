@@ -95,12 +95,16 @@ export function powerStateOf(
   mapping: PowerMapping,
   payload: Record<string, unknown>,
 ): PowerState | null {
-  const watts = numericValue(payload[mapping.power.property]);
-  if (watts === null || watts < -noiseWatts) {
+  const reading = numericValue(payload[mapping.power.property]);
+  if (reading === null) {
+    return null;
+  }
+  const watts = reading * mapping.power.scale;
+  if (watts < -noiseWatts) {
     return null;
   }
   const state: PowerState = {
-    power: Math.max(0, round(watts * mapping.power.scale)),
+    power: Math.max(0, round(watts)),
   };
   if (mapping.energy) {
     const kWh = numericValue(payload[mapping.energy.property]);

@@ -109,6 +109,17 @@ describe("what a plug says it draws", () => {
     expect(powerStateOf(meter, { power: "high" })).toBeNull();
   });
 
+  it("applies the five-watt noise limit after converting kW", () => {
+    const scaled: PowerMapping = {
+      ...meter,
+      power: { property: "power", scale: 1000 },
+    };
+    expect(powerStateOf(scaled, { power: -0.1 })).toBeNull();
+    expect(powerStateOf(scaled, { power: -0.005001 })).toBeNull();
+    expect(powerStateOf(scaled, { power: -0.005 })).toEqual({ power: 0 });
+    expect(powerStateOf(scaled, { power: -0.0003 })).toEqual({ power: 0 });
+  });
+
   it("says no energy where the count is missing or below zero", () => {
     expect(powerStateOf(meter, { power: 5 })).toEqual({ power: 5 });
     expect(powerStateOf(meter, { power: 5, energy: -1 })).toEqual({ power: 5 });
@@ -144,7 +155,7 @@ describe("asking a quiet plug", () => {
 
   it("asks for its power and energy each 30 s it says nothing while on", () => {
     const { made, asked } = polls();
-    made.heard(plug.key, true);
+    made.heard(plug.key, { switch: true });
     vi.advanceTimersByTime(29_999);
     expect(asked).toEqual([]);
     vi.advanceTimersByTime(1);
@@ -153,37 +164,37 @@ describe("asking a quiet plug", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("never asks one that reports more often", () => {
+  it("keeps asking even when messages arrive more often", () => {
     const { made, asked } = polls();
-    made.heard(plug.key, true);
+    made.heard(plug.key, { switch: true });
     for (let second = 0; second < 120; second += 20) {
       vi.advanceTimersByTime(20_000);
       // A message that says nothing of its switch, as a reading alone.
-      made.heard(plug.key, null);
+      made.heard(plug.key, {});
     }
-    expect(asked).toEqual([]);
+    expect(asked).toHaveLength(4);
   });
 
   it("stops asking once it is off, offline or gone, and when the app stops", () => {
     const { made, asked } = polls();
-    made.heard(plug.key, true);
-    made.heard(plug.key, false);
-    made.heard(plug.key, null);
+    made.heard(plug.key, { switch: true });
+    made.heard(plug.key, { switch: false });
+    made.heard(plug.key, {});
     vi.advanceTimersByTime(60_000);
     expect(asked).toEqual([]);
 
-    made.heard(plug.key, true);
+    made.heard(plug.key, { switch: true });
     made.forget(plug.key);
     vi.advanceTimersByTime(60_000);
     expect(asked).toEqual([]);
 
-    made.heard("0x02", true);
+    made.heard("0x02", { switch: true });
     vi.advanceTimersByTime(60_000);
     expect(asked).toEqual([]);
 
-    made.heard(plug.key, true);
+    made.heard(plug.key, { switch: true });
     made.close();
-    made.heard(plug.key, true);
+    made.heard(plug.key, { switch: true });
     vi.advanceTimersByTime(60_000);
     expect(asked).toEqual([]);
   });
