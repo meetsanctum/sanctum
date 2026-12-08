@@ -63,14 +63,23 @@ export function createDeviceReporter({
         states[capability.id] = state;
       }
     }
-    // The poller keeps each switch's state across partial reports.
+    // A plug that can be asked what it draws: which of its switches the
+    // message says are on, and what it draws (power-polls.ts).
     if (powerReadable(device).length > 0) {
       const on = Object.entries(states).flatMap(([id, state]) =>
         isRecord(state) && typeof state.on === "boolean"
           ? [[id, state.on]]
           : [],
       );
-      polls.heard(device.key, Object.fromEntries(on));
+      const said = device.capabilities.find((each) => each.kind === "power");
+      const watts = said && states[said.id];
+      polls.heard(
+        device.key,
+        Object.fromEntries(on),
+        isRecord(watts) && typeof watts.power === "number"
+          ? watts.power
+          : undefined,
+      );
     }
     // A message from the device means it answers. A battery-powered one
     // says its charge with its state, and some whether it is low.

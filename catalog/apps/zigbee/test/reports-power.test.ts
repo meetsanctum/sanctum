@@ -9,6 +9,10 @@ import { createHolds } from "../src/presses.js";
 import { createDeviceReporter } from "../src/reports.js";
 import { meterExposes, switchExpose, zigbeeDevice } from "./pretend-bridge.js";
 
+// A plug's messages through the reporter to its poll (power-polls.ts):
+// which switches are on, kept across messages that say one, and which
+// readings are fresh.
+
 describe("power polling through device reports", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -94,7 +98,7 @@ describe("power polling through device reports", () => {
     await say({ state_l1: "ON", state_l2: "ON", power: 30 });
     vi.advanceTimersByTime(20_000);
     await say({ state_l1: "OFF" });
-    await say({ power: 20 });
+    await say({ power: 30 });
     vi.advanceTimersByTime(10_000);
     expect(get).toHaveBeenCalledTimes(1);
     await say({ state_l2: "OFF" });
@@ -113,6 +117,17 @@ describe("power polling through device reports", () => {
     expect(get).not.toHaveBeenCalled();
     await say({ state_l2: "ON" });
     vi.advanceTimersByTime(30_000);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the question off when a reading changes", async () => {
+    const { say, get } = reporting();
+    await say({ state: "ON", power: 30 });
+    vi.advanceTimersByTime(20_000);
+    await say({ power: 31 });
+    vi.advanceTimersByTime(29_999);
+    expect(get).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(get).toHaveBeenCalledTimes(1);
   });
 

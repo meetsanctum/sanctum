@@ -164,15 +164,25 @@ describe("asking a quiet plug", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("keeps asking even when messages arrive more often", () => {
+  it("keeps asking one whose messages repeat the reading it last heard", () => {
     const { made, asked } = polls();
-    made.heard(plug.key, { switch: true });
+    made.heard(plug.key, { switch: true }, 30);
     for (let second = 0; second < 120; second += 20) {
       vi.advanceTimersByTime(20_000);
-      // A message that says nothing of its switch, as a reading alone.
-      made.heard(plug.key, {});
+      // A message of the link's quality, with the power Zigbee2MQTT kept.
+      made.heard(plug.key, {}, 30);
     }
     expect(asked).toHaveLength(4);
+  });
+
+  it("never asks one that reports its changes", () => {
+    const { made, asked } = polls();
+    made.heard(plug.key, { switch: true }, 30);
+    for (let watts = 31; watts < 37; watts++) {
+      vi.advanceTimersByTime(20_000);
+      made.heard(plug.key, {}, watts);
+    }
+    expect(asked).toEqual([]);
   });
 
   it("stops asking once it is off, offline or gone, and when the app stops", () => {

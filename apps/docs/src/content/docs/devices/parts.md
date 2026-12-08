@@ -237,8 +237,9 @@ The Zigbee driver gives a plug a power part when Zigbee2MQTT lists its
 `power` in W or kW, with its `energy` in kWh or Wh where it counts; its
 voltage and current stay out, since nothing reads them. Many plugs say
 what they draw only when it changes by a few watts, and some only when
-asked, so while a plug is on and has said nothing for 30 seconds, the
-driver asks it.
+asked, so while a plug is on and has said no new reading for 30 seconds,
+the driver asks it. Zigbee2MQTT repeats a plug's last reading with every
+message it sends, so a repeat isn't new.
 
 AI agents see what devices draw only while **See how much power your
 devices use** is on. It starts off, and asks before it turns on, since a
