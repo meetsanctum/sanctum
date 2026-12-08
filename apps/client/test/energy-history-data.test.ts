@@ -37,7 +37,7 @@ describe("a plug's rises since the hours rolled up", () => {
           reading(from + 20 * 60_000, 10.5),
         ],
         from,
-        null,
+        [],
       ),
     ).toEqual([
       { at: from + 5 * 60_000, kWh: expect.closeTo(0.2, 9) },
@@ -55,7 +55,7 @@ describe("a plug's rises since the hours rolled up", () => {
           reading(from + 2 * 60_000, 0.25),
         ],
         from,
-        { energy: 0.4, at: from + 3 * 60_000 },
+        [{ energy: 0.4, at: from + 3 * 60_000 }],
       ).map((rise) => rise.kWh),
     ).toEqual([0.25, expect.closeTo(0.15, 9)]);
   });
@@ -63,8 +63,34 @@ describe("a plug's rises since the hours rolled up", () => {
   it("leaves out what the plug says now while it is what it last read", () => {
     const from = today + 17 * hour;
     expect(
-      risesSince([reading(from, 3)], from, { energy: 3, at: from + 60_000 }),
+      risesSince([reading(from, 3)], from, [{ energy: 3, at: from + 60_000 }]),
     ).toEqual([]);
+  });
+
+  it("keeps live rises across a reset and replaces them with fetched readings", () => {
+    const from = today + 17 * hour;
+    const live = [
+      { energy: 10.5, at: from + 60_000 },
+      { energy: 0.25, at: from + 2 * 60_000 },
+      { energy: 0.4, at: from + 3 * 60_000 },
+    ];
+    const states = [reading(from, 10)];
+    const before = risesSince(states, from, live);
+    expect(before.map((rise) => rise.kWh)).toEqual([
+      0.5,
+      0.25,
+      expect.closeTo(0.15, 9),
+    ]);
+    expect(
+      risesSince(
+        [
+          ...states,
+          ...live.slice(0, 2).map(({ at, energy }) => reading(at, energy)),
+        ],
+        from,
+        live,
+      ),
+    ).toEqual(before);
   });
 });
 

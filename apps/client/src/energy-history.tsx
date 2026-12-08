@@ -18,6 +18,7 @@ import {
   risesSince,
   rolledUpTo,
   type EnergyDay,
+  type EnergyReading,
 } from "./energy-history-data";
 import { useChartClock } from "./use-chart-clock";
 import { everyWhileShown } from "./while-shown";
@@ -45,6 +46,7 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [seen, setSeen] = useState<EnergyReading[]>([]);
   useChartClock(setNow);
   const { timeZone } = clock;
 
@@ -72,10 +74,23 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
         );
         const from = rolledUpTo(statistics) ?? weekStart;
         const states = await coreJson<DeviceHistory>(
-          `/api/history/states?${query({ from: new Date(from).toISOString() })}`,
+          `/api/history/states?${query({ from: new Date(from - 1).toISOString() })}`,
         );
         if (!current) return;
         setLoaded({ statistics, states, from });
+        const last = states.states
+          .filter(
+            (state) =>
+              state.availability !== "offline" &&
+              typeof state.state?.energy === "number",
+          )
+          .at(-1);
+        if (last) {
+          const through = Date.parse(last.at);
+          setSeen((readings) =>
+            readings.filter((reading) => reading.at > through),
+          );
+        }
         setFailed(false);
         setNow(Date.now());
       } catch {
@@ -90,24 +105,28 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
     };
   }, [device.id, meter.id, timeZone]);
 
-  // What it counts now, from the moment the page saw it so.
+  // Keep each live rise until the fetched readings include it, even if the
+  // plug resets or goes offline before History is refreshed.
   const energy =
     device.availability !== "offline" ? meter.state?.energy : undefined;
-  const [seen, setSeen] = useState<{ energy: number; at: number } | null>(null);
   useEffect(() => {
-    setSeen(energy === undefined ? null : { energy, at: Date.now() });
+    if (energy !== undefined) {
+      const at = Date.now();
+      setSeen((readings) => [...readings, { energy, at }]);
+    }
   }, [energy]);
 
   if (!loaded) {
     return failed ? <Part title={words.title} headline={all.cantRead} /> : null;
   }
   const rises = risesSince(loaded.states.states, loaded.from, seen);
-  const knownSince = loaded.states.states.some(
+  const firstKnown = loaded.states.states.find(
     (state) =>
       state.availability !== "offline" &&
       typeof state.state?.energy === "number",
-  )
-    ? loaded.from
+  );
+  const knownSince = firstKnown
+    ? Math.max(loaded.from, Date.parse(firstKnown.at))
     : null;
   const days = energyDays(clock, loaded.statistics, rises, knownSince, now);
   const today = days.at(-1)?.value ?? null;

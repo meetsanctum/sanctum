@@ -17,6 +17,8 @@ import { hourMs } from "./device-history-data";
 /** A day's kWh, from the start of its day on the home clock: null where nothing was known of it. */
 export type EnergyDay = { start: number; value: number | null };
 
+export type EnergyReading = { energy: number; at: number };
+
 /** The latest end of the hours rolled up, or null where none is. */
 export function rolledUpTo(statistics: Pick<DeviceStatistics, "fields">) {
   const hours = statistics.fields.energy ?? [];
@@ -33,20 +35,25 @@ const levelOf = (state: Omit<HistoryState, "at">) =>
 /**
  * Each rise of the count after `from`, at the reading that shows it, from
  * the readings since the roll-ups, the first of them what it was at
- * `from`, and what it says now (`live`), where that is newer.
+ * `from`, and the readings seen live since, where those are newer.
  */
 export function risesSince(
   states: Pick<DeviceHistory, "states">["states"],
   from: number,
-  live: { energy: number; at: number } | null,
+  live: readonly EnergyReading[],
 ): { at: number; kWh: number }[] {
   const readings = states.flatMap((state) => {
     const level = levelOf(state);
     return level === null ? [] : [{ at: Date.parse(state.at), level }];
   });
   const last = readings.at(-1);
-  if (live && (!last || (live.at > last.at && live.energy !== last.level))) {
-    readings.push({ at: live.at, level: live.energy });
+  for (const reading of live) {
+    if (
+      (!last || reading.at > last.at) &&
+      reading.energy !== readings.at(-1)?.level
+    ) {
+      readings.push({ at: reading.at, level: reading.energy });
+    }
   }
   const rises: { at: number; kWh: number }[] = [];
   for (const [index, reading] of readings.entries()) {

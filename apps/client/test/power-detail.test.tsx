@@ -113,13 +113,27 @@ it("leaves it out for a device with two switches, which it measures together", a
 
 // History that the household keeps: the plug's switch with no changes, and
 // its meter's hour from `lastHour`, 0.3 kWh, and its count since, 10 kWh.
-function keepHistory(lastHour: number) {
+function keepHistory(
+  lastHour: number,
+  options: {
+    readings?: { at: number; energy: number }[];
+    noRollups?: boolean;
+  } = {},
+) {
   const hour = 3_600_000;
+  const readings = options.readings ?? [{ at: lastHour + hour, energy: 10 }];
   const base = vi.mocked(coreJson).getMockImplementation()!;
   vi.mocked(coreJson).mockImplementation(async (path, init) => {
     if (!path.startsWith("/api/history/")) return base(path, init);
     const query = new URL(path, "http://core").searchParams;
     const capability = query.get("capability");
+    const from = Date.parse(query.get("from")!);
+    const to = Date.parse(query.get("to")!);
+    const before = readings.filter((reading) => reading.at <= from).at(-1);
+    const states = [
+      ...(before ? [before] : []),
+      ...readings.filter((reading) => reading.at > from && reading.at <= to),
+    ];
     return {
       device: query.get("device"),
       capability,
@@ -130,16 +144,14 @@ function keepHistory(lastHour: number) {
       period: query.get("period"),
       states:
         capability === "meter"
-          ? [
-              {
-                at: new Date(lastHour + hour).toISOString(),
-                availability: "online",
-                state: { power: 2000, energy: 10 },
-              },
-            ]
+          ? states.map((reading) => ({
+              at: new Date(reading.at).toISOString(),
+              availability: "online",
+              state: { power: 2000, energy: reading.energy },
+            }))
           : [],
       fields:
-        capability === "meter"
+        capability === "meter" && !options.noRollups
           ? {
               energy: [
                 {
@@ -164,6 +176,11 @@ const showHistory = () =>
       .click(),
   );
 
+const energyPart = () =>
+  [...dialog().querySelectorAll("section")].find(
+    (section) => section.querySelector("h3")?.textContent === "Energy",
+  )!;
+
 it("adds what it used each day to its History", async () => {
   // Midday, so the hour before is today's on the home's clock.
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -177,14 +194,88 @@ it("adds what it used each day to its History", async () => {
   await showHistory();
   await act(async () => {});
 
-  const energy = [...dialog().querySelectorAll("section")].find(
-    (section) => section.querySelector("h3")?.textContent === "Energy",
-  );
+  const energy = energyPart();
   // The hour's 0.3 kWh and the 0.5 kWh it counted since.
   expect(energy?.querySelector("p")?.textContent).toBe("0.8 kWh today");
   expect(
     energy?.querySelector('[role="group"]')?.getAttribute("aria-label"),
   ).toBe("How much energy it used each day");
+});
+
+it("includes the rise at the boundary after the last completed hour", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T13:30:00Z"));
+  const boundary = Date.parse("2026-12-08T13:00:00Z");
+  keepHistory(boundary - 3_600_000, {
+    readings: [
+      { at: boundary - 60_000, energy: 10 },
+      { at: boundary, energy: 11 },
+      { at: boundary + 60_000, energy: 11.2 },
+    ],
+  });
+  view.devices = [measuring(true, { power: 2000, energy: 11.2 })];
+  await open("plug/power");
+  await showHistory();
+  await act(async () => {});
+  expect(energyPart().querySelector("p")?.textContent).toBe("1.5 kWh today");
+});
+
+it("keeps live usage over a reset and offline until History includes it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T12:30:00Z"));
+  const lastHour = Date.parse("2026-12-08T11:00:00Z");
+  const readings = [{ at: lastHour + 3_600_000, energy: 10 }];
+  keepHistory(lastHour, { readings });
+  view.devices = [measuring(true, { power: 2000, energy: 10.5 })];
+  await open("plug/power");
+  await showHistory();
+  await act(async () => {});
+  expect(energyPart().querySelector("p")?.textContent).toBe("0.8 kWh today");
+
+  vi.setSystemTime(new Date("2026-12-08T12:31:00Z"));
+  view.devices = [measuring(true, { power: 2000, energy: 0.25 })];
+  await act(async () => view.live.refresh());
+  expect(energyPart().querySelector("p")?.textContent).toBe("1.1 kWh today");
+
+  view.devices = [
+    measuring(true, { power: 2000, energy: 0.25 }, { availability: "offline" }),
+  ];
+  await act(async () => view.live.refresh());
+  expect(energyPart().querySelector("p")?.textContent).toBe("1.1 kWh today");
+
+  readings.push(
+    { at: Date.parse("2026-12-08T12:30:00Z"), energy: 10.5 },
+    { at: Date.parse("2026-12-08T12:31:00Z"), energy: 0.25 },
+  );
+  // Showing the window again refreshes History without remounting the part.
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  expect(energyPart().querySelector("p")?.textContent).toBe("1.1 kWh today");
+
+  vi.setSystemTime(new Date("2026-12-08T12:32:00Z"));
+  view.devices = [measuring(true, { power: 2000, energy: 0.5 })];
+  await act(async () => view.live.refresh());
+  expect(energyPart().querySelector("p")?.textContent).toBe("1.3 kWh today");
+});
+
+it("leaves days before a new meter's first reading unknown", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T12:30:00Z"));
+  const lastHour = Date.parse("2026-12-08T11:00:00Z");
+  keepHistory(lastHour, { noRollups: true });
+  view.devices = [measuring(true, { power: 2000, energy: 10 })];
+  await open("plug/power");
+  await showHistory();
+  await act(async () => {});
+  const days = [...energyPart().querySelectorAll("li")];
+  expect(days).toHaveLength(7);
+  expect(
+    days.slice(0, 6).every((day) => day.textContent?.endsWith("Not known")),
+  ).toBe(true);
+  expect(days[6]?.textContent).toMatch(/0 kWh$/);
+  expect(energyPart().querySelector("p")?.textContent).toBe("0 kWh today");
 });
 
 it("has no Energy part for a plug that doesn't count its energy", async () => {
