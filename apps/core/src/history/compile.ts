@@ -63,17 +63,15 @@ export function createRollups(db: CoreDatabase) {
         from ${historyStates} where at < ${before}
       ) where n = 1
       union
-      select id from (
-        select ${historyStates.id} as id,
-          row_number() over (
-            partition by series_id order by at desc, ${historyStates.id} desc
-          ) as n
-        from ${historyStates}
-        join ${historySeries} on ${historySeries.id} = series_id
-        where at < ${before} and ${historySeries.kind} = 'power'
+      select ${historyStates.id} from ${historySeries}
+      join ${historyStates} on ${historyStates.id} = (
+        select id from ${historyStates}
+        where series_id = ${historySeries.id} and at < ${before}
           and availability != 'offline'
           and json_type(state, '$.energy') in ('integer', 'real')
-      ) where n = 1`;
+        order by at desc, id desc limit 1
+      )
+      where ${historySeries.kind} = 'power'`;
   }
 
   // Where a period's roll-ups begin when none has been made: at the first
