@@ -496,6 +496,30 @@ describe("mood entities", () => {
     expect(state.publications).toBe(published);
   });
 
+  it("retry a failed background publication on the next light report", async () => {
+    const { start, call, changeDevice, state, entity } = home();
+    await start();
+    const read = await call(createMood, {
+      roomId: "office",
+      name: "Reading",
+      lights: reading,
+    });
+    expect(entity(read.id)?.state.active).toBe(true);
+    const publications = state.publications;
+
+    state.refusing = true;
+    await changeDevice("desk", showing({ on: true, brightness: 80 }));
+    expect(entity(read.id)?.state.active).toBe(true);
+
+    // Both reports leave Reading inactive, so the rejected state must be
+    // retried even though the next report computes the same state.
+    state.refusing = false;
+    await changeDevice("desk", showing({ on: true, brightness: 81 }));
+
+    expect(entity(read.id)?.state.active).toBe(false);
+    expect(state.publications).toBe(publications + 1);
+  });
+
   it("catch up on start with what changed while Moods was stopped", async () => {
     const { start, call, state, entity } = home();
     const read = await call(createMood, {
@@ -614,6 +638,70 @@ describe("mood entities", () => {
     await changeDevice("desk", showing({ on: true, brightness: 41 }));
 
     expect(active()).toEqual({ Reading: false });
+  });
+
+  it("take a burst of light reports in one pass, holding no report for it", async () => {
+    const {
+      start,
+      call,
+      reportDevice,
+      published,
+      holdPublication,
+      state,
+      active,
+    } = home();
+    await start();
+    await call(createMood, {
+      roomId: "office",
+      name: "Reading",
+      lights: reading,
+    });
+    await call(createMood, {
+      roomId: "office",
+      name: "Bright",
+      lights: bright,
+    });
+    const publications = state.publications;
+
+    // A press switches the room to Bright: the desk's report starts a pass,
+    // whose publication waits…
+    const held = holdPublication();
+    await reportDevice("desk", showing({ on: true, brightness: 100 }));
+    await held.reached;
+    // …while the ceiling light reports, twice, and is handled at once.
+    await reportDevice("ceiling", showing({ on: true, brightness: 60 }));
+    await reportDevice("ceiling", showing({ on: true, brightness: 100 }));
+    held.release();
+    await published();
+
+    expect(active()).toEqual({ Reading: false, Bright: true });
+    // Reading off from the first pass; Bright on from the next, which took
+    // both of the ceiling's reports and published nothing in between.
+    expect(state.publications).toBe(publications + 2);
+  });
+
+  it("publish a light's changes without writing to Moods' database", async () => {
+    const { start, call, changeDevice, state, active } = home();
+    await start();
+    await call(createMood, {
+      roomId: "office",
+      name: "Reading",
+      lights: reading,
+    });
+    await call(createMood, {
+      roomId: "office",
+      name: "Bright",
+      lights: bright,
+    });
+    const writes = state.writes;
+    const publications = state.publications;
+
+    await changeDevice("desk", showing({ on: true, brightness: 100 }));
+    await changeDevice("ceiling", showing({ on: true, brightness: 100 }));
+
+    expect(active()).toEqual({ Reading: false, Bright: true });
+    expect(state.publications).toBe(publications + 2);
+    expect(state.writes).toBe(writes);
   });
 
   it("never land a room read before a change after one read since", async () => {

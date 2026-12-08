@@ -7,7 +7,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import type { MoodState, TurnOn } from "@meetsanctum/app-sdk";
+import type { TurnOn } from "@meetsanctum/app-sdk";
 
 import type { PressChoice } from "../presses/presses.js";
 import type { TurnOnBehaviour } from "../schedules/store.js";
@@ -15,7 +15,7 @@ import type { MoodLightState } from "./light-states.js";
 
 // Moods' own tables, in its own database file: the moods and what each
 // custom one sets its lights to; a smart one keeps its definition and
-// settings instead; what it last published for each mood; what each press of
+// settings instead; which moods have an entity in the home; what each press of
 // a remote does; and each room's schedule, how its lights turn on, the
 // snapshot of them as they were when it last went dark, the lights.turnOn it
 // last published, and what motion does to its lights. Rooms and devices are
@@ -64,17 +64,15 @@ export const moodLights = sqliteTable(
   ],
 );
 
-// The state Moods last published for each mood's entity (entities.ts), so
-// it publishes only what changed and, after a restart, knows which
-// entities to take out. A row outlives its mood until its entity is out
-// of the home, so it names the mood by id alone. A null state marks a
-// publication that has not been confirmed and must be retried.
+// Each mood whose entity may be in the home (entities.ts), so that after a
+// restart Moods knows which entities to take out. A row outlives its mood
+// until its entity is out of the home, so it names the mood by id alone.
+// What each entity last showed is kept in memory, not here.
 export const moodEntities = sqliteTable(
   "mood_entities",
   {
     moodId: text("mood_id").primaryKey(),
     roomId: text("room_id").notNull(),
-    state: text("state", { mode: "json" }).$type<MoodState>(),
   },
   (table) => [index("mood_entities_room").on(table.roomId)],
 );

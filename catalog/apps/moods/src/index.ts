@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { moodActions, runMood } from "./moods/actions.js";
 import { publishMoods, roomsOf } from "./moods/entities.js";
+import { createMoodFollower, type MoodFollower } from "./moods/following.js";
 import { smartMoodActions } from "./moods/smart-actions.js";
 import { keepRoomMoods, removeRoomMoods } from "./moods/store.js";
 import { motionActions } from "./motion/actions.js";
@@ -57,15 +58,24 @@ import { inEachLanguage } from "./words.js";
 
 // What its start keeps of the home, which a resume catches up.
 let running:
-  | { snapshots: Snapshots; snapshotDevices: Map<string, DeviceInfo> }
+  | {
+      snapshots: Snapshots;
+      snapshotDevices: Map<string, DeviceInfo>;
+      follower: MoodFollower;
+    }
   | undefined;
+
+/** Resolves once the moods of every room whose lights changed so far are published. */
+export async function moodsPublished() {
+  await running?.follower.settled();
+}
 
 export default defineApp({
   id: "sanctum.moods",
   name: inEachLanguage((words) => words.name),
   // 0.15.0: in German too, its smart moods' names in its room tiles and
   // moods included, which a core of 2.4 takes.
-  version: "0.16.0",
+  version: "0.16.1",
   core: "^2.4.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "swatch-book", color: "ember" },
@@ -169,7 +179,11 @@ export default defineApp({
   async start(ctx) {
     const snapshots = createSnapshots();
     const snapshotDevices = new Map<string, DeviceInfo>();
-    running = { snapshots, snapshotDevices };
+    const follower = createMoodFollower(ctx, () => [
+      ...snapshotDevices.values(),
+    ]);
+    running = { snapshots, snapshotDevices, follower };
+    follower.start();
     await ctx.events.on("place.removed", async ({ place }) => {
       if (place.kind === "room") {
         await removeRoomMoods(ctx.storage.db, place.id);
@@ -228,8 +242,10 @@ export default defineApp({
         // the core: every light of a room reports as the room is switched,
         // and a list of every device for each report costs the core more
         // than the report. What has changed since comes with its own event.
+        // The rooms' moods go out from the follower, which takes a burst of
+        // reports in one pass rather than holding each event for its own.
         const devices = [...snapshotDevices.values()];
-        await publishMoods(ctx, rooms, devices);
+        follower.heard(rooms);
         const dark = await followLights(ctx, snapshots, rooms, devices);
         await publishTurnOn(ctx, lightsMoved(event) ? rooms : dark, devices);
         if (pressesFollow(event)) await syncPresses(ctx);
@@ -261,6 +277,7 @@ export default defineApp({
     if (running) await catchUp(ctx, running);
   },
   async stop() {
+    running?.follower.stop();
     running = undefined;
   },
 });

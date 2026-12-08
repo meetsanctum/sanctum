@@ -36,6 +36,14 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return mine;
 }
 
+// What the core took of each mood's entity, as this process published it,
+// so a room's moods go out again only where they changed. It lives in
+// memory: each write to an app's database waits for the disk, and on a
+// slow one that held every tile a light's report changed for a second or
+// more. Every start and resume publishes each mood again, so nothing is
+// lost with it. One that didn't go out has none, and goes again.
+const shown = new Map<string, MoodState>();
+
 /**
  * Publishes the moods of these rooms as they stand now, those whose state
  * changed only, and takes out the entities of their moods that are gone.
@@ -63,12 +71,12 @@ async function publishNow(
   const moods = rooms
     ? (await Promise.all(rooms.map((room) => readMoods(db, room)))).flat()
     : await readMoods(db);
-  const published = await db
+  const tracked = await db
     .select()
     .from(moodEntities)
     .where(rooms && inArray(moodEntities.roomId, [...rooms]))
     .all();
-  const last = new Map(published.map((row) => [row.moodId, row]));
+  const roomOf = new Map(tracked.map((row) => [row.moodId, row.roomId]));
 
   if (moods.length > 0) {
     const devices = held ?? (await ctx.devices.list());
@@ -91,39 +99,38 @@ async function publishNow(
           input: { id: mood.id },
           ...coloursOf(mood, everyLight),
         };
-        const kept = last.get(mood.id);
-        if (rooms && kept && isDeepStrictEqual(kept.state, state)) {
-          continue;
+        if (rooms && isDeepStrictEqual(shown.get(mood.id), state)) continue;
+        // Track the key before it first goes out, so every entity that may
+        // be in the home has a row to take it out by, after a restart too.
+        // A mood keeps its room, so this writes once for each mood.
+        if (roomOf.get(mood.id) !== roomId) {
+          await db
+            .insert(moodEntities)
+            .values({ moodId: mood.id, roomId })
+            .onConflictDoUpdate({
+              target: moodEntities.moodId,
+              set: { roomId },
+            });
+          roomOf.set(mood.id, roomId);
         }
-        // Track the key before it goes out, so every entity that may be
-        // in the home has a row to take it out by. A null state means the
-        // publication still needs confirmation and must be retried.
-        await db
-          .insert(moodEntities)
-          .values({ moodId: mood.id, roomId, state: null })
-          .onConflictDoUpdate({
-            target: moodEntities.moodId,
-            set: { roomId, state: null },
-          });
+        shown.delete(mood.id);
         await ctx.entities.publish({
           type: moodType.id,
           key: mood.id,
           name,
           state,
         });
-        await db
-          .update(moodEntities)
-          .set({ state })
-          .where(eq(moodEntities.moodId, mood.id));
+        shown.set(mood.id, state);
       }
     }
   }
 
   const present = new Set(moods.map((mood) => mood.id));
-  for (const { moodId } of published) {
+  for (const { moodId } of tracked) {
     if (present.has(moodId)) continue;
     await ctx.entities.remove(moodId);
     await db.delete(moodEntities).where(eq(moodEntities.moodId, moodId));
+    shown.delete(moodId);
   }
 }
 
