@@ -473,6 +473,57 @@ describe("a room's lights bar at the foot of its page", () => {
     expect(button("Turn on lights in Office")?.disabled).toBe(true);
   });
 
+  it.each([
+    ["full", "unreached"],
+    ["full", "rejected"],
+    ["reduced", "unreached"],
+    ["reduced", "rejected"],
+  ])(
+    "shows a failed %s-motion press on the bar when the command is %s",
+    async (motion, outcome) => {
+      const previous = document.documentElement.dataset.motion;
+      document.documentElement.dataset.motion = motion;
+      try {
+        devices = [officeLight("desk", null)];
+        await show();
+        const bar = button("Turn on lights in Office")!;
+        const wash = bar.querySelector<HTMLElement>("span[aria-hidden]")!;
+        const flash = vi.fn();
+        const shake = vi.fn();
+        wash.animate = flash;
+        bar.animate = shake;
+        expect(flash).not.toHaveBeenCalled();
+        expect(shake).not.toHaveBeenCalled();
+        if (outcome === "rejected") {
+          vi.mocked(coreJson).mockRejectedValueOnce(new Error("Unavailable"));
+        } else {
+          vi.mocked(coreJson).mockResolvedValueOnce({
+            on: true,
+            switched: 0,
+            failed: [{ device: "desk", capability: "light" }],
+          });
+        }
+
+        await click(bar);
+        expect(posted()).toEqual([
+          { place: { kind: "room", id: "office" }, to: "on" },
+        ]);
+        expect(button("Turn on lights in Office")).toBe(bar);
+        expect(bar.dataset.on).toBeUndefined();
+        expect(flash).toHaveBeenCalledTimes(1);
+        expect(flash.mock.calls[0]![0]).toContainEqual({
+          opacity: 0.65,
+          offset: 0.15,
+        });
+        expect(shake).toHaveBeenCalledTimes(motion === "reduced" ? 0 : 1);
+      } finally {
+        if (previous === undefined)
+          delete document.documentElement.dataset.motion;
+        else document.documentElement.dataset.motion = previous;
+      }
+    },
+  );
+
   it.each(["tile", "bar"])(
     "shares the pending turn-on from the %s so the other control turns it off",
     async (first) => {

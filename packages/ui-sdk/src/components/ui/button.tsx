@@ -142,14 +142,14 @@ const buttonVariants = cva(
         // words, White at 8% under the pointer, 12% while pressed.
         "notification-row":
           "font-normal text-white hover:bg-white/8 hover:text-white active:bg-white/12 aria-disabled:hover:bg-transparent",
-        // The notification bar's tab, floating over the page: frosted over
-        // a place (data-glass), solid over an app's page.
         // A room's lights' switch pinned to the foot of its page on a
         // small screen: Carbon glass over the page, frosted, solid under
         // Reduce effects; White with Carbon words while any light is on
         // (data-on), as an active tile is.
         "lights-bar":
           "border-0 bg-[color-mix(in_srgb,var(--carbon)_84%,transparent)] text-white frosted hover:text-white reduce-effects:bg-(--carbon) data-on:bg-white data-on:text-(--carbon) data-on:hover:text-(--carbon)",
+        // The notification bar's tab, floating over the page: frosted over
+        // a place (data-glass), solid over an app's page.
         notification:
           "notification-tab-surface shrink border-0 bg-(--tab) bg-clip-border font-normal whitespace-normal text-white select-auto focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ring) motion-safe:active:not-aria-[haspopup]:translate-y-0 disabled:opacity-100 data-glass:frosted",
       },

@@ -1,4 +1,10 @@
-import { Button, icons, useWords, type Tile } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  icons,
+  useShowFailed,
+  useWords,
+  type Tile,
+} from "@meetsanctum/ui-sdk";
 import { useLayoutEffect, useRef } from "react";
 
 import { EdgeVeil } from "./edge-veil";
@@ -27,6 +33,7 @@ export function RoomLightsBar(props: {
 }) {
   const { pressing } = props;
   const { words } = useWords(placeWords);
+  const { surface, wash } = useShowFailed(pressing.failures);
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const screen = bar.current?.closest<HTMLElement>(".home-screen");
@@ -41,8 +48,10 @@ export function RoomLightsBar(props: {
     <div ref={bar} className="room-lights-bar">
       <EdgeVeil className="room-lights-bar-veil" fade={48} />
       <Button
+        ref={surface}
         variant="lights-bar"
         size="lights-bar"
+        className="relative"
         data-on={isOn ? "" : undefined}
         disabled={props.tile.disabled}
         aria-label={
@@ -52,8 +61,15 @@ export function RoomLightsBar(props: {
         }
         onClick={pressing.press}
       >
-        <icons.Power aria-hidden="true" />
-        {isOn ? words.turnOffLights : words.turnOnLights}
+        <span
+          ref={wash}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-(--danger) opacity-0"
+        />
+        <icons.Power aria-hidden="true" className="relative" />
+        <span className="relative">
+          {isOn ? words.turnOffLights : words.turnOnLights}
+        </span>
       </Button>
     </div>
   );
