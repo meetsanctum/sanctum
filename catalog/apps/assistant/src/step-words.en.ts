@@ -48,8 +48,8 @@ export const en = {
     Blue: "blue",
     Magenta: "magenta",
   } satisfies Record<LightColourName, string>,
-  targetRange: (heat: string, cool: string) => `${heat}–${cool} °C`,
-  celsius: (degrees: string) => `${degrees} °C`,
+  /** A thermostat's mode, as "Set Office Heat Pump to cool" says it. */
+  modes: { heat: "heat", cool: "cool", auto: "auto" },
   /** A device that didn't do what was asked. */
   didntAnswer: "didn't answer",
   notChanged: "couldn't be changed",

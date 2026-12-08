@@ -4,7 +4,12 @@ import type { Language } from "@meetsanctum/app-sdk/languages";
 
 import { byWords, triggerWords, whoWords } from "./actors";
 import { aiEntry } from "./ai-entries";
-import { deviceEntry, deviceName, spanWords } from "./device-entries";
+import {
+  deviceEntry,
+  deviceName,
+  spanWords,
+  type HeatsOnly,
+} from "./device-entries";
 import { logWords } from "./log-words";
 import { setupEntry } from "./setup-entries";
 import { systemEntry } from "./system-entries";
@@ -70,6 +75,7 @@ export function activityWords(
   rooms: RoomNames = () => null,
   // A thermostat's target is in it.
   unit: TemperatureUnit = "celsius",
+  heatsOnly: HeatsOnly = () => true,
 ): Words {
   const words = logWords[language];
   // An app's action about one of its devices: what it did, said of the
@@ -97,7 +103,7 @@ export function activityWords(
   if (entry.action === "workflow.run") return runEntry(language, clock, entry);
   const said =
     systemEntry(language, clock, entry) ??
-    deviceEntry(language, clock, entry, where, rooms, unit) ??
+    deviceEntry(language, clock, entry, where, rooms, unit, heatsOnly) ??
     aiEntry(language, clock, entry) ??
     setupEntry(language, clock, entry);
   if (said) return said;

@@ -330,6 +330,40 @@ describe("a thermostat", () => {
     });
   });
 
+  it("goes on heating through a temperature it can't have", async () => {
+    const { core, maya, thermostat } = await thermostatCore();
+    const say = (temperature: number) =>
+      core.devices.report(lampAppId, {
+        key: "stat-1",
+        states: { thermostat: { ...first, temperature, action: null } },
+      });
+    const part = () => partOf(core, maya.token, thermostat);
+
+    say(19.5);
+    expect((await part()).state.action).toBe("heating");
+    say(-275.1);
+    expect(await part()).toMatchObject({
+      state: { temperature: null, action: "heating" },
+      readingError: true,
+    });
+    // Short of its 20° still, it heats on.
+    say(19.8);
+    expect((await part()).state.action).toBe("heating");
+  });
+
+  it("refuses a state its features rule out", async () => {
+    const { core } = await thermostatCore();
+    const report = (state: Record<string, unknown>) => () =>
+      core.devices.report(lampAppId, {
+        key: "stat-1",
+        states: { thermostat: { ...first, ...state } },
+      });
+    expect(report({ mode: "cool", coolTarget: 24 })).toThrow(
+      /thermostat state the core cannot take: it has no cool mode/,
+    );
+    expect(report({ coolTarget: 24 })).toThrow(/it has no cool target/);
+  });
+
   it("is taken to heat by its temperature where it can't tell", async () => {
     const { core, maya, thermostat } = await thermostatCore();
     const say = (temperature: number, mode = "heat") =>
@@ -547,6 +581,30 @@ describe("a thermostat stored before cooling and auto", () => {
       .where(eq(historyStates.seriesId, series))
       .all()
       .at(-1)!.at;
+    const firstOld = before.db
+      .select({ at: historyStates.at })
+      .from(historyStates)
+      .where(eq(historyStates.seriesId, series))
+      .all()
+      .at(0)!.at;
+    const keptStates = before.db
+      .insert(historyStates)
+      .values([
+        {
+          seriesId: series,
+          at: new Date(firstOld.getTime() - minute),
+          availability: "offline",
+          state: null,
+        },
+        {
+          seriesId: series,
+          at: new Date(lastOld.getTime() + minute),
+          availability: "online",
+          state: first,
+        },
+      ])
+      .returning()
+      .all();
     // Its roll-ups from then, the last over its last state.
     for (const [period, start] of [
       ["hour", new Date(lastOld.getTime() - 60 * minute)],
@@ -566,6 +624,20 @@ describe("a thermostat stored before cooling and auto", () => {
         })
         .run();
     }
+    const keptStatistics = before.db
+      .insert(historyStatistics)
+      .values({
+        seriesId: series,
+        period: "5m",
+        field: "heatTarget",
+        start: new Date(lastOld.getTime() + 5 * minute),
+        mean: 20,
+        min: 20,
+        max: 20,
+        seconds: 300,
+      })
+      .returning()
+      .all();
     const otherStates = before.db
       .select()
       .from(historyStates)
@@ -575,21 +647,21 @@ describe("a thermostat stored before cooling and auto", () => {
     const after = await testCore({ dataDir: before.dataDir });
     expect(await partOf(after, maya.token, thermostat)).toBeUndefined();
     expect((await states(after)).statusCode).toBe(404);
-    // Its history from then is gone, and nothing else's.
+    // Its old history goes; unknown and current states and later roll-ups stay.
     expect(
       after.db
         .select()
         .from(historyStates)
         .where(eq(historyStates.seriesId, series))
         .all(),
-    ).toEqual([]);
+    ).toEqual(keptStates);
     expect(
       after.db
         .select()
         .from(historyStatistics)
         .where(eq(historyStatistics.seriesId, series))
         .all(),
-    ).toEqual([]);
+    ).toEqual(keptStatistics);
     expect(
       after.db
         .select()
@@ -613,7 +685,7 @@ describe("a thermostat stored before cooling and auto", () => {
       },
       state: { ...first, temperature: 19.6 },
     });
-    // Its history starts with the first state in the shape it has.
+    // Its history holds only states in the shape it has.
     const afresh = (await states(after)).json().states;
     expect(afresh.length).toBeGreaterThan(0);
     expect(

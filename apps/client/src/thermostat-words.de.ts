@@ -88,4 +88,5 @@ export const de: Words<typeof en> = {
   offCount: (count) => `${number("de", count)} aus`,
   notHeating: "Heizen nicht",
   unknownHeating: "Heizstatus unbekannt",
+  unknownDoing: "Status unbekannt",
 };

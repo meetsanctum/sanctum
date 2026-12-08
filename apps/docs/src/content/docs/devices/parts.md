@@ -152,18 +152,19 @@ while its mode used it, and the temperature it went by.
 In Automations, a thermostat can start an automation as it **Starts
 heating**, **Stops heating**, **Starts cooling** or **Stops cooling**, or
 as it turns off or switches to heat, cool or auto. An automation can check
-that it **Is heating**, **Is cooling**, **Is idle**, **Is off** or is set
-to a mode. Its steps **Turn heating on**, **Turn cooling on** and **Turn
+that it **Is heating**, **Is cooling**, **Is idle** (on, holding its
+target), **Is off** or is set to a mode. Its steps **Turn heating on**, **Turn cooling on** and **Turn
 off** keep the targets it holds; **Heat to a temperature** and **Cool to a
 temperature** turn it on in that mode at a target, and **Keep between two
 temperatures** turns it on in auto with both. Each is offered only for a
 thermostat that does it: cooling's for one that cools, and a mode for one
 that has it. A temperature shows in the home's unit and moves in the
 thermostat's own steps for its side, and a range's two stay at least the
-device's gap apart, so an automation never asks for a target it doesn't
-take. A thermostat's Activity says what was sent to it, such as "Set to
-21°", "Turned on, heating to 21.5°", "Set to cool at 24°" or "Set to keep
-20 – 24°".
+device's gap apart, one moved closer pushing the other along, so an
+automation never asks for a target it doesn't take. A thermostat's
+Activity says what was sent to it, such as "Set to 21°", "Turned on,
+heating to 21.5°" (one that only heats), "Set to heat at 21°" (one that
+also cools), "Set to cool at 24°" or "Set to keep 20 – 24°".
 
 AI agents can set a thermostat while **Control your thermostats** is on,
 as it is from the start: set its mode and its targets, always within each

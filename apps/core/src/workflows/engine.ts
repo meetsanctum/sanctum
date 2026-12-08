@@ -422,11 +422,15 @@ export function createEngine(options: {
       const state = part?.state;
       // Unknown activity says neither that a thermostat heats nor that it
       // does not heat. In particular, a negative condition must not pass.
+      // Idle is holding a target, which one that is off does not.
       if (
         part?.kind === "thermostat" &&
         predicate.field.replace(/^state\./, "") === "action" &&
-        predicate.operator === "not_equals" &&
-        stateField(state, "action") === null
+        ((predicate.operator === "not_equals" &&
+          stateField(state, "action") === null) ||
+          (predicate.operator === "equals" &&
+            predicate.value === "idle" &&
+            stateField(state, "mode") === "off"))
       ) {
         return false;
       }

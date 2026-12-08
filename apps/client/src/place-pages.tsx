@@ -33,7 +33,7 @@ import { byFloor, FloorSection } from "./floor-groups";
 import { categoryStatus } from "./home-status";
 import { useKeyedHandlers } from "./keyed-handlers";
 import { LightsCard } from "./lights-card";
-import { thermostatsText } from "./thermostat";
+import { someCool, thermostatsText } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 import { mediaSummary } from "./media";
 import { placeWords } from "./place-words";
@@ -275,7 +275,8 @@ function environmentCards(
     ? [
         {
           id: "thermostats",
-          icon: icons.Flame,
+          // A flame where they only heat, a thermometer where some cool.
+          icon: someCool(tiles) ? icons.Thermometer : icons.Flame,
           title: thermostatWords[language].thermostats,
           status: heating,
           note: null,

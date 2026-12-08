@@ -2,6 +2,7 @@ import type {
   ActivityInfo,
   AppIcon as AppIconInfo,
   AppInfo,
+  DeviceInfo,
 } from "@meetsanctum/app-sdk";
 import {
   Button,
@@ -36,7 +37,9 @@ import { Avatar } from "../components";
 import { Skeleton } from "../components/ui/skeleton";
 import { shellWords } from "../shell-words";
 import { automationsApp } from "../system-apps";
+import { hasModeControl, isThermostat } from "../thermostat";
 import type { ActivityState, Folded } from "./data";
+import type { HeatsOnly } from "./device-entries";
 import { activityWords, type RoomNames, type Where } from "./entries";
 import { logWords } from "./log-words";
 
@@ -119,7 +122,18 @@ export type ListContext = {
   where: Where;
   apps: readonly AppInfo[];
   rooms: RoomNames;
+  heatsOnly?: HeatsOnly;
 };
+
+/** Which of some devices are thermostats that only heat, or not known. */
+export function heatsOnlyIn(devices: readonly DeviceInfo[]): HeatsOnly {
+  return (id) => {
+    const thermostat = devices
+      .find((device) => device.id === id)
+      ?.capabilities.find(isThermostat);
+    return !thermostat || !hasModeControl(thermostat.features);
+  };
+}
 
 // A row renders again only when its entry or the list's context changes, so
 // an older page or an entry arriving live renders its own rows, not all.
@@ -138,6 +152,7 @@ export const ActivityRow = memo(function ActivityRow(props: {
     context.where,
     context.rooms,
     unit,
+    context.heatsOnly,
   );
   return (
     <div className="flex min-h-9 min-w-0 items-center gap-3">

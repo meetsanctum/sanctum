@@ -60,3 +60,68 @@ it.each([
     ]);
   },
 );
+
+it("says targets in Fahrenheit in a home that uses it", () => {
+  const steps = createSteps({ language: "en", onChange: () => {} });
+  const device = {
+    ...overview.devices[0]!,
+    name: "Office Heat Pump",
+    capabilities: [{ id: "thermostat", kind: "thermostat" }],
+  };
+  steps.tool(
+    "home_overview",
+    {},
+  )(
+    json({
+      ...overview,
+      home: { temperatureUnit: "fahrenheit" },
+      devices: [device],
+    }),
+  );
+  steps.tool("device_command", {
+    device: device.id,
+    capability: "thermostat",
+    command: { heatTarget: 20, coolTarget: 24 },
+  })(
+    json({
+      device: device.id,
+      kind: "thermostat",
+      before: { mode: "auto", heatTarget: 19, coolTarget: 25 },
+      state: { mode: "auto", heatTarget: 20, coolTarget: 24 },
+    }),
+  );
+  expect(steps.finished()).toMatchObject([
+    {
+      text: "Set Office Heat Pump to 68–75.2 °F",
+      devices: [{ before: "66.2–77 °F", after: "68–75.2 °F" }],
+    },
+  ]);
+});
+
+it.each([
+  { language: "en", mode: "off", text: "Turned off Office Heat Pump" },
+  { language: "en", mode: "cool", text: "Set Office Heat Pump to cool" },
+  { language: "en", mode: "auto", text: "Set Office Heat Pump to auto" },
+  {
+    language: "de",
+    mode: "cool",
+    text: "Office Heat Pump auf Kühlen gestellt",
+  },
+] as const)(
+  "names a change of mode alone ($language, $mode)",
+  ({ language, mode, text }) => {
+    const steps = createSteps({ language, onChange: () => {} });
+    const device = {
+      ...overview.devices[0]!,
+      name: "Office Heat Pump",
+      capabilities: [{ id: "thermostat", kind: "thermostat" }],
+    };
+    steps.tool("home_overview", {})(json({ ...overview, devices: [device] }));
+    steps.tool("device_command", {
+      device: device.id,
+      capability: "thermostat",
+      command: { mode },
+    })(json({ device: device.id, kind: "thermostat" }));
+    expect(steps.finished()).toMatchObject([{ text }]);
+  },
+);

@@ -9,7 +9,7 @@ import type {
   ThermostatSide,
   ThermostatState,
 } from "@meetsanctum/app-sdk";
-import { takesTarget, targetOf } from "@meetsanctum/app-sdk";
+import { takesTarget, targetOf, targetsOf } from "@meetsanctum/app-sdk";
 import {
   formatTemperature,
   formatTemperatureRange,
@@ -76,12 +76,17 @@ export function targetNow(state: ThermostatState): number {
   );
 }
 
-/** The targets a side takes, or the other side's where it lacks it. */
+/**
+ * The targets a side takes (targetsOf), or the other side's where it lacks
+ * it.
+ */
 export function rangeOf(
   features: ThermostatFeatures,
   side: ThermostatSide,
 ): ThermostatRange {
-  return (features[side] ?? features.heat ?? features.cool)!;
+  return (targetsOf(features, side) ??
+    targetsOf(features, "heat") ??
+    targetsOf(features, "cool"))!;
 }
 
 /**
@@ -221,6 +226,8 @@ export type ThermostatTile = Tile & {
     /** Whether the target is the range it keeps. */
     keeping?: boolean;
     current?: string;
+    /** Whether it can cool, which Environment's card counts in. */
+    cools?: boolean;
   };
 };
 
@@ -284,6 +291,7 @@ export function thermostatTile(
       doing: doingOf(state),
       target: targetText(language, unit, state),
       ...(keepsRange(state) && { keeping: true }),
+      ...(capability.features.cool && { cools: true }),
       ...(state.temperature !== null &&
         capability.sync !== "conflict" && {
           current: degreesText(language, unit, state.temperature),
@@ -347,10 +355,15 @@ const answering = <T extends ThermostatTile>(tiles: readonly T[]) =>
       tile.kind === "thermostat" && !tile.disabled && !!tile.thermostat,
   );
 
+/** Whether any of some thermostats that answer can cool. */
+export const someCool = (tiles: readonly ThermostatTile[]) =>
+  answering(tiles).some((tile) => tile.thermostat.cools === true);
+
 /**
  * What some thermostats are doing, as Environment's card says it:
- * "2 heating · 1 cooling · 1 off", or "Not heating" when all report idle.
- * Those that don't answer aren't counted.
+ * "2 heating · 1 cooling · 1 off", or when all are on and neither heat nor
+ * cool, "Not heating" where none can cool, else "Idle". Those that don't
+ * answer aren't counted.
  */
 export function thermostatsText(
   language: Language,
@@ -370,5 +383,7 @@ export function thermostatsText(
     ...(off > 0 ? [words.offCount(off)] : []),
   ];
   if (parts.length > 0) return parts.join(" · ");
-  return count("on") > 0 ? words.unknownHeating : words.notHeating;
+  const cools = someCool(own);
+  if (count("on") > 0) return cools ? words.unknownDoing : words.unknownHeating;
+  return cools ? words.idle : words.notHeating;
 }

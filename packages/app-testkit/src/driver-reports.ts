@@ -4,9 +4,11 @@ import {
   deviceRegistration,
   deviceReport,
   withActionWorkedOut,
+  thermostatStateProblem,
   withoutImpossibleReadings,
   type Availability,
   type CoreCalls,
+  type ThermostatFeatures,
   type ThermostatState,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
@@ -72,6 +74,17 @@ export function createDriverReports(
           ),
         );
       }
+      // As the core does, a state its features rule out is refused too.
+      const ruledOut =
+        capability.kind === "thermostat"
+          ? thermostatStateProblem(
+              capability.features as ThermostatFeatures,
+              observed.data as ThermostatState,
+            )
+          : null;
+      if (ruledOut) {
+        refuse(new Error(`thermostat state refused: ${ruledOut}`));
+      }
       // As the core does, a thermostat that can't tell whether it heats
       // or cools is taken to by its temperature against its targets.
       checked[id] = (
@@ -79,6 +92,7 @@ export function createDriverReports(
           ? withActionWorkedOut(
               observed.data as ThermostatState,
               latestOf(key, id),
+              readingError,
             )
           : observed.data
       ) as Record<string, unknown>;

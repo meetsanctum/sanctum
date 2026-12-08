@@ -6,15 +6,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityWords } from "../src/activity/entries";
+import { heatsOnlyIn } from "../src/activity/list";
 import {
   deviceCommandFor,
   deviceKindsFor,
   withDevice,
 } from "../src/automations/chooser";
+import { namesOf } from "../src/automations/data";
+import { EditorPage } from "../src/automations/editor";
 import { FieldControl } from "../src/automations/fields";
+import { withRangeKept } from "../src/automations/number-fields";
 import { fieldsOf, matchesCapability } from "../src/automations/sentences";
 import { entry } from "./activity-fixtures";
-import { places } from "./automations-fixtures";
+import { manual, places, workflow } from "./automations-fixtures";
 import { device, thermostatCapability } from "./device-tiles-fixtures";
 
 // Thermostats that cool in Automations and Activity: cooling's and each
@@ -169,6 +173,9 @@ const heatPump = thermostatCapability(state, ["off", "heat", "cool", "auto"]);
 const bedroom = device("bedroom-pump", "Bedroom Heat Pump", "bedroom", [
   heatPump,
 ]);
+const heaterDevice = device("office-heater", "Office Heater", "office", [
+  heater,
+]);
 
 function offers(from: PieceInfo, title: string, kinds: (typeof heater)[]) {
   const config = from.presets.find((each) => each.title === title)!.config;
@@ -268,6 +275,7 @@ describe("a cooling or range temperature's control", () => {
     from: PieceInfo,
     name: "heatTarget" | "coolTarget",
     config: Record<string, number>,
+    now = state,
   ) {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const container = document.createElement("div");
@@ -282,7 +290,18 @@ describe("a cooling or range temperature's control", () => {
           field={fieldsOf(from.config)[name]!}
           value={config[name]}
           context={{
-            home: { places, devices: [bedroom], entities: [] },
+            home: {
+              places,
+              devices: [
+                {
+                  ...bedroom,
+                  capabilities: [
+                    thermostatCapability(now, ["off", "heat", "cool", "auto"]),
+                  ],
+                },
+              ],
+              entities: [],
+            },
             config: {
               device: bedroom.id,
               capability: "thermostat",
@@ -329,6 +348,151 @@ describe("a cooling or range temperature's control", () => {
     expect(changed).toEqual([26]);
   });
 
+  it.each([
+    ["heatTarget", "cool", 25, "snowflake", "flame"],
+    ["coolTarget", "heat", 19.5, "flame", "snowflake"],
+  ] as const)(
+    "shows the active target and icon when editing %s in %s mode",
+    async (name, mode, target, icon, otherIcon) => {
+      const { container } = await render(
+        rangeStep,
+        name,
+        { heatTarget: 20, coolTarget: 24 },
+        { ...state, mode },
+      );
+      const hint = container.querySelector("p")!;
+      expect(hint.textContent).toBe(
+        `Bedroom Heat Pump is set to ${target}° now`,
+      );
+      expect(hint.querySelector(`.lucide-${icon}`)).not.toBeNull();
+      expect(hint.querySelector(`.lucide-${otherIcon}`)).toBeNull();
+    },
+  );
+
+  it("hides the hint when the active side has no known target", async () => {
+    const { container } = await render(
+      rangeStep,
+      "heatTarget",
+      { heatTarget: 20, coolTarget: 24 },
+      { ...state, mode: "cool", coolTarget: null },
+    );
+    expect(container.textContent).not.toContain("is set to");
+    expect(container.querySelector("p")).toBeNull();
+  });
+
+  it.each(["sentence", "all options"])(
+    "saves both targets after pushing the gap through %s",
+    async (route) => {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.createElement("div");
+      document.body.append(container);
+      const root = createRoot(container);
+      roots.push(root);
+      const rangePiece = {
+        ...rangeStep,
+        sentence: "Keep {device} between {heatTarget} and {coolTarget}",
+      };
+      const saved = workflow({
+        id: "range",
+        name: "Keep a range",
+        graph: {
+          version: 1,
+          nodes: [
+            {
+              id: "start",
+              kind: "trigger",
+              piece: "manual",
+              config: {},
+            },
+            {
+              id: "range",
+              kind: "step",
+              piece: rangePiece.id,
+              config: {
+                device: bedroom.id,
+                capability: "thermostat",
+                heatTarget: 20,
+                coolTarget: 22,
+              },
+            },
+          ],
+          edges: [{ from: "start", to: "range" }],
+        },
+      });
+      const update = vi.fn();
+      await act(async () =>
+        root.render(
+          <EditorPage
+            id={saved.id}
+            automations={{
+              workflows: [saved],
+              pieces: [manual, rangePiece],
+              entities: [],
+              people: [],
+              problem: undefined,
+              load: vi.fn(),
+              add: vi.fn(),
+              update,
+              remove: vi.fn(),
+              run: vi.fn(),
+              runs: vi.fn(),
+            }}
+            apps={[]}
+            home={{ places, devices: [bedroom], entities: [] }}
+            names={namesOf(
+              places,
+              [bedroom],
+              [],
+              [],
+              (wall) => wall,
+              (value) => `${value}°`,
+            )}
+            back={vi.fn()}
+            ask={vi.fn()}
+          />,
+        ),
+      );
+      const press = async (label: string) => {
+        const button = [
+          ...document.querySelectorAll<HTMLElement>("button, [role=menuitem]"),
+        ].find(
+          (each) =>
+            each.textContent?.trim() === label ||
+            each.getAttribute("aria-label") === label,
+        );
+        expect(button).toBeDefined();
+        await act(async () => button!.click());
+      };
+      if (route === "sentence") {
+        await press("20°");
+      } else {
+        const more = container.querySelector<HTMLButtonElement>(
+          '[aria-label="Keep Bedroom Heat Pump between 20° and 22°: more"]',
+        )!;
+        await act(async () =>
+          more.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+          ),
+        );
+        await press("All options");
+      }
+      await press("Raise to 20.5°");
+      await press("Done");
+      await press("Save");
+      expect(update).toHaveBeenCalledOnce();
+      expect(
+        update.mock.calls[0]![0].graph.nodes.find(
+          (node: { id: string }) => node.id === "range",
+        ).config,
+      ).toEqual({
+        device: bedroom.id,
+        capability: "thermostat",
+        heatTarget: 20.5,
+        coolTarget: 22.5,
+      });
+    },
+  );
+
   it("uses the cooling limits when editing the cooling field", async () => {
     const lower = await render(coolStep, "coolTarget", { coolTarget: 16 });
     expect(lower.disabled("Lower to 16°")).toBe(true);
@@ -343,22 +507,44 @@ describe("a cooling or range temperature's control", () => {
     expect(upper.changed).toEqual([31.5]);
   });
 
-  it("keeps a range's two targets at least the gap apart", async () => {
+  it("moves a range's target into the gap, pushing the other along", async () => {
     const heat = await render(rangeStep, "heatTarget", {
       heatTarget: 20,
       coolTarget: 22,
     });
-    expect(heat.chips).toEqual(["18°", "19°", "20°"]);
-    expect(heat.disabled("Raise to 20.5°")).toBe(true);
-    expect(heat.disabled("Lower to 19.5°")).toBe(false);
+    expect(heat.chips).toEqual(["18°", "19°", "20°", "21°", "22°"]);
+    expect(heat.disabled("Raise to 20.5°")).toBe(false);
+    await heat.press("Raise to 20.5°");
+    expect(heat.changed).toEqual([20.5]);
 
     const cool = await render(rangeStep, "coolTarget", {
       heatTarget: 22,
       coolTarget: 24,
     });
-    expect(cool.chips).toEqual(["24°", "25°", "26°"]);
-    expect(cool.disabled("Lower to 23.5°")).toBe(true);
-    expect(cool.disabled("Raise to 24.5°")).toBe(false);
+    expect(cool.chips).toEqual(["22°", "23°", "24°", "25°", "26°"]);
+    expect(cool.disabled("Lower to 23.5°")).toBe(false);
+
+    const home = { places, devices: [bedroom], entities: [] };
+    const config = { device: bedroom.id, capability: "thermostat" };
+    expect(
+      withRangeKept(
+        home,
+        { ...config, heatTarget: 20.5, coolTarget: 22 },
+        "heatTarget",
+      ),
+    ).toEqual({ ...config, heatTarget: 20.5, coolTarget: 22.5 });
+    expect(
+      withRangeKept(
+        home,
+        { ...config, heatTarget: 22, coolTarget: 23.5 },
+        "coolTarget",
+      ),
+    ).toEqual({ ...config, heatTarget: 21.5, coolTarget: 23.5 });
+    // Apart already, or a step that sets one target, it leaves alone.
+    const apart = { ...config, heatTarget: 20, coolTarget: 24 };
+    expect(withRangeKept(home, apart, "heatTarget")).toBe(apart);
+    const one = { ...config, heatTarget: 21 };
+    expect(withRangeKept(home, one, "heatTarget")).toBe(one);
   });
 });
 
@@ -368,6 +554,7 @@ describe("a thermostat's cooling and range in Activity", () => {
     asked: Record<string, unknown>,
     more: Parameters<typeof entry>[0] = {},
     language: "en" | "de" = "en",
+    heatsOnly = true,
   ) =>
     activityWords(
       language,
@@ -385,7 +572,29 @@ describe("a thermostat's cooling and range in Activity", () => {
       "home",
       () => null,
       "celsius",
+      () => heatsOnly,
     ).title;
+
+  it("sets one that does more than heat to heat, which turns a heater on", () => {
+    const heatPump = (asked: Record<string, unknown>, failed = false) =>
+      words(asked, failed ? { outcome: "failed" } : {}, "en", false);
+    expect(heatPump({ mode: "heat" })).toBe("Bedroom Heat Pump set to heat");
+    expect(heatPump({ mode: "heat", heatTarget: 21 })).toBe(
+      "Bedroom Heat Pump set to heat at 21°",
+    );
+    expect(heatPump({ mode: "heat" }, true)).toBe(
+      "Bedroom Heat Pump didn't switch to heat",
+    );
+    expect(words({ mode: "heat" }, {}, "de", false)).toBe(
+      "Bedroom Heat Pump: Auf Heizen gestellt",
+    );
+    expect(words({ mode: "heat", heatTarget: 21 }, {}, "de", false)).toBe(
+      "Bedroom Heat Pump: Auf Heizen gestellt, heizt auf 21°",
+    );
+    expect(heatsOnlyIn([bedroom, heaterDevice])(bedroom.id)).toBe(false);
+    expect(heatsOnlyIn([bedroom, heaterDevice])(heaterDevice.id)).toBe(true);
+    expect(heatsOnlyIn([])("gone")).toBe(true);
+  });
 
   it.each([
     [{ mode: "heat", coolTarget: 25 }, "turned on"],

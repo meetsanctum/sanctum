@@ -59,6 +59,9 @@ export const en = {
       `Turned on, heating to ${target}`,
       `turned on, heating to ${target}`,
     ),
+  /** A thermostat that does more than heat set to heat at a target. */
+  heatsAt: (target: string, device?: string) =>
+    about(device, `Set to heat at ${target}`, `set to heat at ${target}`),
   /** A thermostat set to cool, with its target where it was given. */
   coolsAt: (target: string, device?: string) =>
     about(device, `Set to cool at ${target}`, `set to cool at ${target}`),
@@ -68,8 +71,8 @@ export const en = {
   /** A thermostat set to auto with one of its targets: "Set to auto at 19°". */
   autoAt: (target: string, device?: string) =>
     about(device, `Set to auto at ${target}`, `set to auto at ${target}`),
-  /** A thermostat switched to cool or auto, at the targets it held. */
-  setToMode: (mode: "cool" | "auto", device?: string) =>
+  /** A thermostat switched to a mode, at the targets it held. */
+  setToMode: (mode: "heat" | "cool" | "auto", device?: string) =>
     about(device, `Set to ${mode}`, `set to ${mode}`),
   changed: (device?: string) => about(device, "Changed", "changed"),
   /** A remote's hold moving a light's brightness. */
@@ -113,7 +116,7 @@ export const en = {
       failed(`keep ${range}`)(how, device),
     autoAt: (target: string, how: Failure, device?: string) =>
       failed(`switch to auto at ${target}`)(how, device),
-    switchTo: (mode: "cool" | "auto", how: Failure, device?: string) =>
+    switchTo: (mode: "heat" | "cool" | "auto", how: Failure, device?: string) =>
       failed(`switch to ${mode}`)(how, device),
     mute: failed("mute its microphones"),
     unmute: failed("turn on its microphones"),

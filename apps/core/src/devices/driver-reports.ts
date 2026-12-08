@@ -5,6 +5,8 @@ import {
   deviceReport,
   withActionWorkedOut,
   withoutImpossibleReadings,
+  thermostatStateProblem,
+  type ThermostatFeatures,
   type ThermostatState,
   type CapabilityKind,
 } from "@meetsanctum/app-sdk";
@@ -291,6 +293,20 @@ export function createDriverReports(
               observed.error,
             );
           }
+          // A state its own features rule out, as a mode it lacks, is no
+          // more taken than one that doesn't parse.
+          const ruledOut =
+            capability.kind === "thermostat"
+              ? thermostatStateProblem(
+                  capability.features as ThermostatFeatures,
+                  observed.data as ThermostatState,
+                )
+              : null;
+          if (ruledOut) {
+            throw new Error(
+              `${driver} reported a thermostat state the core cannot take: ${ruledOut}`,
+            );
+          }
           // A thermostat that can't tell what it does is taken to heat or
           // cool by its temperature against its targets.
           const said =
@@ -298,6 +314,7 @@ export function createDriverReports(
               ? withActionWorkedOut(
                   observed.data as ThermostatState,
                   capability.observed,
+                  checked.readingError,
                 )
               : observed.data;
           return {

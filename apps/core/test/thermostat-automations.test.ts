@@ -389,7 +389,7 @@ describe("a thermostat's steps", () => {
 });
 
 describe("a thermostat's condition", () => {
-  async function passes(value: "off" | "cool") {
+  async function passes(value: string, field = "mode") {
     const context = await home();
     const { core, token, thermostat } = context;
     const { id } = await addWorkflow(core, token, {
@@ -404,7 +404,7 @@ describe("a thermostat's condition", () => {
             config: {
               device: thermostat,
               capability: "thermostat",
-              field: "mode",
+              field,
               operator: "equals",
               value,
             },
@@ -433,6 +433,16 @@ describe("a thermostat's condition", () => {
     expect(await lit()).toBe(false);
     await say({ mode: "off" });
     expect(await lit()).toBe(true);
+  });
+
+  it("is idle only while it is on, neither heating nor cooling", async () => {
+    // The fake thermostat comes in heating.
+    const lit = await passes("idle", "action");
+    expect(await lit()).toBe(false);
+    await say({ action: "idle" });
+    expect(await lit()).toBe(true);
+    await say({ mode: "off" });
+    expect(await lit()).toBe(false);
   });
 
   it("passes while it is set to cool", async () => {
