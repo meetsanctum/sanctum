@@ -18,6 +18,9 @@ import {
 } from "./device-tiles-fixtures";
 import { places, sensor } from "./place-pages-fixtures";
 
+// Opens a room's line as a list from its page's top bar.
+const openStatus = vi.fn();
+
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
 // Thermostats on the shell's pages: a room's line opens with its
@@ -45,6 +48,7 @@ function Harness(props: { page: "room" | "category"; id: string }) {
   const entities = useSectionEntities(live, [], shown.fail);
   return props.page === "room" ? (
     <RoomPage
+      openStatus={openStatus}
       roomId={props.id}
       devices={shown}
       apps={[]}
@@ -69,7 +73,8 @@ async function show(page: "room" | "category", id: string) {
   await act(async () => live.refresh());
 }
 
-const line = () => container.querySelector("[data-slot=readings]");
+// The room's line at the end of its page's top bar.
+const line = () => container.querySelector("[data-slot=room-status]");
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
