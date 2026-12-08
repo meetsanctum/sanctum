@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { AppInfo, DeviceInfo, Room } from "@meetsanctum/app-sdk";
+import { HomeTimeZoneProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,7 +120,13 @@ async function show(next: DeviceInfo[]) {
   devices = next;
   await act(async () =>
     root.render(
-      <NeedsAttentionSection devices={devices} rooms={rooms} apps={[zigbee]} />,
+      <HomeTimeZoneProvider timeZone="UTC">
+        <NeedsAttentionSection
+          devices={devices}
+          rooms={rooms}
+          apps={[zigbee]}
+        />
+      </HomeTimeZoneProvider>,
     ),
   );
 }
@@ -546,6 +553,12 @@ describe("Needs attention", () => {
   });
 
   describe("what must stay on", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-08T12:00:00.000Z"));
+    });
+    afterEach(() => vi.useRealTimers());
+
     const switchPart = (on: boolean) =>
       ({
         id: "switch",
@@ -556,7 +569,7 @@ describe("Needs attention", () => {
         desired: null,
         sync: "synced",
         setBy: null,
-        changedAt: new Date().toISOString(),
+        changedAt: "2026-12-08T09:12:00.000Z",
         readingError: false,
       }) as const;
     const fridge = device("fridge", "Kitchen Fridge", {
@@ -574,21 +587,120 @@ describe("Needs attention", () => {
     it("says since when it is off, as a problem, and turns it on", async () => {
       await show([fridge]);
       const row = rowOf("Kitchen Fridge");
-      expect(row.textContent).toMatch(
-        /^Kitchen FridgeOff since \d{1,2}:\d{2}(\s?[AP]M)?: turn it on · Office · Hue smart plugTurn on$/,
+      expect(row.textContent).toBe(
+        "Kitchen FridgeOff since 09:12: turn it on · Office · Hue smart plugTurn on",
       );
       expect(row.querySelector(".text-destructive")).not.toBeNull();
 
+      answer = () => pending;
       await act(async () => turnOn().click());
       expect(requests.at(-1)).toEqual({
         path: "/api/devices/command",
         json: { device: "fridge", capability: "switch", command: { on: true } },
       });
+      expect(turnOn().disabled).toBe(true);
+      expect(row.textContent).toContain("Turning on");
+      expect(status()).toBe("");
+      await show([{ ...fridge, capabilities: [pending] }]);
+      expect(row.textContent).toContain("Turning on");
+      expect(status()).toBe("");
       await show([{ ...fridge, capabilities: [switchPart(true)] }]);
       expect(rows()).toEqual([
         "Kitchen FridgeTurned on · Office · Hue smart plug",
       ]);
       expect(status()).toBe("Kitchen Fridge is on.");
+    });
+
+    const pending = {
+      ...switchPart(true),
+      observed: { on: false },
+      desired: { on: true },
+      sync: "pending",
+    } as const;
+    const conflict = { ...switchPart(false), sync: "conflict" } as const;
+
+    it("reports a command that is delivered but never confirmed", async () => {
+      answer = () => pending;
+      await show([fridge]);
+      await act(async () => turnOn().click());
+      await show([{ ...fridge, capabilities: [pending] }]);
+      expect(status()).toBe("");
+      await show([{ ...fridge, capabilities: [conflict] }]);
+      const row = rowOf("Kitchen Fridge");
+      expect(problemLines(row.querySelector("[data-slot=alert]"))[0]).toBe(
+        "Kitchen Fridge didn't turn on",
+      );
+      expect(status()).toContain("Kitchen Fridge didn't turn on");
+      expect(turnOn().disabled).toBe(false);
+    });
+
+    it.each([
+      { capability: switchPart(true), succeeds: true },
+      { capability: conflict, succeeds: false },
+    ])(
+      "keeps a live outcome before delivery returns ($succeeds)",
+      async ({ capability, succeeds }) => {
+        let finish!: (value: typeof pending) => void;
+        answer = () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          });
+        await show([fridge]);
+        await act(async () => turnOn().click());
+        await show([{ ...fridge, capabilities: [capability] }]);
+        expect(status()).toBe("");
+        await act(async () => finish(pending));
+        expect(status()).toContain(
+          succeeds ? "Kitchen Fridge is on." : "Kitchen Fridge didn't turn on",
+        );
+      },
+    );
+
+    it("accepts a confirmation returned with delivery", async () => {
+      answer = () => switchPart(true);
+      await show([fridge]);
+      await act(async () => turnOn().click());
+      expect(status()).toBe("Kitchen Fridge is on.");
+    });
+
+    it("waits for every switch to confirm", async () => {
+      const other = { ...switchPart(false), id: "other" };
+      answer = (_path, json) => ({
+        ...pending,
+        id: (json as { capability: string }).capability,
+      });
+      await show([{ ...fridge, capabilities: [switchPart(false), other] }]);
+      await act(async () => turnOn().click());
+      await show([
+        {
+          ...fridge,
+          capabilities: [switchPart(true), { ...pending, id: "other" }],
+        },
+      ]);
+      expect(status()).toBe("");
+      expect(rowOf("Kitchen Fridge").textContent).toContain("Turning on");
+      await show([
+        {
+          ...fridge,
+          capabilities: [
+            switchPart(true),
+            { ...switchPart(true), id: "other" },
+          ],
+        },
+      ]);
+      expect(status()).toBe("Kitchen Fridge is on.");
+    });
+
+    it("can retry a conflict and report another confirmation failure", async () => {
+      answer = () => pending;
+      await show([{ ...fridge, capabilities: [conflict] }]);
+      await act(async () => turnOn().click());
+      expect(turnOn().disabled).toBe(true);
+      expect(status()).toBe("");
+      await show([{ ...fridge, capabilities: [pending] }]);
+      await show([{ ...fridge, capabilities: [conflict] }]);
+      expect(status()).toContain("Kitchen Fridge didn't turn on");
+      expect(turnOn().disabled).toBe(false);
     });
 
     it("says under the row when it didn't turn on", async () => {

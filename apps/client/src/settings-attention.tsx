@@ -1,6 +1,7 @@
 import type {
   AppInfo,
   AttentionReason,
+  CapabilityInfo,
   DeviceInfo,
   ProbeResult,
   Room,
@@ -8,7 +9,7 @@ import type {
 import type { Language } from "@meetsanctum/app-sdk";
 import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AppIcon, plainIcon } from "./app-icon";
 import { RestartButton } from "./app-state";
@@ -25,7 +26,7 @@ import {
 } from "./attention";
 import { productName } from "./brand";
 import { Section } from "./components";
-import { coreJson } from "./core-fetch";
+import { CoreError, coreJson } from "./core-fetch";
 import {
   firmwareReason,
   noAnswer,
@@ -44,6 +45,7 @@ import { EditDevice, type Editing } from "./edit-device";
 import { DeviceLine } from "./device-line";
 import { SanctumAttentionRow } from "./settings-status";
 import { settingsWords } from "./settings-words";
+import { sameData } from "./same-data";
 import type { SystemStatus } from "./system-status";
 import { compare, list } from "@meetsanctum/app-sdk/words";
 
@@ -184,13 +186,76 @@ export function NeedsAttentionSection(props: {
   // A room being saved, by device.
   const [moving, setMoving] = useState<Record<string, boolean>>({});
   // What must stay on being turned on, by device.
-  const [turning, setTurning] = useState<Record<string, boolean>>({});
+  const [turning, setTurning] = useState<
+    Record<
+      string,
+      {
+        before: CapabilityInfo[];
+        seen: string[];
+        replies?: CapabilityInfo[];
+      }
+    >
+  >({});
   const clock = useHomeClock();
   // The device someone is about to remove, as the dialog takes it.
   const [removing, setRemoving] = useState<Editing>();
   // The device someone is repairing.
   const [repairing, setRepairing] = useState<DeviceInfo>();
   const [announcement, setAnnouncement] = useState("");
+
+  useEffect(() => {
+    for (const [id, command] of Object.entries(turning)) {
+      const device = props.devices.find((each) => each.id === id);
+      if (!device) continue;
+      const seen = command.before.flatMap((before) => {
+        const live = device.capabilities.find((each) => each.id === before.id);
+        return command.seen.includes(before.id) ||
+          (live && !sameData(live, before))
+          ? [before.id]
+          : [];
+      });
+      if (seen.length !== command.seen.length) {
+        setTurning((current) => ({
+          ...current,
+          [id]: { ...current[id]!, seen },
+        }));
+      }
+      if (!command.replies) continue;
+      const switches = command.before.map((before, index) => {
+        const live = device.capabilities.find((each) => each.id === before.id);
+        const reply = command.replies![index]!;
+        // A live confirmation or conflict may arrive before the response.
+        // An unchanged snapshot still describes the state before the press.
+        return live && seen.includes(before.id) && live.sync !== "pending"
+          ? live
+          : reply;
+      });
+      const failed = switches.some((each) => each.sync === "conflict");
+      const confirmed = switches.every(
+        (each) =>
+          each.kind === "switch" &&
+          each.sync === "synced" &&
+          (each.observed?.on ?? each.state?.on) === true,
+      );
+      if (!failed && !confirmed) continue;
+      if (failed) {
+        const title = words.notTurnedOn(device.name);
+        const reason = problemReason(language, new CoreError(409, "conflict"));
+        setResults((current) => ({
+          ...current,
+          [id]: { kind: "problem", title, reason },
+        }));
+        setAnnouncement(`${title}. ${reason}`);
+      } else {
+        setDone((current) => ({
+          ...current,
+          [id]: { text: words.turnedOn, reason: "off" },
+        }));
+        setAnnouncement(words.isOnNow(device.name));
+      }
+      setTurning(({ [id]: _, ...rest }) => rest);
+    }
+  }, [turning, props.devices, words, language]);
 
   const needing = needingAttention(
     language,
@@ -295,31 +360,37 @@ export function NeedsAttentionSection(props: {
   const turnOn = async (device: DeviceInfo) => {
     setAnnouncement("");
     keepPosition(device);
-    setTurning((current) => ({ ...current, [device.id]: true }));
+    const before = device.capabilities.filter(
+      (each) => each.kind === "switch" && each.state?.on === false,
+    );
+    setTurning((current) => ({
+      ...current,
+      [device.id]: { before, seen: [] },
+    }));
     found(device.id);
     try {
-      for (const each of device.capabilities) {
-        if (each.kind !== "switch" || each.state?.on !== false) continue;
-        await coreJson("/api/devices/command", {
-          method: "POST",
-          json: {
-            device: device.id,
-            capability: each.id,
-            command: { on: true },
-          },
-        });
+      const replies: CapabilityInfo[] = [];
+      for (const each of before) {
+        replies.push(
+          await coreJson<CapabilityInfo>("/api/devices/command", {
+            method: "POST",
+            json: {
+              device: device.id,
+              capability: each.id,
+              command: { on: true },
+            },
+          }),
+        );
       }
-      setDone((current) => ({
+      setTurning((current) => ({
         ...current,
-        [device.id]: { text: words.turnedOn, reason: "off" },
+        [device.id]: { ...current[device.id]!, replies },
       }));
-      setAnnouncement(words.isOnNow(device.name));
     } catch (error) {
       const title = words.notTurnedOn(device.name);
       const reason = problemReason(language, error);
       found(device.id, { kind: "problem", title, reason });
       setAnnouncement(`${title}. ${reason}`);
-    } finally {
       setTurning(({ [device.id]: _, ...rest }) => rest);
     }
   };
@@ -500,7 +571,7 @@ export function NeedsAttentionSection(props: {
                       variant="outline"
                       size="sm"
                       aria-label={words.turnOnDevice(device.name)}
-                      disabled={turning[device.id]}
+                      disabled={!!turning[device.id]}
                       onClick={() => void turnOn(device)}
                     >
                       {words.turnOn}

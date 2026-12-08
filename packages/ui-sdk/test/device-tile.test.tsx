@@ -593,7 +593,7 @@ describe("a switch's tile for what a tap must not turn off", () => {
       );
     });
     const surface = container.querySelector("button")!;
-    expect(surface.hasAttribute("data-offline")).toBe(true);
+    expect(surface.hasAttribute("data-faded")).toBe(true);
     expect(surface.disabled).toBe(false);
     await act(async () => surface.click());
     expect(onOpen).toHaveBeenCalledWith(fridge);
