@@ -1,4 +1,4 @@
-import { targetOf, type ThermostatRange } from "@meetsanctum/app-sdk";
+import { targetOf, usesSide, type ThermostatRange } from "@meetsanctum/app-sdk";
 import {
   Button,
   formatLightLevel,
@@ -13,12 +13,12 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import {
   degreesText,
+  dialSideOf,
   isThermostat,
   rangeOf,
   snapTarget,
-  targetNow,
 } from "../thermostat";
-import { sideOfField } from "../thermostat-targets";
+import { moveSide, sideOfField } from "../thermostat-targets";
 import type { FieldContext, Home } from "./fields";
 import {
   formatLux,
@@ -347,13 +347,48 @@ function thermostatIn(home: Home, config: Record<string, unknown>) {
 }
 
 /**
+ * A node's config with one of a range's targets changed: the other pushed
+ * along where the two would come closer than its thermostat's gap, as the
+ * dial pushes it. Other configs are left as they are.
+ */
+export function withRangeKept(
+  home: Home,
+  config: Record<string, unknown>,
+  name: string,
+) {
+  const features = thermostatIn(home, config)?.thermostat.features;
+  const { heatTarget, coolTarget } = config;
+  if (
+    (name !== "heatTarget" && name !== "coolTarget") ||
+    typeof heatTarget !== "number" ||
+    typeof coolTarget !== "number" ||
+    !features?.heat ||
+    !features.cool
+  ) {
+    return config;
+  }
+  const side = sideOfField(name);
+  const kept = moveSide(
+    features,
+    { heatTarget, coolTarget },
+    side,
+    side === "heat" ? heatTarget : coolTarget,
+  );
+  return kept.heatTarget === heatTarget && kept.coolTarget === coolTarget
+    ? config
+    : { ...config, ...kept };
+}
+
+/**
  * A temperature to heat or cool to, in the home's unit, by the side its
  * field's name says (sideOfField): − and + by its thermostat's own steps
  * for that side, and the usual ones, each moved onto those steps, so a step
  * never asks for a target its device doesn't take, as a typed one could in
- * Fahrenheit. Beside the other side's target, as a range's are, it offers
- * only targets at least the device's gap from that one. Before a
- * thermostat is chosen, half degrees from 5° to 30°.
+ * Fahrenheit. Beside the other side's target, as a range's are, one moved
+ * closer than the device's gap pushes the other along (withRangeKept), as
+ * far as the other's range lets it, which its own range allows for. Before
+ * a thermostat is chosen, half degrees from 5° to 30°, at or below the
+ * cooling target, at or above the heating one.
  */
 export function TemperatureControl(
   props: NumberFieldProps & { name: string; context: FieldContext },
@@ -369,11 +404,13 @@ export function TemperatureControl(
   // The other side's target, where the step sets both.
   const other =
     props.context.config[side === "heat" ? "coolTarget" : "heatTarget"];
-  const gap = features?.gap ?? 0;
+  // A device's own range leaves the other room to be pushed (rangeOf);
+  // before one is chosen, the two stay in order.
   const tolerance = range.step / 1_000;
   const fits = (target: number) =>
+    features !== undefined ||
     typeof other !== "number" ||
-    (side === "heat" ? other - target : target - other) >= gap - tolerance;
+    (side === "heat" ? other - target : target - other) >= -tolerance;
   const lower =
     value === undefined ? undefined : snapTarget(range, value - range.step);
   const raise =
@@ -384,7 +421,16 @@ export function TemperatureControl(
     ),
   ].filter(fits);
   const label = String(props.field.title ?? words.choose.temperature);
+  // What it is set to now: this side's target where its mode uses it, else
+  // the one it works towards.
   const now = node?.thermostat.state;
+  const nowSide =
+    now && features
+      ? usesSide(now.mode, side)
+        ? side
+        : dialSideOf(features, now)
+      : side;
+  const nowTarget = now?.[targetOf[nowSide]] ?? null;
   return (
     <div className="flex flex-col gap-3">
       <div role="group" aria-label={label} className="flex items-center gap-3">
@@ -442,17 +488,14 @@ export function TemperatureControl(
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {node && now && (
+      {node && nowTarget !== null && (
         <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
-          {side === "cool" ? (
+          {nowSide === "cool" ? (
             <Snowflake aria-hidden="true" className="size-3.5 shrink-0" />
           ) : (
             <Flame aria-hidden="true" className="size-3.5 shrink-0" />
           )}
-          {words.setToNow(
-            node.name,
-            text(now[targetOf[side]] ?? targetNow(now)),
-          )}
+          {words.setToNow(node.name, text(nowTarget))}
         </p>
       )}
     </div>

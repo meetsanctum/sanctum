@@ -573,6 +573,25 @@ describe("a thermostat's page", () => {
     expect(sent).toEqual([{ mode: "off" }, { mode: "heat" }]);
   });
 
+  it("shows no target while off where it heats and cools", async () => {
+    await render(
+      { ...heating, mode: "off", coolTarget: 24, action: "idle" },
+      { modes: ["off", "heat", "cool", "auto"] },
+    );
+    expect(middle()).toBe("Off17°.5");
+    await render(
+      {
+        ...heating,
+        mode: "off",
+        temperature: null,
+        coolTarget: 24,
+        action: "idle",
+      },
+      { modes: ["off", "heat", "cool", "auto"] },
+    );
+    expect(middle()).toBe("Off");
+  });
+
   it("has no power where it can't be turned off", async () => {
     await render(heating, { modes: ["heat"] });
     expect(button("Turn off")).toBeNull();

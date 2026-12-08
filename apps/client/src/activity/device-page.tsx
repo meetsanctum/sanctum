@@ -18,6 +18,7 @@ import {
   ActivityProblem,
   ActivityRow,
   ActivitySkeleton,
+  heatsOnlyIn,
   type ListContext,
 } from "./list";
 import { logWords } from "./log-words";
@@ -122,7 +123,11 @@ function DeviceActivity(props: {
                 <li key={entry.id}>
                   <ActivityRow
                     entry={entry}
-                    context={{ ...context, where: "device" }}
+                    context={{
+                      ...context,
+                      where: "device",
+                      heatsOnly: heatsOnlyIn([device]),
+                    }}
                   />
                 </li>
               ))}

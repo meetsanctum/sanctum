@@ -23,6 +23,12 @@ import { logWords } from "./log-words";
 // what they led to, smart speakers' requests, what devices did themselves
 // and what the household changed about them; and a device's last change.
 
+/**
+ * Whether a device, by its id, is a thermostat that heats and does nothing
+ * else but turn off, or one Activity doesn't know: heat turns such a one on.
+ */
+export type HeatsOnly = (deviceId: string) => boolean;
+
 type Asked = {
   on?: boolean;
   brightness?: number;
@@ -115,13 +121,15 @@ function lookWords(language: Language, asked: Asked) {
 /**
  * What a command asked for, as "Turned on at 40%" or a thermostat's "Set to
  * 21°", "Set to cool at 24°" or "Set to keep 20 – 24°", with the device's
- * name in the home's list.
+ * name in the home's list. Heat turns on a thermostat that only heats, and
+ * sets one that does more to heat ("Set to heat at 21°").
  */
 export function commandWords(
   language: Language,
   asked: Asked,
   device?: string,
   unit: TemperatureUnit = "celsius",
+  heatsOnly = true,
 ) {
   const words = wordsIn(language);
   const thermostat = thermostatAsked(language, asked, unit);
@@ -130,6 +138,11 @@ export function commandWords(
     if (mode === "off") return words.turnedOff(device);
     if (range) return words.keeps(range, device);
     if (mode === "heat") {
+      if (!heatsOnly) {
+        return target
+          ? words.heatsAt(target, device)
+          : words.setToMode("heat", device);
+      }
       return target ? words.heatsTo(target, device) : words.turnedOn(device);
     }
     if (mode === "cool") {
@@ -159,6 +172,7 @@ function didntOf(
   language: Language,
   asked: Asked,
   unit: TemperatureUnit,
+  heatsOnly: boolean,
 ): Didnt {
   const didnt = wordsIn(language).didnt;
   const thermostat = thermostatAsked(language, asked, unit);
@@ -177,9 +191,11 @@ function didntOf(
   if (mode === "auto" && target) {
     return (how, device) => didnt.autoAt(target, how, device);
   }
-  if (asked.on === true || mode === "heat") return didnt.turnOn;
+  if (asked.on === true || (mode === "heat" && heatsOnly)) {
+    return didnt.turnOn;
+  }
   if (asked.on === false || mode === "off") return didnt.turnOff;
-  if (mode === "cool" || mode === "auto") {
+  if (mode === "heat" || mode === "cool" || mode === "auto") {
     return (how, device) => didnt.switchTo(mode, how, device);
   }
   if (target) return (how, device) => didnt.setTo(target, how, device);
@@ -296,8 +312,10 @@ function commandEntry(
   entry: ActivityInfo,
   where: Where,
   unit: TemperatureUnit,
+  heatsOnly: HeatsOnly,
 ): Words {
   const words = wordsIn(language);
+  const onlyHeats = !entry.subject || heatsOnly(entry.subject.id);
   const asked = (entry.detail?.asked ?? {}) as Asked;
   const muted = (asked as { muted?: unknown }).muted;
   const device = deviceName(language, entry, where);
@@ -342,7 +360,7 @@ function commandEntry(
     };
   }
   if (entry.outcome !== "ok") {
-    const didnt = move?.didnt ?? didntOf(language, asked, unit);
+    const didnt = move?.didnt ?? didntOf(language, asked, unit, onlyHeats);
     return {
       title: didnt(failureOf(entry), device),
       detail: by,
@@ -368,7 +386,7 @@ function commandEntry(
   return {
     title: move
       ? move.done(device)
-      : commandWords(language, asked, device, unit),
+      : commandWords(language, asked, device, unit, onlyHeats),
     detail: by,
     problem: false,
   };
@@ -430,6 +448,7 @@ export function deviceEntry(
   where: Where,
   rooms: RoomNames,
   unit: TemperatureUnit,
+  heatsOnly: HeatsOnly = () => true,
 ): Words | null {
   const words = wordsIn(language);
   const by = byWords(language, clock, entry);
@@ -443,7 +462,7 @@ export function deviceEntry(
   const battery = entry.detail?.battery;
   switch (entry.action) {
     case "device.command":
-      return commandEntry(language, clock, entry, where, unit);
+      return commandEntry(language, clock, entry, where, unit, heatsOnly);
     case "device.changed":
       return said(
         entry.detail?.on ? words.turnedOn(device) : words.turnedOff(device),

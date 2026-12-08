@@ -8,6 +8,7 @@ import {
   type ModelTool,
   type RequestStep,
   type RequestStepDevice,
+  type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
 
 import { de } from "./step-words.de.js";
@@ -158,33 +159,40 @@ function lightChange(
     : { before: beforeText, after: afterText };
 }
 
+/** A thermostat's targets in the home's unit: "21 °C", "68–75 °F". */
 function thermostatTargets(
   state: Record<string, unknown>,
-  words: StepWords,
-  number: Intl.NumberFormat,
+  degrees: Degrees,
 ): string | undefined {
   const heat = state.mode === "cool" ? undefined : state.heatTarget;
   const cool = state.mode === "heat" ? undefined : state.coolTarget;
+  const symbol = degreeSymbols[degrees.unit];
   if (typeof heat === "number" && typeof cool === "number") {
-    return words.targetRange(number.format(heat), number.format(cool));
+    return `${degrees(heat)}–${degrees(cool)} ${symbol}`;
   }
   const target = typeof heat === "number" ? heat : cool;
   return typeof target === "number"
-    ? words.celsius(number.format(target))
+    ? `${degrees(target)} ${symbol}`
     : undefined;
 }
+
+/** Degrees Celsius as a number in the home's unit, which it names. */
+type Degrees = ((celsius: number) => string) & { unit: TemperatureUnit };
+
+// The same in every language the Assistant speaks.
+const degreeSymbols = { celsius: "°C", fahrenheit: "°F" } as const;
 
 /** Another kind of device's state in words, where it has a simple one. */
 function stateWords(
   kind: string,
   state: unknown,
   words: StepWords,
-  number: Intl.NumberFormat,
+  degrees: Degrees,
 ): string | undefined {
   if (!isRecord(state)) return undefined;
   if (kind === "thermostat") {
     if (state.mode === "off") return words.off;
-    return thermostatTargets(state, words, number);
+    return thermostatTargets(state, degrees);
   }
   if (typeof state.on === "boolean") return state.on ? words.on : words.off;
   return undefined;
@@ -234,6 +242,18 @@ export function createSteps(options: {
       };
   const entries: Entry[] = [];
   let overview: Overview | undefined;
+  // Degrees in the home's unit, as the overview says it.
+  const degrees = (): Degrees => {
+    const unit: TemperatureUnit =
+      overview?.home?.temperatureUnit === "fahrenheit"
+        ? "fahrenheit"
+        : "celsius";
+    return Object.assign(
+      (celsius: number) =>
+        number.format(unit === "fahrenheit" ? (celsius * 9) / 5 + 32 : celsius),
+      { unit },
+    );
+  };
   // What the entities tool named, for `run` and for apps' names.
   const entities = new Map<string, { name: string; type: string }>();
   const appNames = new Map<string, string>();
@@ -411,10 +431,13 @@ export function createSteps(options: {
           (each) => each.id === input.capability,
         );
         const command = isRecord(input.command) ? input.command : {};
-        const target =
-          capability?.kind === "thermostat"
-            ? thermostatTargets(command, words, number)
-            : undefined;
+        const isThermostat = capability?.kind === "thermostat";
+        const target = isThermostat
+          ? thermostatTargets(command, degrees())
+          : undefined;
+        // A thermostat's mode alone: "Turned off …", "Set … to cool".
+        const mode =
+          isThermostat && target === undefined ? command.mode : undefined;
         const text =
           typeof command.on === "boolean"
             ? command.on
@@ -422,7 +445,11 @@ export function createSteps(options: {
               : words.turnedOff(device.name)
             : target !== undefined
               ? words.setTo(device.name, target)
-              : words.changed(device.name);
+              : mode === "off"
+                ? words.turnedOff(device.name)
+                : mode === "heat" || mode === "cool" || mode === "auto"
+                  ? words.setTo(device.name, words.modes[mode])
+                  : words.changed(device.name);
         const icon = categoryIcon(
           capability ? deviceCategoryOf(capability.kind)?.id : undefined,
         );
@@ -541,9 +568,9 @@ export function createSteps(options: {
         kind === "light"
           ? lightChange(value.before, value.state, words, number)
           : (() => {
-              const after = stateWords(kind, value.state, words, number);
+              const after = stateWords(kind, value.state, words, degrees());
               if (after === undefined) return undefined;
-              const before = stateWords(kind, value.before, words, number);
+              const before = stateWords(kind, value.before, words, degrees());
               return before === undefined || before === after
                 ? { after }
                 : { before, after };

@@ -9,7 +9,11 @@ import {
   tilesIn,
 } from "../src/device-tile-sections";
 import { tilesOf } from "../src/device-tiles";
-import { roomLineThermostat, thermostatsText } from "../src/thermostat";
+import {
+  roomLineThermostat,
+  someCool,
+  thermostatsText,
+} from "../src/thermostat";
 import { thermostatWords } from "../src/thermostat-words";
 import {
   climate,
@@ -296,6 +300,32 @@ describe("thermostats together", () => {
       (tile) => tile.thermostat?.doing === "idle",
     );
     expect(thermostatsText("en", holdingOnly)).toBe("Not heating");
+  });
+
+  it("say they are idle, not that they don't heat, where one can cool", () => {
+    const pump = (state: ThermostatState) =>
+      tilesOf(
+        "en",
+        [
+          device("p", "Bedroom Heat Pump", "bedroom", [
+            thermostatCapability(state, ["off", "heat", "cool", "auto"]),
+          ]),
+        ],
+        places,
+      )[0]!;
+    const cooler = pump({
+      ...holding,
+      mode: "cool",
+      coolTarget: 24,
+    });
+    const heater = tileOf(holding);
+    expect(someCool([heater])).toBe(false);
+    expect(someCool([heater, cooler])).toBe(true);
+    expect(thermostatsText("en", [heater, cooler])).toBe("Idle");
+    expect(thermostatsText("de", [cooler])).toBe("Im Leerlauf");
+    expect(
+      thermostatsText("en", [cooler, pump({ ...holding, action: null })]),
+    ).toBe("Status unknown");
   });
 
   it("says when heating activity is unknown", () => {

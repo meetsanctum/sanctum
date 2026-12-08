@@ -10,6 +10,8 @@ import type {
 
 // What home_overview answers that the Assistant reads.
 export type Overview = {
+  /** The home's settings, which cores before it may leave out. */
+  home?: { temperatureUnit?: string };
   floors: { id: string; name: string }[];
   rooms: { id: string; name: string; floorId?: string | null }[];
   devices: {

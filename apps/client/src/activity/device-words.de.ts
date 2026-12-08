@@ -19,7 +19,7 @@ const failed = (action: string) => (how: string, device?: string) =>
   );
 
 // A thermostat's modes, as its mode control names them.
-const modeNames = { cool: "Kühlen", auto: "Auto" } as const;
+const modeNames = { heat: "Heizen", cool: "Kühlen", auto: "Auto" } as const;
 
 const percent = (value: number) =>
   number("de", value, { style: "unit", unit: "percent" });
@@ -44,6 +44,8 @@ export const de: Words<typeof en> = {
   turnedOnAt: (look, device) => of(device, `Eingeschaltet mit ${look}`),
   setTo: (look, device) => of(device, `Eingestellt auf ${look}`),
   heatsTo: (target, device) => of(device, `Eingeschaltet, heizt auf ${target}`),
+  heatsAt: (target, device) =>
+    of(device, `Auf Heizen gestellt, heizt auf ${target}`),
   coolsAt: (target, device) =>
     of(device, `Auf Kühlen gestellt, kühlt auf ${target}`),
   keeps: (range, device) => of(device, `Eingestellt, hält ${range}`),

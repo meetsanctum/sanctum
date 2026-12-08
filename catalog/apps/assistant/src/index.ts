@@ -166,7 +166,7 @@ export function createAssistantApp(
     // and with its reply.
     // 0.14.0: keeps the model source a conversation chose with its thread,
     // and its page says Local or Cloud.
-    version: "0.14.0",
+    version: "0.14.1",
     core: "^2.5.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "message-circle-more", color: "iris" },

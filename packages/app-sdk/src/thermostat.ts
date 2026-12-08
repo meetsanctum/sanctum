@@ -183,6 +183,60 @@ export function takesTarget(range: ThermostatRange, target: number): boolean {
 }
 
 /**
+ * What a thermostat's features rule out of a state it reports, in a few
+ * words, or null: a mode it doesn't have, a target on a side it doesn't
+ * have, or in auto a heating target above the cooling one.
+ */
+export function thermostatStateProblem(
+  features: ThermostatFeatures,
+  state: ThermostatState,
+): string | null {
+  if (!features.modes.includes(state.mode)) {
+    return `it has no ${state.mode} mode`;
+  }
+  for (const side of ["heat", "cool"] as const) {
+    if (!features[side] && state[targetOf[side]] !== null) {
+      return `it has no ${side} target`;
+    }
+  }
+  if (
+    state.mode === "auto" &&
+    state.heatTarget !== null &&
+    state.coolTarget !== null &&
+    state.heatTarget > state.coolTarget
+  ) {
+    return "its heat target is above its cool target";
+  }
+  return null;
+}
+
+/**
+ * The targets a side takes: its range, less those that would bring the
+ * other side's further limit closer than the gap, where it has both, as
+ * Matter keeps a heating target at least the dead band below the highest
+ * cooling target in every mode. Each stays on the side's own steps.
+ */
+export function targetsOf(
+  features: ThermostatFeatures,
+  side: ThermostatSide,
+): ThermostatRange | undefined {
+  const range = features[side];
+  const { heat, cool, gap } = features;
+  if (!range || !heat || !cool || gap === undefined) return range;
+  const steps = (value: number) => (value - range.min) / range.step;
+  if (side === "heat") {
+    const limit = cool.max - gap;
+    if (limit >= range.max) return range;
+    const below = Math.floor(steps(limit) + stepTolerance);
+    return { ...range, max: range.min + below * range.step };
+  }
+  const limit = heat.min + gap;
+  if (limit <= range.min) return range;
+  const above = Math.ceil(steps(limit) - stepTolerance);
+  return { ...range, min: range.min + above * range.step };
+}
+
+/**
  * How far past a target, in degrees, a thermostat that can't tell what it
  * does is taken to start heating or cooling: real ones wait as far before
  * they call for heat or cold, so the guess doesn't flip with each reading
@@ -201,20 +255,30 @@ const rounded = (value: number) => Math.round(value * 1000) / 1000;
  * it is `actionBand` above its cooling target, in cool or auto, and goes on
  * until it reaches it. `before` is the state it had, which says on which
  * side of a band it was. One that can tell, or is on but measures nothing,
- * keeps what it said.
+ * keeps what it said. One whose temperature was taken out as one it can't
+ * have (`readingError`) goes on doing what it did in the same mode, since
+ * the reading says nothing new.
  */
 export function withActionWorkedOut(
   state: ThermostatState,
   before: unknown,
+  readingError = false,
 ): ThermostatState {
   if (state.action !== null) return state;
   if (state.mode === "off") return { ...state, action: "idle" };
   const { temperature, heatTarget, coolTarget } = state;
-  if (temperature === null) return state;
-  const was =
+  const earlier =
     typeof before === "object" && before !== null
-      ? (before as { action?: unknown }).action
-      : undefined;
+      ? (before as { action?: unknown; mode?: unknown })
+      : {};
+  const was = earlier.action;
+  if (temperature === null) {
+    return readingError &&
+      earlier.mode === state.mode &&
+      (thermostatActions as readonly unknown[]).includes(was)
+      ? { ...state, action: was as ThermostatAction }
+      : state;
+  }
   const heats =
     usesSide(state.mode, "heat") &&
     heatTarget !== null &&
@@ -263,16 +327,20 @@ export const thermostat = {
     for (const side of ["heat", "cool"] as const) {
       const target = command[targetOf[side]];
       if (target === undefined) continue;
-      const range = features[side];
+      const range = targetsOf(features, side);
       if (!range || !takesTarget(range, target)) return false;
     }
-    // Both at once stay at least the gap apart; one alone is held to it
-    // by the device, which reports the other where it moves it.
+    // Both at once stay at least the gap apart, within a thousandth of a
+    // step as dials hold it, so a gap converted from Fahrenheit still
+    // counts. One alone is held to it by the device, which reports the
+    // other where it moves it, as far as the other's range lets it
+    // (targetsOf).
     const { heatTarget, coolTarget } = command;
+    const step = Math.min(features.heat?.step ?? 1, features.cool?.step ?? 1);
     return (
       heatTarget === undefined ||
       coolTarget === undefined ||
-      coolTarget - heatTarget >= (features.gap ?? 0) - stepTolerance
+      coolTarget - heatTarget >= (features.gap ?? 0) - step / 1_000
     );
   },
   tier: "write",

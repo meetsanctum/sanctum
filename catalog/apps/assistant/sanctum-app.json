@@ -4,7 +4,7 @@
     "en": "Assistant",
     "de": "Assistent"
   },
-  "version": "0.14.0",
+  "version": "0.14.1",
   "core": "^2.5.0",
   "protocol": 48,
   "summary": {

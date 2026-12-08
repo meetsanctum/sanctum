@@ -513,8 +513,17 @@ export function ThermostatDial(props: {
   const stepVariant =
     moves === null ? "ring" : moves === "heat" ? "ring-ember" : "ring-sky";
   const nowPoint = now === null ? null : pointAt(ringRange, now);
+  // Off, one that heats and cools shows no target, since either side's
+  // would be a guess at the one it goes back to.
+  const showsTarget = !(isOff && features.heat && features.cool);
   const big =
-    showsNew || now === null ? (auto ? valueOf("heat") : target) : now;
+    showsNew || now === null
+      ? auto
+        ? valueOf("heat")
+        : showsTarget
+          ? target
+          : null
+      : now;
   const glow =
     action === "heating" ? "ember" : action === "cooling" ? "sky" : null;
 
@@ -580,6 +589,7 @@ export function ThermostatDial(props: {
   const knob = (knobSide: ThermostatSide) => {
     const value = valueOf(knobSide);
     const at = pointAt(ringRange, value);
+    // As far as it goes, which leaves the other side its gap.
     const sideRange = rangeOf(features, knobSide);
     // A failure shakes the knob chosen, or the one there is.
     const shakes = knobSide === (auto ? (chosen ?? "heat") : side);
@@ -697,7 +707,7 @@ export function ThermostatDial(props: {
           >
             {auto && sensorError ? tileWords[language].sensorError : label}
           </span>
-          {state && (
+          {state && big !== null && (
             <NumberParts
               language={language}
               unit={unit}
@@ -705,7 +715,7 @@ export function ThermostatDial(props: {
               faint={props.offline}
             />
           )}
-          {state && !auto && now !== null && (
+          {state && !auto && now !== null && (showsNew || showsTarget) && (
             <span
               data-action={showsNew || action === null ? undefined : action}
               data-faint={isOff || props.offline ? "" : undefined}

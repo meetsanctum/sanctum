@@ -6,12 +6,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityWords } from "../src/activity/entries";
+import { heatsOnlyIn } from "../src/activity/list";
 import {
   deviceCommandFor,
   deviceKindsFor,
   withDevice,
 } from "../src/automations/chooser";
 import { FieldControl } from "../src/automations/fields";
+import { withRangeKept } from "../src/automations/number-fields";
 import { fieldsOf, matchesCapability } from "../src/automations/sentences";
 import { entry } from "./activity-fixtures";
 import { places } from "./automations-fixtures";
@@ -168,6 +170,9 @@ const cooler = thermostatCapability(state, ["off", "cool"]);
 const heatPump = thermostatCapability(state, ["off", "heat", "cool", "auto"]);
 const bedroom = device("bedroom-pump", "Bedroom Heat Pump", "bedroom", [
   heatPump,
+]);
+const heaterDevice = device("office-heater", "Office Heater", "office", [
+  heater,
 ]);
 
 function offers(from: PieceInfo, title: string, kinds: (typeof heater)[]) {
@@ -343,22 +348,44 @@ describe("a cooling or range temperature's control", () => {
     expect(upper.changed).toEqual([31.5]);
   });
 
-  it("keeps a range's two targets at least the gap apart", async () => {
+  it("moves a range's target into the gap, pushing the other along", async () => {
     const heat = await render(rangeStep, "heatTarget", {
       heatTarget: 20,
       coolTarget: 22,
     });
-    expect(heat.chips).toEqual(["18°", "19°", "20°"]);
-    expect(heat.disabled("Raise to 20.5°")).toBe(true);
-    expect(heat.disabled("Lower to 19.5°")).toBe(false);
+    expect(heat.chips).toEqual(["18°", "19°", "20°", "21°", "22°"]);
+    expect(heat.disabled("Raise to 20.5°")).toBe(false);
+    await heat.press("Raise to 20.5°");
+    expect(heat.changed).toEqual([20.5]);
 
     const cool = await render(rangeStep, "coolTarget", {
       heatTarget: 22,
       coolTarget: 24,
     });
-    expect(cool.chips).toEqual(["24°", "25°", "26°"]);
-    expect(cool.disabled("Lower to 23.5°")).toBe(true);
-    expect(cool.disabled("Raise to 24.5°")).toBe(false);
+    expect(cool.chips).toEqual(["22°", "23°", "24°", "25°", "26°"]);
+    expect(cool.disabled("Lower to 23.5°")).toBe(false);
+
+    const home = { places, devices: [bedroom], entities: [] };
+    const config = { device: bedroom.id, capability: "thermostat" };
+    expect(
+      withRangeKept(
+        home,
+        { ...config, heatTarget: 20.5, coolTarget: 22 },
+        "heatTarget",
+      ),
+    ).toEqual({ ...config, heatTarget: 20.5, coolTarget: 22.5 });
+    expect(
+      withRangeKept(
+        home,
+        { ...config, heatTarget: 22, coolTarget: 23.5 },
+        "coolTarget",
+      ),
+    ).toEqual({ ...config, heatTarget: 21.5, coolTarget: 23.5 });
+    // Apart already, or a step that sets one target, it leaves alone.
+    const apart = { ...config, heatTarget: 20, coolTarget: 24 };
+    expect(withRangeKept(home, apart, "heatTarget")).toBe(apart);
+    const one = { ...config, heatTarget: 21 };
+    expect(withRangeKept(home, one, "heatTarget")).toBe(one);
   });
 });
 
@@ -368,6 +395,7 @@ describe("a thermostat's cooling and range in Activity", () => {
     asked: Record<string, unknown>,
     more: Parameters<typeof entry>[0] = {},
     language: "en" | "de" = "en",
+    heatsOnly = true,
   ) =>
     activityWords(
       language,
@@ -385,7 +413,29 @@ describe("a thermostat's cooling and range in Activity", () => {
       "home",
       () => null,
       "celsius",
+      () => heatsOnly,
     ).title;
+
+  it("sets one that does more than heat to heat, which turns a heater on", () => {
+    const heatPump = (asked: Record<string, unknown>, failed = false) =>
+      words(asked, failed ? { outcome: "failed" } : {}, "en", false);
+    expect(heatPump({ mode: "heat" })).toBe("Bedroom Heat Pump set to heat");
+    expect(heatPump({ mode: "heat", heatTarget: 21 })).toBe(
+      "Bedroom Heat Pump set to heat at 21°",
+    );
+    expect(heatPump({ mode: "heat" }, true)).toBe(
+      "Bedroom Heat Pump didn't switch to heat",
+    );
+    expect(words({ mode: "heat" }, {}, "de", false)).toBe(
+      "Bedroom Heat Pump: Auf Heizen gestellt",
+    );
+    expect(words({ mode: "heat", heatTarget: 21 }, {}, "de", false)).toBe(
+      "Bedroom Heat Pump: Auf Heizen gestellt, heizt auf 21°",
+    );
+    expect(heatsOnlyIn([bedroom, heaterDevice])(bedroom.id)).toBe(false);
+    expect(heatsOnlyIn([bedroom, heaterDevice])(heaterDevice.id)).toBe(true);
+    expect(heatsOnlyIn([])("gone")).toBe(true);
+  });
 
   it.each([
     [{ mode: "heat", coolTarget: 25 }, "turned on"],

@@ -59,6 +59,7 @@ import {
 } from "./chooser";
 import { pieceOf, problemOf, type Automations } from "./data";
 import { FieldControl, type Home } from "./fields";
+import { withRangeKept } from "./number-fields";
 import { autoName, graphOf, isSimple, needsValue } from "./graph";
 import { PieceIcon, Sentence } from "./parts";
 import { problemText } from "./problems";
@@ -118,7 +119,7 @@ function changeField(
   value: unknown,
 ) {
   const field = fieldsOf(piece.config)[name] ?? {};
-  const config = { ...node.config, [name]: value };
+  const config = withRangeKept(home, { ...node.config, [name]: value }, name);
   const device =
     field.names === "device"
       ? home.devices.find((each) => each.id === value)

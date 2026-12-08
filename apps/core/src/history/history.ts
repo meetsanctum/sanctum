@@ -19,6 +19,7 @@ import {
   gt,
   gte,
   inArray,
+  isNotNull,
   lt,
   lte,
   sql,
@@ -157,14 +158,36 @@ export function createHistory(
 
   // A thermostat's history from before it could cool says what its fields
   // meant then, so its series starts afresh: its states from then go, and
-  // its roll-ups up to the last of them. A state from then has no action;
-  // once none is left this finds nothing.
+  // its roll-ups up to the last of them. A state from then has no action,
+  // and comes before any that has one, so a series whose first state has
+  // one has none left: only those whose first lacks it are searched.
   function dropThermostatsBeforeCooling() {
     const old = sql`${historyStates.state} is not null and json_type(${historyStates.state}, '$.action') is null`;
     const thermostats = db
       .select({ id: historySeries.id })
       .from(historySeries)
-      .where(eq(historySeries.kind, "thermostat"));
+      .where(eq(historySeries.kind, "thermostat"))
+      .all()
+      .map((series) => series.id)
+      .filter((seriesId) => {
+        const first = db
+          .select({ state: historyStates.state })
+          .from(historyStates)
+          .where(
+            and(
+              eq(historyStates.seriesId, seriesId),
+              isNotNull(historyStates.state),
+            ),
+          )
+          .orderBy(asc(historyStates.at))
+          .limit(1)
+          .get();
+        return (
+          first !== undefined &&
+          (first.state as { action?: unknown } | null)?.action === undefined
+        );
+      });
+    if (thermostats.length === 0) return;
     const lasts = db
       .select({
         seriesId: historyStates.seriesId,

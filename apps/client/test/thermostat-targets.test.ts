@@ -1,7 +1,7 @@
 import { thermostat, type ThermostatFeatures } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { ringOf } from "../src/thermostat";
+import { rangeOf, ringOf } from "../src/thermostat";
 import { dialModeOf, moveBoth, moveSide } from "../src/thermostat-targets";
 
 // What a thermostat's dial sets in auto: two targets kept at least the
@@ -125,5 +125,16 @@ describe("a dial's targets", () => {
     );
     expect(moved).toEqual({ heatTarget: 28, coolTarget: 30 });
     expect(thermostat.supports(features, moved)).toBe(true);
+  });
+});
+
+describe("a side's targets", () => {
+  it("leave the other side its gap, as far as each dial and field goes", () => {
+    expect(rangeOf(pump, "heat")).toEqual(pump.heat);
+    const close = { ...pump, cool: { min: 16, max: 27, step: 0.5 } };
+    expect(rangeOf(close, "heat")).toEqual({ min: 10, max: 25, step: 0.5 });
+    expect(
+      rangeOf({ ...pump, heat: { ...pump.heat!, min: 15 } }, "cool"),
+    ).toEqual({ min: 17, max: 30, step: 0.5 });
   });
 });

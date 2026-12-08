@@ -25,6 +25,7 @@ import {
   ActivityProblem,
   ActivitySkeleton,
   FoldedRow,
+  heatsOnlyIn,
   type ListContext,
 } from "./list";
 import { logWords } from "./log-words";
@@ -94,8 +95,13 @@ export function ActivityPage(props: {
   // The same context while nothing in it changes, so rows that have not
   // changed are not rendered again.
   const context = useMemo<ListContext>(
-    () => ({ where: "home", apps: props.apps, rooms: roomNames(places) }),
-    [props.apps, places],
+    () => ({
+      where: "home",
+      apps: props.apps,
+      rooms: roomNames(places),
+      heatsOnly: heatsOnlyIn(devices),
+    }),
+    [props.apps, places, devices],
   );
   // What a press, run or app's action led to folds under it, on its day.
   const days = useMemo(() => {

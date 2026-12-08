@@ -330,6 +330,40 @@ describe("a thermostat", () => {
     });
   });
 
+  it("goes on heating through a temperature it can't have", async () => {
+    const { core, maya, thermostat } = await thermostatCore();
+    const say = (temperature: number) =>
+      core.devices.report(lampAppId, {
+        key: "stat-1",
+        states: { thermostat: { ...first, temperature, action: null } },
+      });
+    const part = () => partOf(core, maya.token, thermostat);
+
+    say(19.5);
+    expect((await part()).state.action).toBe("heating");
+    say(-275.1);
+    expect(await part()).toMatchObject({
+      state: { temperature: null, action: "heating" },
+      readingError: true,
+    });
+    // Short of its 20° still, it heats on.
+    say(19.8);
+    expect((await part()).state.action).toBe("heating");
+  });
+
+  it("refuses a state its features rule out", async () => {
+    const { core } = await thermostatCore();
+    const report = (state: Record<string, unknown>) => () =>
+      core.devices.report(lampAppId, {
+        key: "stat-1",
+        states: { thermostat: { ...first, ...state } },
+      });
+    expect(report({ mode: "cool", coolTarget: 24 })).toThrow(
+      /thermostat state the core cannot take: it has no cool mode/,
+    );
+    expect(report({ coolTarget: 24 })).toThrow(/it has no cool target/);
+  });
+
   it("is taken to heat by its temperature where it can't tell", async () => {
     const { core, maya, thermostat } = await thermostatCore();
     const say = (temperature: number, mode = "heat") =>

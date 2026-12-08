@@ -110,4 +110,6 @@ export const en = {
   /** None heats, cools or is off. */
   notHeating: "Not heating",
   unknownHeating: "Heating status unknown",
+  /** As unknownHeating, where one can cool. */
+  unknownDoing: "Status unknown",
 };
