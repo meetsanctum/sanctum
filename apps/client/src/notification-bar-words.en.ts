@@ -45,4 +45,19 @@ export const en = {
   didntWork: "Update didn't work",
   /** The version before returns. */
   goingBack: "Going back",
+  /** A washing machine, a dryer or a dishwasher started under a minute ago. */
+  machineStarted: "Running",
+  /** How long one has run: "42 min", "1 h 12 min". */
+  machineRanFor: (minutes: number) =>
+    minutes < 60
+      ? `${minutes} min`
+      : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`,
+  /** One that has finished its programme. */
+  machineFinished: "Finished",
+  /**
+   * What a screen reader hears of it: "Bathroom Washing Machine, running,
+   * 42 min", "Bathroom Washing Machine, finished".
+   */
+  machine: (name: string, running: boolean, value: string | null) =>
+    [name, running ? "running" : "finished", value].filter(Boolean).join(", "),
 };

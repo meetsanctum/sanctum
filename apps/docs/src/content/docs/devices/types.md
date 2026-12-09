@@ -135,6 +135,11 @@ soaks, a dryer's tumbles against creases, a dishwasher's quiet drying.
 - **The tile** turns White while it runs and says how long, "Running · 42
   min". Then it says "Finished" for 12 hours, or until the next programme
   starts, then "Not running". It says "Off" while the plug is off.
+- **The notification bar** on Home and on the machine's room's page says
+  how long it has run, "Bathroom Washing Machine · 42 min". Once it
+  finishes it says "Finished" behind a green check for 5 minutes, so
+  someone who steps up to a screen soon after still sees it. Pressing it
+  opens the machine's page, and the Finished then leaves every screen.
 - **Its page** says when it finished: "Finished at 14:32".
 - **Activity** has an entry for each programme that finishes, with how
   long it ran.

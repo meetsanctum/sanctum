@@ -181,7 +181,7 @@ function switchLook(device: DeviceInfo) {
 // while its plug is on, from the cycle the core tells (cycles.ts): White
 // while it runs, with how long, then Finished for 12 hours, and Not
 // running otherwise. One whose plug doesn't measure says On as any switch.
-function canShowCycle(device: DeviceInfo) {
+export function canShowCycle(device: DeviceInfo) {
   return (
     deviceTypeTraits(device.type).cycle !== null &&
     device.capabilities.filter(isSwitchable).length === 1 &&

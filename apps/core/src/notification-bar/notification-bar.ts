@@ -3,19 +3,23 @@ import type {
   AppState,
   DeviceInfo,
   NotificationBarItem,
+  NotificationBarMachine,
   NotificationBarPlaying,
   NotificationBarStarting,
 } from "@meetsanctum/app-sdk";
 
+import { createMachineItems } from "./machine-items.js";
 import { createUpdateItem, type UpdateReport } from "./update-item.js";
 
 // The notification bar's items, which the core keeps for every screen: what
-// plays, one item per shared stream, Sanctum starting its apps, and its
-// update (update-item.ts). The list belongs to the home, so a screen that
+// plays, one item per shared stream, a washing machine, a dryer or a
+// dishwasher while it runs and once it has finished (machine-items.ts),
+// Sanctum starting its apps, and its update (update-item.ts). The list belongs to the home, so a screen that
 // opens later sees what one already open sees. Its order is the bar's: apps
 // starting in front, since they explain tiles that still say Starting, then
 // the update where it changes something for the home (going back, done or
-// failed), then what plays, the most recently started first, and last an
+// failed), then what plays and the machines, the most recently started or
+// finished first, and last an
 // update that only downloads or backs up, which changes nothing yet.
 
 /** How long an item whose players all paused stays on the bar. */
@@ -74,6 +78,7 @@ export function createNotificationBar(options: {
   const update =
     options.update &&
     createUpdateItem({ status: options.update.status, changed, now });
+  const machines = createMachineItems();
 
   // `began` uses the saved report time for a player found at startup.
   function see(
@@ -129,7 +134,7 @@ export function createNotificationBar(options: {
   }
 
   function playingItems(at: number): {
-    items: NotificationBarPlaying[];
+    items: { item: NotificationBarPlaying; since: number }[];
     expires?: number;
   } {
     const streams = new Map<string, Player[]>();
@@ -188,10 +193,7 @@ export function createNotificationBar(options: {
         },
       });
     }
-    kept.sort(
-      (a, b) => b.since - a.since || a.item.id.localeCompare(b.item.id),
-    );
-    return { items: kept.map(({ item }) => item), expires };
+    return { items: kept, expires };
   }
 
   function startingItem(at: number): {
@@ -228,10 +230,14 @@ export function createNotificationBar(options: {
     const at = now();
     const start = startingItem(at);
     const playing = playingItems(at);
+    const machine = machines.items(at);
     const updating = update?.item(at, starting === "over") ?? {};
-    const ends = [start.expires, playing.expires, updating.expires].filter(
-      (each) => each !== undefined,
-    );
+    const ends = [
+      start.expires,
+      playing.expires,
+      machine.expires,
+      updating.expires,
+    ].filter((each) => each !== undefined);
     clearTimeout(expiry);
     expiry = undefined;
     if (ends.length > 0 && !isClosed) {
@@ -240,10 +246,17 @@ export function createNotificationBar(options: {
     const quiet =
       updating.item?.step === "downloading" ||
       updating.item?.step === "backingUp";
+    const underWay: {
+      item: NotificationBarPlaying | NotificationBarMachine;
+      since: number;
+    }[] = [...playing.items, ...machine.items];
+    underWay.sort(
+      (a, b) => b.since - a.since || a.item.id.localeCompare(b.item.id),
+    );
     return [
       ...(start.item ? [start.item] : []),
       ...(updating.item && !quiet ? [updating.item] : []),
-      ...playing.items,
+      ...underWay.map(({ item }) => item),
       ...(updating.item && quiet ? [updating.item] : []),
     ];
   }
@@ -278,6 +291,7 @@ export function createNotificationBar(options: {
       update?.start();
       const at = now();
       for (const device of options.devices.list()) {
+        machines.see(device);
         // One already playing began when it last changed, near enough.
         see(device, at, ({ changedAt }) => {
           const since = changedAt ? Date.parse(changedAt) : NaN;
@@ -300,9 +314,16 @@ export function createNotificationBar(options: {
       before: DeviceInfo | null;
       after: DeviceInfo | null;
     }) {
-      if (!hasStarted || isClosed || (!hasMedia(before) && !hasMedia(after)))
-        return;
-      if (after ? see(after, now()) : players.delete(id)) changed();
+      if (!hasStarted || isClosed) return;
+      let differs = false;
+      if (hasMedia(before) || hasMedia(after)) {
+        differs = after ? see(after, now()) : players.delete(id);
+      }
+      if (machines.follows(id) || after?.cycle) {
+        const machine = after ? machines.see(after) : machines.forget(id);
+        differs ||= machine;
+      }
+      if (differs) changed();
     },
 
     /** An app's state changed, or an app came or went. */
@@ -316,10 +337,15 @@ export function createNotificationBar(options: {
     },
 
     /**
-     * Someone has seen an item that stays until then: a failed update,
-     * once they opened Updates. Returns whether the item was one.
+     * Someone has seen an item that stays until then: a failed update, once
+     * they opened Updates, or a machine's Finished, once they opened its
+     * page from the bar. Returns whether the item was one.
      */
     seen(id: string) {
+      if (machines.seen(id)) {
+        changed();
+        return true;
+      }
       if (id !== "update" || !update) return false;
       update.seen();
       return true;
