@@ -5,25 +5,21 @@ import {
   type DriverDevice,
   type DriverMove,
   type DriverRemoval,
-  type LightCommand,
-  type MotionCommand,
-  type SwitchCommand,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 import mqtt, { type MqttClient } from "mqtt";
 
+import { createCommands } from "./commands.js";
 import { deviceEntries, type ZigbeeDeviceEntry } from "./devices.js";
 import { createFirstList } from "./first-list.js";
 import { createFirmwareUpdates, firmwareRequests } from "./firmware-updates.js";
 import { createJoining } from "./joining.js";
 import { MessageQueue } from "./message-queue.js";
 import { createMotionTiming } from "./motion-timing.js";
-import { motionPayload, type MotionMapping } from "./motion.js";
 import { createPowerPolls } from "./power-polls.js";
 import { createHolds } from "./presses.js";
 import { createDeviceReporter } from "./reports.js";
 import { bridgeResponse, createPendingRequests } from "./requests.js";
-import { commandPayload, movePayload } from "./states.js";
 import {
   defaultBaseTopic,
   type ZigbeeDevice,
@@ -167,6 +163,12 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       publish(topic(device.friendlyName, "get"), payload),
     log: ctx.log,
     everyMs: options.powerPollMs,
+  });
+  const commands = createCommands({
+    device: (key) => devices.get(key),
+    timing,
+    set: (device, payload) =>
+      publish(topic(device.friendlyName, "set"), payload),
   });
   const reportState = createDeviceReporter({
     ctx,
@@ -383,23 +385,6 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     devices.set(entry.key, entry);
     byName.set(entry.friendlyName, entry);
     return entry;
-  }
-
-  // Changes a motion sensor's settings: Zigbee2MQTT's option first, which
-  // it may refuse, then the sensor's own on <device>/set, which its report
-  // confirms.
-  async function setMotion(
-    device: ZigbeeDeviceEntry,
-    capability: MotionMapping,
-    command: MotionCommand,
-  ) {
-    const { set, option } = motionPayload(capability, command);
-    if (option !== null) {
-      await timing.set(device, option);
-    }
-    if (Object.keys(set).length > 0) {
-      await publish(topic(device.friendlyName, "set"), set);
-    }
   }
 
   async function reportAvailability(
@@ -648,66 +633,9 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       });
     },
 
-    /**
-     * Moves a light's brightness up or down at a rate, or stops it, with
-     * Zigbee2MQTT's brightness_move; once stopped, Zigbee2MQTT reads the
-     * light back and publishes where it got to.
-     */
-    async move(move: DriverMove) {
-      const device = devices.get(move.key);
-      const capability = device?.capabilities.find(
-        (each) => each.id === move.capability && each.kind === "light",
-      );
-      if (!device || capability?.kind !== "light") {
-        throw new ActionError(
-          "not_found",
-          `No Zigbee device ${move.key} with a light ${move.capability}`,
-        );
-      }
-      const payload = movePayload(capability, move.move);
-      if (!payload) {
-        throw new ActionError(
-          "conflict",
-          `${device.friendlyName} cannot dim, so it cannot move`,
-        );
-      }
-      await publish(topic(device.friendlyName, "set"), payload);
-    },
-
-    /** Carries out a command the core hands the driver; the device's report confirms it. */
-    async command(command: DriverCommand) {
-      const device = devices.get(command.key);
-      const capability = device?.capabilities.find(
-        (each) => each.id === command.capability && each.kind === command.kind,
-      );
-      // A button, a sensor, a contact sensor and what a plug draws take no
-      // commands, and the core sends them none.
-      if (
-        !device ||
-        !capability ||
-        capability.kind === "button" ||
-        capability.kind === "sensor" ||
-        capability.kind === "contact" ||
-        capability.kind === "power"
-      ) {
-        throw new ActionError(
-          "not_found",
-          `No Zigbee device ${command.key} with a ${command.kind} ${command.capability}`,
-        );
-      }
-      // The capability is of the command's kind (above).
-      if (capability.kind === "motion") {
-        await setMotion(device, capability, command.command as MotionCommand);
-        return;
-      }
-      await publish(
-        topic(device.friendlyName, "set"),
-        commandPayload(
-          capability,
-          command.command as LightCommand | SwitchCommand,
-        ),
-      );
-    },
+    /** Carries out a command or a move the core hands it (commands.ts). */
+    move: (move: DriverMove) => commands.move(move),
+    command: (command: DriverCommand) => commands.command(command),
 
     /**
      * Lets new devices join for `seconds`, or no longer with 0, once
