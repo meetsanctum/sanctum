@@ -168,6 +168,7 @@ describe("Show as, where it is chosen", () => {
           onShowAs={onShowAs}
           onShowAsDialog={onShowAsDialog}
           onMotion={nothing}
+          onCycle={nothing}
           onCheck={nothing}
           onProbe={nothing}
           onStop={nothing}

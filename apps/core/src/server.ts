@@ -66,6 +66,7 @@ export function createServer(
     | "pairing"
     | "presses"
     | "firmware"
+    | "cycles"
     | "problems"
     | "found"
     | "entities"
@@ -233,6 +234,7 @@ export function createServer(
         pairing,
         presses: options.presses,
         firmware: options.firmware,
+        cycles: options.cycles,
         problems: options.problems,
         found: options.found,
         gate,

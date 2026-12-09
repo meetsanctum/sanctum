@@ -2,6 +2,7 @@ import type {
   Actor,
   Availability,
   CapabilityKind,
+  CycleSettings,
   DeviceProblem,
   FirmwareInfo,
   Localized,
@@ -41,6 +42,11 @@ export type StoredCycle = {
   since: string | null;
   above?: string;
   below?: string;
+  /**
+   * What it draws while idle, learnt from the last hour it
+   * was: its finished line sits a little above it.
+   */
+  standby?: number;
 };
 
 export const devices = sqliteTable(
@@ -79,6 +85,11 @@ export const devices = sqliteTable(
     // Where a washing machine, a dryer or a dishwasher is in its cycle
     // (cycles.ts), kept so a restart neither loses nor repeats it.
     cycle: text("cycle", { mode: "json" }).$type<StoredCycle>(),
+    // The household's own Running and finished settings for it, each in
+    // place of its type's: kept while it is shown as something else.
+    cycleSettings: text("cycle_settings", { mode: "json" }).$type<
+      Partial<CycleSettings>
+    >(),
     probe: integer("probe", { mode: "boolean" }).notNull().default(false),
     // Whether it can show itself, as a light blinks (driver.identify).
     identify: integer("identify", { mode: "boolean" }).notNull().default(false),

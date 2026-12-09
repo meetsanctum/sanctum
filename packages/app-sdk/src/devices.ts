@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { DeviceProblem } from "./device-problems.js";
 import type { DeviceType } from "./device-types.js";
-import type { DeviceCycle } from "./cycles.js";
+import type { DeviceCycle, DeviceCycleSettings } from "./cycles.js";
 import type { FirmwareInfo } from "./firmware.js";
 import type { Actor, Tier } from "./index.js";
 import {
@@ -508,6 +508,12 @@ export type DeviceInfo = {
    * and only to a view that may see what it draws.
    */
   cycle?: DeviceCycle;
+  /**
+   * A washing machine's, a dryer's or a dishwasher's Running and finished
+   * settings, where its one switch's plug measures what it draws, and only
+   * to whoever may read that.
+   */
+  cycleSettings?: DeviceCycleSettings;
   /** Whether Check connection can ask it how it is now (driver.probe). */
   probe: boolean;
   /** Whether it can show itself, as a light blinks (driver.identify). */

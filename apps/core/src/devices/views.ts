@@ -15,7 +15,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { ownDeviceType } from "./classification.js";
-import { shownCycle } from "./cycles.js";
+import { shownCycle, shownCycleSettings } from "./cycles.js";
 import type { DeviceReads } from "./reads.js";
 import type { deviceCapabilities, devices } from "./schema.js";
 import { shownState } from "./sync.js";
@@ -106,6 +106,21 @@ export type View = {
   ownKinds?: ReadonlySet<CapabilityKind>;
 };
 
+// A machine's Running and finished settings, only where it may run one.
+function cycleSettingsField(
+  type: string,
+  capabilities: readonly { kind: string }[],
+  device: DeviceRow,
+) {
+  const cycleSettings = shownCycleSettings(
+    type,
+    capabilities,
+    device.cycleSettings,
+    device.cycle,
+  );
+  return cycleSettings ? { cycleSettings } : {};
+}
+
 // A machine's cycle, only while it has one (cycles.ts).
 function cycleField(stored: DeviceRow["cycle"], type: string) {
   const cycle = shownCycle(stored, type);
@@ -130,10 +145,13 @@ export function viewOf(device: DeviceInfo, view: View = {}): DeviceInfo | null {
   if (!capabilities.length) return null;
   // A cycle is told from what the plug draws, so only a view that may see
   // that sees it.
-  const { cycle, ...rest } = whole;
+  const { cycle, cycleSettings, ...rest } = whole;
   return {
     ...rest,
-    ...(cycle && kinds.has("power") ? { cycle } : {}),
+    ...(kinds.has("power") && {
+      ...(cycle && { cycle }),
+      ...(cycleSettings && { cycleSettings }),
+    }),
     capabilities,
   };
 }
@@ -226,6 +244,7 @@ function deviceInfo(
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
     firmware: device.firmware,
     ...cycleField(device.cycle, type),
+    ...cycleSettingsField(type, capabilities, device),
     probe: device.probe,
     identify: device.identify,
     battery: device.battery,

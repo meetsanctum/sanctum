@@ -25,6 +25,7 @@ import { changedBy } from "../auth/callers.js";
 import type { Principal } from "../auth/clients.js";
 import type { Devices } from "./devices.js";
 import { removalRule } from "./removal.js";
+import type { Cycles } from "./cycles.js";
 import { firmwareRules, type Firmware } from "./firmware.js";
 import { addRule, type CancelAddResult, type Found } from "./found.js";
 import { repairRule, type Problems } from "./problems.js";
@@ -42,12 +43,15 @@ import type { Presses } from "./presses.js";
 // app's page or its own, and only it stops that capture (presses.ts). Every
 // client checks for firmware updates, starts and stops them, and checks a
 // device's connection (firmware.ts). Every client adds the devices drivers
-// found, which GET /api/devices/pairing lists (found.ts).
+// found, which GET /api/devices/pairing lists (found.ts). Every client sets
+// when a washing machine, a dryer or a dishwasher counts as running and as
+// finished (cycles.ts).
 //
 //   GET  /api/devices                DeviceInfo[] the caller may see
 //   POST /api/devices/command        { device, capability, command } → CapabilityInfo
 //   POST /api/devices/lights         { place, to } or { place, set } → LightsResult
 //   POST /api/devices/update         { id, name?, roomId? } → DeviceInfo
+//   POST /api/devices/cycle-settings { id, startWatts?, finishWatts?, finishForMs? } → DeviceInfo
 //   POST /api/devices/remove         { id, force? } → { id }
 //   GET  /api/devices/pairing        PairingInfo
 //   POST /api/devices/pairing/open   { seconds?, drivers? } → PairingInfo & { since }
@@ -77,6 +81,7 @@ export function registerDeviceRoutes(
     pairing: Pairing;
     presses: Presses;
     firmware: Firmware;
+    cycles: Pick<Cycles, "setSettings">;
     problems: Problems;
     found: Found;
     gate: Gate;
@@ -166,6 +171,15 @@ export function registerDeviceRoutes(
       request,
       devices.update(changedBy(request.principal!), request.body),
     ),
+  );
+
+  app.post(
+    "/api/devices/cycle-settings",
+    async (request): Promise<DeviceInfo> =>
+      shownTo(
+        request,
+        options.cycles.setSettings(changedBy(request.principal!), request.body),
+      ),
   );
 
   app.post("/api/devices/remove", async (request) => {
