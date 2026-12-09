@@ -506,6 +506,10 @@ export function createAppLink(options: {
     /** Whether the app takes calls now. */
     isReady: () => current?.phase === "ready",
 
+    /** Whether the app's runner speaks this version of the protocol or a later one. */
+    speaks: (version: number) =>
+      current?.phase === "ready" && current.protocol >= version,
+
     /** Whether it said hello; preparing its database has its own deadline. */
     isConnected: () => current !== undefined,
 
@@ -519,7 +523,7 @@ export function createAppLink(options: {
      * the app's answer or when the connection goes; its caller stops waiting at
      * the deadline. An app still busy with it a while after that counts as hung.
      * Once `signal` aborts, the app hears its call has ended, so a request's
-     * handler stops; the core's calls refuse what follows.
+     * handler stops or an event batch ends after its current event.
      */
     call(
       core: CoreCalls,

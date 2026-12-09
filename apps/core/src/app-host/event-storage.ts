@@ -19,11 +19,11 @@ export function createEventStorage(storage: AppStorage, timeoutMs: number) {
       return lifetime.ended || current().ended;
     },
     end: () => lifetime.end(),
-    async run(work: () => void | Promise<void>) {
+    async run(work: () => void | Promise<void>, ms = timeoutMs) {
       const call = storage.call();
       try {
         await active.run(call, () =>
-          withTimeout(Promise.resolve().then(work), timeoutMs),
+          withTimeout(Promise.resolve().then(work), ms),
         );
       } finally {
         call.end();

@@ -175,6 +175,29 @@ export function failureOf(
 
 const callId = z.string().min(1).max(64);
 
+const coreEventSchema = z.custom<CoreEvent>(
+  (value) => typeof (value as { name?: unknown } | null)?.name === "string",
+);
+
+/** The version whose runner takes the core's events together (`events`). */
+export const eventsSince = 51;
+/** What one `events` call carries at most: so many events, so many bytes. */
+export const maxEventsPerCall = 32;
+export const maxEventBytesPerCall = 256 * 1024;
+
+/**
+ * An `events` call's answer: how many of its events were handled, in order,
+ * and those whose handlers failed, by where they were in it. One that ran out
+ * of its time ends the call there, and the core hands the rest again.
+ */
+export const eventsAnswerSchema = z.object({
+  handled: z.number().int().nonnegative(),
+  failures: z.array(
+    z.object({ at: z.number().int().nonnegative(), message: z.string() }),
+  ),
+});
+export type EventsAnswer = z.infer<typeof eventsAnswerSchema>;
+
 /** What the core calls an app for. */
 export const callBodySchema = z.discriminatedUnion("kind", [
   z
@@ -209,11 +232,13 @@ export const callBodySchema = z.discriminatedUnion("kind", [
   }),
   // Someone's request, for Sanctum's Assistant (protocol 21).
   z.object({ kind: z.literal("request"), request: assistantRequestSchema }),
+  z.object({ kind: z.literal("event"), event: coreEventSchema }),
+  // The core's events that waited for it, in order (protocol 51): each is
+  // handled in turn, as an `event` call of its own would be, within `eachMs`.
   z.object({
-    kind: z.literal("event"),
-    event: z.custom<CoreEvent>(
-      (value) => typeof (value as { name?: unknown } | null)?.name === "string",
-    ),
+    kind: z.literal("events"),
+    events: z.array(coreEventSchema).min(1).max(maxEventsPerCall),
+    eachMs: z.number().int().positive(),
   }),
 ]);
 export type CallBody = z.infer<typeof callBodySchema>;
@@ -254,7 +279,7 @@ export const coreMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ping"), beat: z.number().int() }),
   // A request's call ends before its handler does, as a newer request in
   // its thread takes over or someone stops it (protocol 22): its signal
-  // aborts.
+  // aborts. An event batch ends after its current event (protocol 51).
   z.object({ type: z.literal("end"), call: callId }),
 ]);
 export type CoreMessage = z.infer<typeof coreMessageSchema>;
