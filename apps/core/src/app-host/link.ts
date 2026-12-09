@@ -506,6 +506,10 @@ export function createAppLink(options: {
     /** Whether the app takes calls now. */
     isReady: () => current?.phase === "ready",
 
+    /** Whether the app's runner speaks this version of the protocol or a later one. */
+    speaks: (version: number) =>
+      current?.phase === "ready" && current.protocol >= version,
+
     /** Whether it said hello; preparing its database has its own deadline. */
     isConnected: () => current !== undefined,
 

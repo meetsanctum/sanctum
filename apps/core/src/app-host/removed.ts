@@ -19,6 +19,11 @@ export function createRemovedApps(
 ) {
   const now = options.now ?? (() => new Date());
   const all = () => db.select().from(appsRemoved).all();
+  // Which apps are removed, read on every device a driver of theirs brings
+  // in, so kept until a removal is recorded or forgotten. It's never kept
+  // from inside a transaction, which may yet roll back.
+  let removedIds: ReadonlySet<string> | undefined;
+  const changed = () => (removedIds = undefined);
 
   return {
     /**
@@ -31,6 +36,7 @@ export function createRemovedApps(
       app: { version: string },
       alongside: () => void = () => undefined,
     ) {
+      changed();
       durably(db, () => {
         db.delete(appsAdded).where(eq(appsAdded.appId, appId)).run();
         const row = {
@@ -47,6 +53,7 @@ export function createRemovedApps(
           .run();
         alongside();
       });
+      changed();
     },
 
     /** Every step of its removal is done. */
@@ -69,6 +76,7 @@ export function createRemovedApps(
 
     /** Forgets its removal, as when it's added back; in the caller's transaction. */
     forget(appId: string) {
+      changed();
       db.delete(appsRemoved).where(eq(appsRemoved.appId, appId)).run();
     },
 
@@ -83,8 +91,11 @@ export function createRemovedApps(
     list: (): RemovedApp[] => all(),
 
     /** The apps removed, whose devices are hidden meanwhile. */
-    ids(): Set<string> {
-      return new Set(all().map((row) => row.appId));
+    ids(): ReadonlySet<string> {
+      if (removedIds) return removedIds;
+      const ids = new Set(all().map((row) => row.appId));
+      if (!db.$client.inTransaction) removedIds = ids;
+      return ids;
     },
   };
 }

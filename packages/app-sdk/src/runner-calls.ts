@@ -35,6 +35,7 @@ import {
   type CallMessage,
   type CoreCallMethod,
   type DriverHook,
+  type EventsAnswer,
   type Outcome,
 } from "./protocol.js";
 import type { AppStorage } from "./storage.js";
@@ -507,6 +508,42 @@ export function createCallHost(options: {
     return failure ?? { ok: true as const };
   }
 
+  // The events that waited for the app, each in turn, as an `event` call of
+  // its own would be: one whose handlers run past `eachMs` ends the call
+  // there, and the core hands the rest again, while it goes on.
+  async function deliverEach(
+    id: string,
+    deadlineMs: number,
+    events: readonly CoreEvent[],
+    eachMs: number,
+    on: number,
+  ): Promise<Outcome> {
+    const deadline = Date.now() + deadlineMs;
+    const answer: EventsAnswer = { handled: 0, failures: [] };
+    for (const event of events) {
+      if (on !== connection)
+        return failureOf("The connection to the core has gone");
+      const left = Math.min(eachMs, deadline - Date.now());
+      if (left <= 0) break;
+      let timer: NodeJS.Timeout | undefined;
+      const outcome = await Promise.race([
+        deliver(id, left, event, on),
+        new Promise<undefined>((done) => {
+          timer = setTimeout(done, left, undefined);
+        }),
+      ]);
+      clearTimeout(timer);
+      const at = answer.handled;
+      answer.handled += 1;
+      if (!outcome) {
+        answer.failures.push({ at, message: "timed out" });
+        break;
+      }
+      if (!outcome.ok) answer.failures.push({ at, message: outcome.message });
+    }
+    return { ok: true, value: answer };
+  }
+
   async function handle(
     message: CallMessage,
     on: number,
@@ -554,6 +591,8 @@ export function createCallHost(options: {
         return uninstall(message, left);
       case "event":
         return deliver(id, left, body.event, on);
+      case "events":
+        return deliverEach(id, left, body.events, body.eachMs, on);
     }
   }
 

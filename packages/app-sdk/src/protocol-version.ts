@@ -112,6 +112,8 @@
 // 49 lets a driver register what a device draws, the `power` kind
 // (power.ts), which a core before would refuse in a registration.
 // 50 lets an app list its own entities (ctx.entities.own).
-export const protocolVersion = 50;
+// 51 hands an app the core's events that waited for it in one call
+// (`events`), each still handled in turn.
+export const protocolVersion = 51;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
