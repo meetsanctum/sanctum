@@ -10,6 +10,7 @@ import type { Engine, WorkflowRow } from "./engine.js";
 import { changeFires, sameValue, statePasses } from "./graph.js";
 import { comparedState } from "./media.js";
 import type {
+  CycleTriggerConfig,
   DeviceTriggerConfig,
   EntityTriggerConfig,
   MotionTriggerConfig,
@@ -30,6 +31,8 @@ import type { Timers } from "./timers.js";
 // trigger that asks for its change to hold (forSeconds) waits that long in
 // memory, and lets it go if the device changes back before: a wait of
 // seconds that a restart forgets, as the change it waited on is forgotten.
+// A machine's cycle starts cycle triggers as it starts running and as it
+// finishes, from a cycle the core knew.
 
 export function createFiring(options: {
   rows: () => WorkflowRow[];
@@ -201,6 +204,37 @@ export function createFiring(options: {
     }
   }
 
+  // A machine's cycle changed (devices/cycles.ts): it starts as it goes to
+  // running, and finishes as it goes from running to finished. One found
+  // running, or added, has not just started; one cut short has not
+  // finished.
+  function cycleChanged(change: DeviceChange) {
+    const { before, after } = change;
+    if (!before || !after) return;
+    const was = before.cycle;
+    const now = after.cycle;
+    const event =
+      now?.state === "running" &&
+      !(was?.state === "running" && was.since === now.since)
+        ? "starts"
+        : now?.state === "finished" && was?.state === "running"
+          ? "finishes"
+          : null;
+    if (!event) return;
+    const fired = matching((_workflow, node) => {
+      if (node.app || node.piece !== "cycle") return false;
+      const config = parsed<CycleTriggerConfig>(node);
+      return config?.device === after.id && config.event === event;
+    });
+    for (const { workflow, nodes } of fired) {
+      engine.fire(workflow, {
+        nodes: nodes.map((node) => node.id),
+        key: null,
+        data: { device: after.id, event, since: now!.since },
+      });
+    }
+  }
+
   return {
     /**
      * An event an app emitted: it starts at most one run of each workflow
@@ -237,7 +271,7 @@ export function createFiring(options: {
 
     /**
      * A device's change: `device` triggers compare what each capability
-     * reported before and after.
+     * reported before and after, and `cycle` triggers its cycle.
      */
     deviceChanged(change: DeviceChange) {
       const after = change.after;
@@ -272,6 +306,7 @@ export function createFiring(options: {
         if (id) beforeErrors.delete(id);
         return;
       }
+      cycleChanged(change);
       const errors = new Map<string, unknown>();
       const changed = after.capabilities.flatMap((capability) => {
         const before = lastStateOf(change, after.id, capability.id);

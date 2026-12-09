@@ -108,6 +108,8 @@ A washing machine, a dryer or a dishwasher, from its plug's power.
 | Finished below                  | Fertig unter            |
 | Finished after                  | Fertig nach             |
 | Use defaults                    | Standardwerte verwenden |
+| Starts (in Automations)         | Startet                 |
+| Finishes (in Automations)       | Ist fertig              |
 
 ## Categories
 

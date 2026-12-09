@@ -141,6 +141,10 @@ soaks, a dryer's tumbles against creases, a dishwasher's quiet drying.
   someone who steps up to a screen soon after still sees it. Pressing it
   opens the machine's page, and the Finished then leaves every screen.
 - **Its page** says when it finished: "Finished at 14:32".
+- **Automations** can start as it starts or as it finishes, such as "When
+  Bathroom Washing Machine finishes, announce 'The washing is done' in the
+  kitchen". A programme cut short, with the plug turned off, hasn't
+  finished.
 - **Activity** has an entry for each programme that finishes, with how
   long it ran.
 

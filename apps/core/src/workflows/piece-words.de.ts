@@ -110,6 +110,17 @@ export const de: Words<typeof en> = {
       title: "Eine Fernbedienung wird gedrückt",
       sentence: "{action} an {device}",
     },
+    cycle: {
+      title: "Eine Maschine startet oder ist fertig",
+      sentence: "{device} {event}",
+      starts: "startet",
+      finishes: "ist fertig",
+      presets: { starts: "Startet", finishes: "Ist fertig" },
+      presetSentences: {
+        starts: "{device} startet",
+        finishes: "{device} ist fertig",
+      },
+    },
     entity: { title: "Ein Eintrag einer App ändert sich" },
   },
   condition: {

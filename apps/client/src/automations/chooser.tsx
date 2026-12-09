@@ -22,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
+import { canShowCycle } from "../device-tiles";
 import { shellWords } from "../shell-words";
 import { isThermostat, rangeOf, snapTarget } from "../thermostat";
 import { moveSide, sideOfField } from "../thermostat-targets";
@@ -64,6 +65,17 @@ function deviceFields(piece: PieceInfo) {
   const part = fields.find(([, field]) => field.partOf === device)?.[0];
   const place = fields.find(([, field]) => field.place === true)?.[0];
   return { device, part, place };
+}
+
+/**
+ * Whether a piece's device field takes only a machine whose programme the
+ * core tells, such as a washing machine's for "{device} finishes".
+ */
+export function namesMachine(piece: PieceInfo) {
+  const { device } = deviceFields(piece);
+  return (
+    device !== undefined && fieldsOf(piece.config)[device]?.machine === true
+  );
 }
 
 // The kinds whose state has a field, such as a motion sensor's motion.
@@ -119,6 +131,8 @@ export function deviceKindsFor(
   config: Record<string, unknown> = {},
 ) {
   if (typeof config.kind === "string") return [config.kind];
+  // A machine's programme is told from its meter.
+  if (namesMachine(piece)) return ["power"];
   const deviceKind = presetOf(piece, config)?.deviceKind;
   if (deviceKind) return [deviceKind];
   if (piece.group === "Buttons") return ["button"];
@@ -261,9 +275,11 @@ function sectionsFor(
         if (deviceField) {
           const kinds = deviceKindsFor(piece, base);
           const command = deviceCommandFor(piece, base);
+          const machines = namesMachine(piece);
           for (const device of home.devices.filter(
             (each) =>
               each.roomId === room.id &&
+              (!machines || canShowCycle(each)) &&
               each.capabilities.some((capability) =>
                 matchesCapability(
                   capability,
