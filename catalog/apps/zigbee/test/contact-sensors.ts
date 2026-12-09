@@ -1,5 +1,5 @@
 import type { ZigbeeDevice, ZigbeeExpose } from "../src/types.js";
-import { zigbeeDevice } from "./pretend-bridge.js";
+import { zigbeeDevice } from "./fake-bridge.js";
 
 // Contact sensors as Zigbee2MQTT describes them: Aqara's door and window
 // sensor (MCCGQ11LM), with its charge in percent, and SONOFF's (SNZB-04),

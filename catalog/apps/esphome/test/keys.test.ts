@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { connectOnce } from "../src/connection.js";
 import { givenOf, secretOf, zeroKey } from "../src/keys.js";
-import { newKey } from "./emulated-device.js";
+import { newKey } from "./fake-device.js";
 import { add, announce, keyOf, startHome, timings } from "./support.js";
 
 // Keys Sanctum gives: a device built to be given its key later gets 32

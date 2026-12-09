@@ -15,14 +15,14 @@ import {
   hueMotionSensor,
   vallhorn,
 } from "./motion-sensors.js";
-import { PretendBridge } from "./pretend-bridge.js";
+import { FakeBridge } from "./fake-bridge.js";
 
-// Motion sensors against Zigbee2MQTT, played by the pretend bridge: what
+// Motion sensors against Zigbee2MQTT, played by the fake bridge: what
 // the driver registers and reports of their motion, light level and
 // settings, and how it changes the settings: a Hue sensor's on
 // <device>/set, an Aqara's wait as Zigbee2MQTT's occupancy_timeout option.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 

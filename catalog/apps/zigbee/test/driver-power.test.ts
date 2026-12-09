@@ -11,16 +11,16 @@ import {
 import { createZigbeeApp } from "../src/index.js";
 import {
   meterExposes,
-  PretendBridge,
+  FakeBridge,
   switchExpose,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
-// A plug that measures against Zigbee2MQTT, played by the pretend bridge
+// A plug that measures against Zigbee2MQTT, played by the fake bridge
 // over a real broker: its power part, what it reports, and asking it what it
 // draws while it is on and quiet, here every 150 ms rather than 30 s.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 

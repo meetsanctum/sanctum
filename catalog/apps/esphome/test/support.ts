@@ -5,13 +5,13 @@ import { fileURLToPath } from "node:url";
 
 import { createEsphomeApp } from "../src/index.js";
 import {
-  EmulatedDevice,
+  FakeDevice,
   newKey,
-  type EmulatedEntity,
-  type EmulatedOptions,
-} from "./emulated-device.js";
+  type FakeEntity,
+  type FakeDeviceOptions,
+} from "./fake-device.js";
 
-// What the app's tests share: emulated devices of each kind, and a home
+// What the app's tests share: fake devices of each kind, and a home
 // whose core is the testkit's, with ESPHome running in it.
 
 export const migrationsFolder = fileURLToPath(
@@ -33,7 +33,7 @@ export const app = (overrides: Partial<typeof timings> = {}) =>
 
 let macs = 0;
 
-/** A MAC address no other emulated device has. */
+/** A MAC address no other fake device has. */
 export function nextMac() {
   macs += 1;
   return `AA:BB:CC:00:00:${macs.toString(16).padStart(2, "0").toUpperCase()}`;
@@ -42,7 +42,7 @@ export function nextMac() {
 /** The key a device's MAC address is in Sanctum. */
 export const keyOf = (mac: string) => mac.toLowerCase();
 
-const light: EmulatedEntity = {
+const light: FakeEntity = {
   type: "light",
   key: 101,
   objectId: "bulb",
@@ -60,8 +60,8 @@ const light: EmulatedEntity = {
  * assistant and a media player.
  */
 export function entitiesOf(kind: CapabilityKind): {
-  entities: EmulatedEntity[];
-  states: EmulatedOptions["states"];
+  entities: FakeEntity[];
+  states: FakeDeviceOptions["states"];
   voiceAssistant?: boolean;
 } {
   // Its own copy, which a test may change.
@@ -69,8 +69,8 @@ export function entitiesOf(kind: CapabilityKind): {
 }
 
 function fixtureOf(kind: CapabilityKind): {
-  entities: EmulatedEntity[];
-  states: EmulatedOptions["states"];
+  entities: FakeEntity[];
+  states: FakeDeviceOptions["states"];
   voiceAssistant?: boolean;
 } {
   switch (kind) {
@@ -190,7 +190,7 @@ function fixtureOf(kind: CapabilityKind): {
 }
 
 /** Its Wi-Fi signal, a diagnostic sensor, as ESPHome's wifi_signal is. */
-export const signalEntity: EmulatedEntity = {
+export const signalEntity: FakeEntity = {
   type: "sensor",
   key: 199,
   objectId: "wifi_signal",
@@ -210,7 +210,7 @@ export async function startHome(
     "beforeReport" | "beforeListenReply"
   >,
 ) {
-  const devices: EmulatedDevice[] = [];
+  const devices: FakeDevice[] = [];
   const core = createDriverCore(app(timingOverrides), {
     migrationsFolder,
     ...options,
@@ -221,10 +221,10 @@ export async function startHome(
     devices,
     /** A device on the home's network, which ESPHome hears announced. */
     async plugIn(
-      options: Partial<EmulatedOptions> & { kind?: CapabilityKind } = {},
+      options: Partial<FakeDeviceOptions> & { kind?: CapabilityKind } = {},
     ) {
       const { kind = "switch", ...rest } = options;
-      const device = await EmulatedDevice.start({
+      const device = await FakeDevice.start({
         name: `device-${devices.length + 1}`,
         mac: nextMac(),
         psk: newKey(),
@@ -244,12 +244,12 @@ export async function startHome(
 }
 
 /** Has the network announce a device again, as after it changed. */
-export async function announce(core: DriverCore, device: EmulatedDevice) {
+export async function announce(core: DriverCore, device: FakeDevice) {
   await core.discovered({ found: [device.sighting()], lost: [] });
 }
 
 /** Adds a device the home found, with its key when it has one. */
-export async function add(core: DriverCore, device: EmulatedDevice) {
+export async function add(core: DriverCore, device: FakeDevice) {
   const key = keyOf(device.options.mac);
   await core.add(key, device.psk ? { key: device.psk } : {});
   return key;

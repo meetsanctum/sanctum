@@ -135,6 +135,10 @@ export function createDriverCore(
   // The events the driver follows, and its handlers for them.
   const followed = new Set<string>();
   const handlers: CoreEventHandlers = new Map();
+  // How often the driver has asked for its devices, and what holds the
+  // answers back (holdDevices).
+  let listsAsked = 0;
+  let listHold: Promise<void> = Promise.resolve();
 
   // One of its devices as the driver reads it: whole, with its key.
   function infoOf(device: Registered): DeviceInfo {
@@ -228,7 +232,13 @@ export function createDriverCore(
     replyRequest: absent,
     progressRequest: absent,
     ...listening.calls,
-    devices: async () => [...registered.values()].map(infoOf),
+    async devices() {
+      // The list as it stands when asked, answered once any hold is let go.
+      const listed = [...registered.values()].map(infoOf);
+      listsAsked += 1;
+      await listHold;
+      return listed;
+    },
     async device(id) {
       const device = [...registered.values()].find(
         (each) => `device:${each.key}` === id,
@@ -515,6 +525,21 @@ export function createDriverCore(
 
     /** Hands the driver one of the core's events, if it follows it. */
     deliver,
+
+    /**
+     * Holds back the answer to the driver's next lists of its devices, each
+     * as it stood when asked, until `release`: what happens meanwhile, such
+     * as a removal, is what a driver starting up must not miss. `asked`
+     * says whether the driver has asked since the hold began.
+     */
+    holdDevices() {
+      const from = listsAsked;
+      let release!: () => void;
+      listHold = new Promise((done) => {
+        release = done;
+      });
+      return { asked: () => listsAsked > from, release };
+    },
 
     /** Runs one of the app's actions for someone, as a client's call does. */
     async call(id: string, input: unknown) {

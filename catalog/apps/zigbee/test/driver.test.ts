@@ -21,16 +21,16 @@ import { createZigbeeApp } from "../src/index.js";
 import {
   climateExposes,
   lightExpose,
-  PretendBridge,
+  FakeBridge,
   switchExpose,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
-// The driver against Zigbee2MQTT, played by the pretend bridge over a real
+// The driver against Zigbee2MQTT, played by the fake bridge over a real
 // broker: what it registers and reports, the commands it publishes,
 // letting devices join and removing them. Remotes are driver-remotes'.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 

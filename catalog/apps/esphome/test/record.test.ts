@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { secretOf, zeroKey } from "../src/keys.js";
-import { EmulatedDevice, newKey } from "./emulated-device.js";
+import { FakeDevice, newKey } from "./fake-device.js";
 import { announce, entitiesOf, keyOf, nextMac, startHome } from "./support.js";
 
 // A device's record says what held as it booted: a key given to it or taken
@@ -172,7 +172,7 @@ describe("a record from before a key was given or taken off", () => {
     home = await startHome();
     const busy = await Promise.all(
       [nextMac(), nextMac()].map(async (mac, index) => {
-        const device = await EmulatedDevice.start({
+        const device = await FakeDevice.start({
           name: `busy-${index}`,
           mac,
           psk: null,
@@ -213,7 +213,7 @@ describe("a record from before a key was given or taken off", () => {
 
   it("gives a key to one whose key another app took off, its record still saying it has one", async () => {
     home = await startHome();
-    const device = await EmulatedDevice.start({
+    const device = await FakeDevice.start({
       name: "plug",
       mac: nextMac(),
       psk: newKey(),
@@ -285,7 +285,7 @@ describe("a record from before a key was given or taken off", () => {
 
   it("isn't taken for one without encryption when it's too busy to answer", async () => {
     home = await startHome();
-    const device = await EmulatedDevice.start({
+    const device = await FakeDevice.start({
       name: "sensor",
       mac: nextMac(),
       psk: null,

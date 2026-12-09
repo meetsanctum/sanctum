@@ -1,4 +1,8 @@
-import type { AppContext, FoundReport } from "@meetsanctum/app-sdk";
+import {
+  maxFound,
+  type AppContext,
+  type FoundReport,
+} from "@meetsanctum/app-sdk";
 
 import type { Address, Session, Timings } from "./connection.js";
 import { askUnderZeroKey, isOlderFirmware, type Answer } from "./keys.js";
@@ -98,7 +102,7 @@ export function createFound(options: {
         if (stopped) return;
         const shown = [...announced.values()]
           .filter((each) => !options.added(each.mac))
-          .slice(0, 64);
+          .slice(0, maxFound);
         const found: FoundReport[] = [];
         for (const each of shown) {
           const row = { key: each.mac, name: each.name.slice(0, 120) };

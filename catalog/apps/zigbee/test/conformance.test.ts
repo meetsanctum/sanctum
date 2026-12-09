@@ -8,15 +8,15 @@ import {
   actionExpose,
   climateExposes,
   lightExpose,
-  PretendBridge,
+  FakeBridge,
   switchExpose,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
-// The capability test suite, with Zigbee2MQTT played by the pretend bridge
+// The capability test suite, with Zigbee2MQTT played by the fake bridge
 // over a real broker.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 
 let added = 0;

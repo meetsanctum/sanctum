@@ -7,7 +7,7 @@ import {
   type Connection,
   type ConnectionEvents,
 } from "../src/connection.js";
-import { EmulatedDevice, newKey } from "./emulated-device.js";
+import { FakeDevice, newKey } from "./fake-device.js";
 import { entitiesOf, keyOf, nextMac, timings } from "./support.js";
 
 // A device's connection where it can go wrong: a session that closes before
@@ -15,7 +15,7 @@ import { entitiesOf, keyOf, nextMac, timings } from "./support.js";
 // quiet, a key that can't be read, and a handshake still under way as the
 // app stops.
 
-let device: EmulatedDevice;
+let device: FakeDevice;
 let connection: Connection;
 
 function defer<T>() {
@@ -27,7 +27,7 @@ function defer<T>() {
 }
 
 beforeEach(async () => {
-  device = await EmulatedDevice.start({
+  device = await FakeDevice.start({
     name: "lamp",
     mac: nextMac(),
     psk: newKey(),

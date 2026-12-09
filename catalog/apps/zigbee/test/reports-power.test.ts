@@ -7,7 +7,7 @@ import { createMotionTiming } from "../src/motion-timing.js";
 import { createPowerPolls } from "../src/power-polls.js";
 import { createHolds } from "../src/presses.js";
 import { createDeviceReporter } from "../src/reports.js";
-import { meterExposes, switchExpose, zigbeeDevice } from "./pretend-bridge.js";
+import { meterExposes, switchExpose, zigbeeDevice } from "./fake-bridge.js";
 
 // A plug's messages through the reporter to its poll (power-polls.ts):
 // which switches are on, kept across messages that say one, and which

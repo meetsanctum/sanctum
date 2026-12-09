@@ -235,7 +235,7 @@ function apply(state: Record<string, unknown>, set: Record<string, unknown>) {
   }
 }
 
-export class PretendBridge {
+export class FakeBridge {
   private readonly devices = new Map<string, Device>();
   private driverClient: Client | undefined;
   private isOnline = true;
@@ -281,7 +281,7 @@ export class PretendBridge {
     const url = `mqtt://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const client = await mqtt.connectAsync(url, { username: "zigbee2mqtt" });
     await client.subscribeAsync(`${base}/#`);
-    const bridge = new PretendBridge(broker, server, client, url);
+    const bridge = new FakeBridge(broker, server, client, url);
     await bridge.publish("bridge/state", { state: "online" }, true);
     await bridge.reset();
     return bridge;

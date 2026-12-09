@@ -6,7 +6,7 @@ import {
   lightExpose,
   switchExpose,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
 // Zigbee2MQTT's device list onto what the driver registers.
 

@@ -5,14 +5,14 @@ import {
   MediaPlayerState,
 } from "esphome-client";
 
-import type { EmulatedEntity } from "./emulated-device.js";
+import type { FakeEntity } from "./fake-device.js";
 import type { startHome } from "./support.js";
 
 // A Home Assistant Voice PE as its firmware shows itself over the API: its
 // player, its button's presses, its microphones' Mute switch and its LED
 // ring, and settings of its own, one hidden by default.
 
-export const player: EmulatedEntity = {
+export const player: FakeEntity = {
   type: "media_player",
   key: 201,
   objectId: "media_player",
@@ -38,7 +38,7 @@ export const player: EmulatedEntity = {
 };
 
 // The parts a Voice PE shows over its API, as its firmware names them.
-const voicePeEntities: EmulatedEntity[] = [
+const voicePeEntities: FakeEntity[] = [
   player,
   {
     type: "event",

@@ -1,5 +1,5 @@
 import type { ZigbeeDevice, ZigbeeExpose } from "../src/types.js";
-import { zigbeeDevice } from "./pretend-bridge.js";
+import { zigbeeDevice } from "./fake-bridge.js";
 
 // The motion sensors the household has, after Zigbee2MQTT 2.14.2's
 // definitions of them (read on the dev Pi, 2026-10-31): Hue's SML001 to

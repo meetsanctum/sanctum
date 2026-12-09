@@ -12,16 +12,16 @@ import { createZigbeeApp } from "../src/index.js";
 import {
   actionExpose,
   lightExpose,
-  PretendBridge,
+  FakeBridge,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
-// Remotes against Zigbee2MQTT, played by the pretend bridge: the presses
+// Remotes against Zigbee2MQTT, played by the fake bridge: the presses
 // and holds a remote registers, each press handed on once, a hold once
 // however often the remote repeats it and its release, and a light's
 // brightness moved while a remote is held.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 

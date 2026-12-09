@@ -1,8 +1,8 @@
 import { describeDriver } from "@meetsanctum/app-testkit";
 import { afterEach } from "vitest";
 
-import type { EmulatedDevice } from "./emulated-device.js";
-import { EmulatedDevice as Device, newKey } from "./emulated-device.js";
+import type { FakeDevice } from "./fake-device.js";
+import { FakeDevice as Device, newKey } from "./fake-device.js";
 import {
   add,
   announce,
@@ -13,11 +13,11 @@ import {
   nextMac,
 } from "./support.js";
 
-// The capability test suite, with each device played by an emulated ESPHome
+// The capability test suite, with each device played by a fake ESPHome
 // device on a real socket, encrypted with its own key, added as someone
 // adds a device the home found.
 
-const devices = new Map<string, EmulatedDevice>();
+const devices = new Map<string, FakeDevice>();
 
 afterEach(async () => {
   await Promise.all([...devices.values()].map((device) => device.stop()));

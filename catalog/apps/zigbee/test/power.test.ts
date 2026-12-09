@@ -5,7 +5,7 @@ import { capabilityMappings } from "../src/exposes.js";
 import { createPowerPolls } from "../src/power-polls.js";
 import { mapPower, powerStateOf, type PowerMapping } from "../src/power.js";
 import type { ZigbeeExpose } from "../src/types.js";
-import { meterExposes, switchExpose, zigbeeDevice } from "./pretend-bridge.js";
+import { meterExposes, switchExpose, zigbeeDevice } from "./fake-bridge.js";
 
 // What a plug draws and has used (power.ts), and asking a quiet plug for it
 // while it is on (power-polls.ts).

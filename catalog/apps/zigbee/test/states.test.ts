@@ -10,7 +10,7 @@ import {
   movePayload,
   stateFromPayload,
 } from "../src/states.js";
-import { lightExpose, switchExpose } from "./pretend-bridge.js";
+import { lightExpose, switchExpose } from "./fake-bridge.js";
 
 // Messages onto states and commands onto <device>/set.
 
