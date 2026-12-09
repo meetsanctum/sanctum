@@ -243,7 +243,8 @@ export const corePieces = {
         }).meta(titleOf("event")),
       }),
       words: {
-        sentence: inEachLanguage((words) => words.trigger.cycle.sentence),
+        // Its words are its device and its event, in any language.
+        sentence: "{device} {event}",
         card: { name: "{device}", specifics: "{event}" },
         presets: (["starts", "finishes"] as const).map((event) => ({
           title: inEachLanguage((words) => words.trigger.cycle.presets[event]),

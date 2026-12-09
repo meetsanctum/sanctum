@@ -104,7 +104,6 @@ export const en = {
     press: { title: "A remote is pressed", sentence: "{action} on {device}" },
     cycle: {
       title: "A machine starts or finishes",
-      sentence: "{device} {event}",
       starts: "starts",
       finishes: "finishes",
       presets: { starts: "Starts", finishes: "Finishes" },

@@ -112,7 +112,6 @@ export const de: Words<typeof en> = {
     },
     cycle: {
       title: "Eine Maschine startet oder ist fertig",
-      sentence: "{device} {event}",
       starts: "startet",
       finishes: "ist fertig",
       presets: { starts: "Startet", finishes: "Ist fertig" },
