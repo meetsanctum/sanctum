@@ -84,6 +84,7 @@ function home(
     publish: async () => undefined,
     unpublish: async () => undefined,
     entities: unused,
+    ownEntities: async () => [],
     fetch: unused,
     people: unused,
     places: async () => places,

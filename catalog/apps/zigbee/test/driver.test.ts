@@ -611,6 +611,7 @@ describe("re-registering a device", () => {
           publish: absent,
           unpublish: absent,
           entities: absent,
+          ownEntities: absent,
           fetch: absent,
           joining: absent,
           problem: absent,

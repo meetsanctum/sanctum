@@ -1,18 +1,17 @@
 import {
+  createEntityPublisher,
   moodType,
   type AppContext,
   type DeviceEvent,
   type DeviceInfo,
+  type EntityInfo,
   type MoodState,
 } from "@meetsanctum/app-sdk";
-import { eq, inArray } from "drizzle-orm";
-import { isDeepStrictEqual } from "node:util";
 
 import { allLightsInRoom, lightsInRoom } from "../targets.js";
 import { smartNames } from "../words.js";
 import { coloursOf } from "./colours.js";
 import { activeMood } from "./light-states.js";
-import { moodEntities } from "./schema.js";
 import { lightsOf } from "./smart.js";
 import { readMoods, type Mood } from "./store.js";
 
@@ -36,13 +35,22 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return mine;
 }
 
-// What the core took of each mood's entity, as this process published it,
-// so a room's moods go out again only where they changed. It lives in
-// memory: each write to an app's database waits for the disk, and on a
-// slow one that held every tile a light's report changed for a second or
-// more. Every start and resume publishes each mood again, so nothing is
-// lost with it. One that didn't go out has none, and goes again.
-const shown = new Map<string, MoodState>();
+// Each mood's entity as this process published it, so a room's moods go
+// out again only where they changed. Every start and resume publishes each
+// mood again, so nothing is lost with it. Which moods have an entity in the
+// home the core lists, after a restart too.
+const out = createEntityPublisher();
+
+/** The room an entity of Moods' is for, from its state's placeId. */
+export function placeOf(entity: EntityInfo) {
+  const { state } = entity;
+  return typeof state === "object" &&
+    state !== null &&
+    "placeId" in state &&
+    typeof state.placeId === "string"
+    ? state.placeId
+    : null;
+}
 
 /**
  * Publishes the moods of these rooms as they stand now, those whose state
@@ -71,13 +79,6 @@ async function publishNow(
   const moods = rooms
     ? (await Promise.all(rooms.map((room) => readMoods(db, room)))).flat()
     : await readMoods(db);
-  const tracked = await db
-    .select()
-    .from(moodEntities)
-    .where(rooms && inArray(moodEntities.roomId, [...rooms]))
-    .all();
-  const roomOf = new Map(tracked.map((row) => [row.moodId, row.roomId]));
-
   if (moods.length > 0) {
     const devices = held ?? (await ctx.devices.list());
     for (const [roomId, own] of byRoom(moods)) {
@@ -99,38 +100,23 @@ async function publishNow(
           input: { id: mood.id },
           ...coloursOf(mood, everyLight),
         };
-        if (rooms && isDeepStrictEqual(shown.get(mood.id), state)) continue;
-        // Track the key before it first goes out, so every entity that may
-        // be in the home has a row to take it out by, after a restart too.
-        // A mood keeps its room, so this writes once for each mood.
-        if (roomOf.get(mood.id) !== roomId) {
-          await db
-            .insert(moodEntities)
-            .values({ moodId: mood.id, roomId })
-            .onConflictDoUpdate({
-              target: moodEntities.moodId,
-              set: { roomId },
-            });
-          roomOf.set(mood.id, roomId);
-        }
-        shown.delete(mood.id);
-        await ctx.entities.publish({
-          type: moodType.id,
-          key: mood.id,
-          name,
-          state,
-        });
-        shown.set(mood.id, state);
+        await out.publish(
+          ctx,
+          { type: moodType.id, key: mood.id, name, state },
+          { again: !rooms },
+        );
       }
     }
   }
 
+  // Those of moods that are gone, in these rooms or anywhere.
   const present = new Set(moods.map((mood) => mood.id));
-  for (const { moodId } of tracked) {
-    if (present.has(moodId)) continue;
-    await ctx.entities.remove(moodId);
-    await db.delete(moodEntities).where(eq(moodEntities.moodId, moodId));
-    shown.delete(moodId);
+  const inRooms = rooms && new Set(rooms);
+  for (const entity of await ctx.entities.own(moodType.id)) {
+    if (present.has(entity.key)) continue;
+    const room = placeOf(entity);
+    if (inRooms && (room === null || !inRooms.has(room))) continue;
+    await out.remove(ctx, entity.key);
   }
 }
 

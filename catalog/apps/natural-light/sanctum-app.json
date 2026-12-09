@@ -4,9 +4,9 @@
     "en": "Natural Light",
     "de": "Natürliches Licht"
   },
-  "version": "0.7.2",
+  "version": "0.7.3",
   "core": "^2.3.0",
-  "protocol": 49,
+  "protocol": 50,
   "summary": {
     "en": "Lights that follow the colour of daylight through the day.",
     "de": "Lichter, die im Lauf des Tages der Farbe des Tageslichts folgen."

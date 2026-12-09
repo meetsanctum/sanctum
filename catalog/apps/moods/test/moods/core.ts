@@ -143,6 +143,19 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
       state.entities.delete(key);
     },
     entities: unused,
+    // Its own, as the core keeps them.
+    async ownEntities(type) {
+      return [...state.entities.values()]
+        .filter((entity) => type === undefined || entity.type === type)
+        .map((entity) => ({
+          app: moodsApp.id,
+          key: entity.key,
+          type: entity.type,
+          name: picked(entity.name, "en"),
+          state: structuredClone(entity.state),
+          updatedAt: new Date(0).toISOString(),
+        }));
+    },
     fetch: unused,
     people: unused,
     places: async () => structuredClone(state.places),

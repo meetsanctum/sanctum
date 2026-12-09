@@ -216,6 +216,7 @@ export function createDriverCore(
     publish: absent,
     unpublish: absent,
     entities: absent,
+    ownEntities: absent,
     fetch: absent,
     modelSource: absent,
     openModel: absent,

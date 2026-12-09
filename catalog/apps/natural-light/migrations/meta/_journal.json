@@ -43,6 +43,13 @@
       "when": 1796758423526,
       "tag": "0005_room-buttons-in-memory",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796835268943,
+      "tag": "0006_room-buttons-from-the-core",
+      "breakpoints": true
     }
   ]
 }

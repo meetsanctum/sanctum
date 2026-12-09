@@ -86,6 +86,7 @@ export * from "./devices.js";
 export * from "./presses.js";
 export * from "./device-registration.js";
 export * from "./entities.js";
+export * from "./entity-publisher.js";
 export * from "./cycles.js";
 export * from "./firmware.js";
 export * from "./history.js";

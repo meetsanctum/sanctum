@@ -283,6 +283,19 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       async unpublish(key) {
         state.entities.delete(key);
       },
+      // Its own, as the core keeps them.
+      async ownEntities(type) {
+        return [...state.entities]
+          .filter(([, entity]) => type === undefined || entity.type === type)
+          .map(([key, entity]) => ({
+            app: app.id,
+            key,
+            type: entity.type,
+            name: entity.name,
+            state: structuredClone(entity.state),
+            updatedAt: new Date(0).toISOString(),
+          }));
+      },
       log: (message) => state.logs.push(message),
     };
     return createAppContext({

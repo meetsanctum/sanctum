@@ -148,6 +148,8 @@ export interface CoreCalls extends ListenCalls {
   publish(entity: EntityPublication): Promise<void>;
   unpublish(key: string): Promise<void>;
   entities(type: string): Promise<EntityInfo[]>;
+  /** The app's own entities, of one of its types or all; listing claims none. */
+  ownEntities(type?: string): Promise<EntityInfo[]>;
   fetch(request: NetRequest): Promise<NetResponse>;
   joining(joining: DeviceJoining): Promise<void>;
   problem(problem: DeviceProblemReport): Promise<void>;
@@ -375,6 +377,13 @@ export interface AppContext {
     remove(key: string): Promise<void>;
     /** The entities of a standard type, whichever apps provide them; needs `entities.read:<type>`. */
     list(type: string): Promise<EntityInfo[]>;
+    /**
+     * The app's own entities in the home, of one of the types it provides
+     * or all, as the core keeps them: those it published and has not taken
+     * out, after a restart too. Listing them keeps none through an update:
+     * each the app still has, it publishes again as it starts.
+     */
+    own(type?: string): Promise<EntityInfo[]>;
   };
   /**
    * The cards of its widgets (widgets.ts), which the shell draws: each an
@@ -639,6 +648,7 @@ export function createRequestContext(options: ContextOptions): RequestContext {
       publish: async (entity) => publish(entity),
       remove: (key) => core.unpublish(key),
       list: (type) => core.entities(type),
+      own: (type) => core.ownEntities(type),
     },
     widgets: {
       show: async (widget, key, content) =>

@@ -5,8 +5,9 @@ import {
   text,
 } from "drizzle-orm/sqlite-core";
 
-// Natural Light's own database: the lights that follow the curve, the
-// lights the household left out, and the rooms that have a button. Every
+// Natural Light's own database: the lights that follow the curve and the
+// lights the household left out. Which rooms have a button the core keeps
+// with their entities (rooms.ts). Every
 // light that takes a colour temperature follows unless it is left out
 // (choices.ts). A light has a row in followed_lights while it follows, and
 // whether it is paused is mostly read from who last set it (lights.ts).
@@ -44,12 +45,3 @@ export const leftOutLights = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.deviceId, table.capabilityId] })],
 );
-
-// Each room that may have a Natural Light button and a rule for turning it
-// on in the home (rooms.ts), so they are taken out of the home once the
-// room has no light that follows, even one removed while natural light was
-// stopped. A row is written before its room's entities first go out. What
-// each last showed is kept in memory, not here.
-export const roomButtons = sqliteTable("room_buttons", {
-  placeId: text("place_id").primaryKey(),
-});

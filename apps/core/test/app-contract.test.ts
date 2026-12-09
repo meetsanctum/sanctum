@@ -664,6 +664,28 @@ describe("what an app writes", () => {
     ).rejects.toThrow("does not fit its schema");
   });
 
+  it("lists the app's own, of one of its types or all, and no other app's", async () => {
+    const core = await testCore({ apps: [{ app, origin: "official" }] });
+    await ctx!.entities.publish({
+      type: "contract.span",
+      key: "mine",
+      name: "Mine",
+      state: { low: 1, high: 2 },
+    });
+    core.entities.publish("test.other", {
+      type: "contract.span",
+      key: "theirs",
+      name: "Theirs",
+      state: { low: 1, high: 2 },
+    });
+
+    const keysOf = (entities: { key: string }[]) =>
+      entities.map(({ key }) => key);
+    expect(keysOf(await ctx!.entities.own())).toEqual(["mine"]);
+    expect(keysOf(await ctx!.entities.own("contract.span"))).toEqual(["mine"]);
+    expect(await ctx!.entities.own("contract.other")).toEqual([]);
+  });
+
   it("are kept when a broken schema can't say whether they fit", async () => {
     const first = await testCore({ apps: [{ app, origin: "official" }] });
     await ctx!.entities.publish({

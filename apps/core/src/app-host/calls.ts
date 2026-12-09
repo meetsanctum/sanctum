@@ -586,6 +586,16 @@ export function createCoreCalls(options: {
         : entities;
     },
 
+    // Its own, which need no permission. Listing claims none for an
+    // update's commit (commits.ts): only a publication does.
+    async ownEntities(type) {
+      open();
+      return options.entities.list({
+        app: appId,
+        ...(typeof type === "string" ? { type } : {}),
+      });
+    },
+
     async fetch(request) {
       open();
       return options.net(appId, { permissions, watch: options.watch }, request);
