@@ -15,6 +15,13 @@ import {
   type Places,
 } from "@meetsanctum/app-sdk";
 
+import {
+  eventsAnswerSchema,
+  maxEventBytesPerCall,
+  maxEventsPerCall,
+  type EventsAnswer,
+} from "@meetsanctum/app-sdk/protocol";
+
 import type { CoreNounsFollower } from "../event-bus.js";
 import { viewOf } from "../devices/views.js";
 import { personForApps } from "../people/people.js";
@@ -29,8 +36,10 @@ import { TimedOut, withTimeout } from "./errors.js";
 // follows them from its start context and hears nothing once it stops; each
 // app gets its events in order, one at a time, after the change has
 // committed, and a handler that fails or takes too long is logged and holds
-// up nothing else. Apps never hear each other's own events: this follower
-// has no place for them.
+// up nothing else. An app's runner that takes them together is handed every
+// event that waited while it handled the last, up to a call's worth, in one
+// call, which saves a round trip across its socket for each. Apps never hear
+// each other's own events: this follower has no place for them.
 
 // What one change did, before and after; null where there was nothing.
 type EventChange =
@@ -211,6 +220,19 @@ type Log = (message: string) => void;
 const maxWaitingEvents = 1_000;
 const maxWaitingBytes = 4 * 1024 * 1024;
 
+/** Hands an app's runner several events in one call (an `events` call). */
+export type HandOver = {
+  // Whether its runner takes them together now.
+  takes: () => boolean;
+  handOver: (
+    events: CoreEvent[],
+    eachMs: number,
+    signal: AbortSignal,
+  ) => Promise<EventsAnswer>;
+};
+
+type Waiting = { event: CoreEvent; bytes: number };
+
 // One running app's following: the events it asked for, its handlers and
 // the deliveries still on their way to it.
 type AppFollower = {
@@ -218,12 +240,18 @@ type AppFollower = {
   permissions: () => readonly string[];
   followed: Set<CoreEventName>;
   handlers: CoreEventHandlers;
+  together?: HandOver;
+  // What waits to be handed to it, in order, once its start has caught up.
+  queue: Waiting[];
+  isOpen: boolean;
+  isDelivering: boolean;
   delivering: Promise<void>;
   stopped: boolean;
-  run: (work: () => void | Promise<void>) => Promise<void>;
+  ending: AbortController;
+  run: (work: () => void | Promise<void>, ms: number) => Promise<void>;
   // Every event from the moment it began starting, kept until its start has
   // said which it follows, and how much waits for it.
-  early?: { event: CoreEvent; bytes: number }[];
+  early?: Waiting[];
   overflowed: () => void;
   waiting: number;
   waitingBytes: number;
@@ -232,32 +260,136 @@ type AppFollower = {
 export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
   const followers = new Map<string, AppFollower>();
 
-  function enqueue(
+  const failed = (error: unknown) =>
+    error instanceof TimedOut
+      ? "timed out"
+      : error instanceof Error
+        ? error.message
+        : String(error);
+
+  // What goes in one call: those that waited, in order, up to a call's worth,
+  // and none past a change of what the app may do, so those after it are
+  // narrowed by its new grants.
+  function nextBatch(follower: AppFollower) {
+    if (!follower.together?.takes()) return follower.queue.slice(0, 1);
+    let bytes = 0;
+    let count = 0;
+    for (const { event, bytes: size } of follower.queue) {
+      if (count === maxEventsPerCall) break;
+      if (count > 0 && bytes + size > maxEventBytesPerCall) break;
+      count += 1;
+      bytes += size;
+      if (event.name === "permissions.changed") break;
+    }
+    return follower.queue.slice(0, count);
+  }
+
+  // One event, to each of its handlers.
+  async function handOne(
     appId: string,
     follower: AppFollower,
     event: CoreEvent,
-    bytes: number,
   ) {
-    follower.delivering = follower.delivering.then(async () => {
-      for (const handler of follower.handlers.get(event.name) ?? []) {
-        if (follower.stopped) {
-          break;
-        }
-        try {
-          // Each app gets its own copy, as across a boundary.
-          await follower.run(() => {
-            const shown = eventShownTo(event, appId, follower.permissions());
-            if (shown) return handler(structuredClone(shown));
-          });
-        } catch (error) {
-          options.log(
-            `apps: ${appId} did not handle ${event.name} (${error instanceof TimedOut ? "timed out" : error instanceof Error ? error.message : String(error)})`,
-          );
+    for (const handler of follower.handlers.get(event.name) ?? []) {
+      if (follower.stopped) {
+        break;
+      }
+      try {
+        // Each app gets its own copy, as across a boundary.
+        await follower.run(() => {
+          const shown = eventShownTo(event, appId, follower.permissions());
+          if (shown) return handler(structuredClone(shown));
+        }, options.timeoutMs);
+      } catch (error) {
+        options.log(
+          `apps: ${appId} did not handle ${event.name} (${failed(error)})`,
+        );
+      }
+    }
+  }
+
+  // Several, in one call, and how many of them it took: those after one
+  // that ran out of time wait for the next call.
+  async function handMany(
+    appId: string,
+    follower: AppFollower,
+    batch: readonly Waiting[],
+    together: HandOver,
+  ) {
+    let sent: { at: number; event: CoreEvent }[] = [];
+    let answer: EventsAnswer | undefined;
+    try {
+      await follower.run(async () => {
+        // Each is narrowed, as it goes, by what the app may do now.
+        const permissions = follower.permissions();
+        sent = batch.flatMap(({ event }, at) => {
+          const shown = eventShownTo(event, appId, permissions);
+          return shown ? [{ at, event: structuredClone(shown) }] : [];
+        });
+        if (sent.length === 0) return;
+        answer = eventsAnswerSchema.parse(
+          await together.handOver(
+            sent.map(({ event }) => event),
+            options.timeoutMs,
+            follower.ending.signal,
+          ),
+        );
+      }, options.timeoutMs * batch.length);
+    } catch (error) {
+      for (const { event } of sent) {
+        options.log(
+          `apps: ${appId} did not handle ${event.name} (${failed(error)})`,
+        );
+      }
+      return batch.length;
+    }
+    if (!answer) return batch.length;
+    for (const { at, message } of answer.failures) {
+      const event = sent[at]?.event;
+      if (event) {
+        options.log(`apps: ${appId} did not handle ${event.name} (${message})`);
+      }
+    }
+    if (answer.handled === 0) {
+      options.log(
+        `apps: ${appId} did not handle ${sent[0]!.event.name} (it handled none of its call)`,
+      );
+    }
+    // It always takes at least one, so the queue moves on.
+    const handled = Math.max(1, answer.handled);
+    return handled >= sent.length ? batch.length : sent[handled]!.at;
+  }
+
+  // Hands it what waits, until nothing does.
+  async function deliverQueued(appId: string, follower: AppFollower) {
+    try {
+      while (!follower.stopped && follower.queue.length > 0) {
+        const batch = nextBatch(follower);
+        const together = follower.together;
+        const handled =
+          batch.length > 1 && together
+            ? await handMany(appId, follower, batch, together)
+            : (await handOne(appId, follower, batch[0]!.event), 1);
+        for (const { bytes } of follower.queue.splice(0, handled)) {
+          follower.waiting -= 1;
+          follower.waitingBytes -= bytes;
         }
       }
-      follower.waiting -= 1;
-      follower.waitingBytes -= bytes;
-    });
+    } finally {
+      // Before anything else can queue an event, which starts this again.
+      follower.isDelivering = false;
+    }
+  }
+
+  // Starts handing it what waits, unless that's under way or its start
+  // hasn't caught up.
+  function kick(appId: string, follower: AppFollower) {
+    if (!follower.isOpen || follower.isDelivering) return;
+    follower.isDelivering = true;
+    // Once what queued it has finished, as the change it tells of has.
+    follower.delivering = Promise.resolve().then(() =>
+      deliverQueued(appId, follower),
+    );
   }
 
   function deliver(appId: string, follower: AppFollower, event: CoreEvent) {
@@ -281,7 +413,8 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
       follower.early.push({ event, bytes });
       return;
     }
-    enqueue(appId, follower, event, bytes);
+    follower.queue.push({ event, bytes });
+    kick(appId, follower);
   }
 
   // Whether it wants an event of this name, or can't say yet.
@@ -383,16 +516,19 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
       appId: string,
       permissions: () => readonly string[],
       overflowed: () => void,
-      run: AppFollower["run"] = (work) =>
-        withTimeout(Promise.resolve().then(work), options.timeoutMs),
+      run: AppFollower["run"] = (work, ms) =>
+        withTimeout(Promise.resolve().then(work), ms),
     ) {
-      let open!: () => void;
       const follower: AppFollower = {
         permissions,
         followed: new Set(),
         handlers: new Map(),
-        delivering: new Promise((resolve) => (open = resolve)),
+        queue: [],
+        isOpen: false,
+        isDelivering: false,
+        delivering: Promise.resolve(),
         stopped: false,
+        ending: new AbortController(),
         run,
         waiting: 0,
         waitingBytes: 0,
@@ -403,18 +539,23 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
       return {
         handlers: follower.handlers,
         follow: (name: CoreEventName) => void follower.followed.add(name),
+        // Its runner takes several events in one call.
+        together(handOver: HandOver) {
+          follower.together = handOver;
+        },
         started() {
           const early = follower.early ?? [];
           follower.early = undefined;
-          open();
-          for (const { event, bytes } of early) {
-            if (follower.followed.has(event.name)) {
-              enqueue(appId, follower, event, bytes);
+          for (const waiting of early) {
+            if (follower.followed.has(waiting.event.name)) {
+              follower.queue.push(waiting);
             } else {
               follower.waiting -= 1;
-              follower.waitingBytes -= bytes;
+              follower.waitingBytes -= waiting.bytes;
             }
           }
+          follower.isOpen = true;
+          kick(appId, follower);
         },
       };
     },
@@ -428,6 +569,7 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
       }
       followers.delete(appId);
       follower.stopped = true;
+      follower.ending.abort();
       await follower.delivering;
     },
 

@@ -8,6 +8,7 @@ import {
   type StartInfo,
   type StopInfo,
 } from "@meetsanctum/app-sdk";
+import { eventsSince, type EventsAnswer } from "@meetsanctum/app-sdk/protocol";
 
 import type { Devices } from "../devices/devices.js";
 import type { Presses } from "../devices/presses.js";
@@ -151,11 +152,11 @@ export function createAppLifecycle(options: {
       () => entry.granted,
       // It starts again, and catches up, as it does after any stop.
       () => void reconcile(entry, { restartFor: "its events' backlog" }),
-      (work) =>
+      (work, ms) =>
         storage.run(() => {
           // A pause can arrive before a slow start releases queued events.
           if (accepts(entry)) return work();
-        }),
+        }, ms),
     );
     const ctx: AppContext = contexts.contextFor(
       entry,
@@ -175,6 +176,19 @@ export function createAppLifecycle(options: {
     for (const name of coreEventNames) {
       following.handlers.set(name, [across]);
     }
+    // A runner that takes them together gets those that waited in one call,
+    // which has each one's time.
+    following.together({
+      takes: () => link.speaks(eventsSince),
+      handOver: (events, eachMs, signal) =>
+        link.call(
+          contexts.coreOf(ctx),
+          ctx.actor,
+          { kind: "events", events, eachMs },
+          eachMs * events.length,
+          signal,
+        ) as Promise<EventsAnswer>,
+    });
     entry.running = { ctx, storage };
     lastRunId += 1;
     entry.runId = lastRunId;
