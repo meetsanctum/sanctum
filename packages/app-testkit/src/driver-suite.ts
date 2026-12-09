@@ -22,8 +22,10 @@ import { createDriverCore, type DriverCore } from "./driver-core.js";
 // onto declared capabilities, reports their state in each kind's shape,
 // carries out commands and reports them done, hands on each press of a
 // button once, and reports errors: a device that stops answering, and a
-// command for a device it does not know. A driver's own tests run it with a
-// harness that drives its protocol, such as a broker and a pretend bridge.
+// command for a device it does not know. A driver that adds the devices it
+// finds also leaves out one removed while it starts. A driver's own tests
+// run it with a harness that drives its protocol, such as a broker and a
+// fake bridge.
 
 export type DriverHarness = {
   app: AppDefinition;
@@ -387,6 +389,60 @@ export function describeDriver(harness: DriverHarness) {
             timeoutMs,
           );
         });
+      });
+    }
+
+    // A driver that adds the devices it finds reads its own from the core as
+    // it starts; one removed between that read and its answer stays removed.
+    // A driver that starts without reading them has nothing to miss.
+    if (app.driver?.add) {
+      it("leaves out a device removed while it starts", async () => {
+        const [kind] = harness.kinds;
+        if (!kind) throw new Error("The harness brings no kind of device");
+        const key = await harness.add(kind, core);
+        await core.until(
+          () => core.registered.has(key),
+          `${key} registered`,
+          timeoutMs,
+        );
+        const capability = core.registered
+          .get(key)!
+          .capabilities.find((each) => each.kind === kind);
+        if (!capability) throw new Error(`${key} has no ${kind}`);
+        await core.stop();
+        const presentedBefore = core.presented.length;
+        const hold = core.holdDevices();
+        let started = false;
+        const starting = core.start().finally(() => {
+          started = true;
+        });
+        // Handled now so a failed start isn't reported as unhandled while the
+        // core waits; awaiting it below still fails the test.
+        starting.catch(() => {});
+        try {
+          await core.until(
+            () => hold.asked() || started,
+            "the driver asking for its devices",
+            timeoutMs,
+          );
+          if (hold.asked()) await core.remove(key);
+        } finally {
+          hold.release();
+          await starting;
+        }
+        if (!hold.asked()) return;
+
+        const presented = core.presented.slice(presentedBefore);
+        expect(presented.length).toBeGreaterThan(0);
+        for (const keys of presented) expect(keys).not.toContain(key);
+        expect(core.registered.has(key)).toBe(false);
+        // Nor does it keep it: a command for it finds no such device.
+        const [command] = sampleCommands(kind, capability.features);
+        if (command) {
+          await expect(
+            core.command(key, capability.id, kind, command),
+          ).rejects.toMatchObject({ name: "ActionError", code: "not_found" });
+        }
       });
     }
   });

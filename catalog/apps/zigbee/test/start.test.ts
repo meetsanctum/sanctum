@@ -19,17 +19,17 @@ import { createZigbeeApp } from "../src/index.js";
 import {
   account,
   lightExpose,
-  PretendBridge,
+  FakeBridge,
   switchExpose,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
-// Zigbee's start, against the pretend bridge: it returns once it has
+// Zigbee's start, against the fake bridge: it returns once it has
 // Zigbee2MQTT's device list, so a new version that can't reach its devices
 // isn't kept, and until a list comes it says it's waiting for Zigbee2MQTT,
 // keeping nothing of a start that didn't finish.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 

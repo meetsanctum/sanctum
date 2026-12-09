@@ -10,7 +10,7 @@ import {
 } from "../src/sensors.js";
 import type { ZigbeeExpose } from "../src/types.js";
 import { aqaraMotionSensor } from "./motion-sensors.js";
-import { climateExposes, zigbeeDevice } from "./pretend-bridge.js";
+import { climateExposes, zigbeeDevice } from "./fake-bridge.js";
 
 // A climate sensor's readings, a light level and a device's battery
 // (sensors.ts), with a device's diagnostics left out by property.

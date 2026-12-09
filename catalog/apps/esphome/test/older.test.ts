@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { givenOf, isOlderFirmware, secretOf, setupOf } from "../src/keys.js";
 import type { Announced } from "../src/sightings.js";
-import type { EmulatedOptions } from "./emulated-device.js";
+import type { FakeDeviceOptions } from "./fake-device.js";
 import { announce, keyOf, startHome } from "./support.js";
 
 // Firmware from before ESPHome 2026.7 built with encryption can't wait for
@@ -19,7 +19,7 @@ afterEach(async () => {
   await home?.stop();
 });
 
-type OlderOptions = Pick<EmulatedOptions, "clears" | "maxConnections"> & {
+type OlderOptions = Pick<FakeDeviceOptions, "clears" | "maxConnections"> & {
   kind?: "button" | "switch";
   project?: string;
 };

@@ -10,6 +10,7 @@ import {
   type DriverRepair,
   type DriverRepairResult,
   type FoundReport,
+  maxFound,
 } from "@meetsanctum/app-sdk";
 
 import {
@@ -87,9 +88,11 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
           type: typeOf(each.app),
         });
       }
-      await ctx.devices.found(found.slice(0, 64)).catch((error: unknown) => {
-        ctx.log(`could not list the devices found (${String(error)})`);
-      });
+      await ctx.devices
+        .found(found.slice(0, maxFound))
+        .catch((error: unknown) => {
+          ctx.log(`could not list the devices found (${String(error)})`);
+        });
     });
     return listing;
   }

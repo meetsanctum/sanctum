@@ -4,7 +4,7 @@ import { ColorMode } from "esphome-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createFacts } from "../src/facts.js";
-import { EmulatedDevice, newKey } from "./emulated-device.js";
+import { FakeDevice, newKey } from "./fake-device.js";
 import {
   add,
   announce,
@@ -48,7 +48,7 @@ vi.mock("../src/facts.js", async (original) => {
 
 let core: DriverCore;
 let context: AppContext;
-let device: EmulatedDevice;
+let device: FakeDevice;
 
 beforeEach(async () => {
   writes.save.mockReset();
@@ -65,7 +65,7 @@ beforeEach(async () => {
     { migrationsFolder },
   );
   await core.start();
-  device = await EmulatedDevice.start({
+  device = await FakeDevice.start({
     name: "relay",
     mac: nextMac(),
     psk: newKey(),
@@ -306,7 +306,7 @@ it("waits for the new session's mapping before accepting commands", async () => 
 });
 
 it("hears what a device said as it closed while it was being taken in, its presses too", async () => {
-  const button = await EmulatedDevice.start({
+  const button = await FakeDevice.start({
     name: "button",
     mac: nextMac(),
     psk: newKey(),
@@ -389,7 +389,7 @@ it("never says a problem again once its device is repaired", async () => {
 });
 
 it("hears a press once when the device reconnects before its first session is taken in", async () => {
-  const button = await EmulatedDevice.start({
+  const button = await FakeDevice.start({
     name: "button",
     mac: nextMac(),
     psk: newKey(),
@@ -473,7 +473,7 @@ it("never says a problem again when an earlier report fails while its clearing i
 });
 
 it("hears a press before a later session registers the parts it has instead", async () => {
-  const button = await EmulatedDevice.start({
+  const button = await FakeDevice.start({
     name: "button",
     mac: nextMac(),
     psk: newKey(),

@@ -5,7 +5,7 @@ import { ColorMode, type Entity } from "esphome-client";
 import { makerOf, typeOf } from "../src/registration.js";
 import { mapEntities } from "../src/entities.js";
 import { secretOf } from "../src/keys.js";
-import { newKey, type EmulatedDevice } from "./emulated-device.js";
+import { newKey, type FakeDevice } from "./fake-device.js";
 import {
   add,
   announce,
@@ -29,7 +29,7 @@ afterEach(async () => {
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 // Reflashes a device, which comes back with another key or none.
-async function reflash(device: EmulatedDevice, psk: string | null) {
+async function reflash(device: FakeDevice, psk: string | null) {
   await device.unplug();
   device.psk = psk;
   await device.listen();
@@ -719,6 +719,6 @@ describe("its page", () => {
 });
 
 // How many of its sessions are open, from how many it still follows.
-function openSessions(device: EmulatedDevice) {
+function openSessions(device: FakeDevice) {
   return (device as unknown as { subscribed: Set<unknown> }).subscribed.size;
 }

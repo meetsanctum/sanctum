@@ -13,16 +13,16 @@ import { createZigbeeApp } from "../src/index.js";
 import {
   actionExpose,
   lightExpose,
-  PretendBridge,
+  FakeBridge,
   zigbeeDevice,
-} from "./pretend-bridge.js";
+} from "./fake-bridge.js";
 
 // Firmware over the air and Check connection against Zigbee2MQTT, played by
-// the pretend bridge: what the driver registers of each device's firmware,
+// the fake bridge: what the driver registers of each device's firmware,
 // what it says as Zigbee2MQTT publishes it, and the requests it makes for
 // someone's check, update and stop and for a probe.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 
@@ -425,7 +425,7 @@ describe("checking a device's connection", () => {
     const reports = core.reports.length;
 
     await core.probe(key);
-    // Publishing at QoS 0 finishes before the pretend bridge receives it.
+    // Publishing at QoS 0 finishes before the fake bridge receives it.
     await core.until(
       () => reads().length > readCount && core.reports.length > reports,
       "probe request and response",

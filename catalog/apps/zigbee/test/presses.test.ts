@@ -10,7 +10,7 @@ import {
   tapReleaseMs,
   tapsAtRelease,
 } from "../src/presses.js";
-import { actionExpose } from "./pretend-bridge.js";
+import { actionExpose } from "./fake-bridge.js";
 
 // A remote's presses, and the release that ends a hold.
 

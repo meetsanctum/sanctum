@@ -11,13 +11,13 @@ import {
 import { createZigbeeApp } from "../src/index.js";
 import type { ZigbeeDevice } from "../src/types.js";
 import { aqaraContactSensor, sonoffContactSensor } from "./contact-sensors.js";
-import { PretendBridge } from "./pretend-bridge.js";
+import { FakeBridge } from "./fake-bridge.js";
 
-// Contact sensors against Zigbee2MQTT, played by the pretend bridge: what
+// Contact sensors against Zigbee2MQTT, played by the fake bridge: what
 // the driver registers and reports of their contact and battery, as they
 // say it when they wake.
 
-const bridge = await PretendBridge.start();
+const bridge = await FakeBridge.start();
 afterAll(() => bridge.stop());
 beforeEach(() => bridge.reset());
 

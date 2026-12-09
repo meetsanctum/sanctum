@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { capabilityMappings } from "../src/exposes.js";
-import { actionExpose, lightExpose, switchExpose } from "./pretend-bridge.js";
+import { actionExpose, lightExpose, switchExpose } from "./fake-bridge.js";
 
 // Exposes onto capabilities.
 

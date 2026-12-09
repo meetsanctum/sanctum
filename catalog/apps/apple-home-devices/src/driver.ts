@@ -10,6 +10,7 @@ import {
   type DriverRepairResult,
   type DriverRemoval,
   type FoundReport,
+  maxFound,
 } from "@meetsanctum/app-sdk";
 
 import {
@@ -156,9 +157,11 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         shownAs: box.kind === "homepod" ? "speaker" : "tv",
       });
     }
-    await ctx.devices.found(found.slice(0, 64)).catch((error: unknown) => {
-      ctx.log(`Couldn't list the boxes found: ${String(error)}`);
-    });
+    await ctx.devices
+      .found(found.slice(0, maxFound))
+      .catch((error: unknown) => {
+        ctx.log(`Couldn't list the boxes found: ${String(error)}`);
+      });
   }
 
   function boxOf(key: string): Box {

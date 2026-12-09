@@ -16,7 +16,7 @@ import {
   varint,
   type FieldValue,
   type Spec,
-} from "./emulated-protobuf.js";
+} from "./fake-protobuf.js";
 
 // An ESPHome device on a real socket, as its firmware answers the native
 // API: plaintext, or encrypted with Noise under its key, refusing the other.
@@ -24,7 +24,7 @@ import {
 // commands and answers pings, so the app's real client talks to it as to a
 // device on the home's network.
 
-export type EmulatedEntity = {
+export type FakeEntity = {
   type: keyof typeof ENTITY_SCHEMAS;
   key: number;
   objectId: string;
@@ -35,7 +35,7 @@ export type EmulatedEntity = {
   messages?: Record<string, readonly Record<string, FieldValue>[]>;
 };
 
-export type EmulatedOptions = {
+export type FakeDeviceOptions = {
   name: string;
   friendlyName?: string;
   /** Its project's name, as ESPHome writes it: "maker.product". */
@@ -74,7 +74,7 @@ export type EmulatedOptions = {
    * without its wake word, as a Voice PE's does.
    */
   startsConversation?: boolean;
-  entities: EmulatedEntity[];
+  entities: FakeEntity[];
   /** Each entity's state by its key, by the library's field names. */
   states?: Record<number, Record<string, FieldValue>>;
 };
@@ -101,7 +101,7 @@ const message = {
   voiceAssistantAnnounceRequest: 119,
 } as const;
 
-export class EmulatedDevice {
+export class FakeDevice {
   readonly host = "127.0.0.1";
   port = 0;
   psk: string | null;
@@ -170,7 +170,7 @@ export class EmulatedDevice {
     return this.sockets.size;
   }
 
-  private constructor(readonly options: EmulatedOptions) {
+  private constructor(readonly options: FakeDeviceOptions) {
     this.psk = options.psk;
     this.waiting = options.waiting === true && options.psk === null;
     this.booted = { psk: this.psk, waiting: this.waiting };
@@ -178,8 +178,8 @@ export class EmulatedDevice {
     this.server = createServer((socket) => this.serve(socket));
   }
 
-  static async start(options: EmulatedOptions) {
-    const device = new EmulatedDevice(options);
+  static async start(options: FakeDeviceOptions) {
+    const device = new FakeDevice(options);
     await device.listen();
     return device;
   }
@@ -304,7 +304,7 @@ export class EmulatedDevice {
 
   private sendState(
     send: (type: number, payload: Buffer) => void,
-    entity: EmulatedEntity,
+    entity: FakeEntity,
   ) {
     const state = this.states[entity.key];
     if (!state) return;
