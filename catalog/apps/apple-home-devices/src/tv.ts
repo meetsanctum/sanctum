@@ -3,13 +3,11 @@ import {
   mediaPlaybacks,
   type AppContext,
   type DeviceRegistration,
-  type MediaActivity,
   type MediaCommand,
   type MediaState,
 } from "@meetsanctum/app-sdk";
 
 import type {
-  Player,
   PlayerRequest,
   Power,
   VolumeSteps,
@@ -27,15 +25,8 @@ import {
   type PlayerLink,
   type PlayerTimings,
 } from "./player-link.js";
-import { createPictures } from "./pictures.js";
-import {
-  activityOf,
-  appOf,
-  checkPlayback,
-  itemOf,
-  mediaOf,
-  takesOf,
-} from "./playing.js";
+import { checkPlayback } from "./playing.js";
+import { createReports, mediaId, type ReportTimings } from "./reports.js";
 
 // One added Apple TV: its Companion connection for power and volume steps,
 // its player connection for what plays and playback, and the one state the
@@ -50,32 +41,20 @@ import {
 // Companion's media controls change, it's wanted again.
 //
 // A player that drops while the box is awake isn't a stop: the last state
-// holds for 30 s while it's tried again. On start, what it plays is unsaid
-// until the player has opened or failed, so a restart fires no "stops
-// playing".
-
-/** The media capability's id on every box. */
-export const mediaId = "media";
+// holds for 30 s while it's tried again (reports.ts).
 
 // Steps where the box passes them on over HDMI, or none.
 export type Volume = "steps" | null;
 
 export type TvTimings = CompanionTimings &
-  PlayerTimings & {
+  PlayerTimings &
+  ReportTimings & {
     /** How long after a wake an "off" isn't taken. */
     wakeMs: number;
     /** How long after Sanctum turns it off an "on" isn't taken. */
     sleepMs: number;
     /** How long after a wake the player is first tried. */
     wakeOpenMs: number;
-    /** How long the last state holds while the player is down. */
-    holdMs: number;
-    /** How long a start waits to hear from the player. */
-    settleMs: number;
-    /** How long a new item's report waits for its picture. */
-    pictureWaitMs: number;
-    /** How long changes gather before a report. */
-    gatherMs: number;
     /** How long a command waits for the player to open. */
     commandWaitMs: number;
   };
@@ -158,7 +137,6 @@ export function createTv(options: TvOptions) {
   };
 
   let stopped = false;
-  let startedAt = now();
   let companion: Companion = {
     on: null,
     power: "unknown",
@@ -169,18 +147,8 @@ export function createTv(options: TvOptions) {
   let power: boolean | null = null;
   let wokeAt = -Infinity;
   let sleptAt = -Infinity;
-  let settled = false;
-  let held: MediaState | null = null;
-  let droppedAt: number | null = null;
-  // What the last report said, and what its item was doing.
-  let reported: string | null = null;
-  let reportAgain = false;
-  let before: { item: string; activity: MediaActivity } | null = null;
-  let gather: NodeJS.Timeout | null = null;
   let grace: NodeJS.Timeout | null = null;
   let controlsWake: NodeJS.Timeout | null = null;
-  let timer: NodeJS.Timeout | null = null;
-  let updates = Promise.resolve();
   // Whether each link last had its keys refused, or nothing yet since the
   // app started, and whether a lost pairing was last said. A problem kept
   // from before clears only once both links have taken their keys.
@@ -196,26 +164,6 @@ export function createTv(options: TvOptions) {
   // As it goes to sleep, its controls change and it still says it's on for
   // a moment, which would open the player and turn it back on.
   const sleeping = () => now() - sleptAt < timings.sleepMs;
-
-  function schedule() {
-    if (stopped || gather) return;
-    gather = setTimeout(() => {
-      gather = null;
-      updates = updates.then(publish, publish);
-    }, timings.gatherMs);
-  }
-
-  // Wakes the report at a moment a hold or a wait ends.
-  function wakeAt(at: number) {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(
-      () => {
-        timer = null;
-        schedule();
-      },
-      Math.max(0, at - now()),
-    );
-  }
 
   // What the player's DeviceInfo says flaps after a wake, so its "off"
   // isn't taken then, nor its "on" just after Sanctum turned it off;
@@ -241,7 +189,7 @@ export function createTv(options: TvOptions) {
       if (open && open.power === "off") {
         heard(false, "player");
         powerChanged();
-        schedule();
+        reports.schedule();
       }
     }, timings.wakeMs);
   }
@@ -325,7 +273,7 @@ export function createTv(options: TvOptions) {
           controlsChanged(said.controls);
         }
         if (power !== wasOn) powerChanged();
-        schedule();
+        reports.schedule();
       },
       lost: (lost) => pairing("companion", lost),
       log: (message) => ctx.log(message),
@@ -346,9 +294,9 @@ export function createTv(options: TvOptions) {
       },
       changed() {
         const open = player.player;
-        if (open || player.failed) settled = true;
+        if (open || player.failed) reports.settled();
         if (open) {
-          droppedAt = null;
+          reports.opened();
           if (open.power !== lastPower) {
             lastPower = open.power;
             if (open.power !== "unknown") {
@@ -358,26 +306,30 @@ export function createTv(options: TvOptions) {
           }
         } else {
           lastPower = "unknown";
-          if (player.wanted && held && droppedAt === null) {
-            droppedAt = now();
-            wakeAt(droppedAt + timings.holdMs);
-          }
+          // A player rested as the box sleeps isn't dropped.
+          if (player.wanted) reports.dropped();
         }
-        schedule();
+        reports.schedule();
       },
       lost: (lost) => pairing("player", lost),
       log: (message) => ctx.log(message),
     },
   });
 
-  const pictures = createPictures({
+  const reports = createReports({
     ctx,
+    key,
     name: () => tv.name,
-    waitMs: timings.pictureWaitMs,
+    timings,
     now,
     current: () => player.player,
-    schedule,
-    wakeAt,
+    async beforeReport() {
+      const volume = volumeNow();
+      if ((volume !== undefined && volume !== tv.volume) || !tv.current) {
+        await register(volume === undefined ? tv.volume : volume);
+      }
+    },
+    compose,
   });
 
   // Asleep or unknown, the last registered volume holds.
@@ -395,7 +347,7 @@ export function createTv(options: TvOptions) {
       );
       tv.volume = volume;
       tv.current = true;
-      reported = null;
+      reports.registered();
     } catch (error) {
       ctx.log(
         `Couldn't update ${logText(tv.name)}: ` +
@@ -404,72 +356,18 @@ export function createTv(options: TvOptions) {
     }
   }
 
-  async function publish() {
-    if (stopped) return;
-    const open = player.player;
-    const volume = volumeNow();
-    if ((volume !== undefined && volume !== tv.volume) || !tv.current) {
-      await register(volume === undefined ? tv.volume : volume);
-      if (stopped) return;
-    }
-    const state = await compose(open);
-    if (state === null || stopped) return;
-    const text = JSON.stringify(state);
-    if (text === reported && !reportAgain) return;
-    reportAgain = false;
-    try {
-      await ctx.devices.report({ key, states: { [mediaId]: state } });
-      reported = text;
-      pictures.named(state.media?.artwork ?? null);
-    } catch (error) {
-      ctx.log(
-        `Couldn't pass on ${logText(tv.name)}: ` +
-          logText(error instanceof Error ? error.message : String(error)),
-      );
-    }
-  }
-
-  async function compose(open: Player | null): Promise<MediaState | null> {
+  async function compose(): Promise<MediaState | null> {
     const on = power === null ? {} : { on: power };
     if (power === false) {
-      held = null;
-      before = null;
+      reports.forget();
       return { on: false, activity: "idle", app: null, media: null };
     }
+    const open = player.player;
     if (!open) {
-      if (held && droppedAt !== null && now() - droppedAt < timings.holdMs) {
-        return { ...held, ...on };
-      }
-      const settleAt = startedAt + timings.settleMs;
-      if (!settled && now() < settleAt) {
-        wakeAt(settleAt);
-        return null;
-      }
-      held = null;
-      before = null;
-      return { ...on, activity: "idle", app: null, media: null };
+      const down = reports.whileDown();
+      return down && { ...down, ...on };
     }
-    const playing = open.playing;
-    const item = itemOf(playing);
-    const activity = activityOf(playing.state, item, before);
-    const app = activity === "idle" ? null : appOf(playing);
-    const media = activity === "idle" ? null : mediaOf(playing, now());
-    const takes = activity === "idle" ? null : takesOf(open);
-    if (media) {
-      const picture = await pictures.pictureFor(open, playing, item);
-      if (picture === "wait") return null;
-      if (picture) media.artwork = picture;
-    }
-    const state: MediaState = {
-      ...on,
-      activity,
-      app,
-      media,
-      ...(takes ? { takes } : {}),
-    };
-    before = { item, activity };
-    held = state;
-    return state;
+    return reports.playing(open, (state) => ({ ...on, ...state }));
   }
 
   // A command that comes as the player opens, as just after a wake, waits
@@ -506,7 +404,7 @@ export function createTv(options: TvOptions) {
 
     /** Starts both connections, with the keys pairing left. */
     start(keys: BoxKeys | null, pairedAt: Endpoint | null = null) {
-      startedAt = now();
+      reports.started();
       connection.start(keys?.companion ?? null, pairedAt);
       player.start(keys?.airplay ?? null, pairedAt);
     },
@@ -546,8 +444,7 @@ export function createTv(options: TvOptions) {
           heard(false, "sanctum");
           player.rest();
         }
-        reportAgain = true;
-        schedule();
+        reports.again();
         return;
       }
       if ("volumeStep" in command) {
@@ -560,8 +457,7 @@ export function createTv(options: TvOptions) {
         // The core still needs a fresh report to confirm a command that's
         // already satisfied.
         if (open.playing.state === (playing ? "playing" : "paused")) {
-          reportAgain = true;
-          schedule();
+          reports.again();
           return;
         }
         checkPlayback(open, playing ? "play" : "pause", tv.name);
@@ -575,13 +471,12 @@ export function createTv(options: TvOptions) {
 
     async stop() {
       stopped = true;
-      if (gather) clearTimeout(gather);
-      if (timer) clearTimeout(timer);
+      const reported = reports.stop();
       if (grace) clearTimeout(grace);
       clearControlsWake();
       connection.stop();
       player.stop();
-      await Promise.all([updates, pairingUpdates]);
+      await Promise.all([reported, pairingUpdates]);
     },
   };
 }

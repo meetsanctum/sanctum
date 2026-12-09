@@ -33,10 +33,10 @@ import {
   type Speaker,
   type SpeakerTimings,
 } from "./speaker.js";
+import { mediaId } from "./reports.js";
 import {
   createTv,
   isCurrent,
-  mediaId,
   registrationOf,
   type Tv,
   type TvTimings,
