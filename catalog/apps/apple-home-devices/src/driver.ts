@@ -1,7 +1,6 @@
 import {
   ActionError,
   type AppContext,
-  type DeviceInfo,
   type DriverAdd,
   type DriverAddResult,
   type DriverCommand,
@@ -10,8 +9,11 @@ import {
   type DriverRepairResult,
   type DriverRemoval,
   type FoundReport,
-  maxFound,
 } from "@meetsanctum/app-sdk";
+import {
+  createFoundList,
+  takeOwnDevices,
+} from "@meetsanctum/app-sdk/driver-kit";
 
 import {
   NotAllowed,
@@ -21,7 +23,7 @@ import {
 } from "@meetsanctum/apple-home-connect";
 
 import { createBoxes, type Boxes, type PlayerEndpoint } from "./boxes.js";
-import { logText } from "./connection.js";
+import { logText } from "./companion-link.js";
 import { isHomePodName, modelName } from "./models.js";
 import { createPairings, type BoxKeys } from "./pairing.js";
 import { createSightings, type Box } from "./sightings.js";
@@ -144,8 +146,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
   }
 
   // Every box Add devices lists: those seen that the home hasn't added.
-  async function listFound() {
-    if (stopped) return;
+  const foundList = createFoundList(ctx, () => {
     const found: FoundReport[] = [];
     for (const [key, box] of sightings.boxes()) {
       if (owned.has(key)) continue;
@@ -157,12 +158,8 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         shownAs: box.kind === "homepod" ? "speaker" : "tv",
       });
     }
-    await ctx.devices
-      .found(found.slice(0, maxFound))
-      .catch((error: unknown) => {
-        ctx.log(`Couldn't list the boxes found: ${String(error)}`);
-      });
-  }
+    return found;
+  });
 
   function boxOf(key: string): Box {
     const box = sightings.boxes().get(key);
@@ -199,82 +196,74 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       opened.close();
       throw error;
     }
-    await listFound();
+    await foundList.list();
   }
 
   return {
     async start() {
-      const removed = new Set<string>();
-      let loading = true;
-      // Following first, so no removal falls between following and reading.
-      await ctx.events.on("device.removed", async ({ device }) => {
-        if (device.driver !== ctx.appId || !device.key) return;
-        if (loading) removed.add(device.key);
-        await forget(device.key);
-        await ctx.secrets.delete(secretOf(device.key));
-        await listFound();
-      });
-      const mine = (await ctx.devices.list()).filter(
-        (device): device is DeviceInfo & { key: string } =>
-          device.driver === ctx.appId && typeof device.key === "string",
-      );
-      const kept = mine.filter((device) => !removed.has(device.key));
-      await ctx.devices.present({ keys: kept.map((device) => device.key) });
-      for (const device of kept) {
-        const media = device.capabilities.find(
-          (capability) =>
-            capability.kind === "media" && capability.id === mediaId,
-        );
-        if (isHomePodName(device.model ?? "")) {
-          const speaker = ownSpeaker({
+      await takeOwnDevices(ctx, {
+        take: async (device) => {
+          const media = device.capabilities.find(
+            (capability) =>
+              capability.kind === "media" && capability.id === mediaId,
+          );
+          if (isHomePodName(device.model ?? "")) {
+            const speaker = ownSpeaker({
+              key: device.key,
+              name: device.driverName ?? device.name,
+              model: device.model!,
+            });
+            if (
+              media?.kind !== "media" ||
+              media.features.volume !== "level" ||
+              !isCurrent(media.features)
+            ) {
+              speaker.outdated();
+            }
+            speaker.start(speakerAt(device.key));
+            return;
+          }
+          const keys = await keysOf(device.key);
+          const box = own({
             key: device.key,
             name: device.driverName ?? device.name,
-            model: device.model!,
+            model: device.model ?? "Apple TV",
+            volume:
+              media?.kind === "media" && media.features.volume === "steps"
+                ? "steps"
+                : null,
           });
-          if (
-            media?.kind !== "media" ||
-            media.features.volume !== "level" ||
-            !isCurrent(media.features)
-          ) {
-            speaker.outdated();
+          // A TV added before playback was taken gets it now.
+          if (media?.kind !== "media" || !isCurrent(media.features)) {
+            box.outdated();
           }
-          speaker.start(speakerAt(device.key));
-          continue;
-        }
-        const keys = await keysOf(device.key);
-        const box = own({
-          key: device.key,
-          name: device.driverName ?? device.name,
-          model: device.model ?? "Apple TV",
-          volume:
-            media?.kind === "media" && media.features.volume === "steps"
-              ? "steps"
-              : null,
-        });
-        // A TV added before playback was taken gets it now.
-        if (media?.kind !== "media" || !isCurrent(media.features)) {
-          box.outdated();
-        }
-        box.start(keys);
-        if (!keys) {
-          try {
-            await ctx.devices.problem({
-              key: device.key,
-              problem: "pairingLost",
-            });
-          } catch (error) {
-            logFailure("Couldn't report lost pairing for " + box.name, error);
+          box.start(keys);
+          if (!keys) {
+            try {
+              await ctx.devices.problem({
+                key: device.key,
+                problem: "pairingLost",
+              });
+            } catch (error) {
+              logFailure("Couldn't report lost pairing for " + box.name, error);
+            }
           }
-        }
-      }
-      loading = false;
-      await listFound();
+        },
+        removed: async ({ key }) => {
+          await forget(key);
+          await ctx.secrets.delete(secretOf(key));
+          await foundList.list();
+        },
+      });
+      await foundList.list();
     },
 
     async stop() {
       stopped = true;
+      const listed = foundList.stop();
       pairings.closeAll();
       for (const key of [...owned.keys()]) await forget(key);
+      await listed;
     },
 
     async discovered(discovery: DriverDiscovery) {
@@ -292,7 +281,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
           box.seen(seen, seen.name, modelName(seen.model));
         }
       }
-      await listFound();
+      await foundList.list();
     },
 
     async add(add: DriverAdd): Promise<DriverAddResult> {
@@ -328,7 +317,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         }
         const added = own(device);
         added.start(keys, pairedAt);
-        await listFound();
+        await foundList.list();
       });
     },
 
@@ -386,7 +375,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     async remove({ key }: DriverRemoval) {
       await forget(key);
       await ctx.secrets.delete(secretOf(key));
-      await listFound();
+      await foundList.list();
     },
 
     async command(command: DriverCommand) {

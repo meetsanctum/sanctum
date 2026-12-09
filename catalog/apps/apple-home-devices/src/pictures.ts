@@ -1,7 +1,7 @@
 import { maxBlobBytes, type AppContext } from "@meetsanctum/app-sdk";
 
 import type { Picture, Player, Playing } from "@meetsanctum/apple-home-connect";
-import { logText } from "./connection.js";
+import { logText } from "./companion-link.js";
 import { artworkOf } from "./playing.js";
 
 // The pictures of what one box plays: fetched once per item and picture,

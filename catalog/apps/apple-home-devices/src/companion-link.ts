@@ -24,7 +24,7 @@ import type { Boxes, Endpoint } from "./boxes.js";
 // taken to be what Sanctum last turned it to, and nothing is said of it
 // before that.
 
-export type Timings = {
+export type CompanionTimings = {
   /** How long without a connection before the box is offline. */
   offlineMs: number;
   /** The first wait before trying again, and the longest. */
@@ -32,7 +32,7 @@ export type Timings = {
   lastRetryMs: number;
 };
 
-export const defaultTimings: Timings = {
+export const defaultCompanionTimings: CompanionTimings = {
   offlineMs: 30_000,
   firstRetryMs: 15_000,
   lastRetryMs: 300_000,
@@ -56,11 +56,11 @@ export type BoxNews = {
   log(message: string): void;
 };
 
-export type ConnectionOptions = {
+export type CompanionLinkOptions = {
   key: string;
   boxes: Boxes;
   news: BoxNews;
-  timings?: Partial<Timings>;
+  timings?: Partial<CompanionTimings>;
   /** A number in [0, 1), for spreading the waits. */
   random?: () => number;
 };
@@ -79,9 +79,9 @@ export function logText(text: string) {
   );
 }
 
-export function createConnection(options: ConnectionOptions) {
+export function createCompanionLink(options: CompanionLinkOptions) {
   const { boxes, news } = options;
-  const timings = { ...defaultTimings, ...options.timings };
+  const timings = { ...defaultCompanionTimings, ...options.timings };
   const random = options.random ?? Math.random;
 
   let endpoint: Endpoint | null = null;
@@ -306,4 +306,4 @@ export function createConnection(options: ConnectionOptions) {
   }
 }
 
-export type Connection = ReturnType<typeof createConnection>;
+export type CompanionLink = ReturnType<typeof createCompanionLink>;

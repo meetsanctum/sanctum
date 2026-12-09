@@ -1,7 +1,6 @@
 import {
   ActionError,
   type AppContext,
-  type DeviceInfo,
   type DriverAdd,
   type DriverAddResult,
   type DriverCommand,
@@ -10,8 +9,11 @@ import {
   type DriverRepair,
   type DriverRepairResult,
   type FoundReport,
-  maxFound,
 } from "@meetsanctum/app-sdk";
+import {
+  createFoundList,
+  takeOwnDevices,
+} from "@meetsanctum/app-sdk/driver-kit";
 
 import {
   connectOnce,
@@ -63,8 +65,6 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
   const announced = new Map<string, Announced>();
   const owned = new Map<string, Owned>();
   let stopped = false;
-  // Found devices go to the core one list at a time, in order.
-  let listing = Promise.resolve();
 
   function addressOf(key: string): Address | null {
     const found = announced.get(key);
@@ -73,29 +73,21 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
   }
 
   // Every device Add devices lists: those announced that the home hasn't added.
-  function listFound() {
-    listing = listing.then(async () => {
-      if (stopped) return;
-      const found: FoundReport[] = [];
-      for (const [key, each] of announced) {
-        if (owned.has(key)) continue;
-        found.push({
-          key,
-          name: `Shelly ${modelName(each.app)}`,
-          // Its address, as its own screen or web page shows it, tells two
-          // of the same model apart.
-          description: each.addresses[0] ?? null,
-          type: typeOf(each.app),
-        });
-      }
-      await ctx.devices
-        .found(found.slice(0, maxFound))
-        .catch((error: unknown) => {
-          ctx.log(`could not list the devices found (${String(error)})`);
-        });
-    });
-    return listing;
-  }
+  const foundList = createFoundList(ctx, () => {
+    const rows: FoundReport[] = [];
+    for (const [key, each] of announced) {
+      if (owned.has(key)) continue;
+      rows.push({
+        key,
+        name: `Shelly ${modelName(each.app)}`,
+        // Its address, as its own screen or web page shows it, tells two
+        // of the same model apart.
+        description: each.addresses[0] ?? null,
+        type: typeOf(each.app),
+      });
+    }
+    return rows;
+  });
 
   // Tells the core what a device is now: its record where that changed,
   // then the state of each part that changed.
@@ -194,30 +186,24 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
 
   return {
     async start() {
-      const removed = new Set<string>();
-      let loading = true;
-      // Following first, so no removal falls between following and reading.
-      await ctx.events.on("device.removed", async ({ device }) => {
-        if (device.driver !== ctx.appId || !device.key) return;
-        if (loading) removed.add(device.key);
-        await forget(device.key);
-        await ctx.secrets.delete(passwordOf(device.key));
-        await listFound();
+      await takeOwnDevices(ctx, {
+        take: ({ key }) => {
+          own(key);
+        },
+        removed: async ({ key }) => {
+          await forget(key);
+          await ctx.secrets.delete(passwordOf(key));
+          await foundList.list();
+        },
       });
-      const mine = (await ctx.devices.list()).filter(
-        (device): device is DeviceInfo & { key: string } =>
-          device.driver === ctx.appId && typeof device.key === "string",
-      );
-      const kept = mine.filter((device) => !removed.has(device.key));
-      await ctx.devices.present({ keys: kept.map((device) => device.key) });
-      for (const device of kept) own(device.key);
-      loading = false;
-      await listFound();
+      await foundList.list();
     },
 
     async stop() {
       stopped = true;
+      const listed = foundList.stop();
       await Promise.all([...owned.keys()].map(forget));
+      await listed;
     },
 
     async discovered({ found, lost }: DriverDiscovery) {
@@ -233,7 +219,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         announced.set(now.key, now);
         owned.get(now.key)?.connection.seen();
       }
-      await listFound();
+      await foundList.list();
     },
 
     async add({ key, answers }: DriverAdd): Promise<DriverAddResult> {
@@ -269,7 +255,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         opened.session.close();
         throw error;
       }
-      await listFound();
+      await foundList.list();
     },
 
     // Adding asks only for a password, which leaves nothing open.

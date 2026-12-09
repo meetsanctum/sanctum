@@ -1,11 +1,16 @@
 import { expect, it, vi } from "vitest";
 
 import { PairingLost, type Link } from "@meetsanctum/apple-home-connect";
-import { createConnection, type Timings } from "../src/connection.js";
+import {
+  createCompanionLink,
+  type CompanionTimings,
+} from "../src/companion-link.js";
 import { createSightings } from "../src/sightings.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
 
-async function remote(timings: Partial<Timings> = { firstRetryMs: 20 }) {
+async function remote(
+  timings: Partial<CompanionTimings> = { firstRetryMs: 20 },
+) {
   const box = new FakeBox({ deviceId: "6E:D2:21:38:B4:95", name: "TV" });
   const sightings = createSightings();
   sightings.take({ found: box.sightings(), lost: [] });
@@ -19,7 +24,7 @@ async function remote(timings: Partial<Timings> = { firstRetryMs: 20 }) {
     lost: vi.fn(),
     log: vi.fn(),
   };
-  const connection = createConnection({
+  const connection = createCompanionLink({
     key: box.key,
     boxes,
     news,

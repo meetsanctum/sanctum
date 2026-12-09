@@ -6,7 +6,7 @@ import {
 } from "@meetsanctum/apple-home-connect";
 
 import type { Boxes, PlayerEndpoint } from "./boxes.js";
-import { logText } from "./connection.js";
+import { logText } from "./companion-link.js";
 
 // One added box's player connection, MRP over AirPlay, for what it plays.
 // It is kept open only while the box is awake: an MRP session goes silent
