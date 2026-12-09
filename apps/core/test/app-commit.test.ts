@@ -191,10 +191,12 @@ describe("after a change of version", () => {
   });
 
   it("doesn't count listing as claiming", async () => {
+    let listed: string[] = [];
     const { second } = await updated(
       { entities: ["listed"], jobs: ["listed"], workflows: ["listed"] },
       () => ({
         then: async (ctx) => {
+          listed = (await ctx.entities.own()).map(({ key }) => key);
           await ctx.jobs.list();
           await ctx.workflows.list();
         },
@@ -203,6 +205,7 @@ describe("after a change of version", () => {
 
     await second.running();
 
+    expect(listed).toEqual(["listed"]);
     expect(holds(second.core)).toEqual({
       entities: [],
       jobs: [],
