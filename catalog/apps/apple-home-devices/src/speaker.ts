@@ -210,16 +210,14 @@ export function createSpeaker(options: SpeakerOptions) {
   async function compose(): Promise<MediaState | null> {
     const open = player.player;
     if (!open) return reports.whileDown();
-    return reports.playing(open, (state) => {
-      const group = open.group;
-      const volume =
-        open.volume === null ? {} : { volume: Math.round(open.volume) };
-      return {
-        ...state,
-        ...(group === null ? {} : { group }),
-        ...volume,
-      };
-    });
+    // The session is the track's, read with it; the volume is read as the
+    // report goes, after any picture is in.
+    const group = open.group;
+    return reports.playing(open, (state) => ({
+      ...state,
+      ...(group === null ? {} : { group }),
+      ...(open.volume === null ? {} : { volume: Math.round(open.volume) }),
+    }));
   }
 
   async function connected() {

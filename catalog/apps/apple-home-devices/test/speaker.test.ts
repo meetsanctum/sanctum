@@ -172,7 +172,7 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)).not.toHaveProperty("group");
   });
 
-  it("reads the current volume and AirPlay session after uploading artwork", async () => {
+  it("reports the AirPlay session of the track whose artwork it uploads, and the volume after it", async () => {
     const box = kitchen();
     box.picture = {
       type: "image/png",
@@ -188,6 +188,7 @@ describe("a HomePod", () => {
         const stored = await put(picture);
         box.setGroup("second-session");
         box.level = 65;
+        box.play({ title: "Second", artwork: false });
         return stored;
       };
     });
@@ -196,8 +197,8 @@ describe("a HomePod", () => {
     box.setGroup("first-session");
     box.play({ title: "First", artwork: true });
     await core.until(
-      () => stateOf(core, box)?.media?.artwork !== undefined,
-      "the track with artwork",
+      () => stateOf(core, box)?.media?.title === "Second",
+      "the next track",
     );
 
     const reports = core.reports
@@ -206,9 +207,10 @@ describe("a HomePod", () => {
     expect(reports).toMatchObject([
       {
         media: { title: "First", artwork: expect.any(String) },
-        group: "second-session",
+        group: "first-session",
         volume: 65,
       },
+      { media: { title: "Second" }, group: "second-session" },
     ]);
   });
 
