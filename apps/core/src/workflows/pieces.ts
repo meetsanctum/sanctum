@@ -382,9 +382,8 @@ export function createPieces(options: {
   function cycleTriggerProblem(
     node: WorkflowNode,
     config: CycleTriggerConfig,
-    view: View | undefined,
   ): WorkflowProblem | undefined {
-    const device = options.devices.get(config.device, view);
+    const device = options.devices.get(config.device);
     return !device || runsCycles(device)
       ? undefined
       : {
@@ -598,7 +597,6 @@ export function createPieces(options: {
           const problem = cycleTriggerProblem(
             node,
             config.data as CycleTriggerConfig,
-            view,
           );
           if (problem) {
             problems.push(problem);

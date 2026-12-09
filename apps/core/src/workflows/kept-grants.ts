@@ -89,6 +89,8 @@ export function createKeptGrants(options: {
     switch (sent ? "step.device" : `${node.kind}.${node.piece}`) {
       case "trigger.press":
         return read("button");
+      case "trigger.cycle":
+        return read("power");
       case "trigger.motion":
       case "trigger.noMotion":
       case "condition.motion":
