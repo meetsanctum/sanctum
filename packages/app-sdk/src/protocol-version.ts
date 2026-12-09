@@ -111,6 +111,7 @@
 // switch as; a core before would refuse such a registration.
 // 49 lets a driver register what a device draws, the `power` kind
 // (power.ts), which a core before would refuse in a registration.
-export const protocolVersion = 49;
+// 50 lets an app list its own entities (ctx.entities.own).
+export const protocolVersion = 50;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

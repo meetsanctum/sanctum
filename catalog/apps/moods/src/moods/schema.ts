@@ -7,19 +7,17 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import type { TurnOn } from "@meetsanctum/app-sdk";
-
 import type { PressChoice } from "../presses/presses.js";
 import type { TurnOnBehaviour } from "../schedules/store.js";
 import type { MoodLightState } from "./light-states.js";
 
 // Moods' own tables, in its own database file: the moods and what each
 // custom one sets its lights to; a smart one keeps its definition and
-// settings instead; which moods have an entity in the home; what each press of
-// a remote does; and each room's schedule, how its lights turn on, the
-// snapshot of them as they were when it last went dark, the lights.turnOn it
-// last published, and what motion does to its lights. Rooms and devices are
-// the core's, named here by id. Generate the migrations with
+// settings instead; what each press of a remote does; and each room's
+// schedule, how its lights turn on, the snapshot of them as they were when it
+// last went dark, and what motion does to its lights. Which entities Moods
+// has in the home the core keeps (entities.ts). Rooms and devices are the
+// core's, named here by id. Generate the migrations with
 // `pnpm --filter @meetsanctum/moods db:generate --name <change>`.
 
 export const moods = sqliteTable(
@@ -62,19 +60,6 @@ export const moodLights = sqliteTable(
       columns: [table.moodId, table.deviceId, table.capabilityId],
     }),
   ],
-);
-
-// Each mood whose entity may be in the home (entities.ts), so that after a
-// restart Moods knows which entities to take out. A row outlives its mood
-// until its entity is out of the home, so it names the mood by id alone.
-// What each entity last showed is kept in memory, not here.
-export const moodEntities = sqliteTable(
-  "mood_entities",
-  {
-    moodId: text("mood_id").primaryKey(),
-    roomId: text("room_id").notNull(),
-  },
-  (table) => [index("mood_entities_room").on(table.roomId)],
 );
 
 // What the household chose for each press of a remote (presses.ts), from
@@ -145,14 +130,6 @@ export const snapshotLights = sqliteTable(
     }),
   ],
 );
-
-// The lights.turnOn Moods last published for each room (turn-on.ts), as
-// for its moods' entities: a row outlives its room until its entity is out
-// of the home, and a null state is a publication still to confirm.
-export const turnOnEntities = sqliteTable("turn_on_entities", {
-  roomId: text("room_id").primaryKey(),
-  state: text("state", { mode: "json" }).$type<TurnOn>(),
-});
 
 // What motion does to a room's lights (motion/), from which Moods keeps a
 // workflow for each: whether motion turns them on, only below a light

@@ -71,6 +71,7 @@ export const coreCallMethods = [
   "publish",
   "unpublish",
   "entities",
+  "ownEntities",
   "fetch",
   "joining",
   "problem",

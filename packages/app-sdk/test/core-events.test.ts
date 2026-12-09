@@ -45,6 +45,7 @@ function context(follow: CoreCalls["follow"], handlers?: CoreEventHandlers) {
     publish: unused,
     unpublish: unused,
     entities: unused,
+    ownEntities: unused,
     fetch: unused,
     firmware: unused,
     joining: unused,

@@ -85,6 +85,7 @@ export function fakeCore(app: AppDefinition) {
     readListen: absent,
     closeListen: absent,
     entities: absent,
+    ownEntities: absent,
     emit: absent,
     follow: async () => undefined,
     scheduleJob: absent,

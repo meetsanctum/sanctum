@@ -77,6 +77,7 @@ function emptyHome(manifest: StaticManifest): PeerCalls {
     publish: done,
     unpublish: done,
     entities: async () => [],
+    ownEntities: async () => [],
     fetch: async () => {
       throw new Error("There is no internet here");
     },

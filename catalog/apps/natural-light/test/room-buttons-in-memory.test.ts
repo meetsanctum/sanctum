@@ -5,8 +5,14 @@ import { moods, off, on, running } from "./running.js";
 // A room's button and its rule for turning the room on are kept in memory
 // as they went out, not written to Natural Light's database: each write
 // waits for the disk, and on a slow one a write ahead of the button held it
-// for seconds. The database keeps only which rooms have a button, so they
-// can be taken out after a restart.
+// for seconds. Which rooms have a button the core lists, so they can be
+// taken out after a restart.
+
+// Natural Light's writes but a light's pause, which a mood's change writes.
+const writesBesidesPauses = (done: readonly string[]) =>
+  done.filter(
+    (step) => step.startsWith("write ") && step !== "write followed_lights",
+  );
 
 function home() {
   const run = running();
@@ -39,7 +45,7 @@ describe("a room's button, kept in memory", () => {
       await core.changed("ceiling");
 
       await vi.waitFor(() => expect(button()?.active).toBe(false));
-      expect(core.state.done).not.toContain("write room_buttons");
+      expect(writesBesidesPauses(core.state.done)).toEqual([]);
     } finally {
       await app.stop!(core.ctx, { reason: "shutdown" });
     }
@@ -96,28 +102,13 @@ describe("a room's button, kept in memory", () => {
     expect(button()).toBeDefined();
     // Both lights leave the home while Natural Light is stopped.
     core.state.devices.length = 0;
+    core.state.done.length = 0;
 
     await app.start!(core.ctx, { reason: "started" });
     try {
       expect(button()).toBeUndefined();
       expect(core.state.entities.has("turn-on:office")).toBe(false);
-      expect(core.state.done).toContain("write room_buttons");
-    } finally {
-      await app.stop!(core.ctx, { reason: "shutdown" });
-    }
-  });
-
-  it("writes its room's row only once, however often it changes", async () => {
-    const { app, core, check, button } = await started();
-    try {
-      for (const brightness of [40, 60, 40]) {
-        core.set("ceiling", { colorTemperature: 300, brightness }, moods);
-        await core.changed("ceiling");
-        await vi.waitFor(() => expect(button()?.active).toBe(false));
-        await check();
-      }
-
-      expect(core.state.done).not.toContain("write room_buttons");
+      expect(writesBesidesPauses(core.state.done)).toEqual([]);
     } finally {
       await app.stop!(core.ctx, { reason: "shutdown" });
     }

@@ -1,15 +1,14 @@
 import {
+  createEntityPublisher,
   turnOnType,
   type AppContext,
   type DeviceInfo,
   type TurnOn,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import { eq } from "drizzle-orm";
-import { isDeepStrictEqual } from "node:util";
 
 import { keyOf, lightKey } from "../moods/light-states.js";
-import { turnOnEntities } from "../moods/schema.js";
+import { placeOf } from "../moods/entities.js";
 import { lightsOf } from "../moods/smart.js";
 import { readMood, type Mood } from "../moods/store.js";
 import { allLightsInRoom, type Light } from "../targets.js";
@@ -117,6 +116,10 @@ async function ruleOf(
 // lands after one worked out since.
 let turn: Promise<unknown> = Promise.resolve();
 
+// Each room's rule as this process published it, so it goes out again only
+// when it changed, as moods' entities do.
+const out = createEntityPublisher();
+
 /**
  * Publishes these rooms' lights.turnOn as they stand now, those that
  * changed only, and takes out the ones that are none any more. Without
@@ -142,46 +145,33 @@ async function publishNow(
   held?: readonly DeviceInfo[],
 ) {
   if (rooms?.length === 0) return;
-  const { db } = ctx.storage;
   const places = await ctx.places.list();
   const present = new Map(places.rooms.map((room) => [room.id, room]));
-  const recorded = await db.select().from(turnOnEntities).all();
-  const last = new Map(recorded.map((row) => [row.roomId, row]));
+  const published = await ctx.entities.own(turnOnType.id);
+  const isOut = new Set(published.map((entity) => entity.key));
   const devices = held ?? (await ctx.devices.list());
   const clock = await ctx.clock();
   const now = clock.now();
-  const wanted = rooms ?? [...new Set([...present.keys(), ...last.keys()])];
+  const wanted = rooms ?? [
+    ...new Set([
+      ...present.keys(),
+      ...published.flatMap((entity) => placeOf(entity) ?? []),
+    ]),
+  ];
   for (const roomId of wanted) {
     const room = present.get(roomId);
     const lights = allLightsInRoom(devices, roomId);
     const state = room ? await ruleOf(ctx, roomId, lights, clock, now) : null;
-    const kept = last.get(roomId);
     if (!state) {
-      if (!kept) continue;
-      await ctx.entities.remove(turnOnKey(roomId));
-      await db.delete(turnOnEntities).where(eq(turnOnEntities.roomId, roomId));
+      if (isOut.has(turnOnKey(roomId))) {
+        await out.remove(ctx, turnOnKey(roomId));
+      }
       continue;
     }
-    if (rooms && kept && isDeepStrictEqual(kept.state, state)) {
-      continue;
-    }
-    // Recorded before it goes out, as moods' entities are.
-    await db
-      .insert(turnOnEntities)
-      .values({ roomId, state: null })
-      .onConflictDoUpdate({
-        target: turnOnEntities.roomId,
-        set: { state: null },
-      });
-    await ctx.entities.publish({
-      type: turnOnType.id,
-      key: turnOnKey(roomId),
-      name: room!.name,
-      state,
-    });
-    await db
-      .update(turnOnEntities)
-      .set({ state })
-      .where(eq(turnOnEntities.roomId, roomId));
+    await out.publish(
+      ctx,
+      { type: turnOnType.id, key: turnOnKey(roomId), name: room!.name, state },
+      { again: !rooms },
+    );
   }
 }
