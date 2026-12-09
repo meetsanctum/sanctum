@@ -210,14 +210,16 @@ export function createSpeaker(options: SpeakerOptions) {
   async function compose(): Promise<MediaState | null> {
     const open = player.player;
     if (!open) return reports.whileDown();
-    const group = open.group;
-    const volume =
-      open.volume === null ? {} : { volume: Math.round(open.volume) };
-    return reports.playing(open, (state) => ({
-      ...state,
-      ...(group === null ? {} : { group }),
-      ...volume,
-    }));
+    return reports.playing(open, (state) => {
+      const group = open.group;
+      const volume =
+        open.volume === null ? {} : { volume: Math.round(open.volume) };
+      return {
+        ...state,
+        ...(group === null ? {} : { group }),
+        ...volume,
+      };
+    });
   }
 
   async function connected() {

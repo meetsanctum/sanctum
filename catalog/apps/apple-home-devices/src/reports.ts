@@ -181,7 +181,7 @@ export function createReports(options: {
       open: Player,
       extend: (state: MediaState) => MediaState,
     ): Promise<MediaState | null> {
-      // Artwork can take time to upload. Read the track and session together.
+      // Read the track before awaiting its picture: artwork can take time to upload.
       const playing = open.playing;
       const item = itemOf(playing);
       const activity = activityOf(playing.state, item, before);
