@@ -199,10 +199,48 @@ describe("the list of devices found", () => {
     expect(core.sent).toEqual([[row("a")]]);
   });
 
+  it("waits for the active list and skips queued lists when stopped", async () => {
+    const core = listingCore();
+    let started!: () => void;
+    const active = new Promise<void>((done) => {
+      started = done;
+    });
+    let release!: () => void;
+    const answer = new Promise<void>((done) => {
+      release = done;
+    });
+    core.found.mockImplementationOnce(async (list) => {
+      core.sent.push(list);
+      started();
+      await answer;
+    });
+    const found = createFoundList(core.ctx, () => [row("a")]);
+    const first = found.list();
+    await active;
+    const queued = found.list();
+    let stopped = false;
+    const stopping = found.stop().then(() => {
+      stopped = true;
+    });
+
+    try {
+      await new Promise((done) => setImmediate(done));
+      expect(stopped).toBe(false);
+      expect(core.found).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      await Promise.all([first, queued, stopping]);
+    }
+
+    expect(stopped).toBe(true);
+    expect(core.found).toHaveBeenCalledTimes(1);
+    expect(core.sent).toEqual([[row("a")]]);
+  });
+
   it("sends nothing once stopped", async () => {
     const core = listingCore();
     const found = createFoundList(core.ctx, () => [row("a")]);
-    found.stop();
+    await found.stop();
     await found.list();
 
     expect(core.found).not.toHaveBeenCalled();
