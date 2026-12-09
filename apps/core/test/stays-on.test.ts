@@ -113,6 +113,37 @@ describe("handing a driver the devices that stay on", () => {
     handOut.close();
   });
 
+  it("restores the previous list after a call partly applies and fails", async () => {
+    vi.useFakeTimers();
+    let startsOn = false;
+    const staysOn = vi.fn(async (_id: string, input: DriverStaysOn) => {
+      startsOn = input.devices.length > 0;
+      if (startsOn) throw new Error("not now");
+    });
+    const { handOut, setDevices } = setUp(staysOn);
+    setDevices([]);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(staysOn).toHaveBeenCalledTimes(1);
+    expect(startsOn).toBe(false);
+
+    setDevices([plug("fridge")]);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(staysOn).toHaveBeenCalledTimes(2);
+    expect(startsOn).toBe(true);
+
+    setDevices([]);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(30);
+    expect(staysOn).toHaveBeenCalledTimes(3);
+    expect(staysOn).toHaveBeenLastCalledWith("sanctum.example", {
+      devices: [],
+    });
+    expect(startsOn).toBe(false);
+    handOut.close();
+  });
+
   it("hands them all over again to a driver that starts again", async () => {
     const staysOn = vi.fn(async () => undefined);
     const { entry, handOut } = setUp(staysOn);
@@ -139,7 +170,7 @@ describe("a driver that sets how its devices start", () => {
   const driverApp = (heard: DriverStaysOn[]) =>
     defineApp({
       ...base,
-      id: "test.plugs",
+      id: "sanctum.example",
       permissions: [{ id: registerPermission, reason: "For the test." }],
       actions: [],
       start: async (ctx) => {
@@ -167,7 +198,7 @@ describe("a driver that sets how its devices start", () => {
     const heard: DriverStaysOn[] = [];
     const { core } = await apart(driverApp(heard));
     const maya = await claimed(core);
-    await running(core, "test.plugs");
+    await running(core, "sanctum.example");
     await vi.waitFor(() => expect(heard).toEqual([{ devices: [] }]));
     const { id } = core.devices.list()[0]!;
 

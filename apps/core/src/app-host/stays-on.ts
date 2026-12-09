@@ -103,6 +103,7 @@ export function createStaysOnHandOut(options: {
         state.sent = sent;
       } catch (error) {
         if (!isCurrent(appId, state)) return;
+        state.sent = null;
         log(
           `apps: ${appId} didn't take in which devices stay on (${error instanceof Error ? error.message : String(error)})`,
         );
