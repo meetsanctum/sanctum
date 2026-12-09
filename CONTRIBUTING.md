@@ -215,7 +215,8 @@ devices is removed stays in its own `removed` callback.
 ### Files
 
 Each role has one name. A driver keeps only the files its roles need, in a
-flat `src/`: apart from `ui/` for a page, it has no folders.
+flat `src/`: apart from `ui/` for a page, it has no folders. Migrations,
+which Drizzle Kit writes, sit beside it in `migrations/`.
 
 | Role                                                          | File                                                           | Who has it                   |
 | ------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------- |
@@ -234,7 +235,7 @@ flat `src/`: apart from `ui/` for a page, it has no folders.
 | Secrets' names                                                | in that file, or `secrets.ts` where there is none              | Where the app keeps secrets  |
 | What it tells the core as things happen                       | `reports.ts`                                                   | Where it is more than a call |
 | A feature of its own                                          | named for it (`motion.ts`, `power.ts`)                         | Where needed                 |
-| Storage                                                       | `schema.ts`, `facts.ts`, `migrations/`                         | Apps with a database         |
+| Storage                                                       | `schema.ts`, `facts.ts`                                        | Apps with a database         |
 | A device page                                                 | `page.ts`, `ui/`                                               | Apps with a page             |
 | A hub's joining and first list                                | `joining.ts`, `first-list.ts`                                  | Hub drivers                  |
 
@@ -245,17 +246,23 @@ Tests follow the same roles:
 - `driver.test.ts`, and `driver-<feature>.test.ts` once it grows;
 - `<module>.test.ts` for each module it tests;
 - `fake-<device>.ts` for the stand-in device or hub;
-- `homes.ts` for test homes and timings, and fixtures named for what they
-  hold (`motion-sensors.ts`);
+- `homes.ts` for test homes and timings, `support.ts` for set-up the tests
+  share, and fixtures named for what they hold (`motion-sensors.ts`);
 - `recordings/` for captured device traffic, recorded with
   `scripts/record.mjs`.
 
 A file's name changes only when its job changes, as when it is split, never
-for the name alone. So some files keep older names: Zigbee's `devices.ts`
-and `exposes.ts` say what a device is to the core, Shelly's `parts.ts` holds
-its registration and states, Apple Home Devices keeps them in `tv.ts`,
-`speaker.ts` and `playing.ts`, and Shelly and Apple Home Devices name their
-secrets in `driver.ts`.
+for the name alone. So some files keep older names:
+
+- Zigbee says what a device is to the core in `devices.ts` and
+  `exposes.ts`, and turns Zigbee2MQTT's values into kinds' in `values.ts`
+  beside `states.ts`;
+- ESPHome maps a device's entities onto capabilities in `entities.ts`,
+  beside `registration.ts`;
+- Shelly's `parts.ts` holds its registration and states, and Apple Home
+  Devices keeps them in `tv.ts`, `speaker.ts` and `playing.ts`;
+- ESPHome and Shelly keep one added device in `driver.ts`, and Shelly and
+  Apple Home Devices name their secrets there.
 
 ## Releasing the connector
 
