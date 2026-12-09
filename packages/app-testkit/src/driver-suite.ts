@@ -416,6 +416,7 @@ export function describeDriver(harness: DriverHarness) {
         const starting = core.start().finally(() => {
           started = true;
         });
+        starting.catch(() => {});
         try {
           await core.until(
             () => hold.asked() || started,
