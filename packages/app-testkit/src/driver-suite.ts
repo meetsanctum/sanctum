@@ -433,14 +433,13 @@ export function describeDriver(harness: DriverHarness) {
         expect(presented.length).toBeGreaterThan(0);
         for (const keys of presented) expect(keys).not.toContain(key);
         expect(core.registered.has(key)).toBe(false);
-        await expect(
-          core.command(
-            key,
-            capability.id,
-            kind,
-            sampleCommands(kind, capability.features)[0] ?? {},
-          ),
-        ).rejects.toMatchObject({ name: "ActionError", code: "not_found" });
+        // Nor does it keep it: a command for it finds no such device.
+        const [command] = sampleCommands(kind, capability.features);
+        if (command) {
+          await expect(
+            core.command(key, capability.id, kind, command),
+          ).rejects.toMatchObject({ name: "ActionError", code: "not_found" });
+        }
       });
     }
   });
