@@ -4,9 +4,16 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createAppsOff } from "../src/app-host/off.js";
-import { durably, openCoreDatabase } from "../src/database.js";
+import {
+  durably,
+  openCoreDatabase,
+  type CoreDatabase,
+} from "../src/database.js";
+import { createDevices } from "../src/devices/devices.js";
 import { people } from "../src/people/schema.js";
-import { createJobs } from "../src/workflows/jobs.js";
+import { corePieces } from "../src/workflows/core-pieces.js";
+import { workflowTimers, workflows } from "../src/workflows/schema.js";
+import { createTimers } from "../src/workflows/timers.js";
 import { addPerson, invite } from "./invite-support.js";
 import { approve, checked, device } from "./pairing-support.js";
 import {
@@ -17,6 +24,7 @@ import {
   testCore,
   type TestCore,
 } from "./support.js";
+import { samplePackage, steps, trigger } from "./workflows-support.js";
 
 async function opened() {
   const folder = await mkdtemp(join(tmpdir(), "sanctum-core-"));
@@ -37,6 +45,63 @@ function commitsOnDisk(core: TestCore) {
   return () =>
     pragma.mock.calls.filter(([source]) => source === "synchronous = FULL")
       .length;
+}
+
+// Observe the stored value and synchronization mode after each real commit.
+function committed<T>(db: CoreDatabase, read: () => T) {
+  const commits: { level: unknown; inTransaction: boolean; value: T }[] = [];
+  const transaction = db.transaction.bind(db);
+  const spy = vi.spyOn(db, "transaction").mockImplementation((work, config) => {
+    const result = transaction(work, config);
+    commits.push({
+      level: db.$client.pragma("synchronous", { simple: true }),
+      inTransaction: db.$client.inTransaction,
+      value: read(),
+    });
+    return result;
+  });
+  onTestFinished(() => spy.mockRestore());
+  return commits;
+}
+
+async function dueTimer() {
+  const db = await opened();
+  const at = new Date("2026-10-26T12:00:00Z");
+  const workflow = db
+    .insert(workflows)
+    .values({
+      id: "daily",
+      name: "Daily",
+      enabled: true,
+      runMode: "single",
+      graph: steps(trigger("time", "time", { time: "13:00" })),
+      version: 1,
+      createdAt: at,
+      updatedAt: at,
+    })
+    .returning()
+    .get();
+  const engine = { fire: vi.fn(), skip: vi.fn() };
+  const timers = createTimers(db, {
+    engine,
+    clock: { now: () => at, timeZone: () => "UTC", sun: () => null },
+    pieces: {
+      find: () => ({
+        app: null,
+        kind: "trigger",
+        id: "time",
+        ...corePieces.trigger.time,
+      }),
+      parse: () => undefined,
+      coreConfig: (node) => corePieces.trigger.time.config.parse(node.config),
+    },
+    mayRun: () => true,
+    motion: { at: vi.fn() },
+  });
+  timers.set(workflow);
+  const stored = () => db.select().from(workflowTimers).get();
+  expect(stored()?.nextAt).toEqual(new Date("2026-10-26T13:00:00Z"));
+  return { db, engine, timers, stored };
 }
 
 describe("the core's database on the disk", () => {
@@ -206,17 +271,163 @@ describe("what the core keeps through a power cut", () => {
     expect(off.isOff("sanctum.example")).toBe(true);
   });
 
-  it("moves a job on on the disk before it runs, so a power cut can't run it twice", async () => {
-    const db = await opened();
-    const pragma = vi.spyOn(db.$client, "pragma");
-    const jobs = createJobs(db, { host: {} as never, clock: {} as never });
+  it.each([
+    {
+      kind: "one-off",
+      when: { at: "2026-10-26T12:05:00Z" },
+      next: [],
+    },
+    {
+      kind: "recurring",
+      when: { every: 300 },
+      next: [expect.objectContaining({ nextAt: "2026-10-26T12:10:00.000Z" })],
+    },
+  ])(
+    "commits a $kind job's advancement under FULL before invoking it",
+    async ({ when, next }) => {
+      const core = await testCore({ apps: [samplePackage] });
+      const running = vi.spyOn(core.apps, "isRunning").mockReturnValue(true);
+      onTestFinished(() => running.mockRestore());
+      const jobs = core.workflows.jobs;
+      jobs.schedule("test.sample", {
+        key: "tick",
+        action: "sample.tick",
+        input: {},
+        when,
+      });
+      expect(jobs.list("test.sample")).toMatchObject([
+        { nextAt: "2026-10-26T12:05:00.000Z" },
+      ]);
+      core.workflows.followTimeZone(core.now());
+      const commits = committed(core.db, () => jobs.list("test.sample"));
+      const invoked: (typeof commits)[] = [];
+      const invoke = vi
+        .spyOn(core.apps, "invoke")
+        .mockImplementation(async () => {
+          invoked.push([...commits]);
+          return {};
+        });
+      onTestFinished(() => invoke.mockRestore());
 
-    jobs.advance({
-      id: "gone",
-      when: { at: new Date().toISOString() },
-      sunDay: null,
-    } as never);
+      core.advance(5 * 60_000);
+      core.workflows.tick();
+      await core.workflows.settled();
 
-    expect(pragma).toHaveBeenCalledWith("synchronous = FULL");
+      expect(invoked).toEqual([
+        [{ level: full, inTransaction: false, value: next }],
+      ]);
+      expect(jobs.list("test.sample")).toEqual(next);
+      expect(core.db.$client.pragma("synchronous", { simple: true })).toBe(
+        normal,
+      );
+    },
+  );
+
+  it("commits a due workflow timer under FULL before firing it", async () => {
+    const { db, engine, timers, stored } = await dueTimer();
+    const commits = committed(db, stored);
+    const fired: (typeof commits)[] = [];
+    engine.fire.mockImplementation(() => fired.push([...commits]));
+
+    timers.fire(new Date("2026-10-26T13:00:00Z"));
+
+    expect(engine.fire).toHaveBeenCalledOnce();
+    expect(fired).toEqual([
+      [
+        {
+          level: full,
+          inTransaction: false,
+          value: expect.objectContaining({
+            nextAt: new Date("2026-10-27T13:00:00Z"),
+            lastDailyDay: Date.parse("2026-10-26T00:00:00Z"),
+          }),
+        },
+      ],
+    ]);
+    expect(db.$client.pragma("synchronous", { simple: true })).toBe(normal);
+  });
+
+  it("does not fire a workflow timer if its advancement fails", async () => {
+    const { db, engine, timers, stored } = await dueTimer();
+    const before = stored();
+    db.$client.exec(`
+      CREATE TRIGGER refuse_advancement BEFORE UPDATE ON workflow_timers
+      BEGIN SELECT RAISE(ABORT, 'The timer could not advance'); END;
+    `);
+
+    expect(() => timers.fire(new Date("2026-10-26T13:00:00Z"))).toThrow(
+      "The timer could not advance",
+    );
+
+    expect(engine.fire).not.toHaveBeenCalled();
+    expect(engine.skip).not.toHaveBeenCalled();
+    expect(stored()).toEqual(before);
+    expect(db.$client.inTransaction).toBe(false);
+    expect(db.$client.pragma("synchronous", { simple: true })).toBe(normal);
+  });
+
+  it("commits a new device under FULL before publishing its ID, and repeats under NORMAL", async () => {
+    const core = await testCore();
+    const devices = createDevices(core.db, {
+      gate: core.gate,
+      places: core.places,
+      activity: core.activity,
+      deliver: async () => {},
+      onChange: (change) => {
+        published.push({ id: change.id, commits: [...commits] });
+      },
+    });
+    onTestFinished(() => devices.close());
+    const commits = committed(core.db, () => devices.list());
+    const onDisk = commitsOnDisk(core);
+    const published: { id: string; commits: typeof commits }[] = [];
+    const registration = {
+      key: "lamp",
+      name: "Lamp",
+      type: "light",
+      capabilities: [{ id: "light", kind: "light" }],
+    };
+
+    const { id } = devices.register("sanctum.example", registration);
+
+    expect(onDisk()).toBe(1);
+    expect(published).toEqual([
+      {
+        id,
+        commits: [
+          {
+            level: full,
+            inTransaction: false,
+            value: [expect.objectContaining({ id, driverName: "Lamp" })],
+          },
+        ],
+      },
+    ]);
+    commits.length = 0;
+    published.length = 0;
+
+    expect(
+      devices.register("sanctum.example", {
+        ...registration,
+        name: "Desk lamp",
+      }),
+    ).toEqual({ id });
+
+    expect(onDisk()).toBe(1);
+    expect(published).toEqual([
+      {
+        id,
+        commits: [
+          {
+            level: normal,
+            inTransaction: false,
+            value: [expect.objectContaining({ id, driverName: "Desk lamp" })],
+          },
+        ],
+      },
+    ]);
+    expect(core.db.$client.pragma("synchronous", { simple: true })).toBe(
+      normal,
+    );
   });
 });
