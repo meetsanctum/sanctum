@@ -92,15 +92,30 @@ export function createPowerOn({
     values.set(property, value);
   }
 
-  // Sets how it starts, taken as said at once, since its own word of it
-  // comes a moment later.
+  // A published command is only accepted once the device says it took it.
   async function setTo(
     found: ZigbeeDeviceEntry,
     property: string,
     value: string,
   ) {
-    await set(found, { [property]: value });
-    note(found.key, property, value);
+    let done!: (confirmed: boolean) => void;
+    const answer = new Promise<boolean>((resolve) => {
+      done = resolve;
+    });
+    const timer = setTimeout(() => done(false), answerMs);
+    const check = () => {
+      if (said(found.key, property) === value) done(true);
+    };
+    waiting.add(check);
+    try {
+      await set(found, { [property]: value });
+      if (!(await answer)) {
+        throw new Error(`${found.friendlyName} did not confirm ${property}`);
+      }
+    } finally {
+      clearTimeout(timer);
+      waiting.delete(check);
+    }
   }
 
   // How it starts now: as it last said, or as it answers when asked. A
@@ -164,7 +179,10 @@ export function createPowerOn({
 
       for (const { key, capabilities } of listed) {
         const found = device(key);
-        if (!found) continue;
+        if (!found) {
+          failed.push(key);
+          continue;
+        }
         const properties = new Set(
           capabilities.flatMap((id) => found.powerOn[id] ?? []),
         );
@@ -194,7 +212,10 @@ export function createPowerOn({
       for (const { key, property, value } of kept) {
         if (stays.has(`${key}\n${property}`)) continue;
         const found = device(key);
-        if (!found) continue;
+        if (!found) {
+          failed.push(key);
+          continue;
+        }
         try {
           if (
             Object.values(found.powerOn).includes(property) &&

@@ -68,6 +68,7 @@ async function running() {
   await core.start();
   onTestFinished(async () => {
     await core.stop();
+    core.close();
     expect(core.refused).toEqual([]);
   });
   return core;
@@ -117,10 +118,13 @@ describe("a plug that stays on", () => {
   });
 
   it("asks how it starts when it hasn't said", async () => {
-    const core = await running();
     const { key, name } = fresh("router_plug");
     await bridge.add(plug(key, name), { state: "ON" });
-    await core.until(() => core.registered.has(key), "registered");
+    const core = await running();
+    await core.until(
+      () => core.latest(key, "switch")?.on === true,
+      "initial read reported",
+    );
     // It starts off, though it hasn't said so yet.
     bridge.stateOf(name).power_on_behavior = "off";
 
@@ -137,6 +141,51 @@ describe("a plug that stays on", () => {
     expect(setTo(name)).toEqual([
       { power_on_behavior: "on" },
       { power_on_behavior: "off" },
+    ]);
+  });
+
+  it("restores how it started before the driver restarted", async () => {
+    const { key, name } = fresh("fridge_plug");
+    await bridge.add(plug(key, name), {
+      state: "ON",
+      power_on_behavior: "previous",
+    });
+    const core = await running();
+    await core.staysOn([{ key, capabilities: ["switch"] }]);
+    expect(bridge.stateOf(name).power_on_behavior).toBe("on");
+
+    await core.stop();
+    await core.start();
+    await core.staysOn([{ key, capabilities: ["switch"] }]);
+    await core.staysOn([]);
+
+    expect(bridge.stateOf(name).power_on_behavior).toBe("previous");
+    expect(setTo(name).at(-1)).toEqual({ power_on_behavior: "previous" });
+  });
+
+  it("retries restoration when the plug answers again", async () => {
+    const { key, name } = fresh("fridge_plug");
+    await bridge.add(plug(key, name), {
+      state: "ON",
+      power_on_behavior: "previous",
+    });
+    const core = await running();
+    await core.staysOn([{ key, capabilities: ["switch"] }]);
+    await bridge.unplug(name);
+
+    await expect(core.staysOn([])).rejects.toThrow(name);
+    expect(bridge.stateOf(name).power_on_behavior).toBe("on");
+
+    await bridge.add(plug(key, name), {
+      state: "ON",
+      power_on_behavior: "on",
+    });
+    await core.staysOn([]);
+    expect(bridge.stateOf(name).power_on_behavior).toBe("previous");
+    expect(setTo(name)).toEqual([
+      { power_on_behavior: "on" },
+      { power_on_behavior: "previous" },
+      { power_on_behavior: "previous" },
     ]);
   });
 

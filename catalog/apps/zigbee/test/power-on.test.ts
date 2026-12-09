@@ -1,0 +1,154 @@
+import { createAppContext, type CoreCalls } from "@meetsanctum/app-sdk";
+import { createTestStorage } from "@meetsanctum/app-testkit";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { deviceEntries } from "../src/devices.js";
+import { createPowerOn } from "../src/power-on.js";
+import { powerOnBefore } from "../src/schema.js";
+import { switchExpose, zigbeeDevice } from "./fake-bridge.js";
+
+function setup() {
+  const storage = createTestStorage({
+    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+  });
+  onTestFinished(() => storage.close());
+  const ctx = createAppContext({
+    appId: "sanctum.zigbee",
+    actor: { kind: "app", id: "sanctum.zigbee" },
+    core: { query: storage.query } as CoreCalls,
+  });
+  const [found] = deviceEntries([
+    zigbeeDevice("0x01", "Fridge plug", [
+      switchExpose(),
+      {
+        type: "enum",
+        name: "power_on_behavior",
+        property: "power_on_behavior",
+        access: 7,
+        values: ["off", "on", "previous"],
+      },
+    ]),
+  ]);
+  const plug = found!;
+  const devices = new Map([[plug.key, plug]]);
+  const set = vi.fn<Parameters<typeof createPowerOn>[0]["set"]>(
+    async (_device, payload) => {
+      powerOn.heard(plug, payload);
+    },
+  );
+  const powerOn = createPowerOn({
+    ctx,
+    device: (key) => devices.get(key),
+    get: vi.fn(),
+    set,
+    answerMs: 30,
+  });
+  powerOn.heard(plug, { power_on_behavior: "previous" });
+  return {
+    powerOn,
+    plug,
+    devices,
+    set,
+    listed: {
+      devices: [
+        { key: plug.key, device: "device:0x01", capabilities: ["switch"] },
+      ],
+    },
+    kept: () => ctx.storage.db.select().from(powerOnBefore).all(),
+  };
+}
+
+describe("confirmed power-on settings", () => {
+  it("retries an unconfirmed write instead of caching the requested value", async () => {
+    const { powerOn, plug, set, listed, kept } = setup();
+    set.mockImplementationOnce(async () => undefined);
+
+    await expect(powerOn.staysOn(listed)).rejects.toThrow(plug.friendlyName);
+    expect(await kept()).toEqual([
+      { key: plug.key, property: "power_on_behavior", value: "previous" },
+    ]);
+
+    await powerOn.staysOn(listed);
+    expect(set).toHaveBeenCalledTimes(2);
+    await powerOn.staysOn({ devices: [] });
+    expect(set).toHaveBeenLastCalledWith(plug, {
+      power_on_behavior: "previous",
+    });
+    expect(await kept()).toEqual([]);
+  });
+
+  it("waits for the matching device, property and value", async () => {
+    const { powerOn, plug, set, listed } = setup();
+    set.mockImplementationOnce(async () => {
+      powerOn.heard({ ...plug, key: "0x02" }, { power_on_behavior: "on" });
+      powerOn.heard(plug, { state: "ON" });
+      powerOn.heard(plug, { power_on_behavior: "off" });
+    });
+
+    await expect(powerOn.staysOn(listed)).rejects.toThrow(plug.friendlyName);
+    await powerOn.staysOn(listed);
+    expect(set).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["unconfirmed", "rejected"])(
+    "keeps the original after an %s restoration and retries it",
+    async (failure) => {
+      const { powerOn, plug, set, listed, kept } = setup();
+      await powerOn.staysOn(listed);
+      if (failure === "rejected") {
+        set.mockRejectedValueOnce(new Error("could not publish"));
+      } else {
+        set.mockImplementationOnce(async () => undefined);
+      }
+
+      await expect(powerOn.staysOn({ devices: [] })).rejects.toThrow(
+        plug.friendlyName,
+      );
+      expect(await kept()).toEqual([
+        { key: plug.key, property: "power_on_behavior", value: "previous" },
+      ]);
+
+      await powerOn.staysOn({ devices: [] });
+      expect(set).toHaveBeenLastCalledWith(plug, {
+        power_on_behavior: "previous",
+      });
+      expect(await kept()).toEqual([]);
+    },
+  );
+
+  it("retries a listed device missing from the bridge", async () => {
+    const { powerOn, plug, devices, set, listed } = setup();
+    devices.delete(plug.key);
+    await expect(powerOn.staysOn(listed)).rejects.toThrow(plug.key);
+    expect(set).not.toHaveBeenCalled();
+
+    devices.set(plug.key, plug);
+    await powerOn.staysOn(listed);
+    expect(set).toHaveBeenCalledWith(plug, { power_on_behavior: "on" });
+  });
+
+  it.each([true, false])(
+    "retries pending work when a missing device returns, still listed: %s",
+    async (stillListed) => {
+      const { powerOn, plug, devices, set, listed, kept } = setup();
+      await powerOn.staysOn(listed);
+      devices.delete(plug.key);
+      powerOn.forget(plug.key);
+      const requested = stillListed ? listed : { devices: [] };
+
+      await expect(powerOn.staysOn(requested)).rejects.toThrow(plug.key);
+      expect(await kept()).toEqual([
+        { key: plug.key, property: "power_on_behavior", value: "previous" },
+      ]);
+
+      devices.set(plug.key, plug);
+      await powerOn.staysOn(requested);
+      expect(set).toHaveBeenLastCalledWith(plug, {
+        power_on_behavior: stillListed ? "on" : "previous",
+      });
+      if (stillListed) await powerOn.staysOn({ devices: [] });
+      expect(await kept()).toEqual([]);
+    },
+  );
+});
