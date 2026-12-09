@@ -42,6 +42,8 @@ export type OpenCoreDatabase = {
  * for what must not come back once it's gone, such as a revoked sign-in or a
  * used code, nor for what the manager or an app acts on once the core says it's
  * done. A commit on the disk takes every commit before it there too.
+ * The connection runs on NORMAL, as openCoreDatabase() sets it; this returns
+ * it to NORMAL when work returns or throws.
  *
  * Inside another durably() it joins that transaction, which commits to the
  * disk. Refused inside any other transaction, where SQLite can't change how it

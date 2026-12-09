@@ -340,17 +340,27 @@ export function createCycles(
     timers.set(id, timer);
   }
 
-  // On the disk, so a restart after a power cut doesn't say a machine
-  // finished twice, nor run the automations that follow it again.
-  function write(id: string, cycle: StoredCycle | null) {
+  // State changes go on the disk, so a power cut doesn't repeat a finish
+  // or its automations. Pending waits and learnt draw need no disk wait.
+  function write(
+    id: string,
+    cycle: StoredCycle | null,
+    stored: StoredCycle | null,
+  ) {
     devices.changing(id, () => {
-      durably(db, () =>
+      const save = () =>
         db
           .update(deviceTable)
           .set({ cycle })
           .where(eq(deviceTable.id, id))
-          .run(),
-      );
+          .run();
+      const before = stored ?? idle;
+      const after = cycle ?? idle;
+      if (before.state !== after.state || before.since !== after.since) {
+        durably(db, save);
+      } else {
+        save();
+      }
       if (cycle) storedIds.add(id);
       else storedIds.delete(id);
     });
@@ -366,7 +376,7 @@ export function createCycles(
     const { cycle: stored, own } = storedOf(device.id);
     if (!rule || !reading) {
       // No longer a machine whose plug measures: it has no cycle.
-      if (stored) write(device.id, null);
+      if (stored) write(device.id, null, stored);
       idleDraws.delete(device.id);
       wait(device.id, null);
       return;
@@ -385,7 +395,7 @@ export function createCycles(
     const cycle: StoredCycle =
       standby === undefined ? next.cycle : { ...next.cycle, standby };
     if (JSON.stringify(cycle) !== JSON.stringify(stored ?? idle)) {
-      write(device.id, cycle);
+      write(device.id, cycle, stored);
     }
     wait(device.id, next.dueAt);
     if (next.did === "finished") {

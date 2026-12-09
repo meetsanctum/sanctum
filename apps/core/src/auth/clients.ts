@@ -346,7 +346,7 @@ export function createClients(
         }
         if (recordAgentSeen) {
           if (setup) {
-            db.transaction(() => {
+            durably(db, () => {
               db.update(authAgentSetups)
                 .set({ connectedAt: at })
                 .where(eq(authAgentSetups.id, setup.id))

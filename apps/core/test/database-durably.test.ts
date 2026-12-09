@@ -1,15 +1,26 @@
+import type { DeviceInfo } from "@meetsanctum/app-sdk";
+import {
+  agentConnectorProtocols,
+  parseAgentSetupCode,
+  type AgentSetupStarted,
+  type AgentTokenCollected,
+} from "@meetsanctum/auth-protocol";
+import { eq } from "drizzle-orm";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createAppsOff } from "../src/app-host/off.js";
+import { authAgentSetups, authClients } from "../src/auth/schema.js";
 import {
   durably,
   openCoreDatabase,
   type CoreDatabase,
 } from "../src/database.js";
+import { createCycles } from "../src/devices/cycles.js";
 import { createDevices } from "../src/devices/devices.js";
+import { devices as deviceTable } from "../src/devices/schema.js";
 import { people } from "../src/people/schema.js";
 import { corePieces } from "../src/workflows/core-pieces.js";
 import { workflowTimers, workflows } from "../src/workflows/schema.js";
@@ -258,6 +269,145 @@ describe("what the core keeps through a power cut", () => {
 
     expect(turned.statusCode).toBeLessThan(300);
     expect(onDisk()).toBe(1);
+  });
+
+  it("commits an agent's first connection under FULL, then updates last seen without waiting", async () => {
+    const core = await testCore();
+    const { token } = await claimed(core);
+    const started = await post(
+      core,
+      "/api/auth/agents/setup",
+      { name: "Office agent" },
+      { token },
+    );
+    expect(started.statusCode).toBe(200);
+    const setup = started.json<AgentSetupStarted>();
+    const collected = await post(core, "/api/auth/agents/collect", {
+      setupId: setup.setupId,
+      secret: parseAgentSetupCode(setup.code)!.secret,
+      platform: "macos",
+      protocol: agentConnectorProtocols.newest,
+    });
+    expect(collected.statusCode).toBe(200);
+    const agent = collected.json<AgentTokenCollected>();
+    const stored = () => ({
+      connectedAt: core.db
+        .select()
+        .from(authAgentSetups)
+        .where(eq(authAgentSetups.id, setup.setupId))
+        .get()!.connectedAt,
+      lastSeenAt: core.db
+        .select()
+        .from(authClients)
+        .where(eq(authClients.id, agent.agent.id))
+        .get()!.lastSeenAt,
+    });
+    expect(stored()).toEqual({ connectedAt: null, lastSeenAt: null });
+    const commits = committed(core.db, stored);
+    const onDisk = commitsOnDisk(core);
+    const firstAt = core.now();
+
+    expect(
+      core.auth.clients.authenticate(agent.token, { recordAgentSeen: true }),
+    ).toMatchObject({ scope: "agent" });
+
+    expect(commits).toEqual([
+      {
+        level: full,
+        inTransaction: false,
+        value: { connectedAt: firstAt, lastSeenAt: firstAt },
+      },
+    ]);
+    expect(onDisk()).toBe(1);
+    core.advance(11 * 60_000);
+    expect(
+      core.auth.clients.authenticate(agent.token, { recordAgentSeen: true }),
+    ).toMatchObject({ scope: "agent" });
+    expect(stored()).toEqual({
+      connectedAt: firstAt,
+      lastSeenAt: core.now(),
+    });
+    expect(onDisk()).toBe(1);
+    expect(core.db.$client.pragma("synchronous", { simple: true })).toBe(
+      normal,
+    );
+  });
+
+  it("keeps cycle bookkeeping without waiting for the disk, but commits state changes under FULL", async () => {
+    const db = await opened();
+    let at = new Date("2026-10-26T12:00:00Z");
+    const id = "washer";
+    db.insert(deviceTable)
+      .values({
+        id,
+        driver: "sanctum.example",
+        key: id,
+        driverName: "Washer plug",
+        availability: "online",
+        createdAt: at,
+        updatedAt: at,
+      })
+      .run();
+    const device = {
+      id,
+      type: "washing-machine",
+      availability: "online",
+      capabilities: [
+        { id: "power", kind: "switch", observed: { on: true } },
+        { id: "meter", kind: "power", state: { power: 2 } },
+      ],
+    } as unknown as DeviceInfo;
+    const cycles = createCycles(db, {
+      devices: { get: () => device, changing: (_id, work) => work() },
+      record: vi.fn(),
+      now: () => at,
+    });
+    onTestFinished(() => cycles.close());
+    const draw = (watts: number) => {
+      device.capabilities[1]!.state = { power: watts };
+      cycles.look(device);
+    };
+    const pragma = vi.spyOn(db.$client, "pragma");
+    const onDisk = () =>
+      pragma.mock.calls.filter(([source]) => source === "synchronous = FULL")
+        .length;
+    const stored = () =>
+      db
+        .select({ cycle: deviceTable.cycle })
+        .from(deviceTable)
+        .where(eq(deviceTable.id, id))
+        .get()!.cycle;
+
+    draw(2);
+    expect(stored()).toMatchObject({ state: "idle", standby: 2 });
+    draw(3);
+    expect(stored()).toMatchObject({ state: "idle", standby: 3 });
+    expect(onDisk()).toBe(0);
+
+    draw(2000);
+    expect(stored()?.above).toBe(at.toISOString());
+    expect(onDisk()).toBe(0);
+    at = new Date(at.getTime() + 60_000);
+    draw(2000);
+    expect(stored()?.state).toBe("running");
+    expect(onDisk()).toBe(1);
+
+    draw(1);
+    expect(stored()?.below).toBe(at.toISOString());
+    expect(onDisk()).toBe(1);
+    const commits = committed(db, stored);
+    at = new Date(at.getTime() + 5 * 60_000);
+    draw(1);
+    expect(commits).toContainEqual({
+      level: full,
+      inTransaction: false,
+      value: expect.objectContaining({
+        state: "finished",
+        since: at.toISOString(),
+      }),
+    });
+    expect(onDisk()).toBe(2);
+    expect(db.$client.pragma("synchronous", { simple: true })).toBe(normal);
   });
 
   it("turns an app off on the disk, so a power cut doesn't start it again", async () => {
