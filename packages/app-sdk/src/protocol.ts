@@ -278,7 +278,7 @@ export const coreMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ping"), beat: z.number().int() }),
   // A request's call ends before its handler does, as a newer request in
   // its thread takes over or someone stops it (protocol 22): its signal
-  // aborts.
+  // aborts. An event batch ends after its current event (protocol 51).
   z.object({ type: z.literal("end"), call: callId }),
 ]);
 export type CoreMessage = z.infer<typeof coreMessageSchema>;

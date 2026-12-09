@@ -32,13 +32,14 @@ function runnerHearing(handle: (name: string) => Promise<void>) {
       });
     },
   });
+  const storage = {
+    call: vi.fn(() => ({ ended: false, end: vi.fn(), query: vi.fn() })),
+    close: vi.fn(),
+    sync: vi.fn(),
+  };
   const runner = createCallHost({
     app,
-    storage: {
-      call: vi.fn(() => ({ ended: false, end: vi.fn(), query: vi.fn() })),
-      close: vi.fn(),
-      sync: vi.fn(),
-    },
+    storage,
     request: vi.fn().mockResolvedValue(undefined),
     log: vi.fn(),
     answer: vi.fn(),
@@ -56,7 +57,7 @@ function runnerHearing(handle: (name: string) => Promise<void>) {
         resolve,
       );
     });
-  return { heard, call };
+  return { heard, call, runner, storage };
 }
 
 it("hands each event to the app's handlers in turn, and says which failed", async () => {
@@ -102,21 +103,110 @@ it("ends the call at an event whose handler runs out of its time", async () => {
 });
 
 it("hands no more than the call's own time allows", async () => {
-  const { heard, call } = runnerHearing(
-    () => new Promise((done) => setTimeout(done, 40)),
-  );
+  vi.useFakeTimers();
+  try {
+    const { heard, call } = runnerHearing(
+      () => new Promise((done) => setTimeout(done, 40)),
+    );
+    await call("1.1", { kind: "start", reason: "started" });
+
+    const outcome = call(
+      "1.2",
+      {
+        kind: "events",
+        events: ["Office", "Hall", "Kitchen"].map(placeAdded),
+        eachMs: 500,
+      },
+      60,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heard).toEqual(["Office"]);
+    await vi.advanceTimersByTimeAsync(40);
+    expect(heard).toEqual(["Office", "Hall"]);
+    await vi.advanceTimersByTimeAsync(20);
+
+    expect(heard).toEqual(["Office", "Hall"]);
+    await expect(outcome).resolves.toMatchObject({
+      ok: true,
+      value: { handled: 2 },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("finishes the current event and drops the rest when the core ends a batch", async () => {
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  const { heard, call, runner } = runnerHearing(() => held);
   await call("1.1", { kind: "start", reason: "started" });
 
-  const outcome = await call(
-    "1.2",
-    {
-      kind: "events",
-      events: ["Office", "Hall", "Kitchen"].map(placeAdded),
-      eachMs: 500,
-    },
-    60,
-  );
+  let answered = false;
+  const outcome = call("1.2", {
+    kind: "events",
+    events: ["Office", "Hall", "Kitchen"].map(placeAdded),
+    eachMs: 500,
+  }).then((answer) => {
+    answered = true;
+    return answer;
+  });
+  await expect.poll(() => heard).toEqual(["Office"]);
+  runner.end("1.2");
+  expect(answered).toBe(false);
+  release();
 
-  expect(heard).toEqual(["Office", "Hall"]);
-  expect(outcome).toMatchObject({ ok: true, value: { handled: 2 } });
+  await expect(outcome).resolves.toEqual({
+    ok: true,
+    value: { handled: 1, failures: [] },
+  });
+  expect(heard).toEqual(["Office"]);
+});
+
+it("skips a batch the core ends before its first handler starts", async () => {
+  const { heard, call, runner } = runnerHearing(async () => {});
+  await call("1.1", { kind: "start", reason: "started" });
+
+  const outcome = call("1.2", {
+    kind: "events",
+    events: ["Office", "Hall"].map(placeAdded),
+    eachMs: 500,
+  });
+  runner.end("1.2");
+
+  await expect(outcome).resolves.toEqual({
+    ok: true,
+    value: { handled: 0, failures: [] },
+  });
+  expect(heard).toEqual([]);
+});
+
+it("releases timed-out handler scopes before the connection is lost", async () => {
+  vi.useFakeTimers();
+  try {
+    const { call, runner, storage } = runnerHearing(
+      () => new Promise(() => {}),
+    );
+    await call("1.1", { kind: "start", reason: "started" });
+
+    for (let at = 0; at < 3; at += 1) {
+      const outcome = call(`1.${at + 2}`, {
+        kind: "events",
+        events: ["Office", "Hall"].map(placeAdded),
+        eachMs: 30,
+      });
+      await vi.advanceTimersByTimeAsync(30);
+      await expect(outcome).resolves.toMatchObject({
+        ok: true,
+        value: { handled: 1, failures: [{ at: 0, message: "timed out" }] },
+      });
+    }
+
+    const scopes = storage.call.mock.results.slice(1).map(({ value }) => value);
+    expect(scopes).toHaveLength(3);
+    for (const scope of scopes) expect(scope.end).toHaveBeenCalledOnce();
+    await runner.lost(100);
+    for (const scope of scopes) expect(scope.end).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

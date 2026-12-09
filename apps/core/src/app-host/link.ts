@@ -523,7 +523,7 @@ export function createAppLink(options: {
      * the app's answer or when the connection goes; its caller stops waiting at
      * the deadline. An app still busy with it a while after that counts as hung.
      * Once `signal` aborts, the app hears its call has ended, so a request's
-     * handler stops; the core's calls refuse what follows.
+     * handler stops or an event batch ends after its current event.
      */
     call(
       core: CoreCalls,

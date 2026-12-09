@@ -180,12 +180,13 @@ export function createAppLifecycle(options: {
     // which has each one's time.
     following.together({
       takes: () => link.speaks(eventsSince),
-      handOver: (events, eachMs) =>
+      handOver: (events, eachMs, signal) =>
         link.call(
           contexts.coreOf(ctx),
           ctx.actor,
           { kind: "events", events, eachMs },
           eachMs * events.length,
+          signal,
         ) as Promise<EventsAnswer>,
     });
     entry.running = { ctx, storage };

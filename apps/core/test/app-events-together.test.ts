@@ -43,7 +43,7 @@ function setUp({ takes = true } = {}) {
   const bus = createEventBus({ log: () => undefined });
   bus.setFollowers([["events for apps", events.follower]]);
   let permissions = ["places.read"];
-  const following = events.start("test.apart", () => permissions, vi.fn());
+  const following = events.start("sanctum.example", () => permissions, vi.fn());
   // One at a time, the first held until the test lets it go.
   const one: string[] = [];
   let release!: () => void;
@@ -59,13 +59,19 @@ function setUp({ takes = true } = {}) {
   ]);
   // Together, each call as it came, and what it answers.
   const calls: CoreEvent[][] = [];
-  const answers: ((events: CoreEvent[]) => EventsAnswer | undefined)[] = [];
+  const answers: ((
+    events: CoreEvent[],
+    signal: AbortSignal,
+  ) => EventsAnswer | undefined | Promise<EventsAnswer>)[] = [];
   following.together({
     takes: () => takes,
-    handOver: async (handed) => {
+    handOver: async (handed, _eachMs, signal) => {
       calls.push(handed);
       return (
-        answers.shift()?.(handed) ?? { handled: handed.length, failures: [] }
+        (await answers.shift()?.(handed, signal)) ?? {
+          handled: handed.length,
+          failures: [],
+        }
       );
     },
   });
@@ -89,7 +95,7 @@ function setUp({ takes = true } = {}) {
     revoke: () => {
       const before = permissions;
       permissions = [];
-      events.permissions("test.apart", before, permissions);
+      events.permissions("sanctum.example", before, permissions);
     },
   };
 }
@@ -146,7 +152,7 @@ describe("an app's runner that takes its events together", () => {
     add("Office");
     await settled();
     add("Hall");
-    events.permissions("test.apart", ["places.read"], ["places.read"]);
+    events.permissions("sanctum.example", ["places.read"], ["places.read"]);
     add("Kitchen");
 
     release();
@@ -189,12 +195,12 @@ describe("an app's runner that takes its events together", () => {
       ["Study", "Attic"],
     ]);
     expect(log).toHaveBeenCalledWith(
-      "apps: test.apart did not handle place.added (timed out)",
+      "apps: sanctum.example did not handle place.added (timed out)",
     );
   });
 
   it("goes on past a call that failed, and says so for each of its events", async () => {
-    const { add, release, calls, answers, log } = setUp();
+    const { add, one, release, calls, answers, log } = setUp();
     answers.push(() => {
       throw new Error("The connection to the core has gone");
     });
@@ -207,27 +213,40 @@ describe("an app's runner that takes its events together", () => {
     add("Study");
     await settled();
 
+    await expect.poll(() => one).toEqual(["Office", "Study"]);
     expect(calls.map(names)).toEqual([["Hall", "Kitchen"]]);
     expect(log.mock.calls.flat()).toEqual([
-      "apps: test.apart did not handle place.added (The connection to the core has gone)",
-      "apps: test.apart did not handle place.added (The connection to the core has gone)",
+      "apps: sanctum.example did not handle place.added (The connection to the core has gone)",
+      "apps: sanctum.example did not handle place.added (The connection to the core has gone)",
     ]);
   });
 
-  it("hears nothing more once it stops during a call", async () => {
+  it("ends the active batch when stopping, and waits for its current event", async () => {
     const { events, add, release, calls, answers } = setUp();
-    let stopping!: Promise<void>;
-    answers.push(() => {
-      stopping = events.stop("test.apart");
-      return { handled: 1, failures: [] };
+    let signal: AbortSignal | undefined;
+    let finish!: (answer: EventsAnswer) => void;
+    answers.push((_events, ending) => {
+      signal = ending;
+      return new Promise((done) => (finish = done));
     });
     add("Office");
     await settled();
     add("Hall", "Kitchen", "Study");
 
     release();
+    await expect.poll(() => signal).toBeDefined();
+    let stopped = false;
+    const stopping = events
+      .stop("sanctum.example")
+      .then(() => (stopped = true));
+    expect(signal!.aborted).toBe(true);
     await settled();
+    expect(stopped).toBe(false);
+
+    finish({ handled: 1, failures: [] });
     await stopping;
+    add("Attic");
+    await settled();
 
     expect(calls.map(names)).toEqual([["Hall", "Kitchen", "Study"]]);
   });
@@ -254,7 +273,7 @@ describe("an app apart, through its runner", () => {
     let release!: () => void;
     const held = new Promise<void>((done) => (release = done));
     const app = defineApp({
-      id: "test.rooms",
+      id: "sanctum.example",
       name: "Rooms",
       version: "0.1.0",
       core: "^2.0.0",
@@ -286,7 +305,7 @@ describe("an app apart, through its runner", () => {
       .poll(() => heard, { timeout: 3_000 })
       .toEqual(["Office", "Hall", "Kitchen", "Study", "Attic"]);
     expect(core.logs).toContain(
-      "apps: test.rooms did not handle place.added (timed out)",
+      "apps: sanctum.example did not handle place.added (timed out)",
     );
     await new Promise((done) => setTimeout(done, 100));
     expect(heard).toHaveLength(5);

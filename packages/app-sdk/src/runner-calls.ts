@@ -168,9 +168,9 @@ export function createCallHost(options: {
   const open = new Set<Scope>();
   // A start hook under way, which a stop never overlaps.
   let starting: Promise<unknown> | undefined;
-  // The requests under way by their call, whose signal the core's `end`
-  // aborts.
-  const requestsUnderWay = new Map<string, AbortController>();
+  // The requests and event batches under way by their call, whose signal
+  // the core's `end` aborts.
+  const callsUnderWay = new Map<string, AbortController>();
   let connection = 0;
   // It went on through a lost core, with a resume to catch up, and waits for
   // the next core's start; one that doesn't come stops it.
@@ -225,6 +225,7 @@ export function createCallHost(options: {
     open.add(scope);
     const timer = setTimeout(() => {
       lifetime.end();
+      open.delete(scope);
       onTimeout?.();
     }, deadlineMs);
     try {
@@ -517,10 +518,12 @@ export function createCallHost(options: {
     events: readonly CoreEvent[],
     eachMs: number,
     on: number,
+    signal: AbortSignal,
   ): Promise<Outcome> {
     const deadline = Date.now() + deadlineMs;
     const answer: EventsAnswer = { handled: 0, failures: [] };
     for (const event of events) {
+      if (signal.aborted) break;
       if (on !== connection)
         return failureOf("The connection to the core has gone");
       const left = Math.min(eachMs, deadline - Date.now());
@@ -592,14 +595,21 @@ export function createCallHost(options: {
       case "event":
         return deliver(id, left, body.event, on);
       case "events":
-        return deliverEach(id, left, body.events, body.eachMs, on);
+        return deliverEach(
+          id,
+          left,
+          body.events,
+          body.eachMs,
+          on,
+          steering!.signal,
+        );
     }
   }
 
   return {
-    /** The core ended a request's call before its handler: its signal aborts. */
+    /** Ends a request's signal or an event batch after its current event. */
     end(call: string) {
-      requestsUnderWay.get(call)?.abort();
+      callsUnderWay.get(call)?.abort();
     },
 
     /**
@@ -612,13 +622,15 @@ export function createCallHost(options: {
         options.answer(message.id, outcome),
     ) {
       const steering =
-        message.body.kind === "request" ? new AbortController() : undefined;
-      if (steering) requestsUnderWay.set(message.id, steering);
+        message.body.kind === "request" || message.body.kind === "events"
+          ? new AbortController()
+          : undefined;
+      if (steering) callsUnderWay.set(message.id, steering);
       void handle(message, connection, steering)
         .catch((error: unknown) => failureOf(error))
         .finally(() => {
-          if (steering && requestsUnderWay.get(message.id) === steering) {
-            requestsUnderWay.delete(message.id);
+          if (steering && callsUnderWay.get(message.id) === steering) {
+            callsUnderWay.delete(message.id);
           }
         })
         .then(answer);
@@ -640,9 +652,9 @@ export function createCallHost(options: {
       afterStart = new Promise<void>((open) => (opened = open));
       for (const scope of open) scope.call.end();
       open.clear();
-      // Its requests end with the connection that brought them.
-      for (const steering of requestsUnderWay.values()) steering.abort();
-      requestsUnderWay.clear();
+      // Its requests and event batches end with the connection that brought them.
+      for (const steering of callsUnderWay.values()) steering.abort();
+      callsUnderWay.clear();
       // A start the core no longer waits for finishes first, so the stop that
       // follows finds what it set going.
       if (starting && !(await within(starting, capMs))) return false;

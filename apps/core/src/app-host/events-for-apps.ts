@@ -224,7 +224,11 @@ const maxWaitingBytes = 4 * 1024 * 1024;
 export type HandOver = {
   // Whether its runner takes them together now.
   takes: () => boolean;
-  handOver: (events: CoreEvent[], eachMs: number) => Promise<EventsAnswer>;
+  handOver: (
+    events: CoreEvent[],
+    eachMs: number,
+    signal: AbortSignal,
+  ) => Promise<EventsAnswer>;
 };
 
 type Waiting = { event: CoreEvent; bytes: number };
@@ -243,6 +247,7 @@ type AppFollower = {
   isDelivering: boolean;
   delivering: Promise<void>;
   stopped: boolean;
+  ending: AbortController;
   run: (work: () => void | Promise<void>, ms: number) => Promise<void>;
   // Every event from the moment it began starting, kept until its start has
   // said which it follows, and how much waits for it.
@@ -326,6 +331,7 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
           await together.handOver(
             sent.map(({ event }) => event),
             options.timeoutMs,
+            follower.ending.signal,
           ),
         );
       }, options.timeoutMs * batch.length);
@@ -517,6 +523,7 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
         isDelivering: false,
         delivering: Promise.resolve(),
         stopped: false,
+        ending: new AbortController(),
         run,
         waiting: 0,
         waitingBytes: 0,
@@ -557,6 +564,7 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
       }
       followers.delete(appId);
       follower.stopped = true;
+      follower.ending.abort();
       await follower.delivering;
     },
 
