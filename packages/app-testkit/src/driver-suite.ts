@@ -416,6 +416,8 @@ export function describeDriver(harness: DriverHarness) {
         const starting = core.start().finally(() => {
           started = true;
         });
+        // Handled now so a failed start isn't reported as unhandled while the
+        // core waits; awaiting it below still fails the test.
         starting.catch(() => {});
         try {
           await core.until(
