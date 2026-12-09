@@ -13,8 +13,7 @@ import { stringValue } from "./values.js";
 // power_on_behavior is "on", and what it was before is kept in the app's
 // database; once the device is no longer listed, it is put back. A device
 // whose setting can't be read is left as it is, since what it was could not
-// be put back, and one Zigbee2MQTT no longer lists keeps what was kept until
-// it is listed again.
+// be put back, and what was kept for one that left the network is dropped.
 
 const setting = "power_on_behavior";
 
@@ -57,6 +56,7 @@ export function powerOnOf(
 export function createPowerOn({
   ctx,
   device,
+  isOnNetwork = () => true,
   get,
   set,
   answerMs = 10_000,
@@ -64,6 +64,8 @@ export function createPowerOn({
   ctx: Pick<AppContext, "storage">;
   /** The device Zigbee2MQTT lists now with this key. */
   device: (key: string) => ZigbeeDeviceEntry | undefined;
+  /** Whether Zigbee2MQTT's latest list has it at all, taken or not. */
+  isOnNetwork?: (key: string) => boolean;
   /** Publishes on the device's <device>/get. */
   get: (
     device: ZigbeeDeviceEntry,
@@ -213,7 +215,13 @@ export function createPowerOn({
         if (stays.has(`${key}\n${property}`)) continue;
         const found = device(key);
         if (!found) {
-          failed.push(key);
+          // One that left the network, or was removed, has nothing to put
+          // back; one still on it is tried again once it is taken.
+          if (isOnNetwork(key)) {
+            failed.push(key);
+          } else {
+            await db.delete(powerOnBefore).where(where(key, property));
+          }
           continue;
         }
         try {

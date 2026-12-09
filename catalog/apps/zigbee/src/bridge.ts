@@ -175,6 +175,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
   const powerOn = createPowerOn({
     ctx,
     device: (key) => devices.get(key),
+    isOnNetwork: (key) => listed?.has(key) ?? true,
     get: (device, payload) =>
       publish(topic(device.friendlyName, "get"), payload),
     set: (device, payload) =>

@@ -9,6 +9,7 @@ import { powerOnBefore } from "../src/schema.js";
 import { switchExpose, zigbeeDevice } from "./fake-bridge.js";
 
 function setup() {
+  const network = new Set(["0x01"]);
   const storage = createTestStorage({
     migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
   });
@@ -40,6 +41,7 @@ function setup() {
   const powerOn = createPowerOn({
     ctx,
     device: (key) => devices.get(key),
+    isOnNetwork: (key) => network.has(key),
     get: vi.fn(),
     set,
     answerMs: 30,
@@ -49,6 +51,7 @@ function setup() {
     powerOn,
     plug,
     devices,
+    network,
     set,
     listed: {
       devices: [
@@ -151,4 +154,15 @@ describe("confirmed power-on settings", () => {
       expect(await kept()).toEqual([]);
     },
   );
+
+  it("drops what it kept for a plug that left the network", async () => {
+    const { powerOn, plug, devices, network, set, listed, kept } = setup();
+    await powerOn.staysOn(listed);
+    devices.delete(plug.key);
+    network.delete(plug.key);
+
+    await powerOn.staysOn({ devices: [] });
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(await kept()).toEqual([]);
+  });
 });
