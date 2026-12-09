@@ -149,6 +149,25 @@ describe("natural light, running", () => {
     }
   });
 
+  it("publishes a light report without listing the home's room entities", async () => {
+    const { app, core, button, lists, shown } = await started();
+    const own = vi.spyOn(core.ctx.entities, "own");
+    try {
+      core.set("ceiling", { colorTemperature: 300, brightness: 40 }, moods);
+      await core.changed("ceiling");
+      await followed(lists);
+
+      expect(button()?.active).toBe(false);
+      expect(shown).toEqual([false]);
+      expect(core.state.entities.get("ceiling/light")?.state).toMatchObject({
+        status: "paused",
+      });
+      expect(own).not.toHaveBeenCalled();
+    } finally {
+      await app.stop!(core.ctx, { reason: "shutdown" });
+    }
+  });
+
   it("holds a light that joins, and lets go of one that leaves", async () => {
     const { app, core, button, lists } = await started();
     try {

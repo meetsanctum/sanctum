@@ -109,6 +109,10 @@ async function publishNow(
     }
   }
 
+  // A room's light reports hold the devices and never delete a mood, so
+  // they need no list of the home's mood entities.
+  if (rooms && held) return;
+
   // Those of moods that are gone, in these rooms or anywhere.
   const present = new Set(moods.map((mood) => mood.id));
   const inRooms = rooms && new Set(rooms);

@@ -3,7 +3,7 @@ import type {
   DeviceInfo,
   LightState,
 } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   createMood,
@@ -445,6 +445,24 @@ describe("mood entities", () => {
     // Reading stops showing; Bright was not active and is not now.
     await changeDevice("desk", showing({ on: true, brightness: 80 }));
     expect(state.publications).toBe(published + 1);
+  });
+
+  it("publish a light report without listing the home's mood entities", async () => {
+    const { start, call, changeDevice, core, active, state } = home();
+    await start();
+    await call(createMood, {
+      roomId: "office",
+      name: "Reading",
+      lights: reading,
+    });
+    const own = vi.spyOn(core, "ownEntities");
+    const publications = state.publications;
+
+    await changeDevice("desk", showing({ on: true, brightness: 80 }));
+
+    expect(active()).toEqual({ Reading: false });
+    expect(state.publications).toBe(publications + 1);
+    expect(own).not.toHaveBeenCalled();
   });
 
   it("retry a failed first publication on the next light event", async () => {

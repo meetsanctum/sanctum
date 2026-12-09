@@ -312,6 +312,7 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
   }
 
   return {
+    core,
     storage,
     state,
     start: () => moodsApp.start!(context(itself), { reason: "started" }),

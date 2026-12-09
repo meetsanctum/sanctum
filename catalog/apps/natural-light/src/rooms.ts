@@ -294,8 +294,9 @@ async function publishNow(
 ) {
   const rooms = which.rooms?.filter((room): room is string => room !== null);
   if (rooms?.length === 0) return;
-  const recorded = await roomsOut(ctx);
-  const isLeft = leftWaiting(which.waits, rooms ?? recorded);
+  // A room that still has a button needs no list of the home's entities.
+  let recorded = rooms ? undefined : await roomsOut(ctx);
+  const isLeft = leftWaiting(which.waits, rooms ?? recorded ?? []);
   const devices = await ctx.devices.list();
   // A call may have waited for a light or another publication while the
   // household switched natural light off. Publish what stands now.
@@ -308,7 +309,7 @@ async function publishNow(
   const wanted = rooms ?? [
     ...new Set([
       ...devices.flatMap((device) => (device.roomId ? [device.roomId] : [])),
-      ...recorded,
+      ...(recorded ?? []),
     ]),
   ];
   for (const placeId of new Set(wanted)) {
@@ -317,6 +318,7 @@ async function publishNow(
       ? roomStateOf(placeId, devices, rows, ctx.appId, look)
       : null;
     if (!state) {
+      recorded ??= await roomsOut(ctx);
       if (!recorded.has(placeId)) continue;
       await out.remove(ctx, roomKey(placeId));
       await out.remove(ctx, turnOnKey(placeId));
