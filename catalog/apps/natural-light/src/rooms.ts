@@ -34,7 +34,8 @@ import {
   type CurveSettings,
   type SunDay,
 } from "./curve.js";
-import { followedLights, roomButtons } from "./schema.js";
+import { followedLights, roomButtons, type Look } from "./schema.js";
+import type { HomeSun } from "./sun.js";
 import { targetKey } from "./target.js";
 import { inEachLanguage } from "./words.js";
 
@@ -193,11 +194,22 @@ export function turnOnOf(
   };
 }
 
+// The rows a press is writing, as it will leave them, from its lights'
+// commands until it has written them: its button goes out first, and any
+// button worked out meanwhile reads them as the press leaves them.
+const pressing = new Map<string, Followed>();
+
 async function rowsOf(ctx: AppContext) {
-  const rows = await ctx.storage.db.select().from(followedLights);
-  return new Map(
-    rows.map((row) => [targetKey(row.deviceId, row.capabilityId), row]),
+  const rows = new Map(
+    (await ctx.storage.db.select().from(followedLights)).map((row) => [
+      targetKey(row.deviceId, row.capabilityId),
+      row,
+    ]),
   );
+  for (const [key, row] of pressing) {
+    if (rows.has(key)) rows.set(key, row);
+  }
+  return rows;
 }
 
 /**
@@ -424,8 +436,33 @@ async function publishButtonsNow(
   }
 }
 
+/**
+ * Publishes a pressed room's button as its lights stand once they took the
+ * press's commands, with the curve's look now, if it is out and changed.
+ * `waits` leaves it as it is, as for publishRooms.
+ */
+function publishPressed(
+  ctx: AppContext,
+  placeId: string,
+  look: RoomLook,
+  waits?: (placeId: string) => boolean,
+) {
+  const mine = turn.then(async () => {
+    const kept = shown.get(placeId)?.button;
+    if (!kept || waits?.(placeId)) return;
+    const devices = await ctx.devices.list();
+    if (waits?.(placeId)) return;
+    const rows = await rowsOf(ctx);
+    const state = roomStateOf(placeId, devices, rows, ctx.appId, look);
+    if (!state || isDeepStrictEqual(kept, state)) return;
+    await publishButton(ctx, state);
+  });
+  turn = mine.catch(() => undefined);
+  return mine;
+}
+
 // The look a button went out with, which a change in its lights keeps: the
-// curve's colour moves only with publishRooms.
+// curve's colour moves with publishRooms and room presses.
 function lookOf(button: RoomState): RoomLook {
   return {
     ...(button.colours ? { colours: button.colours } : {}),
@@ -436,31 +473,16 @@ function lookOf(button: RoomState): RoomLook {
 /** A light the press could not reach, which the shell fails on its tile. */
 export type Failed = { device: string; capability: string };
 
-// A press reaches every light of the room at once, as the room's button for
-// all its lights does, so the room changes in one step rather than light by
-// light. Each light still takes its own turn (runForLight).
-async function eachLight(
-  ctx: AppContext,
-  runForLight: RunForLight,
-  lights: readonly RoomLight[],
-  work: (light: RoomLight) => Promise<void>,
-): Promise<Failed[]> {
-  const failed = await Promise.all(
-    lights.map(async (light): Promise<Failed | null> => {
-      const each = { device: light.device.id, capability: light.capability.id };
-      try {
-        await runForLight(each.device, each.capability, () => work(light));
-        return null;
-      } catch (error) {
-        ctx.log(
-          `could not set ${light.device.name} (${isActionError(error) ? error.code : error instanceof Error ? error.message : String(error)})`,
-        );
-        return each;
-      }
-    }),
-  );
-  return failed.filter((each) => each !== null);
-}
+const describe = (error: unknown) =>
+  isActionError(error)
+    ? error.code
+    : error instanceof Error
+      ? error.message
+      : String(error);
+
+// How long a press waits for its button to go out before it writes its
+// rows anyway: the button's turn may be behind other publications.
+const buttonWaitMs = 1000;
 
 // Bringing a room to natural light needs it to be available, even if the
 // room's tile is still on screen after its settings changed.
@@ -482,15 +504,32 @@ async function requireRoomSun(
   return sun;
 }
 
+// What a light took of a press: whether its command failed, and the row
+// and look of one that follows, set to the curve.
+type Taken =
+  | { failed: Failed; error: unknown }
+  | { failed?: undefined; row?: Followed; light: RoomLight; look?: Look };
+
 /**
  * Brings the room to natural light: every light that follows on at the
  * curve, its pause or dim ended, and every other light that is on off.
+ *
+ * It reaches every light of the room at once, as the room's button for all
+ * its lights does, so the room changes in one step rather than light by
+ * light, and each light takes its own turn (runForLight), which it keeps
+ * until the press has written its row. Once every light took its command
+ * or failed, the button goes out, worked out from the rows as the press
+ * leaves them, and only then are the rows written, all in one commit: each
+ * commit waits for the disk, and on a slow one the button waited seconds
+ * behind them. `waits` holds the button, as for publishRooms; the press's
+ * own publication of the room publishes it later.
  */
 export async function bringRoom(
   ctx: AppContext,
   options: FollowOptions,
   runForLight: RunForLight,
   placeId: string,
+  waits?: (placeId: string) => boolean,
 ): Promise<Failed[]> {
   const now = options.now();
   const sun = await requireRoomSun(ctx, options, now);
@@ -504,43 +543,171 @@ export async function bringRoom(
   ) {
     throw new ActionError("conflict", "No reachable light follows in the room");
   }
-  return eachLight(ctx, runForLight, lights, async (light) => {
-    const { device, capability } = light;
-    const row = await followedRow(ctx, device.id, capability.id);
-    const look =
-      row && takesColorTemperature(capability)
-        ? lookFor(options.curve, sun, capability, now)
-        : null;
-    if (!look) {
-      if (capability.state?.on !== true) return;
+
+  let letGo = () => {};
+  const isDone = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  // Every light's turn asked for at once, before anything is awaited, so
+  // two presses take the lights in the same order.
+  const turns = lights.map((light) => {
+    let took: (taken: Taken) => void = () => {};
+    const taken = new Promise<Taken>((resolve) => {
+      took = resolve;
+    });
+    const held = runForLight(light.device.id, light.capability.id, async () => {
+      try {
+        took(await commandFor(ctx, options, sun, now, light));
+      } catch (error) {
+        took({
+          failed: { device: light.device.id, capability: light.capability.id },
+          error,
+        });
+      }
+      await isDone;
+    });
+    return { taken, held };
+  });
+
+  try {
+    const taken = await Promise.all(turns.map((each) => each.taken));
+    const failed: Failed[] = [];
+    const set: { light: RoomLight; row: Followed; look: Look }[] = [];
+    for (const each of taken) {
+      if (each.failed) {
+        const name =
+          lights.find((light) => light.device.id === each.failed.device)?.device
+            .name ?? each.failed.device;
+        ctx.log(`could not set ${name} (${describe(each.error)})`);
+        failed.push(each.failed);
+      } else if (each.row && each.look) {
+        set.push({ light: each.light, row: each.row, look: each.look });
+      }
+    }
+    const after = {
+      since: now,
+      pausedAt: null,
+      dimmedAt: null,
+      appliedAt: now,
+    };
+    const pressed = set.map(({ light, row, look }) => {
+      const key = keyOf(light);
+      const left = { ...row, ...after, applied: look };
+      pressing.set(key, left);
+      return { key, left };
+    });
+    try {
+      await showPressed(
+        ctx,
+        placeId,
+        curveLook(options.curve, sun, now),
+        waits,
+      );
+      const isWritten = await writeRows(ctx, set, after);
+      if (!isWritten) return failed;
+    } finally {
+      for (const { key, left } of pressed) {
+        if (pressing.get(key) === left) pressing.delete(key);
+      }
+    }
+    for (const { light, look } of set) {
+      try {
+        await publish(ctx, light, {
+          device: light.device.id,
+          capability: light.capability.id,
+          status: "following",
+          colorTemperature: look.colorTemperature,
+          brightness: look.brightness ?? null,
+        });
+      } catch (error) {
+        ctx.log(`could not set ${light.device.name} (${describe(error)})`);
+        failed.push({
+          device: light.device.id,
+          capability: light.capability.id,
+        });
+      }
+    }
+    return failed;
+  } finally {
+    letGo();
+    await Promise.all(turns.map((each) => each.held));
+  }
+}
+
+// One light's command for a press, in its turn: on at the curve for a light
+// that follows, with its row read again now, off for any other that is on.
+async function commandFor(
+  ctx: AppContext,
+  options: FollowOptions,
+  sun: HomeSun,
+  now: Date,
+  light: RoomLight,
+): Promise<Taken> {
+  const { device, capability } = light;
+  const row = await followedRow(ctx, device.id, capability.id);
+  const look =
+    row && takesColorTemperature(capability)
+      ? lookFor(options.curve, sun, capability, now)
+      : null;
+  if (!row || !look) {
+    if (capability.state?.on === true) {
       await ctx.devices.command({
         device: device.id,
         capability: capability.id,
         command: { on: false },
       });
-      return;
     }
-    await ctx.devices.command({
-      device: device.id,
-      capability: capability.id,
-      command: { on: true, ...look },
-    });
-    await ctx.storage.db
-      .update(followedLights)
-      .set({
-        since: now,
-        pausedAt: null,
-        dimmedAt: null,
-        applied: look,
-        appliedAt: now,
-      })
-      .where(followed(device.id, capability.id));
-    await publish(ctx, light, {
-      device: device.id,
-      capability: capability.id,
-      status: "following",
-      colorTemperature: look.colorTemperature,
-      brightness: look.brightness ?? null,
-    });
+    return { light };
+  }
+  await ctx.devices.command({
+    device: device.id,
+    capability: capability.id,
+    command: { on: true, ...look },
   });
+  return { light, row, look };
+}
+
+// The pressed room's button, waited for a while at most; one that fails or
+// is still waiting is published again with the room after the press.
+async function showPressed(
+  ctx: AppContext,
+  placeId: string,
+  look: RoomLook,
+  waits?: (placeId: string) => boolean,
+) {
+  const shown = publishPressed(ctx, placeId, look, waits).catch((error) => {
+    ctx.log(`could not publish the room's button (${describe(error)})`);
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    shown,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, buttonWaitMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+// Every row the press set, in one commit. Lights it couldn't write keep
+// their targets until the next check follows them.
+async function writeRows(
+  ctx: AppContext,
+  set: readonly { light: RoomLight; look: Look }[],
+  after: Pick<Followed, "since" | "pausedAt" | "dimmedAt" | "appliedAt">,
+) {
+  if (set.length === 0) return true;
+  try {
+    await ctx.storage.db.transaction(async (tx) => {
+      for (const { light, look } of set) {
+        await tx
+          .update(followedLights)
+          .set({ ...after, applied: look })
+          .where(followed(light.device.id, light.capability.id));
+      }
+    });
+    return true;
+  } catch (error) {
+    ctx.log(`could not write the room's lights (${describe(error)})`);
+    return false;
+  }
 }

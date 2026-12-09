@@ -50,16 +50,20 @@ function timingOf(options: NaturalLightOptions): Timing {
 export function createNaturalLightApp(options: NaturalLightOptions = {}) {
   const timing = timingOf(options);
   const runForLight = createRunForLight();
-  const { follow, followRoom, bringRoom, resume, pause, preview, check } =
-    naturalLightActions(timing, runForLight);
   let follower: ReturnType<typeof createFollower> | undefined;
+  const { follow, followRoom, bringRoom, resume, pause, preview, check } =
+    naturalLightActions(
+      timing,
+      runForLight,
+      (placeId) => follower?.waitsForBack(placeId) ?? false,
+    );
 
   return defineApp({
     id: "sanctum.natural-light",
     name: inEachLanguage((words) => words.name),
     // 0.6.0: in German too, its entities' and its room tile's names
     // included, which a core of 2.3 takes.
-    version: "0.7.1",
+    version: "0.7.2",
     core: "^2.3.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "sun", color: "sun" },

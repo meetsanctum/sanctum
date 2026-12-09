@@ -67,12 +67,16 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
     beforeCommand: null as
       ((device: string, capability: string) => Promise<void>) | null,
     beforeDeviceRead: null as ((device: string) => void) | null,
+    // Runs before the core lists the devices, and may hold the list.
+    beforeDevices: null as (() => Promise<void>) | null,
     // What the household chose in Settings → Apps; the app applies its
     // defaults.
     settings: {} as AppSettings,
     // What the app wrote to its database and published, in order, as
-    // "write <table>" and "publish <key>".
+    // "write <table>", "begin", "commit", "rollback" and "publish <key>".
     done: [] as string[],
+    // Runs before each statement, and may refuse it by throwing.
+    beforeQuery: null as ((sql: string) => void) | null,
     // How many of the next publications the core refuses.
     refusals: 0,
   };
@@ -148,7 +152,10 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
           /^\s*(?:insert\s+into|update|delete\s+from)\s+[`"]?(\w+)/i.exec(
             query.sql,
           );
+        state.beforeQuery?.(query.sql);
+        const ends = /^\s*(begin|commit|rollback)\b/i.exec(query.sql);
         if (written) state.done.push(`write ${written[1]}`);
+        if (ends) state.done.push(ends[1]!.toLowerCase());
         return storage.query(query);
       },
       serviceConnection: absent,
@@ -227,6 +234,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       },
       async devices() {
         holds("devices.control:light");
+        await state.beforeDevices?.();
         return structuredClone(state.devices);
       },
       async device(id) {
