@@ -15,7 +15,8 @@ export type OwnDevice = DeviceInfo & { key: string };
  * before it reads them, so no removal falls between the two; says which
  * are here; and hands each to `take`, but one removed meanwhile. `removed`
  * runs for each of its devices removed, while it starts and after, until
- * the app stops.
+ * the app stops. If removal happens during `take`, `removed` runs again
+ * once `take` settles to release anything it took on meanwhile.
  */
 export async function takeOwnDevices(
   ctx: Pick<AppContext, "appId" | "events" | "devices">,
@@ -27,7 +28,9 @@ export async function takeOwnDevices(
   const removedWhileStarting = new Set<string>();
   let starting = true;
   const isOwn = (device: DeviceInfo): device is OwnDevice =>
-    device.driver === ctx.appId && typeof device.key === "string";
+    device.driver === ctx.appId &&
+    typeof device.key === "string" &&
+    device.key.length > 0;
 
   await ctx.events.on("device.removed", async ({ device }) => {
     if (!isOwn(device)) return;
@@ -40,7 +43,12 @@ export async function takeOwnDevices(
   await ctx.devices.present({ keys: kept.map((device) => device.key) });
   try {
     for (const device of kept) {
-      if (!removedWhileStarting.has(device.key)) await hooks.take(device);
+      if (removedWhileStarting.has(device.key)) continue;
+      try {
+        await hooks.take(device);
+      } finally {
+        if (removedWhileStarting.has(device.key)) await hooks.removed(device);
+      }
     }
   } finally {
     starting = false;

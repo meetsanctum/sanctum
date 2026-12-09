@@ -60,6 +60,7 @@ describe("taking on the driver's own devices", () => {
       device("b"),
       device("c", "sanctum.other"),
       device(null),
+      device(""),
     ]);
     const taken: string[] = [];
     const starting = takeOwnDevices(core.ctx, {
@@ -113,6 +114,43 @@ describe("taking on the driver's own devices", () => {
     expect(taken).toEqual(["a"]);
   });
 
+  it("releases one removed while it was being taken on", async () => {
+    const core = startingCore([device("a")]);
+    core.answer();
+    let began!: () => void;
+    const taking = new Promise<void>((done) => {
+      began = done;
+    });
+    let release!: () => void;
+    const answer = new Promise<void>((done) => {
+      release = done;
+    });
+    const taken = new Set<string>();
+    const removed: string[] = [];
+    const starting = takeOwnDevices(core.ctx, {
+      take: async (each) => {
+        began();
+        await answer;
+        taken.add(each.key);
+      },
+      removed: (each) => {
+        removed.push(each.key);
+        taken.delete(each.key);
+      },
+    });
+    await taking;
+    try {
+      await core.remove(device("a"));
+      expect(removed).toEqual(["a"]);
+    } finally {
+      release();
+      await starting;
+    }
+
+    expect(removed).toEqual(["a", "a"]);
+    expect([...taken]).toEqual([]);
+  });
+
   it("hands on removals once started, of its own devices only", async () => {
     const core = startingCore([]);
     core.answer();
@@ -126,6 +164,7 @@ describe("taking on the driver's own devices", () => {
     await core.remove(device("a"));
     await core.remove(device("b", "sanctum.other"));
     await core.remove(device(null));
+    await core.remove(device(""));
 
     expect(removed.map((each) => each.key)).toEqual(["a"]);
   });
