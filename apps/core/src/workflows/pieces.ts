@@ -26,6 +26,7 @@ import type {
 } from "../app-host/contract.js";
 import type { AppHost } from "../app-host/host.js";
 import { zodIssues, type Issue } from "../app-host/validation-issues.js";
+import { runsCycles } from "../devices/cycles.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Entities } from "../entities/entities.js";
@@ -34,6 +35,7 @@ import {
   corePieces,
   deviceCommandOf,
   type CorePiece,
+  type CycleTriggerConfig,
   type DeviceStepConfig,
   type EntityTriggerConfig,
   type PressTriggerConfig,
@@ -375,6 +377,23 @@ export function createPieces(options: {
         };
   }
 
+  // A cycle trigger's machine, when the workflow is saved: a device whose
+  // programme the core can't tell never starts or finishes.
+  function cycleTriggerProblem(
+    node: WorkflowNode,
+    config: CycleTriggerConfig,
+  ): WorkflowProblem | undefined {
+    const device = options.devices.get(config.device);
+    return !device || runsCycles(device)
+      ? undefined
+      : {
+          node: node.id,
+          field: "device",
+          code: "device_cannot",
+          device: device.id,
+        };
+  }
+
   // Whether an installed app brings entities of a type now.
   function brought(type: string) {
     return host
@@ -564,6 +583,20 @@ export function createPieces(options: {
             node,
             config.data as PressTriggerConfig,
             view,
+          );
+          if (problem) {
+            problems.push(problem);
+          }
+        }
+        if (
+          piece.app === null &&
+          node.kind === "trigger" &&
+          piece.id === "cycle" &&
+          saving
+        ) {
+          const problem = cycleTriggerProblem(
+            node,
+            config.data as CycleTriggerConfig,
           );
           if (problem) {
             problems.push(problem);

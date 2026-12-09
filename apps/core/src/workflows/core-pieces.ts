@@ -27,6 +27,7 @@ import {
   lightsChange,
   lightsLocation,
   loadingIsPlaying,
+  machine,
   motionLocation,
   operator,
   titleOf,
@@ -40,8 +41,9 @@ import {
 import { inEachLanguage } from "./piece-words.js";
 
 // The core's own workflow pieces, for time, the sun, devices, remotes'
-// presses, the lights of a place, motion and the light level in a place
-// (devices/motion.ts) and entities, beside those apps provide (pieces.ts).
+// presses, machines' programmes, the lights of a place, motion and the
+// light level in a place (devices/motion.ts) and entities, beside those
+// apps provide (pieces.ts).
 // Media players' pieces read a player loading as playing (media.ts).
 // Each carries the words Automations reads it with, as apps' pieces do
 // (PieceWords), and a trigger the group its workflows are listed under. The
@@ -226,6 +228,37 @@ export const corePieces = {
         sentence: inEachLanguage((words) => words.trigger.press.sentence),
         card: { name: "{device}", specifics: "{action}" },
         icon: "circle-dot",
+      },
+    },
+    // A machine starting or finishing a programme, as the core tells it
+    // from its plug's power (devices/cycles.ts): not on its first state,
+    // so one found running at start has not just started.
+    cycle: {
+      title: inEachLanguage((words) => words.trigger.cycle.title),
+      config: z.strictObject({
+        device: machine,
+        event: choice({
+          starts: inEachLanguage((words) => words.trigger.cycle.starts),
+          finishes: inEachLanguage((words) => words.trigger.cycle.finishes),
+        }).meta(titleOf("event")),
+      }),
+      words: {
+        // Its words are its device and its event, in any language.
+        sentence: "{device} {event}",
+        card: { name: "{device}", specifics: "{event}" },
+        presets: (["starts", "finishes"] as const).map((event) => ({
+          title: inEachLanguage((words) => words.trigger.cycle.presets[event]),
+          sentence: inEachLanguage(
+            (words) => words.trigger.cycle.presetSentences[event],
+          ),
+          card: {
+            name: "{device}",
+            specifics: inEachLanguage(
+              (words) => words.trigger.cycle.presets[event],
+            ),
+          },
+          config: { event },
+        })),
       },
     },
     entity: {
@@ -575,6 +608,9 @@ export type DeviceTriggerConfig = z.output<
 >;
 export type PressTriggerConfig = z.output<
   typeof corePieces.trigger.press.config
+>;
+export type CycleTriggerConfig = z.output<
+  typeof corePieces.trigger.cycle.config
 >;
 export type DeviceConditionConfig = z.output<
   typeof corePieces.condition.device.config

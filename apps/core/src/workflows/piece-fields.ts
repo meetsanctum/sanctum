@@ -21,6 +21,9 @@ export const field = z.string().min(1).max(100).meta(titleOf("field"));
 export const operator = z.enum(stateOperators).meta(titleOf("operator"));
 export const value = z.unknown().optional().meta(titleOf("value"));
 export const device = names("device").meta(titleOf("device"));
+// A device that runs a programme, a washing machine, a dryer or a
+// dishwasher whose plug measures, which Automations' pickers list alone.
+export const machine = device.meta({ machine: true });
 export const capability = partOf("device").meta(titleOf("capability"));
 export const motionLocation = motionPlace.meta(titleOf("place"));
 export const lightsLocation = lightsPlace.meta(titleOf("place"));

@@ -17,6 +17,7 @@ import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
+import { canShowCycle } from "../device-tiles";
 import {
   fieldKind,
   matchesCapability,
@@ -340,19 +341,22 @@ export function FieldControl(props: {
     case "names": {
       if (kind.names === "device") {
         const kinds = props.context.deviceKinds;
+        // A machine's programme only where the core tells it.
+        const machines = props.field.machine === true;
         const devices = home.devices.filter(
           (device) =>
-            !kinds ||
-            device.capabilities.some((capability) =>
-              matchesCapability(
-                capability,
-                kinds,
-                props.context.config.field,
-                props.context.deviceCommand,
-                props.context.config.value,
-                props.context.config.operator,
-              ),
-            ),
+            (!machines || canShowCycle(device)) &&
+            (!kinds ||
+              device.capabilities.some((capability) =>
+                matchesCapability(
+                  capability,
+                  kinds,
+                  props.context.config.field,
+                  props.context.deviceCommand,
+                  props.context.config.value,
+                  props.context.config.operator,
+                ),
+              )),
         );
         const roomName = (id: string | null) =>
           rooms.find((room) => room.id === id)?.name ?? words.noRoom;

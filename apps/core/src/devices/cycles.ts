@@ -210,6 +210,16 @@ function mayRun(capabilities: readonly { kind: string }[]) {
   );
 }
 
+/**
+ * Whether a device runs a programme the core can tell: a machine's type,
+ * one switch or light, and a meter.
+ */
+export function runsCycles(device: DeviceInfo) {
+  return (
+    Boolean(deviceTypeTraits(device.type).cycle) && readingOf(device) !== null
+  );
+}
+
 /** What a device says for its cycle: whether a switch is on, and what it draws. */
 export function readingOf(device: DeviceInfo): CycleReading | null {
   const meter = device.capabilities.find((each) => each.kind === "power");

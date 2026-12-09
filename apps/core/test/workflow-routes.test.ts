@@ -475,6 +475,7 @@ describe("the pieces", () => {
       "trigger core motion",
       "trigger core noMotion",
       "trigger core press",
+      "trigger core cycle",
       "trigger core entity",
       "condition core device",
       "condition core motion",
@@ -618,6 +619,8 @@ describe("the pieces", () => {
       "core sun": "Sunrise and sunset",
       "core device": null,
       "core press": "Buttons",
+      // A machine's, as a device's, by its category.
+      "core cycle": null,
       "core entity": null,
       "test.sample sample.done": null,
     });
