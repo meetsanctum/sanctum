@@ -6,6 +6,7 @@ import { firmwareOf } from "./firmware.js";
 import type { createFirmwareUpdates } from "./firmware-updates.js";
 import type { createMotionTiming } from "./motion-timing.js";
 import { motionState } from "./motion.js";
+import type { createPowerOn } from "./power-on.js";
 import { powerReadable, type createPowerPolls } from "./power-polls.js";
 import { powerStateOf } from "./power.js";
 import type { createHolds, Heard } from "./presses.js";
@@ -22,12 +23,14 @@ export function createDeviceReporter({
   holds,
   firmware,
   polls,
+  powerOn,
 }: {
   ctx: AppContext;
   timing: ReturnType<typeof createMotionTiming>;
   holds: ReturnType<typeof createHolds>;
   firmware: ReturnType<typeof createFirmwareUpdates>;
   polls: ReturnType<typeof createPowerPolls>;
+  powerOn: Pick<ReturnType<typeof createPowerOn>, "heard">;
 }) {
   return async (found: ZigbeeDeviceEntry, payload: Buffer) => {
     const raw = parseJson(payload);
@@ -35,6 +38,7 @@ export function createDeviceReporter({
       return;
     }
     const device = await timing.said(found, raw);
+    powerOn.heard(device, raw);
     const states: Record<string, unknown> = {};
     const heard: { capability: string; heard: NonNullable<Heard> }[] = [];
     for (const capability of device.capabilities) {

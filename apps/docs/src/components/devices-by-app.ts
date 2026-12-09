@@ -207,6 +207,18 @@ export const groups: CardGroup[] = [
               null,
             ],
           },
+          {
+            name: "Starts on after a power cut",
+            answers: [
+              say(
+                "yes",
+                "A fridge, freezer, router or always-on device, where the plug can",
+              ),
+              no,
+              no,
+              null,
+            ],
+          },
         ],
       },
     ],

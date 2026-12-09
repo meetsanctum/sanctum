@@ -4,7 +4,7 @@
     "en": "Zigbee",
     "de": "Zigbee"
   },
-  "version": "0.11.3",
+  "version": "0.12.0",
   "core": "^2.1.0",
   "protocol": 52,
   "summary": {
@@ -15,7 +15,7 @@
     "memory": 128,
     "data": 256
   },
-  "migrations": null,
+  "migrations": "migrations",
   "driver": {
     "hooks": [
       "command",
@@ -24,7 +24,8 @@
       "remove",
       "firmware",
       "probe",
-      "identify"
+      "identify",
+      "staysOn"
     ]
   },
   "permissions": [
