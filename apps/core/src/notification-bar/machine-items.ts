@@ -31,14 +31,16 @@ export function createMachineItems() {
   return {
     /** Follows a device as it is now. Returns whether its item may differ. */
     see(device: DeviceInfo) {
+      if (
+        device.cycle?.state !== "finished" ||
+        seen.get(device.id) !== device.cycle.since
+      ) {
+        seen.delete(device.id);
+      }
       const next = machineOf(device);
       const was = machines.get(device.id);
       if (!next) {
-        seen.delete(device.id);
         return machines.delete(device.id);
-      }
-      if (next.state !== "finished" || seen.get(device.id) !== next.since) {
-        seen.delete(device.id);
       }
       machines.set(device.id, next);
       return (
@@ -49,7 +51,7 @@ export function createMachineItems() {
     },
 
     /** Whether the bar follows this device. */
-    follows: (id: string) => machines.has(id),
+    follows: (id: string) => machines.has(id) || seen.has(id),
 
     forget(id: string) {
       seen.delete(id);

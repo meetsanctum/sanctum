@@ -6,7 +6,7 @@ import type {
   NotificationBarMachine,
 } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { device, plug } from "./device-tiles-fixtures";
 import {
@@ -92,6 +92,28 @@ describe("a machine on the notification bar", () => {
     expect(seenCalls()).toEqual([]);
   });
 
+  it("advances its running time without live messages", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-09T10:42:00Z"));
+      const since = ago(42 * minute);
+      homeData.devices = [{ ...washer(), cycle: { state: "running", since } }];
+      homeData.bar = [item("running", since)];
+      await refresh();
+      expect(tab()?.textContent).toBe("Washing Machine42 min");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(minute);
+      });
+      expect(tab()?.textContent).toBe("Washing Machine43 min");
+      expect(tab()?.getAttribute("aria-label")).toBe(
+        "Washing Machine, running, 43 min",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Running in its first minute, and hours past the first", async () => {
     homeData.devices = [washer()];
     homeData.bar = [item("running", ago(0))];
@@ -116,6 +138,54 @@ describe("a machine on the notification bar", () => {
     expect(announce()?.textContent).toBe("Washing Machine, finished");
 
     await act(async () => tab()!.click());
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Washing Machine");
+    expect(seenCalls()).toEqual([
+      [
+        "/api/notification-bar/seen",
+        { method: "POST", json: { id: "machine:washer" } },
+      ],
+    ]);
+  });
+
+  it("shares the bar with an update, and opens Finished from its row", async () => {
+    const updating: NotificationBarItem = {
+      kind: "updating",
+      id: "update",
+      step: "downloading",
+      share: 0.42,
+    };
+    const finished = item("finished", ago(0));
+    homeData.devices = [washer()];
+    homeData.bar = [updating, finished];
+    await refresh();
+
+    expect(tab()?.textContent).toBe("Updating42%");
+    expect(tab()?.querySelector(".lucide-check")).not.toBeNull();
+    expect(tab()?.getAttribute("aria-label")).toBe(
+      "2 things under way: Updating, 42%; Washing Machine, finished. Show them",
+    );
+
+    // In front, the machine has its words but no page arrow.
+    await pushItems([finished, updating]);
+    expect(tab()?.textContent).toBe("Washing MachineFinished");
+    expect(tab()?.querySelector(".lucide-chevron-right")).toBeNull();
+
+    await act(async () => tab()!.click());
+    const list = container.querySelector(".notification-bar-list");
+    expect(list?.hasAttribute("data-open")).toBe(true);
+    const rows = [...list!.querySelectorAll("button")];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Washing MachineFinished",
+      "Updating42%",
+    ]);
+    expect(rows[0]?.getAttribute("aria-label")).toBe(
+      "Washing Machine, finished",
+    );
+    expect(rows[0]?.querySelector(".lucide-check")).not.toBeNull();
+    expect(rows[0]?.querySelector(".lucide-chevron-right")).not.toBeNull();
+
+    await act(async () => rows[0]!.click());
+    expect(list?.hasAttribute("data-open")).toBe(false);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Washing Machine");
     expect(seenCalls()).toEqual([
       [

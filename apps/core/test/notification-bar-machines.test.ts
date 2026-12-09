@@ -190,6 +190,51 @@ describe("a machine on the notification bar", () => {
     expect(bar.items()).toMatchObject([{ state: "finished" }]);
   });
 
+  it.each([{ availability: "offline" as const }, { on: false }])(
+    "keeps Finished dismissed while its plug is unavailable: %j",
+    async (options) => {
+      const { bar, change, sent } = home();
+      await bar.start();
+      const cycle = finished(ago(0));
+      change(machine("washer", cycle));
+      await settle();
+      bar.seen("machine:washer");
+      await settle();
+      expect(bar.items()).toEqual([]);
+      sent.length = 0;
+
+      change(machine("washer", cycle, options));
+      await settle();
+      await vi.advanceTimersByTimeAsync(minute);
+      change(machine("washer", cycle));
+      await settle();
+      expect(bar.items()).toEqual([]);
+      expect(sent).toEqual([]);
+
+      change(machine("washer", finished(ago(0))));
+      await settle();
+      expect(bar.items()).toMatchObject([{ state: "finished" }]);
+    },
+  );
+
+  it("forgets a dismissed Finished when the offline machine is removed", async () => {
+    const { bar, change } = home();
+    await bar.start();
+    const cycle = finished(ago(0));
+    change(machine("washer", cycle));
+    await settle();
+    bar.seen("machine:washer");
+    await settle();
+    change(machine("washer", cycle, { availability: "offline" }));
+    await settle();
+    change(null, "washer");
+    await settle();
+
+    change(machine("washer", cycle));
+    await settle();
+    expect(bar.items()).toMatchObject([{ state: "finished" }]);
+  });
+
   it("stays while it runs when someone opens it from the bar", async () => {
     const { bar, change } = home();
     await bar.start();
