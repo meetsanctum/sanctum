@@ -194,6 +194,76 @@ assets/brand               the brand's files, under their own licence
 deploy/                    a host's installer and compose file; deploy/dev for development
 ```
 
+## Driver apps
+
+Driver apps bring devices to the core. They come in two kinds, and an app's
+layout follows its kind.
+
+|                      | Hub driver                                             | Network driver                                  |
+| -------------------- | ------------------------------------------------------ | ----------------------------------------------- |
+| Apps                 | Zigbee                                                 | ESPHome, Shelly, Apple Home Devices             |
+| Connections          | One, to the hub, kept across a core restart (`resume`) | One or more for each added device               |
+| Who lists devices    | The hub                                                | The app, from what the home's network announces |
+| Adding a device      | The core opens and closes joining                      | Add devices: the found list, add, questions     |
+| The Drivers contract | `bridge.ts`                                            | `driver.ts`                                     |
+
+Network drivers take on their devices as they start with `takeOwnDevices`,
+and send the list Add devices shows with `createFoundList`, both from
+`@meetsanctum/app-sdk/driver-kit`. What a driver does when one of its
+devices is removed stays in its own `removed` callback.
+
+### Files
+
+Each role has one name. A driver keeps only the files its roles need, in a
+flat `src/`: apart from `ui/` for a page, it has no folders. Migrations,
+which Drizzle Kit writes, sit beside it in `migrations/`.
+
+| Role                                                          | File                                                           | Who has it                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------- |
+| The manifest, permissions, and hand-offs to the driver        | `index.ts`                                                     | Every driver                 |
+| The Drivers contract                                          | `driver.ts`, or `bridge.ts` for a hub                          | Every driver                 |
+| Words                                                         | `words.ts`, `words.en.ts`, `words.de.ts`                       | Every driver                 |
+| The device as the core keeps it (`registrationOf`)            | `registration.ts`                                              | Every driver                 |
+| States and commands between the protocol and Sanctum's kinds  | `states.ts`                                                    | Every driver                 |
+| What a device is, from what it announces or says              | `models.ts`                                                    | Where it isn't trivial       |
+| One added device: its state, reports and problems             | named for the device (`tv.ts`, `speaker.ts`), or `device.ts`   | Network drivers              |
+| A kept connection                                             | `connection.ts`, or `<name>-link.ts` when a device has several | Network drivers              |
+| The wire, where the app speaks it itself                      | named for it (`rpc.ts`, `requests.ts`, `boxes.ts`)             | Where no library speaks it   |
+| Announcements: service names and `announcedOf`                | `sightings.ts`                                                 | Network drivers              |
+| The Add devices list beyond the shared piece, such as probing | `found.ts`                                                     | Where needed                 |
+| Pairing, keys and passwords                                   | `pairing.ts`, `keys.ts`                                        | Where a device asks for them |
+| Secrets' names                                                | in that file, or `secrets.ts` where there is none              | Where the app keeps secrets  |
+| What it tells the core as things happen                       | `reports.ts`                                                   | Where it is more than a call |
+| A feature of its own                                          | named for it (`motion.ts`, `power.ts`)                         | Where needed                 |
+| Storage                                                       | `schema.ts`, `facts.ts`                                        | Apps with a database         |
+| A device page                                                 | `page.ts`, `ui/`                                               | Apps with a page             |
+| A hub's joining and first list                                | `joining.ts`, `first-list.ts`                                  | Hub drivers                  |
+
+Tests follow the same roles:
+
+- `conformance.test.ts`, which runs the test kit's `describeDriver`, and
+  `words.test.ts` in every driver;
+- `driver.test.ts`, and `driver-<feature>.test.ts` once it grows;
+- `<module>.test.ts` for each module it tests;
+- `fake-<device>.ts` for the stand-in device or hub;
+- `homes.ts` for test homes and timings, `support.ts` for set-up the tests
+  share, and fixtures named for what they hold (`motion-sensors.ts`);
+- `recordings/` for captured device traffic, recorded with
+  `scripts/record.mjs`.
+
+A file's name changes only when its job changes, as when it is split, never
+for the name alone. So some files keep older names:
+
+- Zigbee says what a device is to the core in `devices.ts` and
+  `exposes.ts`, and turns Zigbee2MQTT's values into kinds' in `values.ts`
+  beside `states.ts`;
+- ESPHome maps a device's entities onto capabilities in `entities.ts`,
+  beside `registration.ts`;
+- Shelly's `parts.ts` holds its registration and states, and Apple Home
+  Devices keeps them in `tv.ts`, `speaker.ts` and `playing.ts`;
+- ESPHome and Shelly keep one added device in `driver.ts`, and Shelly and
+  Apple Home Devices name their secrets there.
+
 ## Releasing the connector
 
 The MCP Connector workflow stages `@meetsanctum/mcp` on npm from a tag
