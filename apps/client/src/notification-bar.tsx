@@ -3,20 +3,22 @@ import { Button, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 
 import { useHomeDevices } from "./home-devices";
-import { isShownOn, type BarPage } from "./notification-bar-items";
 import {
+  isShownOn,
+  markMachineSeen,
+  type BarPage,
+} from "./notification-bar-items";
+import {
+  BarContent,
   BarList,
   BarVeil,
   labelOf,
   SeveralContent,
   type BarView,
 } from "./notification-bar-list";
-import {
-  PlayingContent,
-  playingView,
-  rowsOf,
-} from "./notification-bar-playing";
-import { SanctumContent, sanctumView } from "./notification-bar-sanctum";
+import { machineTile, machineView } from "./notification-bar-machine";
+import { playingView, rowsOf } from "./notification-bar-playing";
+import { sanctumView } from "./notification-bar-sanctum";
 import { notificationBarWords } from "./notification-bar-words";
 
 // The notification bar: a tab that rises out of the window's frame at the
@@ -26,7 +28,9 @@ import { notificationBarWords } from "./notification-bar-words";
 // Something playing shows its picture, with bars moving over it while it
 // plays, what plays and where (notification-bar-playing.tsx). Sanctum's
 // own items, its apps starting and its update, say how far they have come
-// (notification-bar-sanctum.tsx). Several items share the tab, which then
+// (notification-bar-sanctum.tsx). A washing machine, a dryer or a
+// dishwasher says how long it has run, then that it has finished
+// (notification-bar-machine.tsx). Several items share the tab, which then
 // opens them as a list, its surface growing out of the tab's
 // (notification-bar-list.tsx). A shared stream also opens the list, with a
 // row for each player. Every veil covers it, as it covers the page; the
@@ -51,7 +55,7 @@ export function NotificationBar(props: {
   page: BarPage;
   isPlace: boolean;
   isVeiled: boolean;
-  /** Opens a player's page. */
+  /** Opens a player's or a machine's page. */
   open: (tile: Tile) => void;
   /** Opens Updates in Settings → System. */
   openUpdates: () => void;
@@ -61,18 +65,26 @@ export function NotificationBar(props: {
   const { language, words } = useWords(notificationBarWords);
   const { devices, tiles, places } = useHomeDevices();
   const rooms = places?.rooms ?? [];
+  // A machine's minutes count on with its tile, which the tiles' clock
+  // draws afresh each minute while one runs.
+  const now = Date.now();
   const views: BarView[] = props.items
     .filter((item) => isShownOn(item, props.page))
-    .map((item) =>
-      item.kind === "playing"
-        ? playingView(
+    .flatMap((item): BarView | [] => {
+      switch (item.kind) {
+        case "playing":
+          return playingView(
             item,
             { devices, tiles, rooms, language },
             props.page,
             words,
-          )
-        : sanctumView(item, language, words),
-    );
+          );
+        case "machine":
+          return machineView(item, devices, words, now) ?? [];
+        default:
+          return sanctumView(item, language, words);
+      }
+    });
   const [view] = views;
 
   // What it showed stays while it sinks. The views are built afresh each
@@ -99,6 +111,15 @@ export function NotificationBar(props: {
   const pressOf = (each: BarView) => {
     if (each.kind === "sanctum") {
       return each.opens === "apps" ? props.openApps : props.openUpdates;
+    }
+    if (each.kind === "machine") {
+      const tile = machineTile(each, tiles);
+      if (!tile) return undefined;
+      return () => {
+        props.open(tile);
+        // Someone has seen that it finished, on every screen.
+        if (each.isFinished) void markMachineSeen(each.id);
+      };
     }
     const opens = each.opens;
     const tile =
@@ -279,10 +300,8 @@ export function NotificationBar(props: {
             >
               {isSeveral ? (
                 <SeveralContent views={shown} />
-              ) : front.kind === "sanctum" ? (
-                <SanctumContent view={front} layout="bar" />
               ) : (
-                <PlayingContent view={front} layout="bar" />
+                <BarContent view={front} layout="bar" />
               )}
             </span>
           </Button>
@@ -313,8 +332,14 @@ function useHeardItem(
   isVeiled: boolean,
   words: Parameters<typeof labelOf>[1],
 ) {
+  // Each step of Sanctum's own, and a machine's Finished, is heard anew.
   const key =
-    told && (told.kind === "sanctum" ? `${told.id}:${told.mark}` : told.id);
+    told &&
+    (told.kind === "sanctum"
+      ? `${told.id}:${told.mark}`
+      : told.kind === "machine"
+        ? `${told.id}:${told.isFinished}`
+        : told.id);
   const label = told && labelOf(told, words);
   const [heard, setHeard] = useState({ key: "", label: "" });
   if (!isVeiled && told && key !== heard.key && label) {

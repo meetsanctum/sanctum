@@ -3,6 +3,11 @@ import type { CSSProperties, Ref } from "react";
 
 import { EdgeVeil } from "./edge-veil";
 import {
+  MachineContent,
+  MachineMark,
+  type MachineView,
+} from "./notification-bar-machine";
+import {
   PlayingContent,
   PlayingPicture,
   playingLabel,
@@ -25,10 +30,36 @@ import type { en } from "./notification-bar-words.en";
 // behind it and beside it doesn't compete with it.
 
 /** An item as the bar shows it. */
-export type BarView = PlayingView | SanctumView;
+export type BarView = PlayingView | SanctumView | MachineView;
 
-export const labelOf = (view: BarView, words: typeof en) =>
-  view.kind === "sanctum" ? sanctumLabel(view) : playingLabel(view, words);
+export function labelOf(view: BarView, words: typeof en) {
+  switch (view.kind) {
+    case "sanctum":
+      return sanctumLabel(view);
+    case "machine":
+      return view.label;
+    case "playing":
+      return playingLabel(view, words);
+  }
+}
+
+/** The item in full: on the bar, in front of others, or as the list's row. */
+export function BarContent(props: {
+  view: BarView;
+  layout: "bar" | "front" | "row";
+}) {
+  const { view, layout } = props;
+  switch (view.kind) {
+    case "sanctum":
+      return <SanctumContent view={view} layout={layout} />;
+    case "machine":
+      return <MachineContent view={view} layout={layout} />;
+    case "playing":
+      return (
+        <PlayingContent view={view} layout={layout === "row" ? "row" : "bar"} />
+      );
+  }
+}
 
 // How many items show as squares behind the front one; the rest are counted.
 const squares = 2;
@@ -42,22 +73,22 @@ export function SeveralContent(props: { views: readonly BarView[] }) {
   return (
     <span className="flex min-w-0 items-center gap-5">
       <span className="flex min-w-0 items-center gap-2.5">
-        {front.kind === "sanctum" ? (
-          <SanctumContent view={front} layout="front" />
-        ) : (
-          <PlayingContent view={front} layout="bar" />
-        )}
+        <BarContent view={front} layout="front" />
       </span>
       {behind.map((view) =>
-        view.kind === "sanctum" ? (
+        view.kind === "playing" ? (
+          <PlayingPicture key={view.id} view={view} />
+        ) : (
           <span
             key={view.id}
             className="flex size-8 shrink-0 items-center justify-center"
           >
-            <MarkIcon mark={view.mark} />
+            {view.kind === "sanctum" ? (
+              <MarkIcon mark={view.mark} />
+            ) : (
+              <MachineMark view={view} />
+            )}
           </span>
-        ) : (
-          <PlayingPicture key={view.id} view={view} />
         ),
       )}
       {counted > 0 && (
@@ -161,11 +192,7 @@ function BarRows(props: BarListProps) {
               press();
             }}
           >
-            {view.kind === "sanctum" ? (
-              <SanctumContent view={view} layout="row" />
-            ) : (
-              <PlayingContent view={view} layout="row" />
-            )}
+            <BarContent view={view} layout="row" />
           </Button>
         );
       })}

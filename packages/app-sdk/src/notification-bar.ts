@@ -2,7 +2,8 @@
 // /api/notification-bar returns { items } in order, front first. The core
 // sends the full list in a notificationBar message over /api/live when it
 // changes. POST /api/notification-bar/seen { id } says someone has seen an
-// item that waits for that, such as a failed update.
+// item that waits for that, such as a failed update or a machine that has
+// finished.
 
 /** A player on the notification bar: its device and its media capability. */
 export type NotificationBarPlayer = { device: string; capability: string };
@@ -56,5 +57,27 @@ export type NotificationBarUpdating = {
   share?: number;
 };
 
+/**
+ * A washing machine, a dryer or a dishwasher whose plug measures, while its
+ * plug is on: while it runs, and for 5 minutes once it has finished, unless
+ * someone opens its page from the bar sooner (`POST
+ * /api/notification-bar/seen`). It goes once it starts again, which makes
+ * it a running item again.
+ */
+export type NotificationBarMachine = {
+  kind: "machine";
+  /** `machine:` and its device's ID. */
+  id: string;
+  device: string;
+  /** The ID of its room, if it is in one. */
+  room: string | null;
+  state: "running" | "finished";
+  /** When it started running, or when it finished. */
+  since: string;
+};
+
 export type NotificationBarItem =
-  NotificationBarStarting | NotificationBarUpdating | NotificationBarPlaying;
+  | NotificationBarStarting
+  | NotificationBarUpdating
+  | NotificationBarPlaying
+  | NotificationBarMachine;

@@ -8,6 +8,7 @@ import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import type { Route } from "./apps";
 import { coreJson } from "./core-fetch";
 import { useLiveSnapshot } from "./live-snapshot";
+import { showsMachine } from "./notification-bar-machine";
 import { placePages } from "./place-pages";
 
 // The notification bar's items as the core keeps them for the whole home
@@ -57,10 +58,22 @@ export function barPageOf(route: Route | undefined): BarPage {
 /**
  * Whether an item shows on a page. Sanctum's own, its apps starting and its
  * update, show on every page; something playing on dashboards, Media's
- * page and the pages of the rooms it plays in.
+ * page and the pages of the rooms it plays in; a machine on dashboards and
+ * its room's page. A kind this screen doesn't know, from a newer core,
+ * shows nowhere.
  */
 export function isShownOn(item: NotificationBarItem, page: BarPage): boolean {
-  return item.kind !== "playing" || showsPlayback(item, page);
+  switch (item.kind) {
+    case "starting":
+    case "updating":
+      return true;
+    case "playing":
+      return showsPlayback(item, page);
+    case "machine":
+      return showsMachine(item, page);
+    default:
+      return false;
+  }
 }
 
 /**
@@ -88,8 +101,19 @@ export function showsPlayback(
  * next time Updates opens says so again.
  */
 export function markUpdateSeen() {
+  return markSeen("update");
+}
+
+/**
+ * Someone opened a machine's page from its Finished, which then leaves
+ * every screen. If the core doesn't hear it, the item still goes after its
+ * 5 minutes.
+ */
+export const markMachineSeen = (id: string) => markSeen(id);
+
+function markSeen(id: string) {
   return coreJson<void>("/api/notification-bar/seen", {
     method: "POST",
-    json: { id: "update" },
+    json: { id },
   }).catch(() => undefined);
 }
