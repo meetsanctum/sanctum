@@ -199,6 +199,27 @@ describe("an app's runner that takes its events together", () => {
     );
   });
 
+  it("logs the first event a call handled none of, and hands the rest again", async () => {
+    const { add, one, release, calls, answers, log } = setUp();
+    answers.push(() => ({ handled: 0, failures: [] }));
+    add("Office");
+    await settled();
+    add("Hall", "Kitchen", "Study");
+
+    release();
+    await expect
+      .poll(() => calls.map(names))
+      .toEqual([
+        ["Hall", "Kitchen", "Study"],
+        ["Kitchen", "Study"],
+      ]);
+
+    expect(one).toEqual(["Office"]);
+    expect(log.mock.calls.flat()).toEqual([
+      "apps: sanctum.example did not handle place.added (it handled none of its call)",
+    ]);
+  });
+
   it("goes on past a call that failed, and says so for each of its events", async () => {
     const { add, one, release, calls, answers, log } = setUp();
     answers.push(() => {

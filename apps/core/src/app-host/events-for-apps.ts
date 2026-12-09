@@ -350,6 +350,11 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
         options.log(`apps: ${appId} did not handle ${event.name} (${message})`);
       }
     }
+    if (answer.handled === 0) {
+      options.log(
+        `apps: ${appId} did not handle ${sent[0]!.event.name} (it handled none of its call)`,
+      );
+    }
     // It always takes at least one, so the queue moves on.
     const handled = Math.max(1, answer.handled);
     return handled >= sent.length ? batch.length : sent[handled]!.at;
