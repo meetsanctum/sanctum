@@ -6,13 +6,13 @@ import {
 
 import type { InstalledApp } from "./installed.js";
 
-// A fridge, a freezer or a router is shown as one so that nothing turns it
-// off by accident, and a power cut shouldn't either: each driver that can
-// set how its devices start (driver.staysOn) hears every one of its devices
-// that stays on, as it starts and each time one joins or leaves them, and
-// has those start on and every other one start as it did before. A call
-// that fails is tried again with what is current then, and a driver that
-// starts again hears them all again.
+// A fridge, a freezer, a router or another always-on device is shown as one
+// so that nothing turns it off by accident, and a power cut shouldn't either:
+// each driver that can set how its devices start (driver.staysOn) hears every
+// one of its devices that stays on, as it starts and each time one joins or
+// leaves them, and has those start on and every other one start as it did
+// before. A call that fails is tried again with what is current then, and a
+// driver that starts again hears them all again.
 
 const againMs = 30_000;
 
@@ -21,6 +21,7 @@ type Told = {
   runId: number;
   // What it last took in, as JSON; null until it has.
   sent: string | null;
+  lastError?: string;
   isPending: boolean;
   retry?: NodeJS.Timeout;
 };
@@ -101,12 +102,17 @@ export function createStaysOnHandOut(options: {
         await options.staysOn(appId, staysOn);
         if (!isCurrent(appId, state)) return;
         state.sent = sent;
+        state.lastError = undefined;
       } catch (error) {
         if (!isCurrent(appId, state)) return;
         state.sent = null;
-        log(
-          `apps: ${appId} didn't take in which devices stay on (${error instanceof Error ? error.message : String(error)})`,
-        );
+        const message = error instanceof Error ? error.message : String(error);
+        if (message !== state.lastError) {
+          log(
+            `apps: ${appId} didn't take in which devices stay on (${message})`,
+          );
+          state.lastError = message;
+        }
         state.retry = setTimeout(() => {
           state.retry = undefined;
           sync();

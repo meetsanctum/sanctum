@@ -112,6 +112,8 @@
 // 49 lets a driver register what a device draws, the `power` kind
 // (power.ts), which a core before would refuse in a registration.
 // 50 lets an app list its own entities (ctx.entities.own).
-export const protocolVersion = 50;
+// 51 lets a driver have its devices that stay on start on after a power cut
+// (driver.staysOn).
+export const protocolVersion = 51;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

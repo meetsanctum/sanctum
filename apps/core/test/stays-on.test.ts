@@ -57,6 +57,7 @@ describe("handing a driver the devices that stay on", () => {
       runId: 1,
     } as unknown as InstalledApp;
     let devices = [plug("fridge")];
+    const log = vi.fn();
     const handOut = createStaysOnHandOut({
       installed: new Map([[entry.app.id, entry]]),
       accepts: () => true,
@@ -65,12 +66,13 @@ describe("handing a driver the devices that stay on", () => {
         keysOf: () => new Map([["device:plug", "plug"]]),
       },
       staysOn,
-      log: () => undefined,
+      log,
       againMs: 30,
     });
     return {
       entry,
       handOut,
+      log,
       setDevices: (next: DeviceInfo[]) => {
         devices = next;
       },
@@ -110,6 +112,49 @@ describe("handing a driver the devices that stay on", () => {
     handOut.sync();
     await vi.waitFor(() => expect(staysOn).toHaveBeenCalledTimes(2));
     expect(staysOn).toHaveBeenLastCalledWith("sanctum.example", fridge);
+    handOut.close();
+  });
+
+  it("logs changed failures and repeats after success or a new run", async () => {
+    vi.useFakeTimers();
+    const staysOn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("not now"))
+      .mockRejectedValueOnce(new Error("not now"))
+      .mockRejectedValueOnce("unavailable")
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new Error("unavailable"));
+    const { entry, handOut, log, setDevices } = setUp(staysOn);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenLastCalledWith(
+      "apps: sanctum.example didn't take in which devices stay on (not now)",
+    );
+
+    await vi.advanceTimersByTimeAsync(30);
+    expect(staysOn).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(30);
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenLastCalledWith(
+      "apps: sanctum.example didn't take in which devices stay on (unavailable)",
+    );
+
+    await vi.advanceTimersByTimeAsync(30);
+    expect(staysOn).toHaveBeenCalledTimes(4);
+    expect(log).toHaveBeenCalledTimes(2);
+
+    setDevices([]);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveBeenCalledTimes(3);
+
+    (entry as { runId: number }).runId = 2;
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveBeenCalledTimes(4);
     handOut.close();
   });
 

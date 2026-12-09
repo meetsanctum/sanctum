@@ -26,9 +26,10 @@ export function isValidShownAs({
 
 /**
  * A driver's own devices that stay on as the household shows them, a
- * fridge, a freezer or a router (staysOn in device-types.ts), with the
- * switches or lights each is switched by: all of them, each time one joins
- * or leaves them and as the driver starts (driver.staysOn).
+ * fridge, a freezer, a router or another always-on device (staysOn in
+ * device-types.ts), with the switches or lights each is switched by: all of
+ * them, each time one joins or leaves them and as the driver starts
+ * (driver.staysOn).
  */
 export type DriverStaysOn = {
   devices: (DriverDevice & { capabilities: string[] })[];
