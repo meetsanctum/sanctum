@@ -173,3 +173,5 @@ export function createKeying(options: {
 
   return { problemOf, keepZero, giveOlderKey, giveOwnKey, keyAnew };
 }
+
+export type Keying = ReturnType<typeof createKeying>;
