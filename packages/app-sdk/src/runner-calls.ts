@@ -14,6 +14,7 @@ import type {
 } from "./core-events.js";
 import type { DriverCancelAdd, DriverCancelRepair } from "./device-asking.js";
 import type { DriverRepair } from "./device-problems.js";
+import type { DriverStaysOn } from "./device-shown-as.js";
 import type { DriverDiscovery } from "./discovery.js";
 import type { DriverAdd } from "./found-devices.js";
 import type { DriverCommand, DriverMove } from "./devices.js";
@@ -86,6 +87,9 @@ const driverHooks: Record<DriverHook, (driver: Driver) => Hook | undefined> = {
   identify: (driver) =>
     driver.identify &&
     ((ctx, params) => driver.identify!(ctx, params as DriverDevice)),
+  staysOn: (driver) =>
+    driver.staysOn &&
+    ((ctx, params) => driver.staysOn!(ctx, params as DriverStaysOn)),
   repair: (driver) =>
     driver.repair &&
     ((ctx, params) => driver.repair!(ctx, params as DriverRepair)),

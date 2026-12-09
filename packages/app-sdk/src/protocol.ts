@@ -117,6 +117,7 @@ export const driverHooks = [
   "firmware.stop",
   "probe",
   "identify",
+  "staysOn",
   "repair",
   "discovered",
   "add",

@@ -169,6 +169,7 @@ export function apartApp(
             }),
             ...has("probe", { probe: hook("probe") }),
             ...has("identify", { identify: hook("identify") }),
+            ...has("staysOn", { staysOn: hook("staysOn") }),
             ...has("repair", { repair: hook("repair") }),
             ...has("discovered", { discovered: hook("discovered") }),
             ...has("add", { add: hook("add") }),

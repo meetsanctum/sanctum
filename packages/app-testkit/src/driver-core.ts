@@ -36,6 +36,7 @@ import {
   type DriverCommand,
   type DeviceProblem,
   type DriverDiscovery,
+  type DriverStaysOn,
   type DriverDevice,
   type DriverRemoval,
   type LightMove,
@@ -742,6 +743,24 @@ export function createDriverCore(
         throw new Error(`${app.id} looks for nothing on the network`);
       }
       return discovered(own, discovery);
+    },
+
+    /**
+     * Hands the driver every one of its devices that stays on, each by its
+     * key with the parts it is switched by, as itself, as the core does.
+     */
+    staysOn(devices: { key: string; capabilities: string[] }[]) {
+      const staysOn = driver().staysOn;
+      if (!staysOn) {
+        throw new Error(`${app.id} cannot set how its devices start`);
+      }
+      return staysOn(own, {
+        devices: devices.map(({ key, capabilities }) => ({
+          key,
+          device: `device:${key}`,
+          capabilities,
+        })),
+      } satisfies DriverStaysOn);
     },
 
     /** What the driver last said of a device's firmware, if anything. */
