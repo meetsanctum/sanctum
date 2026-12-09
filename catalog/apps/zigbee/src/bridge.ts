@@ -10,7 +10,7 @@ import {
   type SwitchCommand,
 } from "@meetsanctum/app-sdk";
 
-import { createBroker, messageOf } from "./broker.js";
+import { createBroker } from "./broker.js";
 import { createDeviceList } from "./device-list.js";
 import type { ZigbeeDeviceEntry } from "./devices.js";
 import { createFirstList } from "./first-list.js";
@@ -26,6 +26,7 @@ import type { ZigbeeMessage } from "./types.js";
 import {
   availabilityValue,
   isRecord,
+  messageOf,
   numericValue,
   parseJson,
   stringValue,
@@ -115,7 +116,6 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       timing.forget(key);
     },
     read,
-    isClosed: broker.isClosed,
   });
   // Each remote's holds, said once until its release.
   const holds = createHolds();

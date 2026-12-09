@@ -6,7 +6,7 @@ import { firmwareRequests } from "./firmware-updates.js";
 import { MessageQueue } from "./message-queue.js";
 import { bridgeResponse, createPendingRequests } from "./requests.js";
 import { defaultBaseTopic, type ZigbeeMessage } from "./types.js";
-import { stringValue } from "./values.js";
+import { messageOf, stringValue } from "./values.js";
 
 // The driver's connection to the broker, through the account the core
 // hands it (ctx.services.connection), from the app's start until its stop:
@@ -31,10 +31,6 @@ const bridgeTopics = [
   "event",
   ...requestNames.map((name) => `response/${name}`),
 ];
-
-export function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export type BrokerOptions = {
   /** How long a command waits for a lost broker connection to come back, in ms. */

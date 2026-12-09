@@ -1,12 +1,11 @@
 import type { AppContext } from "@meetsanctum/app-sdk";
 
 import type { Broker } from "./broker.js";
-import { messageOf } from "./broker.js";
 import { deviceEntries, type ZigbeeDeviceEntry } from "./devices.js";
 import type { createFirstList } from "./first-list.js";
 import type { createJoining } from "./joining.js";
 import type { ZigbeeDevice } from "./types.js";
-import { isRecord, stringValue } from "./values.js";
+import { isRecord, messageOf, stringValue } from "./values.js";
 
 // Zigbee2MQTT's device list as the core has it: each list registers the
 // devices the core doesn't have as they are, says which are here, and
@@ -25,9 +24,8 @@ export function createDeviceList(options: {
   forgetState: (key: string) => void;
   /** Asks a device that is awake what it shows now. */
   read: (device: ZigbeeDeviceEntry) => void;
-  isClosed: () => boolean;
 }) {
-  const { ctx, broker, firstList, joining, read, isClosed } = options;
+  const { ctx, broker, firstList, joining, read } = options;
   // The devices in Zigbee2MQTT's latest list that the core has taken, by
   // key and by name.
   const devices = new Map<string, ZigbeeDeviceEntry>();
@@ -50,7 +48,7 @@ export function createDeviceList(options: {
   // Registers a device unless the core has it as it is; false when the
   // core would not take it.
   async function take(entry: ZigbeeDeviceEntry) {
-    if (isClosed()) return false;
+    if (broker.isClosed()) return false;
     const registration = JSON.stringify(entry.registration);
     if (registered.get(entry.key) === registration) {
       return true;
@@ -110,7 +108,7 @@ export function createDeviceList(options: {
         taken.push({ ...previous, friendlyName: entry.friendlyName });
       }
     }
-    if (isClosed()) {
+    if (broker.isClosed()) {
       return;
     }
     devices.clear();
@@ -201,7 +199,7 @@ export function createDeviceList(options: {
       const entry = deviceEntries(latestList, options.intervals()).find(
         (each) => each.key === key,
       );
-      if (!entry || !(await take(entry)) || isClosed()) {
+      if (!entry || !(await take(entry)) || broker.isClosed()) {
         return devices.get(key);
       }
       devices.set(entry.key, entry);
