@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { AppHost } from "../app-host/host.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { sameValue } from "./graph.js";
 import { jobs } from "./schema.js";
 import { nextDaily, nextEvery } from "./time.js";
@@ -285,14 +285,17 @@ export function createJobs(
      */
     advance(row: JobRow) {
       const when = jobWhen.parse(row.when);
-      if ("at" in when) {
-        db.delete(jobs).where(eq(jobs.id, row.id)).run();
-        return;
-      }
-      db.update(jobs)
-        .set(nextRun(when, clock.now(), clock, row.sunDay))
-        .where(eq(jobs.id, row.id))
-        .run();
+      // On the disk before the job runs, or a power cut could run it again.
+      durably(db, () => {
+        if ("at" in when) {
+          db.delete(jobs).where(eq(jobs.id, row.id)).run();
+          return;
+        }
+        db.update(jobs)
+          .set(nextRun(when, clock.now(), clock, row.sunDay))
+          .where(eq(jobs.id, row.id))
+          .run();
+      });
     },
   };
 }

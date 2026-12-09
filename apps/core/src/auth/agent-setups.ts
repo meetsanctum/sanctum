@@ -11,7 +11,7 @@ import { and, eq, gt, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { randomBytes, randomUUID } from "node:crypto";
 
 import type { RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { changedBy } from "./callers.js";
 import type { AddedBy, Clients, Principal } from "./clients.js";
 import { AuthError } from "./errors.js";
@@ -211,7 +211,7 @@ export function createAgentSetups(
     // token to. One that connected stays: removing its agent is Settings'.
     cancel(principal: Principal, id: string) {
       if (principal.scope === "agent") throw new AuthError("forbidden");
-      const found = db.transaction(() => {
+      const found = durably(db, () => {
         const at = now();
         settle(at);
         const setup = db.select().from(setups).where(eq(setups.id, id)).get();
@@ -247,7 +247,7 @@ export function createAgentSetups(
         throw new AuthError("connector_too_old");
       }
       limiter.attempt(address);
-      const collected = db.transaction((): AgentTokenCollected | undefined => {
+      const collected = durably(db, (): AgentTokenCollected | undefined => {
         const at = now();
         settle(at);
         const setup = db

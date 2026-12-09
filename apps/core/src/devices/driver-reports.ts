@@ -16,7 +16,7 @@ import { z } from "zod";
 
 import type { RecordActivity } from "../activity/activity.js";
 import type { Blobs } from "../blobs/blobs.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { changedStateFieldsOf } from "../history/sources.js";
 import type { createDeviceLog } from "./activity.js";
 import type { createCommandTracking } from "./commands.js";
@@ -194,53 +194,56 @@ export function createDriverReports(
         )
         .get();
       const id = existing?.id ?? randomUUID();
+      const register = () => {
+        const at = now();
+        const described = {
+          driverName: registration.name,
+          manufacturer: registration.manufacturer,
+          model: registration.model,
+          declaredType: registration.type,
+          // What an update is doing outlives the driver saying again
+          // what the device runs.
+          firmware: registration.firmware && {
+            ...(existing?.firmware ?? unknownFirmware),
+            ...registration.firmware,
+          },
+          probe: registration.probe,
+          identify: registration.identify,
+          // A device its driver registers is on its network.
+          leftAt: null,
+          updatedAt: at,
+        };
+        if (existing) {
+          db.update(devices).set(described).where(eq(devices.id, id)).run();
+        } else {
+          db.insert(devices)
+            .values({
+              id,
+              driver,
+              key: registration.key,
+              ...described,
+              // What its driver says it starts shown as; the household's
+              // choice from then on, so a later registration leaves it.
+              shownAs: registration.shownAs,
+              autoNamed: true,
+              availability: "unknown",
+              createdAt: at,
+            })
+            .run();
+          record({ action: "device.register", outcome: "ok", subjectId: id });
+        }
+        writeCapabilities(db, id, registration.capabilities, {
+          at,
+          forget: (capability) => commands.forget(id, capability),
+        });
+        // What it is may have changed with its capabilities, or with
+        // what its driver says it is.
+        rename(id);
+      };
+      // A new device's id is on the disk before apps hear of it and keep
+      // it: lost, its driver would register it again under another id.
       changing(id, () =>
-        db.transaction(() => {
-          const at = now();
-          const described = {
-            driverName: registration.name,
-            manufacturer: registration.manufacturer,
-            model: registration.model,
-            declaredType: registration.type,
-            // What an update is doing outlives the driver saying again
-            // what the device runs.
-            firmware: registration.firmware && {
-              ...(existing?.firmware ?? unknownFirmware),
-              ...registration.firmware,
-            },
-            probe: registration.probe,
-            identify: registration.identify,
-            // A device its driver registers is on its network.
-            leftAt: null,
-            updatedAt: at,
-          };
-          if (existing) {
-            db.update(devices).set(described).where(eq(devices.id, id)).run();
-          } else {
-            db.insert(devices)
-              .values({
-                id,
-                driver,
-                key: registration.key,
-                ...described,
-                // What its driver says it starts shown as; the household's
-                // choice from then on, so a later registration leaves it.
-                shownAs: registration.shownAs,
-                autoNamed: true,
-                availability: "unknown",
-                createdAt: at,
-              })
-              .run();
-            record({ action: "device.register", outcome: "ok", subjectId: id });
-          }
-          writeCapabilities(db, id, registration.capabilities, {
-            at,
-            forget: (capability) => commands.forget(id, capability),
-          });
-          // What it is may have changed with its capabilities, or with
-          // what its driver says it is.
-          rename(id);
-        }),
+        existing ? db.transaction(register) : durably(db, register),
       );
       return { id };
     },

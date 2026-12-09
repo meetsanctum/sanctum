@@ -15,7 +15,7 @@ import { and, eq } from "drizzle-orm";
 import type { ChangedBy, NewActivityEntry } from "../activity/activity.js";
 import type { DeclaredOffer } from "../app-host/contract.js";
 import { ActionCallError } from "../app-host/errors.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { agentAreas, agentItems } from "./schema.js";
 
 // What AI agents can use: one list for every AI agent, the household's to
@@ -237,7 +237,7 @@ export function createAgentsCanUse(
         throw new ActionCallError("invalid_request");
       }
       if (areaOn(area) === on) return false;
-      db.transaction(() => {
+      durably(db, () => {
         db.update(agentAreas)
           .set({ on, updatedAt: now() })
           .where(eq(agentAreas.area, area))
@@ -266,7 +266,7 @@ export function createAgentsCanUse(
       const itemId = itemKey(offer);
       const row = itemRows(appId).get(itemId);
       if (row?.on === on) return false;
-      db.transaction(() => {
+      durably(db, () => {
         const set = {
           on,
           tier: offer.tier,

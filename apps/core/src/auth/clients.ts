@@ -21,7 +21,7 @@ import {
 import { randomUUID } from "node:crypto";
 
 import type { RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { plainAddress } from "../display/rules.js";
 import { people } from "../people/schema.js";
 import { AuthError } from "./errors.js";
@@ -562,7 +562,7 @@ export function createClients(
     // Refused from its next request on; its live connections close now. The
     // agents it added go with it.
     revoke(principal: Principal, input: { id: string }) {
-      db.transaction(() => {
+      durably(db, () => {
         manageable(input.id);
         const at = now();
         const affected = and(

@@ -6,7 +6,7 @@ import type { Activity, ActivityAuthor } from "../activity/activity.js";
 import type { Outcome } from "../activity/schema.js";
 import { ActionCallError } from "../app-host/errors.js";
 import type { Rule } from "../app-host/gate.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { deviceCapabilities, devices } from "./schema.js";
 import type { Hold, Turns } from "./turns.js";
 
@@ -138,16 +138,20 @@ export function createRemoval(
       // Nothing runs between here and forgetting it.
       removing.delete(id);
     }
-    changing(id, () => {
-      for (const capability of db
-        .select({ id: deviceCapabilities.id })
-        .from(deviceCapabilities)
-        .where(eq(deviceCapabilities.deviceId, id))
-        .all()) {
-        forget(id, capability.id);
-      }
-      db.delete(devices).where(eq(devices.id, id)).run();
-    });
+    // On the disk before anyone hears: the driver has let the device go,
+    // and apps forget it once they do.
+    changing(id, () =>
+      durably(db, () => {
+        for (const capability of db
+          .select({ id: deviceCapabilities.id })
+          .from(deviceCapabilities)
+          .where(eq(deviceCapabilities.deviceId, id))
+          .all()) {
+          forget(id, capability.id);
+        }
+        db.delete(devices).where(eq(devices.id, id)).run();
+      }),
+    );
     log("ok");
   }
 }

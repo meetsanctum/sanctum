@@ -12,7 +12,7 @@ import { eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { ActionCallError } from "../app-host/errors.js";
 import { learnIdlePower } from "./idle-power.js";
 import { devices as deviceTable, type StoredCycle } from "./schema.js";
@@ -340,9 +340,17 @@ export function createCycles(
     timers.set(id, timer);
   }
 
+  // On the disk, so a restart after a power cut doesn't say a machine
+  // finished twice, nor run the automations that follow it again.
   function write(id: string, cycle: StoredCycle | null) {
     devices.changing(id, () => {
-      db.update(deviceTable).set({ cycle }).where(eq(deviceTable.id, id)).run();
+      durably(db, () =>
+        db
+          .update(deviceTable)
+          .set({ cycle })
+          .where(eq(deviceTable.id, id))
+          .run(),
+      );
       if (cycle) storedIds.add(id);
       else storedIds.delete(id);
     });
