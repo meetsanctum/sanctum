@@ -82,6 +82,8 @@ export function createPowerOn({
   // What each device last said of how it starts, by key and property.
   const heard = new Map<string, Map<string, string>>();
   const waiting = new Set<() => void>();
+  let latest = 0;
+  let pending = Promise.resolve();
 
   const said = (key: string, property: string) => heard.get(key)?.get(property);
 
@@ -170,78 +172,98 @@ export function createPowerOn({
      * could not be set is named in the error, and the core hands the list
      * again later.
      */
-    async staysOn({ devices: listed }: DriverStaysOn) {
-      const { db } = ctx.storage;
-      const kept = await db.select().from(powerOnBefore).all();
-      const keptValue = (key: string, property: string) =>
-        kept.find((each) => each.key === key && each.property === property)
-          ?.value;
-      const stays = new Set<string>();
-      const failed: string[] = [];
+    staysOn({ devices: listed }: DriverStaysOn) {
+      const call = ++latest;
+      const checkCurrent = () => {
+        if (call !== latest) throw new Error("staysOn call superseded");
+      };
+      // An older call finishes its current request before the latest list
+      // takes over, so its writes cannot undo the newer list's settings.
+      const run = pending.then(async () => {
+        checkCurrent();
+        const { db } = ctx.storage;
+        const kept = await db.select().from(powerOnBefore).all();
+        const keptValue = (key: string, property: string) =>
+          kept.find((each) => each.key === key && each.property === property)
+            ?.value;
+        const stays = new Set<string>();
+        const failed: string[] = [];
 
-      for (const { key, capabilities } of listed) {
-        const found = device(key);
-        if (!found) {
-          failed.push(key);
-          continue;
-        }
-        const properties = new Set(
-          capabilities.flatMap((id) => found.powerOn[id] ?? []),
-        );
-        for (const property of properties) {
-          stays.add(`${key}\n${property}`);
-          try {
-            if (keptValue(key, property) === undefined) {
-              const before = await startsNow(found, property);
-              if (before === undefined) {
-                failed.push(found.friendlyName);
-                continue;
+        for (const { key, capabilities } of listed) {
+          checkCurrent();
+          const found = device(key);
+          if (!found) {
+            if (isOnNetwork(key)) failed.push(key);
+            continue;
+          }
+          const properties = new Set(
+            capabilities.flatMap((id) => found.powerOn[id] ?? []),
+          );
+          for (const property of properties) {
+            checkCurrent();
+            stays.add(`${key}\n${property}`);
+            try {
+              if (keptValue(key, property) === undefined) {
+                const before = await startsNow(found, property);
+                checkCurrent();
+                if (before === undefined) {
+                  failed.push(found.friendlyName);
+                  continue;
+                }
+                await db
+                  .insert(powerOnBefore)
+                  .values({ key, property, value: before })
+                  .onConflictDoNothing();
               }
-              await db
-                .insert(powerOnBefore)
-                .values({ key, property, value: before })
-                .onConflictDoNothing();
+              checkCurrent();
+              if (said(key, property) !== "on") {
+                await setTo(found, property, "on");
+              }
+            } catch {
+              checkCurrent();
+              failed.push(found.friendlyName);
             }
-            if (said(key, property) !== "on") {
-              await setTo(found, property, "on");
+          }
+        }
+
+        for (const { key, property, value } of kept) {
+          checkCurrent();
+          if (stays.has(`${key}\n${property}`)) continue;
+          const found = device(key);
+          if (!found) {
+            // One that left the network, or was removed, has nothing to put
+            // back; one still on it is tried again once it is taken.
+            if (isOnNetwork(key)) {
+              failed.push(key);
+            } else {
+              await db.delete(powerOnBefore).where(where(key, property));
             }
+            continue;
+          }
+          try {
+            if (
+              Object.values(found.powerOn).includes(property) &&
+              said(key, property) !== value
+            ) {
+              await setTo(found, property, value);
+            }
+            checkCurrent();
+            await db.delete(powerOnBefore).where(where(key, property));
           } catch {
+            checkCurrent();
             failed.push(found.friendlyName);
           }
         }
-      }
 
-      for (const { key, property, value } of kept) {
-        if (stays.has(`${key}\n${property}`)) continue;
-        const found = device(key);
-        if (!found) {
-          // One that left the network, or was removed, has nothing to put
-          // back; one still on it is tried again once it is taken.
-          if (isOnNetwork(key)) {
-            failed.push(key);
-          } else {
-            await db.delete(powerOnBefore).where(where(key, property));
-          }
-          continue;
+        checkCurrent();
+        if (failed.length > 0) {
+          throw new Error(
+            `could not set how ${[...new Set(failed)].join(", ")} start after a power cut`,
+          );
         }
-        try {
-          if (
-            Object.values(found.powerOn).includes(property) &&
-            said(key, property) !== value
-          ) {
-            await setTo(found, property, value);
-          }
-          await db.delete(powerOnBefore).where(where(key, property));
-        } catch {
-          failed.push(found.friendlyName);
-        }
-      }
-
-      if (failed.length > 0) {
-        throw new Error(
-          `could not set how ${[...new Set(failed)].join(", ")} start after a power cut`,
-        );
-      }
+      });
+      pending = run.catch(() => {});
+      return run;
     },
   };
 }

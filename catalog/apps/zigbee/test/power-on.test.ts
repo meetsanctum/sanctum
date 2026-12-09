@@ -33,6 +33,7 @@ function setup() {
   ]);
   const plug = found!;
   const devices = new Map([[plug.key, plug]]);
+  const get = vi.fn<Parameters<typeof createPowerOn>[0]["get"]>();
   const set = vi.fn<Parameters<typeof createPowerOn>[0]["set"]>(
     async (_device, payload) => {
       powerOn.heard(plug, payload);
@@ -42,7 +43,7 @@ function setup() {
     ctx,
     device: (key) => devices.get(key),
     isOnNetwork: (key) => network.has(key),
-    get: vi.fn(),
+    get,
     set,
     answerMs: 30,
   });
@@ -52,6 +53,7 @@ function setup() {
     plug,
     devices,
     network,
+    get,
     set,
     listed: {
       devices: [
@@ -63,6 +65,70 @@ function setup() {
 }
 
 describe("confirmed power-on settings", () => {
+  it("stops a superseded call after its pending read", async () => {
+    const { powerOn, plug, get, set, listed, kept } = setup();
+    powerOn.forget(plug.key);
+    let reading!: () => void;
+    const started = new Promise<void>((resolve) => (reading = resolve));
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => (release = resolve));
+    get.mockImplementationOnce(async () => {
+      reading();
+      await answer;
+      powerOn.heard(plug, { power_on_behavior: "previous" });
+    });
+
+    const first = powerOn.staysOn(listed);
+    const superseded = expect(first).rejects.toThrow("superseded");
+    await started;
+    const latest = powerOn.staysOn({ devices: [] });
+    release();
+
+    await superseded;
+    await latest;
+    expect(set).not.toHaveBeenCalled();
+    expect(await kept()).toEqual([]);
+  });
+
+  it("finishes a pending write before applying only the newest list", async () => {
+    const { powerOn, plug, devices, set, listed, kept } = setup();
+    const other = { ...plug, key: "0x02", friendlyName: "Freezer plug" };
+    devices.set(other.key, other);
+    powerOn.heard(other, { power_on_behavior: "previous" });
+    let writing!: () => void;
+    const started = new Promise<void>((resolve) => (writing = resolve));
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => (release = resolve));
+    set.mockImplementationOnce(async () => {
+      writing();
+      await answer;
+      powerOn.heard(plug, { power_on_behavior: "on" });
+    });
+
+    const first = powerOn.staysOn({
+      devices: [
+        ...listed.devices,
+        { key: other.key, device: "device:0x02", capabilities: ["switch"] },
+      ],
+    });
+    const superseded = expect(first).rejects.toThrow("superseded");
+    await started;
+    const queued = powerOn.staysOn(listed);
+    const skipped = expect(queued).rejects.toThrow("superseded");
+    const latest = powerOn.staysOn({ devices: [] });
+    expect(set).toHaveBeenCalledTimes(1);
+    release();
+
+    await superseded;
+    await skipped;
+    await latest;
+    expect(set.mock.calls).toEqual([
+      [plug, { power_on_behavior: "on" }],
+      [plug, { power_on_behavior: "previous" }],
+    ]);
+    expect(await kept()).toEqual([]);
+  });
+
   it("retries an unconfirmed write instead of caching the requested value", async () => {
     const { powerOn, plug, set, listed, kept } = setup();
     set.mockImplementationOnce(async () => undefined);
@@ -165,4 +231,18 @@ describe("confirmed power-on settings", () => {
     expect(set).toHaveBeenCalledTimes(1);
     expect(await kept()).toEqual([]);
   });
+
+  it.each([true, false])(
+    "ignores a listed plug that left the network, with a saved setting: %s",
+    async (saved) => {
+      const { powerOn, plug, devices, network, set, listed, kept } = setup();
+      if (saved) await powerOn.staysOn(listed);
+      devices.delete(plug.key);
+      network.delete(plug.key);
+
+      await powerOn.staysOn(listed);
+      expect(set).toHaveBeenCalledTimes(saved ? 1 : 0);
+      expect(await kept()).toEqual([]);
+    },
+  );
 });
