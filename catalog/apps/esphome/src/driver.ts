@@ -16,6 +16,7 @@ import {
 } from "@meetsanctum/app-sdk/driver-kit";
 import { entityId } from "esphome-client";
 
+import { createAdding, isKey, wrongKey } from "./adding.js";
 import {
   connectOnce,
   createConnection,
@@ -27,7 +28,6 @@ import {
 } from "./connection.js";
 import type { Mapping } from "./entities.js";
 import { makerOf, registrationOf } from "./registration.js";
-import { createAdding, isKey, wrongKey } from "./adding.js";
 import { createFacts, type Facts } from "./facts.js";
 import { createFound } from "./found.js";
 import { createKeying } from "./keying.js";
@@ -129,7 +129,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     givenKey,
     check,
   });
-  const add = createAdding({
+  const adding = createAdding({
     ctx,
     timings,
     finds,
@@ -475,8 +475,8 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       finds.schedule();
     },
 
-    async add(adding: DriverAdd): Promise<DriverAddResult> {
-      return add.add(adding);
+    async add(request: DriverAdd): Promise<DriverAddResult> {
+      return adding.add(request);
     },
 
     async repair({
