@@ -9,6 +9,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./driver-kit": {
+      "types": "./dist/driver-kit.d.ts",
+      "default": "./dist/driver-kit.js"
+    },
     "./clock": {
       "types": "./dist/clock.d.ts",
       "default": "./dist/clock.js"

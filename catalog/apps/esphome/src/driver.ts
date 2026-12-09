@@ -1,7 +1,6 @@
 import {
   ActionError,
   type AppContext,
-  type DeviceInfo,
   type DriverAdd,
   type DriverAddResult,
   type DriverCommand,
@@ -11,6 +10,10 @@ import {
   type DriverRepairResult,
   type DriverRemoval,
 } from "@meetsanctum/app-sdk";
+import {
+  takeOwnDevices,
+  type OwnDevice,
+} from "@meetsanctum/app-sdk/driver-kit";
 import { entityId } from "esphome-client";
 
 import {
@@ -220,7 +223,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
 
   // One of its devices from now on, connected with the session that added
   // it, or connecting itself.
-  function own(device: DeviceInfo & { key: string }, session?: Session) {
+  function own(device: OwnDevice, session?: Session) {
     if (devices.has(device.key)) return devices.get(device.key)!;
     const mac = device.key;
     const owned: Owned = {
@@ -444,38 +447,24 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
 
   return {
     async start() {
-      const removed = new Set<string>();
-      let loading = true;
-      // Following first, so no removal falls between following and reading.
-      await ctx.events.on("device.removed", async ({ device }) => {
-        const mac = device.key;
-        if (device.driver !== ctx.appId || !mac) return;
-        if (loading) removed.add(mac);
-        await forget(mac);
-        // A key it was given stays on it when it couldn't be reached, and
-        // is kept, so finding it again adds it as it was.
-        if (!kept.delete(mac)) {
-          await ctx.secrets.delete(secretOf(mac));
-          await ctx.secrets.delete(givenOf(mac));
-          await ctx.secrets.delete(setupOf(mac));
-        }
-        await facts.remove(mac);
-        await finds.list();
-        finds.schedule();
+      await takeOwnDevices(ctx, {
+        take: (device) => {
+          own(device);
+        },
+        removed: async ({ key: mac }) => {
+          await forget(mac);
+          // A key it was given stays on it when it couldn't be reached, and
+          // is kept, so finding it again adds it as it was.
+          if (!kept.delete(mac)) {
+            await ctx.secrets.delete(secretOf(mac));
+            await ctx.secrets.delete(givenOf(mac));
+            await ctx.secrets.delete(setupOf(mac));
+          }
+          await facts.remove(mac);
+          await finds.list();
+          finds.schedule();
+        },
       });
-      const mine = (await ctx.devices.list()).filter(
-        (device): device is DeviceInfo & { key: string } =>
-          device.driver === ctx.appId && typeof device.key === "string",
-      );
-      await ctx.devices.present({
-        keys: mine
-          .filter((device) => !removed.has(device.key))
-          .map((device) => device.key),
-      });
-      for (const device of mine) {
-        if (!removed.has(device.key)) own(device);
-      }
-      loading = false;
       await finds.list();
       finds.schedule();
     },

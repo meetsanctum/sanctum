@@ -3,6 +3,7 @@ import {
   type AppContext,
   type FoundReport,
 } from "@meetsanctum/app-sdk";
+import { createFoundList } from "@meetsanctum/app-sdk/driver-kit";
 
 import type { Address, Session, Timings } from "./connection.js";
 import { askUnderZeroKey, isOlderFirmware, type Answer } from "./keys.js";
@@ -66,8 +67,6 @@ export function createFound(options: {
     { controller: AbortController; work: Promise<unknown> }
   >();
   let stopped = false;
-  // Found devices go to the core one list at a time, in order.
-  let listing = Promise.resolve();
 
   function observationOf(found: Announced) {
     let observation = observations.get(found.mac);
@@ -96,53 +95,48 @@ export function createFound(options: {
     return host ? { host, port: found.port } : null;
   }
 
-  function list() {
-    listing = listing
-      .then(async () => {
-        if (stopped) return;
-        const shown = [...announced.values()]
-          .filter((each) => !options.added(each.mac))
-          .slice(0, maxFound);
-        const found: FoundReport[] = [];
-        for (const each of shown) {
-          const row = { key: each.mac, name: each.name.slice(0, 120) };
-          const said = saidOf(each);
-          if (said === "closed") {
-            found.push({
-              ...row,
-              description: "Turn it off and on again to add it",
-              asks: [],
-            });
-          } else if (said === "clear") {
-            found.push({ ...row, description: "Not encrypted", asks: [] });
-          } else if (
-            said === "waits" ||
-            said === "older" ||
-            (await options.hasKeptKey(each.mac))
-          ) {
-            const description =
-              observations.get(each.mac)?.learned?.maker ??
-              makerOf({
-                projectName: each.projectName ?? undefined,
-                manufacturer: "",
-                model: "",
-              }).manufacturer;
-            found.push({ ...row, description, asks: [] });
-          } else {
-            found.push({
-              ...row,
-              description: "Needs its encryption key",
-              asks: ["key"],
-            });
-          }
-        }
-        await ctx.devices.found(found);
-      })
-      .catch((error: unknown) => {
-        ctx.log(`could not list found devices (${String(error)})`);
-      });
-    return listing;
-  }
+  // Every device Add devices lists, those found that the home hasn't added,
+  // with what adding each asks; only those a list holds are looked at.
+  const foundList = createFoundList(ctx, async () => {
+    const shown = [...announced.values()]
+      .filter((each) => !options.added(each.mac))
+      .slice(0, maxFound);
+    const found: FoundReport[] = [];
+    for (const each of shown) {
+      const row = { key: each.mac, name: each.name.slice(0, 120) };
+      const said = saidOf(each);
+      if (said === "closed") {
+        found.push({
+          ...row,
+          description: "Turn it off and on again to add it",
+          asks: [],
+        });
+      } else if (said === "clear") {
+        found.push({ ...row, description: "Not encrypted", asks: [] });
+      } else if (
+        said === "waits" ||
+        said === "older" ||
+        (await options.hasKeptKey(each.mac))
+      ) {
+        const description =
+          observations.get(each.mac)?.learned?.maker ??
+          makerOf({
+            projectName: each.projectName ?? undefined,
+            manufacturer: "",
+            model: "",
+          }).manufacturer;
+        found.push({ ...row, description, asks: [] });
+      } else {
+        found.push({
+          ...row,
+          description: "Needs its encryption key",
+          asks: ["key"],
+        });
+      }
+    }
+    return found;
+  });
+  const list = () => foundList.list();
 
   // A device asked again in a while: turning one off and on again announces
   // the same record, and one that was busy may answer next time.
@@ -353,13 +347,14 @@ export function createFound(options: {
     },
     async stop() {
       stopped = true;
+      const listed = foundList.stop();
       for (const observation of observations.values())
         clearTimeout(observation.retry);
       observations.clear();
       const asks = [...running.values()];
       for (const each of asks) each.controller.abort();
       await Promise.all(asks.map((each) => each.work));
-      await listing;
+      await listed;
     },
   };
 }

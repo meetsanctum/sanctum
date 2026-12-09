@@ -16,7 +16,11 @@ import type {
 } from "@meetsanctum/apple-home-connect";
 
 import type { Boxes, Endpoint } from "./boxes.js";
-import { createConnection, logText, type Timings } from "./connection.js";
+import {
+  createCompanionLink,
+  logText,
+  type CompanionTimings,
+} from "./companion-link.js";
 import type { BoxKeys } from "./pairing.js";
 import {
   createPlayerLink,
@@ -56,7 +60,7 @@ export const mediaId = "media";
 // Steps where the box passes them on over HDMI, or none.
 export type Volume = "steps" | null;
 
-export type TvTimings = Timings &
+export type TvTimings = CompanionTimings &
   PlayerTimings & {
     /** How long after a wake an "off" isn't taken. */
     wakeMs: number;
@@ -294,7 +298,7 @@ export function createTv(options: TvOptions) {
     return pairingUpdates;
   }
 
-  const connection = createConnection({
+  const connection = createCompanionLink({
     key,
     boxes,
     timings: options.timings,

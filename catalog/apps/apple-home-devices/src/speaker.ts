@@ -11,7 +11,7 @@ import {
 import type { Player, PlayerRequest } from "@meetsanctum/apple-home-connect";
 
 import type { Boxes, PlayerEndpoint } from "./boxes.js";
-import { logText } from "./connection.js";
+import { logText } from "./companion-link.js";
 import { createPictures } from "./pictures.js";
 import {
   createPlayerLink,
