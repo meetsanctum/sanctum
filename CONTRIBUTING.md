@@ -199,13 +199,13 @@ deploy/                    a host's installer and compose file; deploy/dev for d
 Driver apps bring devices to the core. They come in two kinds, and an app's
 layout follows its kind.
 
-|                      | Hub driver                                             | Network driver                                  |
-| -------------------- | ------------------------------------------------------ | ----------------------------------------------- |
-| Apps                 | Zigbee                                                 | ESPHome, Shelly, Apple Home Devices             |
-| Connections          | One, to the hub, kept across a core restart (`resume`) | One or more for each added device               |
-| Who lists devices    | The hub                                                | The app, from what the home's network announces |
-| Adding a device      | The core opens and closes joining                      | Add devices: the found list, add, questions     |
-| The Drivers contract | `bridge.ts`                                            | `driver.ts`                                     |
+|                      | Hub driver                                             | Network driver                                      |
+| -------------------- | ------------------------------------------------------ | --------------------------------------------------- |
+| Apps                 | Zigbee                                                 | ESPHome, Shelly, Apple Home Devices                 |
+| Connections          | One, to the hub, kept across a core restart (`resume`) | One or more for each added device                   |
+| Who lists devices    | The hub                                                | The app, from what the home's network announces     |
+| Adding a device      | The core opens and closes joining                      | Add devices: the found list, add, questions, repair |
+| The Drivers contract | `bridge.ts`                                            | `driver.ts`                                         |
 
 Network drivers take on their devices as they start with `takeOwnDevices`,
 and send the list Add devices shows with `createFoundList`, both from
