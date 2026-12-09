@@ -405,6 +405,10 @@ export function describeDriver(harness: DriverHarness) {
           `${key} registered`,
           timeoutMs,
         );
+        const capability = core.registered
+          .get(key)!
+          .capabilities.find((each) => each.kind === kind);
+        if (!capability) throw new Error(`${key} has no ${kind}`);
         await core.stop();
         const presentedBefore = core.presented.length;
         const hold = core.holdDevices();
@@ -429,6 +433,14 @@ export function describeDriver(harness: DriverHarness) {
         expect(presented.length).toBeGreaterThan(0);
         for (const keys of presented) expect(keys).not.toContain(key);
         expect(core.registered.has(key)).toBe(false);
+        await expect(
+          core.command(
+            key,
+            capability.id,
+            kind,
+            sampleCommands(kind, capability.features)[0] ?? {},
+          ),
+        ).rejects.toMatchObject({ name: "ActionError", code: "not_found" });
       });
     }
   });
