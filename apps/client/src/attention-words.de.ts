@@ -31,7 +31,7 @@ export const de: Words<typeof en> = {
     off: "Aus: Schalte es ein",
     room: "Noch kein Raum: Wähle einen",
   },
-  offSince: (time) => `Aus seit ${time}: Schalte es ein`,
+  offSince: (time) => `Aus seit ${time}`,
   following: {
     left: "Nicht mehr gekoppelt",
     offline: "Offline",
