@@ -43,6 +43,7 @@ const macbook: ClientInfo = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
 const phone: ClientInfo = {
   ...macbook,
@@ -65,6 +66,7 @@ const tablet: ClientInfo = {
   current: false,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
 
 describe("a client's detail", () => {
@@ -661,6 +663,7 @@ describe("Settings → Linked Devices", () => {
       ...shownTablet,
       name: "Hall tablet",
       reduceMotion: true,
+      bigLightsSwitch: false,
       lastSeenAt: new Date().toISOString(),
     };
     await refreshClients();
@@ -741,7 +744,11 @@ describe("Settings → Linked Devices", () => {
   );
 
   it("shows no switches for a core from before them, and says to update", async () => {
-    const old = { reduceEffects: "automatic", reduceMotion: "on" };
+    const old = {
+      reduceEffects: "automatic",
+      reduceMotion: "on",
+      bigLightsSwitch: undefined,
+    };
     shownTablet = { ...tablet, ...(old as unknown as Partial<ClientInfo>) };
     await refreshClients();
     await openDetails(tablet.name);
@@ -749,6 +756,43 @@ describe("Settings → Linked Devices", () => {
       "Update Sanctum in your home to change these settings.",
     );
     expect(dialog()!.querySelector("[role=switch]")).toBeNull();
+  });
+
+  it("turns a device's big lights switch on and off under Extras, on its own", async () => {
+    await openDetails(tablet.name);
+    expect(
+      [...dialog()!.querySelectorAll("h3")].map((each) => each.textContent),
+    ).toEqual(["Effects and Motion", "Extras"]);
+    expect(isOn("Big lights switch")).toBe(false);
+    expect(
+      document.getElementById(
+        toggle("Big lights switch").getAttribute("aria-describedby")!,
+      )!.textContent,
+    ).toContain("one big switch for its lights");
+
+    await act(async () => toggle("Big lights switch").click());
+    expect(drawing).toEqual([{ id: "tablet", bigLightsSwitch: true }]);
+    expect(isOn("Big lights switch")).toBe(true);
+    expect(isOn("Reduce effects")).toBe(false);
+    await act(async () => toggle("Big lights switch").click());
+    expect(drawing.at(-1)).toEqual({ id: "tablet", bigLightsSwitch: false });
+    expect(isOn("Big lights switch")).toBe(false);
+  });
+
+  it("says to update for the big lights switch on a core from before it, keeping the other two", async () => {
+    shownTablet = {
+      ...tablet,
+      bigLightsSwitch: undefined as unknown as boolean,
+    };
+    await refreshClients();
+    await openDetails(tablet.name);
+    expect(toggle("Reduce effects").getAttribute("role")).toBe("switch");
+    expect(
+      [...dialog()!.querySelectorAll("label")].map((each) => each.textContent),
+    ).not.toContain("Big lights switch");
+    expect(dialog()!.textContent).toContain(
+      "Update Sanctum in your home to change these settings.",
+    );
   });
 
   it("takes the next press while devices are still being read after a save", async () => {

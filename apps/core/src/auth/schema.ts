@@ -82,6 +82,11 @@ export const authClients = sqliteTable(
     reduceMotion: integer("reduced_motion", { mode: "boolean" })
       .notNull()
       .default(false),
+    // Whether a room's page leads with one big switch for its lights, set
+    // as the two above are.
+    bigLightsSwitch: integer("big_lights_switch", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (table) => [
     check(

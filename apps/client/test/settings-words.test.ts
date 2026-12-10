@@ -35,12 +35,13 @@ describe("Settings' words in German", () => {
         "System",
       ]),
     ).toEqual([]);
-    // Platforms' names, the name field's, Details, and Home Assistant's,
+    // Platforms' names, the name field's, Details, Extras, and Home Assistant's,
     // which German writes as English does.
     expect(
       untranslatedEntries(linkedDevicesWords.en, linkedDevicesWords.de, [
         "Name",
         "Details",
+        "Extras",
         "Home Assistant",
         "7, 8, 9, 10: Details",
         "macOS",
@@ -103,6 +104,7 @@ describe("Settings' words in German", () => {
       current: false,
       reduceEffects: true,
       reduceMotion: false,
+      bigLightsSwitch: false,
     };
     // Its line says the day; its Details count back from now.
     const rows: [Partial<ClientInfo>, string, string][] = [

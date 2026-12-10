@@ -135,6 +135,11 @@ export type ClientInfo = {
   reduceEffects: boolean;
   /** Whether it draws with Reduce motion, set on its own as Reduce effects is. */
   reduceMotion: boolean;
+  /**
+   * Whether a room's page on it leads with one big switch for the room's
+   * lights, set on its own as Reduce effects is.
+   */
+  bigLightsSwitch: boolean;
 };
 
 /**
@@ -155,11 +160,15 @@ export type WallDisplays = {
  */
 export type SetWallDisplays = { on: boolean; homeAssistant?: boolean };
 
-/** Turns a client's Reduce effects or Reduce motion on or off; one left out stays as it is. */
+/**
+ * Turns a client's Reduce effects, Reduce motion or big lights switch on or
+ * off; one left out stays as it is.
+ */
 export type SetClientDrawing = {
   id: string;
   reduceEffects?: boolean;
   reduceMotion?: boolean;
+  bigLightsSwitch?: boolean;
 };
 
 /** The device a claim or sign-in creates a client for. */

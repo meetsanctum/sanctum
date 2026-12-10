@@ -63,6 +63,7 @@ const laptop: ClientInfo = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
 const me: Me = { client: laptop, person: alex };
 const logins: LoginInfo[] = [

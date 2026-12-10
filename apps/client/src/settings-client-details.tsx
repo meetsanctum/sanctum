@@ -47,14 +47,17 @@ import { platformName } from "./platforms";
 
 // Settings → Linked Devices → a device's Details: what is known of it, its
 // name, which Rename turns into a field in place, its Reduce effects and
-// Reduce motion, applied as they are set, and signing it out, a step of its
-// own in the same dialog. Any device does this to any device. Everything
+// Reduce motion and, under Extras, its big lights switch, applied as they
+// are set, and signing it out, a step of its own in the same dialog. Any device does this to any device. Everything
 // shown comes with the list, so its reading every few seconds keeps an
 // open dialog current.
 
 /** A change saved here, as the core now has it, for the list to show at once. */
 export type ClientChange = { id: string } & Partial<
-  Pick<ClientInfo, "name" | "reduceEffects" | "reduceMotion">
+  Pick<
+    ClientInfo,
+    "name" | "reduceEffects" | "reduceMotion" | "bigLightsSwitch"
+  >
 >;
 
 type DrawingChange = Omit<SetClientDrawing, "id">;
@@ -405,10 +408,10 @@ function Fact(props: { label: string; children: ReactNode }) {
   );
 }
 
-// Reduce effects and Reduce motion for the device, each a switch of its
-// own, applied as set. One save at a time, so they reach the core in order;
-// a press while one is on its way is let go. The switches stay enabled, so
-// focus stays.
+// Reduce effects and Reduce motion for the device, and under Extras its big
+// lights switch, each a switch of its own, applied as set. One save at a
+// time, so they reach the core in order; a press while one is on its way is
+// let go. The switches stay enabled, so focus stays.
 function Drawing(props: {
   client: ClientInfo;
   saving: RefObject<boolean>;
@@ -425,14 +428,18 @@ function Drawing(props: {
   const [problem, setProblem] = useState<Failure>();
   const id = useId();
 
-  // A core from before the two were switches can't take them.
+  // A core from before the two were switches can't take them, and one
+  // from before the big lights switch can't take that.
   const supported = isDrawingChoices(client);
+  const extrasSupported = typeof client.bigLightsSwitch === "boolean";
   const draft = pending?.id === client.id ? pending.change : undefined;
   const effects = draft?.reduceEffects ?? client.reduceEffects;
   const motion = draft?.reduceMotion ?? client.reduceMotion;
+  const bigSwitch = draft?.bigLightsSwitch ?? client.bigLightsSwitch;
 
   const save = async (change: DrawingChange) => {
-    if (!supported || saving.current) return;
+    const canSave = "bigLightsSwitch" in change ? extrasSupported : supported;
+    if (!canSave || saving.current) return;
     saving.current = true;
     const forId = client.id;
     setPending({ id: forId, change });
@@ -442,7 +449,7 @@ function Drawing(props: {
         method: "POST",
         json: { id: forId, ...change } satisfies SetClientDrawing,
       });
-      // Only the switch pressed is taken from the answer: the other may
+      // Only the switch pressed is taken from the answer: the others may
       // have changed since.
       props.onChanged({
         id: saved.id,
@@ -450,20 +457,24 @@ function Drawing(props: {
           reduceEffects: saved.reduceEffects,
         }),
         ...("reduceMotion" in change && { reduceMotion: saved.reduceMotion }),
+        ...("bigLightsSwitch" in change && {
+          bigLightsSwitch: saved.bigLightsSwitch,
+        }),
       });
     } catch (error) {
-      const effectsChange = "reduceEffects" in change;
-      const on = effectsChange ? change.reduceEffects : change.reduceMotion;
-      setProblem({
-        title: effectsChange
-          ? on
+      const title =
+        "reduceEffects" in change
+          ? change.reduceEffects
             ? words.effectsNotOn
             : words.effectsNotOff
-          : on
-            ? words.motionNotOn
-            : words.motionNotOff,
-        reason: problemReason(language, error),
-      });
+          : "reduceMotion" in change
+            ? change.reduceMotion
+              ? words.motionNotOn
+              : words.motionNotOff
+            : change.bigLightsSwitch
+              ? words.bigLightsSwitchNotOn
+              : words.bigLightsSwitchNotOff;
+      setProblem({ title, reason: problemReason(language, error) });
     } finally {
       saving.current = false;
       setPending(undefined);
@@ -471,34 +482,60 @@ function Drawing(props: {
   };
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2">
-      <h3 id={`${id}-heading`} className={`m-0 ${label}`}>
-        {all.effectsAndMotion}
-      </h3>
-      <div className="flex flex-col gap-4 rounded-lg bg-card px-4 py-3.5 text-card-foreground">
-        {supported ? (
-          <>
+    <>
+      <section
+        aria-labelledby={`${id}-heading`}
+        className="flex flex-col gap-2"
+      >
+        <h3 id={`${id}-heading`} className={`m-0 ${label}`}>
+          {all.effectsAndMotion}
+        </h3>
+        <div className="flex flex-col gap-4 rounded-lg bg-card px-4 py-3.5 text-card-foreground">
+          {supported ? (
+            <>
+              <Setting
+                id={`${id}-effects`}
+                title={words.reduceEffects}
+                about={words.reduceEffectsAbout}
+                on={effects}
+                onChange={(on) => void save({ reduceEffects: on })}
+              />
+              <Setting
+                id={`${id}-motion`}
+                title={words.reduceMotion}
+                about={words.reduceMotionAbout}
+                on={motion}
+                onChange={(on) => void save({ reduceMotion: on })}
+              />
+            </>
+          ) : (
+            <p className={`m-0 ${label}`}>{words.needsUpdate}</p>
+          )}
+        </div>
+      </section>
+      <section
+        aria-labelledby={`${id}-extras-heading`}
+        className="flex flex-col gap-2"
+      >
+        <h3 id={`${id}-extras-heading`} className={`m-0 ${label}`}>
+          {all.extras}
+        </h3>
+        <div className="flex flex-col gap-4 rounded-lg bg-card px-4 py-3.5 text-card-foreground">
+          {extrasSupported ? (
             <Setting
-              id={`${id}-effects`}
-              title={words.reduceEffects}
-              about={words.reduceEffectsAbout}
-              on={effects}
-              onChange={(on) => void save({ reduceEffects: on })}
+              id={`${id}-big-lights-switch`}
+              title={words.bigLightsSwitch}
+              about={words.bigLightsSwitchAbout}
+              on={bigSwitch}
+              onChange={(on) => void save({ bigLightsSwitch: on })}
             />
-            <Setting
-              id={`${id}-motion`}
-              title={words.reduceMotion}
-              about={words.reduceMotionAbout}
-              on={motion}
-              onChange={(on) => void save({ reduceMotion: on })}
-            />
-          </>
-        ) : (
-          <p className={`m-0 ${label}`}>{words.needsUpdate}</p>
-        )}
-      </div>
+          ) : (
+            <p className={`m-0 ${label}`}>{words.needsUpdate}</p>
+          )}
+        </div>
+      </section>
       {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
-    </section>
+    </>
   );
 }
 

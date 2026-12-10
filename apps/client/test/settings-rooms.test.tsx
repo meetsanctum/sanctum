@@ -72,6 +72,7 @@ const macbook = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 } as const;
 const admin: Me = { client: macbook, person: maya };
 const apps: AppInfo[] = [];

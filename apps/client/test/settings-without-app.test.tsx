@@ -37,6 +37,7 @@ const macbook: ClientInfo = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
 const officeDisplay: ClientInfo = {
   ...macbook,

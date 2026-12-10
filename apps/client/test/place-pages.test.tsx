@@ -39,6 +39,13 @@ const openStatus = vi.fn();
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
+// Whether this device has its big lights switch on (drawing.ts).
+const bigSwitch = vi.hoisted(() => ({ on: false }));
+vi.mock("../src/drawing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/drawing")>()),
+  useBigLightsSwitch: () => bigSwitch.on,
+}));
+
 // Room and category pages, the shell's: a room's row of its switch and apps'
 // tiles drawn from their entities, a button for all the lights on a
 // category's page, and the devices by category or room.
@@ -155,6 +162,7 @@ async function click(element: HTMLElement | undefined) {
 }
 
 beforeEach(() => {
+  bigSwitch.on = false;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   live = createLiveFeed();
   devices = [lamp, plug, hallLight, loose];
@@ -528,7 +536,16 @@ describe("a room's page", () => {
     expect(tile("Work")?.getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("has no row in a room with lights but no moods, on a device without the big switch", async () => {
+    entities = [];
+    await show("room", "hall");
+    expect(container.querySelector("[role=group]")).toBeNull();
+    expect(button("Turn on lights in Hall")).toBeUndefined();
+    expect(button("Lights in Hall, Off")).toBeDefined();
+  });
+
   it("has no looks but its lights' big switch in a room with lights but no moods", async () => {
+    bigSwitch.on = true;
     entities = [];
     await show("room", "hall");
     expect(row()).toEqual([]);

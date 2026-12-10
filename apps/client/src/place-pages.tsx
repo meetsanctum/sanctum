@@ -48,6 +48,7 @@ import {
 import { roomLine, type RoomLine } from "./room-line";
 import { RoomBarStatus } from "./room-line-view";
 import { RoomLightsSwitch } from "./room-lights-switch";
+import { useBigLightsSwitch } from "./drawing";
 import {
   floorLightsKey,
   floorLightsTile,
@@ -172,6 +173,8 @@ export function RoomPage(props: {
   const own = devices.tiles.filter((tile) => tile.roomId === roomId);
   const lights = own.filter((tile) => tile.kind === "light");
   const lightsTile = roomLightsTile(language, lights, roomId);
+  // On a device that has it, the room's lights' big switch leads its row.
+  const bigSwitch = useBigLightsSwitch() ? lightsTile : undefined;
   const pressing = useLightsPress({
     isOn: lightsTile?.on ?? false,
     switchLights: (to) => roomLights.switchRoom(roomId, to),
@@ -192,15 +195,15 @@ export function RoomPage(props: {
         onOpenThermostat={props.openThermostat}
         onOpenStatus={() => props.openStatus(room.id)}
       />
-      {(!isRowEmpty(row) || lightsTile) && (
+      {(!isRowEmpty(row) || bigSwitch) && (
         <RoomRow
           row={row}
           roomName={room.name}
           press={entities.press}
           lightsSwitch={
-            lightsTile && (
+            bigSwitch && (
               <RoomLightsSwitch
-                tile={lightsTile}
+                tile={bigSwitch}
                 roomName={room.name}
                 pressing={pressing}
               />

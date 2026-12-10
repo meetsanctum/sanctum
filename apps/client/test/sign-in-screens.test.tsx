@@ -238,6 +238,7 @@ describe("setting up a new home", () => {
       current: true,
       reduceEffects: false,
       reduceMotion: false,
+      bigLightsSwitch: false,
     },
     person: {
       id: "taylor",

@@ -1,0 +1,1 @@
+ALTER TABLE `auth_clients` ADD `big_lights_switch` integer DEFAULT false NOT NULL;

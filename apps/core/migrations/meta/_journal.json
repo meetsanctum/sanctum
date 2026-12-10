@@ -519,6 +519,13 @@
       "when": 1796768637641,
       "tag": "0073_cycle-settings",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1796906187282,
+      "tag": "0074_client-big-lights-switch",
+      "breakpoints": true
     }
   ]
 }

@@ -142,7 +142,7 @@ const buttonVariants = cva(
         // words, White at 8% under the pointer, 12% while pressed.
         "notification-row":
           "font-normal text-white hover:bg-white/8 hover:text-white active:bg-white/12 aria-disabled:hover:bg-transparent",
-        // A room's lights' big switch in its row on a small screen: a
+        // A room's lights' big switch in its row, where a device has it: a
         // tile's frosted glass, the same under the pointer, White with
         // Carbon words while any light is on (data-on), as an active tile
         // is.
