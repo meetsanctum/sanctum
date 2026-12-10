@@ -161,6 +161,21 @@ afterEach(async () => {
 });
 
 describe("a room's row", () => {
+  it("hides the switch's empty grid on wider screens while keeping the chips", async () => {
+    await show("room", [glow]);
+    const chip = named("Glow in Office")!;
+    const row = chip.closest("[role=group]")!;
+    const grid = named("Turn off lights in Office")!.parentElement!;
+    expect(grid.matches(".tile-grid")).toBe(true);
+    expect(grid.children).toHaveLength(1);
+    expect(grid.classList).toContain("sm:hidden");
+    expect(grid.classList).not.toContain("hidden");
+    for (const element of [chip, chip.parentElement!, row]) {
+      expect(element.classList).not.toContain("sm:hidden");
+      expect(element.classList).not.toContain("hidden");
+    }
+  });
+
   it("has apps' buttons as chips, then their tiles, with no heading", async () => {
     await show("room");
     expect(rowOf("Office")).toEqual(["Glow in Office", "Relax in Office"]);

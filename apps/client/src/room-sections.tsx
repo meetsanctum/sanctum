@@ -322,7 +322,12 @@ export function RoomRow(props: {
         <div className="flex flex-wrap gap-2">{row.buttons.map(entryOf)}</div>
       )}
       {(row.tiles.length > 0 || props.lightsSwitch) && (
-        <div className="tile-grid auto-rows-(--cell)">
+        <div
+          className={cn(
+            "tile-grid auto-rows-(--cell)",
+            row.tiles.length === 0 && "sm:hidden",
+          )}
+        >
           {props.lightsSwitch}
           {row.tiles.map(entryOf)}
         </div>
