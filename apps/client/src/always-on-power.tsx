@@ -26,7 +26,7 @@ import { deviceTypeIcon } from "./device-type-icons";
 // off does and that it stays off. Turn on, while it is off, asks nothing.
 // Pages of the shell's own, such as its History, follow, as a switch's do.
 
-export function StaysOnControls(props: {
+export function AlwaysOnControls(props: {
   name: string;
   type: DeviceType;
   on: boolean;
@@ -49,11 +49,11 @@ export function StaysOnControls(props: {
         pages={[
           {
             id: "power",
-            label: words.staysOn.power,
+            label: words.alwaysOn.power,
             labelLang: language,
             icon: Power,
             muted: props.disabled,
-            content: <StaysOnPower {...props} />,
+            content: <AlwaysOnPower {...props} />,
           },
           ...props.pages,
         ]}
@@ -64,7 +64,7 @@ export function StaysOnControls(props: {
   );
 }
 
-function StaysOnPower(props: {
+function AlwaysOnPower(props: {
   name: string;
   type: DeviceType;
   on: boolean;
@@ -74,7 +74,7 @@ function StaysOnPower(props: {
   onSwitch: (on: boolean) => void;
 }) {
   const { language, words: all } = useWords(devicePageWords);
-  const words = all.staysOn;
+  const words = all.alwaysOn;
   const [isAsking, setIsAsking] = useState(false);
   const { surface } = useShowFailed<HTMLDivElement>(props.failures);
   const Icon = deviceTypeIcon(props.type);

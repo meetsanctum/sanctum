@@ -106,13 +106,13 @@ describe("what a device may be shown as", () => {
       "Plug",
       "light: Light",
       "appliances: Air purifier, Coffee machine, Dehumidifier, Dishwasher, Dryer, Fan, Heater, Washing machine, Appliance",
-      "staysOn: Freezer, Fridge, Router, Always-on device",
+      "alwaysOn: Freezer, Fridge, Router, Always-on device",
     ]);
     expect(titles("de")).toEqual([
       "Steckdose",
       "light: Licht",
       "appliances: Geschirrspüler, Heizgerät, Kaffeemaschine, Luftentfeuchter, Luftreiniger, Trockner, Ventilator, Waschmaschine, Gerät",
-      "staysOn: Gefrierschrank, Kühlschrank, Router, Ständig laufendes Gerät",
+      "alwaysOn: Gefrierschrank, Kühlschrank, Router, Ständig laufendes Gerät",
     ]);
   });
 
@@ -293,9 +293,9 @@ describe("Show as, where it is chosen", () => {
       expect(
         document.getElementById(fridge.getAttribute("aria-labelledby")!)
           ?.textContent,
-      ).toBe("Stays on");
+      ).toBe("Always on");
       expect(radio("Other, an appliance")).toBeTruthy();
-      expect(radio("Other, stays on")).toBeTruthy();
+      expect(radio("Other, always on")).toBeTruthy();
     });
 
     it("saves where a pick settles, and at once on closing", async () => {

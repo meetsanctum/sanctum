@@ -10,36 +10,36 @@ and no others. A device that fits none of them is an unknown device.
 
 ## Every type
 
-| Type             | Id                | What it is                                          | Needs       | Example name in the Office | On a room's page |
-| ---------------- | ----------------- | --------------------------------------------------- | ----------- | -------------------------- | ---------------- |
-| Light            | `light`           | A bulb, a strip, a lamp                             | Light       | Office Light               | Lights           |
-| Thermostat       | `thermostat`      | A wall thermostat or a radiator valve               | Thermostat  | Office Thermostat          | Environment      |
-| Smart speaker    | `smart-speaker`   | A speaker that listens for its wake word            | Microphones | Office Speaker             | Media            |
-| Media player     | `media-player`    | A TV box, or anything else that plays               | Media       | Office Media Player        | Media            |
-| TV               | `tv`              | A media player on a TV                              | Media       | Office TV                  | Media            |
-| Speaker          | `speaker`         | A speaker that only plays, shown as one             | Media       | Office Speaker             | Media            |
-| Plug             | `plug`            | A plug that switches what is plugged into it        | Switch      | Office Plug                | Switches         |
-| Switch           | `switch`          | A relay or wall switch                              | Switch      | Office Switch              | Switches         |
-| Air purifier     | `air-purifier`    | An air purifier                                     | Switch      | Office Air Purifier        | Switches         |
-| Coffee machine   | `coffee-machine`  | A coffee machine                                    | Switch      | Office Coffee Machine      | Switches         |
-| Dehumidifier     | `dehumidifier`    | A dehumidifier                                      | Switch      | Office Dehumidifier        | Switches         |
-| Fan              | `fan`             | A fan                                               | Switch      | Office Fan                 | Switches         |
-| Heater           | `heater`          | A heater                                            | Switch      | Office Heater              | Switches         |
-| Dishwasher       | `dishwasher`      | A dishwasher                                        | Switch      | Office Dishwasher          | Switches         |
-| Dryer            | `dryer`           | A tumble dryer                                      | Switch      | Office Dryer               | Switches         |
-| Washing machine  | `washing-machine` | A washing machine                                   | Switch      | Office Washing Machine     | Switches         |
-| Freezer          | `freezer`         | A freezer                                           | Switch      | Office Freezer             | Switches         |
-| Fridge           | `fridge`          | A fridge                                            | Switch      | Office Fridge              | Switches         |
-| Router           | `router`          | A router                                            | Switch      | Office Router              | Switches         |
-| Appliance        | `other-appliance` | Any other appliance, named by the household         | Switch      | Office Aquarium            | Switches         |
-| Always-on device | `other-stays-on`  | Anything else that stays on, named by the household | Switch      | Office NAS                 | Switches         |
-| Button           | `button`          | A remote or wall button                             | Button      | Office Button              | Buttons          |
-| Motion sensor    | `motion`          | A sensor that sees movement                         | Motion      | Office Motion Sensor       | Security         |
-| Contact sensor   | `contact`         | A sensor that says whether something is open        | Contact     | Office Contact Sensor      | Security         |
-| Door             | `door`            | A contact sensor on a door                          | Contact     | Office Door                | Security         |
-| Window           | `window`          | A contact sensor on a window                        | Contact     | Office Window              | Security         |
-| Sensor           | `sensor`          | A sensor that measures                              | Sensor      | Office Temperature Sensor  | Environment      |
-| Unknown device   | `unknown`         | A device with no part Sanctum can use               | Nothing     | Unknown Device             | Unknown devices  |
+| Type             | Id                | What it is                                              | Needs       | Example name in the Office | On a room's page |
+| ---------------- | ----------------- | ------------------------------------------------------- | ----------- | -------------------------- | ---------------- |
+| Light            | `light`           | A bulb, a strip, a lamp                                 | Light       | Office Light               | Lights           |
+| Thermostat       | `thermostat`      | A wall thermostat or a radiator valve                   | Thermostat  | Office Thermostat          | Environment      |
+| Smart speaker    | `smart-speaker`   | A speaker that listens for its wake word                | Microphones | Office Speaker             | Media            |
+| Media player     | `media-player`    | A TV box, or anything else that plays                   | Media       | Office Media Player        | Media            |
+| TV               | `tv`              | A media player on a TV                                  | Media       | Office TV                  | Media            |
+| Speaker          | `speaker`         | A speaker that only plays, shown as one                 | Media       | Office Speaker             | Media            |
+| Plug             | `plug`            | A plug that switches what is plugged into it            | Switch      | Office Plug                | Switches         |
+| Switch           | `switch`          | A relay or wall switch                                  | Switch      | Office Switch              | Switches         |
+| Air purifier     | `air-purifier`    | An air purifier                                         | Switch      | Office Air Purifier        | Switches         |
+| Coffee machine   | `coffee-machine`  | A coffee machine                                        | Switch      | Office Coffee Machine      | Switches         |
+| Dehumidifier     | `dehumidifier`    | A dehumidifier                                          | Switch      | Office Dehumidifier        | Switches         |
+| Fan              | `fan`             | A fan                                                   | Switch      | Office Fan                 | Switches         |
+| Heater           | `heater`          | A heater                                                | Switch      | Office Heater              | Switches         |
+| Dishwasher       | `dishwasher`      | A dishwasher                                            | Switch      | Office Dishwasher          | Switches         |
+| Dryer            | `dryer`           | A tumble dryer                                          | Switch      | Office Dryer               | Switches         |
+| Washing machine  | `washing-machine` | A washing machine                                       | Switch      | Office Washing Machine     | Switches         |
+| Freezer          | `freezer`         | A freezer                                               | Switch      | Office Freezer             | Switches         |
+| Fridge           | `fridge`          | A fridge                                                | Switch      | Office Fridge              | Switches         |
+| Router           | `router`          | A router                                                | Switch      | Office Router              | Switches         |
+| Appliance        | `other-appliance` | Any other appliance, named by the household             | Switch      | Office Aquarium            | Switches         |
+| Always-on device | `other-stays-on`  | Anything else that is always on, named by the household | Switch      | Office NAS                 | Switches         |
+| Button           | `button`          | A remote or wall button                                 | Button      | Office Button              | Buttons          |
+| Motion sensor    | `motion`          | A sensor that sees movement                             | Motion      | Office Motion Sensor       | Security         |
+| Contact sensor   | `contact`         | A sensor that says whether something is open            | Contact     | Office Contact Sensor      | Security         |
+| Door             | `door`            | A contact sensor on a door                              | Contact     | Office Door                | Security         |
+| Window           | `window`          | A contact sensor on a window                            | Contact     | Office Window              | Security         |
+| Sensor           | `sensor`          | A sensor that measures                                  | Sensor      | Office Temperature Sensor  | Environment      |
+| Unknown device   | `unknown`         | A device with no part Sanctum can use                   | Nothing     | Unknown Device             | Unknown devices  |
 
 **Needs** is the part a device must have to be of that type. A driver can
 declare a device with a light part as a light even if it also has a button
@@ -91,7 +91,7 @@ back at any time, from its menu under **Lights**.
 
 A plug or switch can also be shown as the appliance it powers. Its **Show
 as** opens a dialog of every choice: **Plug** (or **Switch**) first, then
-**Light**, the **Appliances** and what **Stays on**. A choice is saved as it
+**Light**, the **Appliances** and **Always on**. A choice is saved as it
 is picked. A plug shown as a fan in the Office is the "Office Fan", with a
 fan's icon, under **Switches**.
 
@@ -115,7 +115,7 @@ shown as one does. What each does on its tile:
   Zigbee plugs do, Sanctum sets it to start on while it is shown as one,
   and puts back what it was once it isn't.
 
-**Other**, at the end of the appliances and of what stays on, is for what
+**Other**, at the end of the **Appliances** and of **Always on**, is for what
 the list has no type for. Picking it asks "What is it?", and the answer
 names the device after its room: "Aquarium" in the Living Room is the
 "Living Room Aquarium". A driver never says Other.

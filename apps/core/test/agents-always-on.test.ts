@@ -53,7 +53,7 @@ it("asks the agent to have the person say yes before turning it off", async () =
       error: "needs_confirmation",
       device: plug,
       message: expect.stringContaining(
-        "stays on: ask the person whether to turn it off",
+        "is always on: ask the person whether to turn it off",
       ),
     },
   });
@@ -71,7 +71,7 @@ it("tells the agent in the tool's description", async () => {
   const { tools } = await client.listTools();
   const tool = tools.find((each) => each.name === "device_command")!;
   expect(tool.description).toContain(
-    "A device that stays on, as a fridge, a freezer or a router, is turned off only with `confirmed: true`",
+    "A device that is always on, as a fridge, a freezer or a router, is turned off only with `confirmed: true`",
   );
   expect(tool.inputSchema.properties).toHaveProperty("confirmed");
 });

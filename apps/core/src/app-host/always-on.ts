@@ -39,7 +39,7 @@ const sets = (entry: InstalledApp) =>
 
 // The parts it is switched by, while it stays on.
 function switchedBy(device: DeviceInfo) {
-  if (!deviceTypeTraits(device.type).staysOn) return null;
+  if (!deviceTypeTraits(device.type).alwaysOn) return null;
   const parts = device.capabilities
     .filter((each) => each.kind === "switch" || each.kind === "light")
     .map((each) => each.id);
@@ -50,7 +50,7 @@ function switchedBy(device: DeviceInfo) {
  * Whether a device's change may change what its driver hears: it joins or
  * leaves those that stay on, or what switches it does.
  */
-export function changesStaysOn(
+export function changesAlwaysOn(
   before: DeviceInfo | null,
   after: DeviceInfo | null,
 ) {
@@ -59,7 +59,7 @@ export function changesStaysOn(
   return of(before) !== of(after);
 }
 
-export function createStaysOnHandOut(options: {
+export function createAlwaysOnHandOut(options: {
   installed: ReadonlyMap<string, InstalledApp>;
   accepts: (entry: InstalledApp) => boolean;
   devices: {
@@ -90,7 +90,7 @@ export function createStaysOnHandOut(options: {
     );
   }
 
-  function staysOnOf(appId: string): DriverStaysOn {
+  function alwaysOnOf(appId: string): DriverStaysOn {
     const keys = options.devices.keysOf(appId);
     return {
       devices: options.devices.ofDriver(appId).flatMap((device) => {
@@ -105,7 +105,7 @@ export function createStaysOnHandOut(options: {
 
   async function tell(appId: string, state: Told) {
     while (isCurrent(appId, state)) {
-      const staysOn = staysOnOf(appId);
+      const staysOn = alwaysOnOf(appId);
       const sent = JSON.stringify(staysOn);
       if (sent === state.sent) break;
       try {
@@ -164,7 +164,7 @@ export function createStaysOnHandOut(options: {
       if (state.isPending) continue;
       if (state.retry) {
         // A changed list is handed over at once; the same one waits.
-        if (JSON.stringify(staysOnOf(appId)) === state.failed) continue;
+        if (JSON.stringify(alwaysOnOf(appId)) === state.failed) continue;
         clearTimeout(state.retry);
         state.retry = undefined;
         state.waitMs = firstWaitMs;

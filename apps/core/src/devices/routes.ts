@@ -23,7 +23,7 @@ import {
 } from "../app-host/page-requests.js";
 import { changedBy } from "../auth/callers.js";
 import type { Principal } from "../auth/clients.js";
-import { refuseTurningOffWhatStaysOn } from "./app-commands.js";
+import { refuseTurningOffWhatIsAlwaysOn } from "./app-commands.js";
 import type { Devices } from "./devices.js";
 import { removalRule } from "./removal.js";
 import type { Cycles } from "./cycles.js";
@@ -140,7 +140,7 @@ export function registerDeviceRoutes(
         );
         commandFromPage(request, part?.kind);
         if (target && part) {
-          refuseTurningOffWhatStaysOn(
+          refuseTurningOffWhatIsAlwaysOn(
             request.pageApp.app,
             target,
             part,

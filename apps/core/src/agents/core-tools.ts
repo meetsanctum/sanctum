@@ -231,7 +231,7 @@ export function createCoreTools(options: CoreToolsOptions) {
       .literal(true)
       .optional()
       .describe(
-        "Only once the person has said yes to turning off a device that stays on, such as a fridge.",
+        "Only once the person has said yes to turning off a device that is always on, such as a fridge.",
       ),
   });
 
@@ -251,7 +251,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         description: [
           `Send one device's capability a command, such as turning a plug on: the command its kind takes, for the kinds you may control (${kinds.join(", ")}).`,
           "Use the device's and the capability's ids, as home_overview gives them, never their names, and ask when it's unclear which one is meant. For a room's lights, use lights.",
-          "A device that stays on, as a fridge, a freezer or a router, is turned off only with `confirmed: true`, once the person has said yes to turning it off: ask them first, naming it.",
+          "A device that is always on, as a fridge, a freezer or a router, is turned off only with `confirmed: true`, once the person has said yes to turning it off: ask them first, naming it.",
           ...(kinds.includes("thermostat")
             ? [
                 "A thermostat's `heatTarget` and `coolTarget` are in degrees Celsius, each within its features' range for that side (`heat` or `cool`) from `min` to `max` and on its `step`, whatever unit the person speaks in: work a new target out from its `state`, such as 1 degree above its `heatTarget` for warmer. Its `mode` is one of its features' `modes`: off, heat (to `heatTarget`), cool (to `coolTarget`) or auto (between them, at least `gap` apart).",
@@ -304,12 +304,12 @@ export function createCoreTools(options: CoreToolsOptions) {
       if (
         capability.kind === "switch" &&
         command.on === false &&
-        deviceTypeTraits(device.type).staysOn &&
+        deviceTypeTraits(device.type).alwaysOn &&
         confirmed !== true
       ) {
         return toolError(
           { code: "needs_confirmation", device: device.id },
-          `“${device.name}” stays on: ask the person whether to turn it off, naming it, and send the command again with \`confirmed: true\` only once they say yes.`,
+          `“${device.name}” is always on: ask the person whether to turn it off, naming it, and send the command again with \`confirmed: true\` only once they say yes.`,
         );
       }
       const address = { device: device.id, capability: capability.id };

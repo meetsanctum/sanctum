@@ -29,7 +29,7 @@ import type { CoreDatabase } from "../database.js";
 import type { PlacesModule } from "../places/places.js";
 import { createDeviceLog } from "./activity.js";
 import { agentMediaCommand } from "./agent-commands.js";
-import { refuseTurningOffWhatStaysOn } from "./app-commands.js";
+import { refuseTurningOffWhatIsAlwaysOn } from "./app-commands.js";
 import { createAnnouncementDelivery } from "./announce.js";
 import { ownDeviceType } from "./classification.js";
 import { createCommandTracking } from "./commands.js";
@@ -607,7 +607,7 @@ export function createDevices(
       admitted(who, target.device.id, () => {
         gate.permit(actor, deviceCommandRule(target.capability.kind));
         if (app !== null) {
-          refuseTurningOffWhatStaysOn(
+          refuseTurningOffWhatIsAlwaysOn(
             app,
             target.device,
             target.capability,

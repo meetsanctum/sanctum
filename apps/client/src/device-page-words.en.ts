@@ -94,18 +94,18 @@ export const en = {
     about: "What it powers. It changes as you choose.",
     light: "Light",
     appliances: "Appliances",
-    staysOn: "Stays on",
+    alwaysOn: "Always on",
     other: "Other",
     // Two Others, told apart for a screen reader by their group.
     otherAppliance: "Other, an appliance",
-    otherStaysOn: "Other, stays on",
+    otherAlwaysOn: "Other, always on",
     whatIsIt: "What is it?",
     namedAs: (name: string) => `Named ${name}`,
     done: "Done",
   },
   // The page of what must stay on, as a fridge: whether it is on, and
   // turning it off, which asks first, saying what that does.
-  staysOn: {
+  alwaysOn: {
     power: "Power",
     on: "On",
     off: "Off",

@@ -94,9 +94,9 @@ export type AttentionReason = "left" | "problem" | "offline" | "off" | "room";
  * one of its switches is off: the one case where being off is a problem.
  * One that is offline says nothing of its switches.
  */
-export function isOffButStaysOn(device: DeviceInfo) {
+export function isOffButAlwaysOn(device: DeviceInfo) {
   return (
-    deviceTypeTraits(device.type).staysOn &&
+    deviceTypeTraits(device.type).alwaysOn &&
     device.availability !== "offline" &&
     device.capabilities.some(
       (each) => each.kind === "switch" && each.state?.on === false,
@@ -119,7 +119,7 @@ export function attentionOf(
   const reasons: AttentionReason[] = [];
   if (device.problem) reasons.push("problem");
   if (device.availability === "offline") reasons.push("offline");
-  if (isOffButStaysOn(device)) reasons.push("off");
+  if (isOffButAlwaysOn(device)) reasons.push("off");
   if (homeHasRooms && device.roomId === null) reasons.push("room");
   return reasons;
 }

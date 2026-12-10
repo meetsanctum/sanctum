@@ -95,9 +95,9 @@ export function onCount(
   tiles: readonly Tile[],
   devices: readonly DeviceInfo[],
 ) {
-  const staysOn = new Set(
+  const alwaysOn = new Set(
     devices
-      .filter((device) => deviceTypeTraits(device.type).staysOn)
+      .filter((device) => deviceTypeTraits(device.type).alwaysOn)
       .map((device) => device.id),
   );
   const machines = new Set(
@@ -106,7 +106,7 @@ export function onCount(
   return tiles.filter(
     (tile) =>
       tile.on &&
-      !staysOn.has(tile.deviceId) &&
+      !alwaysOn.has(tile.deviceId) &&
       (!machines.has(tile.deviceId) || tile.look === "on"),
   ).length;
 }
@@ -166,10 +166,10 @@ function switchLook(device: DeviceInfo) {
     type !== "switch" &&
     deviceTypes.find((each) => each.id === type)?.needs.includes("switch") ===
       true;
-  if (!own) return { staysOn: false };
-  const { opensPage, staysOn } = deviceTypeTraits(type);
+  if (!own) return { alwaysOn: false };
+  const { opensPage, alwaysOn } = deviceTypeTraits(type);
   return {
-    staysOn,
+    alwaysOn,
     tile: {
       icon: deviceTypeIcon(type),
       ...(opensPage && { opensPage: true as const }),
@@ -218,7 +218,7 @@ function tileOf(
   now: number,
 ): LightTile {
   const appliance =
-    capability.kind === "switch" ? switchLook(device) : { staysOn: false };
+    capability.kind === "switch" ? switchLook(device) : { alwaysOn: false };
   const base = {
     ...appliance.tile,
     key: tileKey(device.id, capability.id),
@@ -285,8 +285,8 @@ function tileOf(
   return {
     ...reported,
     status: statusOf(words, capability, words.on),
-    look: on && !appliance.staysOn ? "on" : "off",
-    ...(!on && appliance.staysOn && { faded: true as const }),
+    look: on && !appliance.alwaysOn ? "on" : "off",
+    ...(!on && appliance.alwaysOn && { faded: true as const }),
   };
 }
 

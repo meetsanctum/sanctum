@@ -71,15 +71,15 @@ export const de: Words<typeof en> = {
     about: "Was daran angeschlossen ist. Es ändert sich, sobald du wählst.",
     light: "Licht",
     appliances: "Geräte",
-    staysOn: "Bleibt an",
+    alwaysOn: "Immer an",
     other: "Anderes",
     otherAppliance: "Anderes, ein Gerät",
-    otherStaysOn: "Anderes, bleibt an",
+    otherAlwaysOn: "Anderes, immer an",
     whatIsIt: "Was ist es?",
     namedAs: (name) => `Heißt ${name}`,
     done: "Fertig",
   },
-  staysOn: {
+  alwaysOn: {
     power: "Ein/Aus",
     on: "Ein",
     off: "Aus",

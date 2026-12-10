@@ -83,6 +83,17 @@ a provider online, an Ollama model passed on to ollama.com included.
 | Environment sensor | Umgebungssensor         | masculine, Umgebungssensoren         |
 | Unknown device     | Unbekanntes Gerät       | neuter, Unbekannte Geräte            |
 
+## What a plug is shown as
+
+The groups of Show as. Always on is a fridge, a freezer, a router or an
+always-on device: what must never be turned off by accident.
+
+| English    | German   |
+| ---------- | -------- |
+| Light      | Licht    |
+| Appliances | Geräte   |
+| Always on  | Immer an |
+
 ## What a device draws
 
 | English                    | German                  | Gender, plural         |
