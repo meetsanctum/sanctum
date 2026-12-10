@@ -12,7 +12,7 @@ import { ActionCallError } from "../app-host/errors.js";
  * asks first, or a workflow the household made. Its own driver still
  * switches it, as its own pages do.
  */
-export function refuseTurningOffWhatStaysOn(
+export function refuseTurningOffWhatIsAlwaysOn(
   app: string,
   device: Pick<DeviceInfo, "driver" | "type">,
   capability: Pick<CapabilityInfo, "kind">,
@@ -24,7 +24,7 @@ export function refuseTurningOffWhatStaysOn(
     typeof command === "object" &&
     command !== null &&
     (command as { on?: unknown }).on === false &&
-    deviceTypeTraits(device.type).staysOn
+    deviceTypeTraits(device.type).alwaysOn
   ) {
     throw new ActionCallError("forbidden");
   }

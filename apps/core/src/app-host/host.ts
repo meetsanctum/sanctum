@@ -57,7 +57,7 @@ import type { AppsOff } from "./off.js";
 import type { EmittedEvent, JobCalls, KeptWorkflowCalls } from "./app-work.js";
 import { createApartStarts } from "./apart-starts.js";
 import { createDiscoveryHandOut } from "./discovered.js";
-import { createStaysOnHandOut } from "./stays-on.js";
+import { createAlwaysOnHandOut } from "./always-on.js";
 import { createLanPolicies } from "./lan.js";
 import { createAppInstaller } from "./install.js";
 import type { AppVersions } from "./versions.js";
@@ -182,8 +182,8 @@ export function createAppHost(options: {
   // devices may reach, follow whether each runs.
   let handOut: ReturnType<typeof createDiscoveryHandOut> | undefined;
   // What drivers that set how devices start hear of those that stay on
-  // (stays-on.ts), which follows whether each runs.
-  let staysOn: ReturnType<typeof createStaysOnHandOut> | undefined;
+  // (always-on.ts), which follows whether each runs.
+  let alwaysOn: ReturnType<typeof createAlwaysOnHandOut> | undefined;
   const lan = createLanPolicies({
     core: randomUUID(),
     manager,
@@ -197,7 +197,7 @@ export function createAppHost(options: {
     announceNow(entry);
     lan.sync();
     handOut?.sync();
-    staysOn?.sync();
+    alwaysOn?.sync();
   };
 
   // Counts a call under way until it settles.
@@ -415,7 +415,7 @@ export function createAppHost(options: {
     discovered: (appId, discovery) => drivers.discovered(appId, discovery),
     log,
   });
-  staysOn = createStaysOnHandOut({
+  alwaysOn = createAlwaysOnHandOut({
     installed,
     accepts,
     devices: options.devices,
@@ -663,8 +663,8 @@ export function createAppHost(options: {
       handOut!.sync();
     },
 
-    // A device joined or left those that stay on (stays-on.ts).
-    staysOnChanged: () => staysOn!.sync(),
+    // A device joined or left those that stay on (always-on.ts).
+    alwaysOnChanged: () => alwaysOn!.sync(),
 
     /** Whether an app is installed and takes calls now: not paused. */
     isRunning(appId: string) {
@@ -770,7 +770,7 @@ export function createAppHost(options: {
       isClosing = true;
       await installing;
       handOut?.close();
-      staysOn?.close();
+      alwaysOn?.close();
       lan.close();
       options.updates.close();
       const replacementsEnded = apartStarts.close();

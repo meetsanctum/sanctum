@@ -58,7 +58,7 @@ import { Overlay } from "./overlay";
 import { EnergyPart } from "./energy-history";
 import { meterOf, powerUseText } from "./power-use";
 import { SensorDetail } from "./sensor-detail";
-import { StaysOnControls } from "./stays-on-power";
+import { AlwaysOnControls } from "./always-on-power";
 import { doingOf, isThermostat } from "./thermostat";
 import { ThermostatPage } from "./thermostat-detail";
 import { thermostatWords } from "./thermostat-words";
@@ -72,7 +72,7 @@ import type { VeilTint } from "./veil";
 // Home while it is. Its pages are the device's, in one order whichever
 // tile opened it: its light's or switch's controls, or for what must stay
 // on, as a fridge, its page that asks before turning it off
-// (stays-on-power.tsx), a thermostat's own
+// (always-on-power.tsx), a thermostat's own
 // page with its dial (thermostat-detail.tsx), a media player's
 // Playing and, with power, its Remote (media-detail.tsx), its Motion
 // (motion-detail.tsx), its Contact (contact-detail.tsx), its Readings and
@@ -564,8 +564,8 @@ export function DeviceDetail(props: {
         (device &&
         control?.kind === "switch" &&
         controlTile &&
-        deviceTypeTraits(device.type).staysOn ? (
-          <StaysOnControls
+        deviceTypeTraits(device.type).alwaysOn ? (
+          <AlwaysOnControls
             key={detailKey}
             name={name}
             type={device.type}

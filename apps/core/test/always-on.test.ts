@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { InstalledApp } from "../src/app-host/installed.js";
 import {
-  changesStaysOn,
-  createStaysOnHandOut,
-} from "../src/app-host/stays-on.js";
+  changesAlwaysOn,
+  createAlwaysOnHandOut,
+} from "../src/app-host/always-on.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
 import { claimed, post } from "./support.js";
 
@@ -30,17 +30,17 @@ const plug = (type: string, capabilities = ["switch"]): DeviceInfo =>
 
 describe("what changes the devices that stay on", () => {
   it("is joining or leaving them, or what switches one", () => {
-    expect(changesStaysOn(plug("plug"), plug("fridge"))).toBe(true);
-    expect(changesStaysOn(plug("router"), plug("lamp"))).toBe(true);
-    expect(changesStaysOn(null, plug("freezer"))).toBe(true);
-    expect(changesStaysOn(plug("freezer"), null)).toBe(true);
+    expect(changesAlwaysOn(plug("plug"), plug("fridge"))).toBe(true);
+    expect(changesAlwaysOn(plug("router"), plug("lamp"))).toBe(true);
+    expect(changesAlwaysOn(null, plug("freezer"))).toBe(true);
+    expect(changesAlwaysOn(plug("freezer"), null)).toBe(true);
     expect(
-      changesStaysOn(plug("fridge"), plug("fridge", ["switch", "usb"])),
+      changesAlwaysOn(plug("fridge"), plug("fridge", ["switch", "usb"])),
     ).toBe(true);
     // A report, a new name or a move changes nothing of it.
-    expect(changesStaysOn(plug("fridge"), plug("fridge"))).toBe(false);
-    expect(changesStaysOn(plug("plug"), plug("lamp"))).toBe(false);
-    expect(changesStaysOn(null, plug("plug"))).toBe(false);
+    expect(changesAlwaysOn(plug("fridge"), plug("fridge"))).toBe(false);
+    expect(changesAlwaysOn(plug("plug"), plug("lamp"))).toBe(false);
+    expect(changesAlwaysOn(null, plug("plug"))).toBe(false);
   });
 });
 
@@ -59,7 +59,7 @@ describe("handing a driver the devices that stay on", () => {
     } as unknown as InstalledApp;
     let devices = [plug("fridge")];
     const log = vi.fn();
-    const handOut = createStaysOnHandOut({
+    const handOut = createAlwaysOnHandOut({
       installed: new Map([[entry.app.id, entry]]),
       accepts: () => true,
       devices: {

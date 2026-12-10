@@ -125,13 +125,13 @@ Sanctum can't take.
   source gives no `https` address, or one with a name, password, query or
   fragment: the address is kept and shown with the player's state.
 
-## Devices that stay on
+## Devices that are always on
 
 A fridge, a freezer, a router or another always-on device is shown as one so that nothing turns it
-off by accident ([what stays on](/devices/types/#a-plug-or-switch-shown-as-an-appliance)),
+off by accident ([always on](/devices/types/#a-plug-or-switch-shown-as-an-appliance)),
 and a power cut shouldn't either. A driver whose devices have a setting for
 how they start after a power cut can have `driver.staysOn`. Sanctum hands it
-every one of its devices that stays on, each by its key with the switches or
+every one of its devices that is always on, each by its key with the switches or
 lights it is switched by. It does this as the driver starts, each time a
 device joins or leaves them, and again 30 seconds after a call that failed.
 

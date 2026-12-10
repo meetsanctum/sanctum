@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { moodType } from "@meetsanctum/app-sdk";
 
 import type { AppHost } from "./app-host/host.js";
-import { changesStaysOn } from "./app-host/stays-on.js";
+import { changesAlwaysOn } from "./app-host/always-on.js";
 import type { Blobs } from "./blobs/blobs.js";
 import type { Dashboards } from "./dashboards/dashboards.js";
 import type { Cycles } from "./devices/cycles.js";
@@ -44,7 +44,7 @@ export function setCoreFollowers(
     speech,
     workflows,
   }: {
-    apps: Pick<AppHost, "eventsForApps" | "staysOnChanged">;
+    apps: Pick<AppHost, "eventsForApps" | "alwaysOnChanged">;
     blobs: Pick<Blobs, "deviceChanged">;
     cycles: Pick<Cycles, "look">;
     dashboards: Pick<Dashboards, "deviceChanged" | "languageChanged">;
@@ -141,10 +141,10 @@ export function setCoreFollowers(
     ["events for apps", apps.eventsForApps],
     // A driver that sets how devices start hears those that stay on.
     [
-      "stays on",
+      "always on",
       {
         "device.changed": ({ before, after }) => {
-          if (changesStaysOn(before, after)) apps.staysOnChanged();
+          if (changesAlwaysOn(before, after)) apps.alwaysOnChanged();
         },
       },
     ],

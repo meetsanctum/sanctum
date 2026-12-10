@@ -56,7 +56,7 @@ type DeviceTypeDefinition = {
    * It is meant to be on all the time, a fridge or a router: its tile and
    * page say it is on, and never turn White, since being on says nothing.
    */
-  staysOn?: true;
+  alwaysOn?: true;
   /**
    * The household says what it is, for what no other type names: the
    * answer names the device ("Living Room Aquarium").
@@ -176,9 +176,9 @@ const types = [
     },
   },
   // What should never be off by accident.
-  { id: "freezer", needs: ["switch"], opensPage: true, staysOn: true },
-  { id: "fridge", needs: ["switch"], opensPage: true, staysOn: true },
-  { id: "router", needs: ["switch"], opensPage: true, staysOn: true },
+  { id: "freezer", needs: ["switch"], opensPage: true, alwaysOn: true },
+  { id: "fridge", needs: ["switch"], opensPage: true, alwaysOn: true },
+  { id: "router", needs: ["switch"], opensPage: true, alwaysOn: true },
   // What a plug powers that none of the above names, switched or staying
   // on. Only the household says it: a driver knows what its device is,
   // and says that.
@@ -194,7 +194,7 @@ const types = [
     chosenOnly: true,
     named: true,
     opensPage: true,
-    staysOn: true,
+    alwaysOn: true,
   },
   { id: "button", needs: ["button"] },
   // A motion sensor, which may measure too.
@@ -248,13 +248,13 @@ export const declaredTypes = deviceTypes
 
 /**
  * How a device of this type acts, whatever brings it: whether its tile
- * opens its page rather than switching it, whether it stays on, whether
+ * opens its page rather than switching it, whether it is always on, whether
  * the household names what it is, and when it runs a programme. A type
  * this version doesn't know acts as none of them.
  */
 export function deviceTypeTraits(type: string): {
   opensPage: boolean;
-  staysOn: boolean;
+  alwaysOn: boolean;
   named: boolean;
   cycle: CycleRule | null;
 } {
@@ -263,7 +263,7 @@ export function deviceTypeTraits(type: string): {
   );
   return {
     opensPage: found?.opensPage === true,
-    staysOn: found?.staysOn === true,
+    alwaysOn: found?.alwaysOn === true,
     named: found?.named === true,
     cycle: found?.cycle ?? null,
   };

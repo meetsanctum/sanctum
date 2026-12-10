@@ -44,7 +44,7 @@ describe("Show as while placing a device found on the network", () => {
     expect(select.value).toBe("plug");
     expect(
       [...select.querySelectorAll("optgroup")].map((group) => group.label),
-    ).toEqual(["Light", "Appliances", "Stays on"]);
+    ).toEqual(["Light", "Appliances", "Always on"]);
 
     const pick = (value: string) =>
       act(async () => {

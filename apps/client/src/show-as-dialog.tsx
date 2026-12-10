@@ -23,7 +23,7 @@ import { deviceTypeIcon } from "./device-type-icons";
 
 // What a plug or a switch is shown as, where its choices are too many for a
 // submenu: a dialog of what it may power, its own type first and alone,
-// then the light, the appliances and what stays on, each under its heading
+// then the light, the appliances and what is always on, each under its heading
 // and by its title. A choice is saved as it is picked, a moment after the
 // last, so stepping through the list with the arrow keys saves only where
 // it stops; closing saves at once. An Other asks what it is, and the
@@ -47,18 +47,18 @@ const settleAfter = 400;
 // answer share.
 const longestName = 120;
 
-type Group = "light" | "appliances" | "staysOn";
+type Group = "light" | "appliances" | "alwaysOn";
 
 const groupOf = (type: DeviceType): Group =>
   type === "light"
     ? "light"
-    : deviceTypeTraits(type).staysOn
-      ? "staysOn"
+    : deviceTypeTraits(type).alwaysOn
+      ? "alwaysOn"
       : "appliances";
 
 /**
  * A plug's or a switch's choices as the dialog lists them: its own type,
- * then the light, the appliances and what stays on, each by its title in
+ * then the light, the appliances and what is always on, each by its title in
  * the language given, with an Other at its group's end. Nothing for a
  * device that can only be shown as what it is.
  */
@@ -70,7 +70,7 @@ export function showAsGroups(
   if (!showAs) return null;
   const [own, ...others] = showAs.options;
   const byTitle = new Intl.Collator(language);
-  const groups = (["light", "appliances", "staysOn"] as const)
+  const groups = (["light", "appliances", "alwaysOn"] as const)
     .map((group) => ({
       group,
       options: others
@@ -181,8 +181,8 @@ export function ShowAsDialog(props: {
     const Icon = deviceTypeIcon(option.id);
     const isNamed = deviceTypeTraits(option.id).named;
     const label = isNamed
-      ? groupOf(option.id) === "staysOn"
-        ? words.otherStaysOn
+      ? groupOf(option.id) === "alwaysOn"
+        ? words.otherAlwaysOn
         : words.otherAppliance
       : option.title;
     return (
