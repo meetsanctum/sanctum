@@ -16,8 +16,9 @@ import {
   useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
+import { cn } from "cn";
 
 import { entityKey, shownType, useAppEntities } from "./app-entities";
 import { isShown, looksRunning } from "./app-state";
@@ -264,11 +265,15 @@ export function sameRoomRow(
  * Each is named with the room, since several rooms' are in reach on Home.
  * While every light is offline the core can reach none, so the whole row
  * dims; while an app isn't running its own buttons and tiles dim and say so.
+ * On a room's page on a small screen its lights' big switch leads the
+ * tiles (room-lights-switch.tsx), and the tiles flow around it.
  */
 export function RoomRow(props: {
   row: RoomRowParts;
   roomName: string;
   press: SectionEntities["press"];
+  /** The room's lights' big switch, on its page. */
+  lightsSwitch?: ReactNode;
 }) {
   const { row, roomName, press } = props;
   const { language, words } = useWords(placeWords);
@@ -309,13 +314,16 @@ export function RoomRow(props: {
       role="group"
       aria-label={words.looksIn(roomName)}
       lang={language}
-      className="flex flex-col gap-3"
+      // Holding the lights' big switch alone, it goes with it on a wider
+      // screen, leaving no space behind.
+      className={cn("flex flex-col gap-3", isRowEmpty(row) && "sm:hidden")}
     >
       {row.buttons.length > 0 && (
         <div className="flex flex-wrap gap-2">{row.buttons.map(entryOf)}</div>
       )}
-      {row.tiles.length > 0 && (
+      {(row.tiles.length > 0 || props.lightsSwitch) && (
         <div className="tile-grid auto-rows-(--cell)">
+          {props.lightsSwitch}
           {row.tiles.map(entryOf)}
         </div>
       )}

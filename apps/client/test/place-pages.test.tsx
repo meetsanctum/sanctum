@@ -122,13 +122,16 @@ const button = (text: string) =>
     (each) =>
       each.textContent === text || each.getAttribute("aria-label") === text,
   ) as HTMLButtonElement | undefined;
-// The tiles of a room's row, by what they say.
+// The looks of a room's row, by what they say, without the room's lights'
+// big switch that leads it (room-lights.test.tsx).
 const row = () =>
   [
     ...(container
       .querySelector("[role=group][aria-label^='Looks in']")
       ?.querySelectorAll("button") ?? []),
-  ].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+  ]
+    .map((each) => each.getAttribute("aria-label") ?? each.textContent)
+    .filter((label) => !label?.startsWith("Turn "));
 // A tile, by the name it starts with.
 const tile = (name: string) =>
   [...container.querySelectorAll("button")].find((each) =>
@@ -525,10 +528,11 @@ describe("a room's page", () => {
     expect(tile("Work")?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("has no row but its Lights tile in a room with lights but no moods", async () => {
+  it("has no looks but its lights' big switch in a room with lights but no moods", async () => {
     entities = [];
     await show("room", "hall");
     expect(row()).toEqual([]);
+    expect(button("Turn on lights in Hall")).toBeDefined();
     expect(button("Lights in Hall, Off")).toBeDefined();
     expect(headings()).toEqual(["Lights"]);
   });

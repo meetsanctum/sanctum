@@ -1,5 +1,5 @@
 {
-  "version": "0.1.96",
+  "version": "0.1.97",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2663,8 +2663,8 @@
       "import * as React from \"react\";",
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
-      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"option\" | \"row\" | \"status\" | \"default\" | \"ring\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"ring-ember\" | \"ring-sky\" | \"target-ember\" | \"target-sky\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"lights-bar\" | \"notification\" | null | undefined;",
-      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"label\" | \"line\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-bar\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
+      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"option\" | \"row\" | \"status\" | \"default\" | \"ring\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"ring-ember\" | \"ring-sky\" | \"target-ember\" | \"target-sky\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"lights-switch\" | \"notification\" | null | undefined;",
+      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"label\" | \"line\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
       "    asChild?: boolean;",

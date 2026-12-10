@@ -114,13 +114,16 @@ const buttons = () =>
   [...container.querySelectorAll("button")] as HTMLButtonElement[];
 const named = (label: string) =>
   buttons().find((each) => each.getAttribute("aria-label") === label);
-// A room's row, by what each of its tiles says.
+// A room's row, by what each of its looks says, without the room's lights'
+// big switch that leads it on the room's page (room-lights.test.tsx).
 const rowOf = (room: string) =>
   [
     ...(container
       .querySelector(`[role=group][aria-label='Looks in ${room}']`)
       ?.querySelectorAll("button") ?? []),
-  ].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+  ]
+    .map((each) => each.getAttribute("aria-label") ?? each.textContent)
+    .filter((label) => !label?.startsWith("Turn "));
 const posted = (path: string) =>
   vi
     .mocked(coreJson)
@@ -245,7 +248,11 @@ describe("a room's row", () => {
     expect(rowOf("Office")).toEqual(["Glow in Office", "Relax in Office"]);
     const grid = named("Relax in Office")!.parentElement!;
     expect(grid.matches(".tile-grid")).toBe(true);
-    expect(grid.firstElementChild).toBe(named("Glow in Office"));
+    // After the lights' big switch, which leads the grid on the room's page.
+    expect(grid.children[0]?.getAttribute("aria-label")).toBe(
+      "Turn off lights in Office",
+    );
+    expect(grid.children[1]).toBe(named("Glow in Office"));
     expect(named("Glow in Office")?.getAttribute("aria-pressed")).toBe("true");
     expect(named("Relax in Office")?.getAttribute("aria-pressed")).toBe(
       "false",

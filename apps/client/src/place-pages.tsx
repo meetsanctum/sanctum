@@ -47,7 +47,7 @@ import {
 } from "./readings";
 import { roomLine, type RoomLine } from "./room-line";
 import { RoomBarStatus } from "./room-line-view";
-import { RoomLightsBar } from "./room-lights-bar";
+import { RoomLightsSwitch } from "./room-lights-switch";
 import {
   floorLightsKey,
   floorLightsTile,
@@ -192,8 +192,21 @@ export function RoomPage(props: {
         onOpenThermostat={props.openThermostat}
         onOpenStatus={() => props.openStatus(room.id)}
       />
-      {!isRowEmpty(row) && (
-        <RoomRow row={row} roomName={room.name} press={entities.press} />
+      {(!isRowEmpty(row) || lightsTile) && (
+        <RoomRow
+          row={row}
+          roomName={room.name}
+          press={entities.press}
+          lightsSwitch={
+            lightsTile && (
+              <RoomLightsSwitch
+                tile={lightsTile}
+                roomName={room.name}
+                pressing={pressing}
+              />
+            )
+          }
+        />
       )}
       <Sections
         sections={sectionsOfRoom(
@@ -217,13 +230,6 @@ export function RoomPage(props: {
           ) : null
         }
       />
-      {lightsTile && (
-        <RoomLightsBar
-          tile={lightsTile}
-          roomName={room.name}
-          pressing={pressing}
-        />
-      )}
     </div>
   );
 }
