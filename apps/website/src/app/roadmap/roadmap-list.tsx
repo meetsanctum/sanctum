@@ -206,9 +206,10 @@ function Row({ item }: { item: Item }) {
   );
 }
 
-// A status's mark, told apart by its shape: a dashed ring for the backlog, a
-// ring for in planning, a half-filled ring for in progress and a green disc
-// with a check for done.
+// A status's mark, told apart by its shape and coloured as in Linear: a
+// dashed ring for the backlog, a ring for in planning, a half-filled ring
+// for in progress, a ring filled three quarters round for in review and a
+// disc with a check for done.
 function Mark({ status }: { status: Status }) {
   return (
     <span className={`mark ${status}`} aria-hidden="true">

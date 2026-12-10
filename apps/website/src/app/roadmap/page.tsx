@@ -18,8 +18,8 @@ export const metadata: Metadata = {
 
 const suggestUrl = `${repositoryUrl}/issues/new?template=feature-request.yml`;
 
-// The roadmap: one list of what's in progress, in planning and in the
-// backlog, and what's done when that's picked, with a filter for each part
+// The roadmap: one list of what's in review, in progress, in planning and in
+// the backlog, and what's done when that's picked, with a filter for each part
 // of the product. The address keeps both filters, so a link or a reload
 // opens the list as it was.
 export default async function Page(props: {
