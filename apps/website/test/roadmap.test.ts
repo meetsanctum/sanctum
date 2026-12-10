@@ -321,7 +321,9 @@ describe("asking Linear", () => {
   });
 
   it("reads every page, with the key, and only public issues that aren't sub-issues", async () => {
-    const first = issue("started");
+    const first = issue("started", [], {
+      state: { type: "started", name: "In Review", position: 1 },
+    });
     const second = issue("backlog");
     const bodies: { query: string; variables: { after: string | null } }[] = [];
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
@@ -349,6 +351,7 @@ describe("asking Linear", () => {
       first.id,
       second.id,
     ]);
+    expect(roadmap?.items[0]?.status).toBe("review");
     expect(bodies.map((body) => body.variables.after)).toEqual([
       null,
       "cursor",
@@ -357,6 +360,7 @@ describe("asking Linear", () => {
     expect(bodies[0]?.query).toContain('eqIgnoreCase: "Public"');
     expect(bodies[0]?.query).toContain("parent: { null: true }");
     expect(bodies[0]?.query).toContain("archivedAt");
+    expect(bodies[0]?.query).toMatch(/state\s*\{[^}]*\bname\b/);
     expect(unstable_cache).toHaveBeenCalledTimes(1);
     const [read, keys, options] = vi.mocked(unstable_cache).mock.calls[0]!;
     expect(keys?.[0]).toBe("roadmap");
