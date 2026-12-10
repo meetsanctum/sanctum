@@ -117,8 +117,8 @@ export function toRoadmap(issues: LinearIssue[]): Roadmap {
     kept.push({ item, issue });
   }
 
-  // What's coming goes by status, a later one first, and within one as
-  // Linear orders it: a later status first, then Linear's manual order.
+  // What's coming goes by roadmap status, a later one first. Within each,
+  // Linear's statuses go by position, later first, then by its manual order.
   // What's done goes newest first.
   const rank: Record<Status, number> = {
     review: 0,
