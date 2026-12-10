@@ -1,35 +1,10 @@
-import { createDriverCore, type DriverCore } from "@meetsanctum/app-testkit";
 import type { CapabilityKind } from "@meetsanctum/app-sdk";
 import { ColorMode, EntityCategory } from "esphome-client";
-import { fileURLToPath } from "node:url";
 
-import { createEsphomeApp } from "../src/index.js";
-import {
-  FakeDevice,
-  newKey,
-  type FakeEntity,
-  type FakeDeviceOptions,
-} from "./fake-device.js";
+import type { FakeEntity, FakeDeviceOptions } from "./fake-device.js";
 
-// What the app's tests share: fake devices of each kind, and a home
-// whose core is the testkit's, with ESPHome running in it.
-
-export const migrationsFolder = fileURLToPath(
-  new URL("../migrations", import.meta.url),
-);
-
-// Short enough for a test to see a device go offline and come back.
-export const timings = {
-  pingMs: 200,
-  offlineMs: 300,
-  firstPauseMs: 20,
-  longestPauseMs: 100,
-  connectMs: 1_000,
-  askAgainMs: 150,
-};
-
-export const app = (overrides: Partial<typeof timings> = {}) =>
-  createEsphomeApp({ timings: { ...timings, ...overrides } });
+// What the app's tests share: fake devices of each kind, their MAC
+// addresses and keys, and the entities each kind has.
 
 let macs = 0;
 
@@ -201,56 +176,3 @@ export const signalEntity: FakeEntity = {
     entityCategory: EntityCategory.DIAGNOSTIC,
   },
 };
-
-/** A home with ESPHome running, and the devices it hears of. */
-export async function startHome(
-  timingOverrides?: Partial<typeof timings>,
-  options?: Pick<
-    NonNullable<Parameters<typeof createDriverCore>[1]>,
-    "beforeReport" | "beforeListenReply"
-  >,
-) {
-  const devices: FakeDevice[] = [];
-  const core = createDriverCore(app(timingOverrides), {
-    migrationsFolder,
-    ...options,
-  });
-  await core.start();
-  return {
-    core,
-    devices,
-    /** A device on the home's network, which ESPHome hears announced. */
-    async plugIn(
-      options: Partial<FakeDeviceOptions> & { kind?: CapabilityKind } = {},
-    ) {
-      const { kind = "switch", ...rest } = options;
-      const device = await FakeDevice.start({
-        name: `device-${devices.length + 1}`,
-        mac: nextMac(),
-        psk: newKey(),
-        ...entitiesOf(kind),
-        ...rest,
-      });
-      devices.push(device);
-      await announce(core, device);
-      return device;
-    },
-    async stop() {
-      await core.stop();
-      core.close();
-      await Promise.all(devices.map((device) => device.stop()));
-    },
-  };
-}
-
-/** Has the network announce a device again, as after it changed. */
-export async function announce(core: DriverCore, device: FakeDevice) {
-  await core.discovered({ found: [device.sighting()], lost: [] });
-}
-
-/** Adds a device the home found, with its key when it has one. */
-export async function add(core: DriverCore, device: FakeDevice) {
-  const key = keyOf(device.options.mac);
-  await core.add(key, device.psk ? { key: device.psk } : {});
-  return key;
-}

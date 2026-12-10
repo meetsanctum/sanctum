@@ -5,16 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createFacts } from "../src/facts.js";
 import { FakeDevice, newKey } from "./fake-device.js";
-import {
-  add,
-  announce,
-  app,
-  entitiesOf,
-  migrationsFolder,
-  nextMac,
-  signalEntity,
-  timings,
-} from "./support.js";
+import { add, announce, app, migrationsFolder, timings } from "./homes.js";
+import { entitiesOf, nextMac, signalEntity } from "./support.js";
 
 // The app's own writes and the core's calls failing or overlapping: a
 // device's state waits until what its connection told is kept, a problem

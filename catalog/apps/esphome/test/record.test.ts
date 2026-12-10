@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { secretOf, zeroKey } from "../src/keys.js";
 import { FakeDevice, newKey } from "./fake-device.js";
-import { announce, entitiesOf, keyOf, nextMac, startHome } from "./support.js";
+import { announce, startHome } from "./homes.js";
+import { entitiesOf, keyOf, nextMac } from "./support.js";
 
 // A device's record says what held as it booted: a key given to it or taken
 // off since leaves the record as it was until it restarts. What the device

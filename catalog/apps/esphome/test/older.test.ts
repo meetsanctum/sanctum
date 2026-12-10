@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { givenOf, isOlderFirmware, secretOf, setupOf } from "../src/keys.js";
 import type { Announced } from "../src/sightings.js";
 import type { FakeDeviceOptions } from "./fake-device.js";
-import { announce, keyOf, startHome } from "./support.js";
+import { announce, startHome } from "./homes.js";
+import { keyOf } from "./support.js";
 
 // Firmware from before ESPHome 2026.7 built with encryption can't wait for
 // a key: it takes a first one only in the clear. It gets a throwaway setup

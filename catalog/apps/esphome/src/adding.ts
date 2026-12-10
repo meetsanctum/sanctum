@@ -9,7 +9,7 @@ import type { Address, connectOnce, Session, Timings } from "./connection.js";
 import type { Found } from "./found.js";
 import type { Keying } from "./keying.js";
 import { giveKey, givenOf, newKey, secretOf, setupOf } from "./keys.js";
-import { makerOf } from "./registration.js";
+import { makerOf } from "./models.js";
 
 // Adding a device someone picked from Add devices. What it does is decided
 // by what its card said and what the device says now: a key Sanctum gave it

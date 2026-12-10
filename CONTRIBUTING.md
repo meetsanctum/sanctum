@@ -214,39 +214,46 @@ devices is removed stays in its own `removed` callback.
 
 ### Files
 
-Each role has one name. A driver keeps only the files its roles need, in a
-flat `src/`: apart from `ui/` for a page, it has no folders. Migrations,
-which Drizzle Kit writes, sit beside it in `migrations/`.
+Each role has one name. A role may have helper files beside it, each named
+for the job it does within the role (`motion-timing.ts`, `power-polls.ts`,
+`speaker-commands.ts`, `pictures.ts`). A driver keeps only the files its
+roles need, in a flat `src/`: apart from `ui/` for a page, it has no
+folders. Migrations, which Drizzle Kit writes, sit beside it in
+`migrations/`.
 
-| Role                                                          | File                                                                                       | Who has it                   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------- |
-| The manifest, permissions, and hand-offs to the driver        | `index.ts`                                                                                 | Every driver                 |
-| The Drivers contract                                          | `driver.ts`, or `bridge.ts` for a hub                                                      | Every driver                 |
-| Words                                                         | `words.ts`, `words.en.ts`, `words.de.ts`                                                   | Every driver                 |
-| The device as the core keeps it (`registrationOf`)            | `registration.ts`                                                                          | Every driver                 |
-| States and commands between the protocol and Sanctum's kinds  | `states.ts`                                                                                | Every driver                 |
-| What a device is, from what it announces or says              | `models.ts`                                                                                | Where it isn't trivial       |
-| One added device: its state, reports and problems             | named for the device (`tv.ts`, `speaker.ts`), or `device.ts`                               | Network drivers              |
-| A kept connection                                             | `connection.ts`, or `<name>-link.ts` when a device has several                             | Network drivers              |
-| The wire, where the app speaks it itself                      | named for it (`rpc.ts`, `requests.ts`, `boxes.ts`)                                         | Where no library speaks it   |
-| Announcements: service names and `announcedOf`                | `sightings.ts`                                                                             | Network drivers              |
-| The Add devices list beyond the shared piece, such as probing | `found.ts`                                                                                 | Where needed                 |
-| Adding a device someone picked from Add devices               | `adding.ts`                                                                                | Where it is more than a call |
-| Pairing, keys and passwords                                   | `pairing.ts`, `keys.ts`                                                                    | Where a device asks for them |
-| Secrets' names                                                | in that file, or `secrets.ts` where there is none                                          | Where the app keeps secrets  |
-| What it tells the core as things happen                       | `reports.ts`                                                                               | Where it is more than a call |
-| A feature of its own                                          | named for it (`motion.ts`, `power.ts`)                                                     | Where needed                 |
-| Storage                                                       | `schema.ts`, `facts.ts`                                                                    | Apps with a database         |
-| A device page                                                 | `page.ts`, `ui/`                                                                           | Apps with a page             |
-| A hub's connection, its device list, joining and first list   | the connection named for it (`broker.ts`), `device-list.ts`, `joining.ts`, `first-list.ts` | Hub drivers                  |
+| Role                                                                      | File                                                                                                           | Who has it                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| The manifest, permissions, and hand-offs to the driver                    | `index.ts`                                                                                                     | Every driver                 |
+| The Drivers contract                                                      | `driver.ts`, or `bridge.ts` for a hub                                                                          | Every driver                 |
+| Words                                                                     | `words.ts`, `words.en.ts`, `words.de.ts`                                                                       | Every driver                 |
+| The device as the core keeps it (`registrationOf`)                        | `registration.ts`                                                                                              | Every driver                 |
+| States and commands between the protocol and Sanctum's kinds              | `states.ts`                                                                                                    | Every driver                 |
+| What a device is, from what it announces or says                          | `models.ts`                                                                                                    | Where it isn't trivial       |
+| One added device: its state, reports and problems                         | named for the device (`tv.ts`, `speaker.ts`), or `device.ts`                                                   | Network drivers              |
+| A kept connection                                                         | `connection.ts`, or `<name>-link.ts` when a device has several                                                 | Network drivers              |
+| Protocol support, where no library covers that layer                      | named for it (`rpc.ts`, `digest.ts`, `requests.ts`, `types.ts`, `boxes.ts`)                                    | Where needed                 |
+| Announcements: service names and reading them                             | `sightings.ts` (`announcedOf`, or `createSightings` where it gathers them)                                     | Network drivers              |
+| The Add devices list beyond the shared piece, such as probing             | `found.ts`                                                                                                     | Where needed                 |
+| Adding a device someone picked from Add devices                           | `adding.ts`                                                                                                    | Where it is more than a call |
+| Pairing, keys and passwords                                               | `pairing.ts`, `keys.ts`, and `keying.ts` where setup, repair and a lost key need running together              | Where a device asks for them |
+| Secrets' names                                                            | in that file, or `secrets.ts` where there is none                                                              | Where the app keeps secrets  |
+| What it tells the core as things happen                                   | `reports.ts`                                                                                                   | Where it is more than a call |
+| A feature of its own                                                      | named for it (`motion.ts`, `power.ts`)                                                                         | Where needed                 |
+| Storage                                                                   | `schema.ts`, `facts.ts`                                                                                        | Apps with a database         |
+| A device page                                                             | `page.ts`, `ui/`                                                                                               | Apps with a page             |
+| A hub's connection and its queue, its device list, joining and first list | the connection named for it (`broker.ts`), `message-queue.ts`, `device-list.ts`, `joining.ts`, `first-list.ts` | Hub drivers                  |
 
 Tests follow the same roles:
 
 - `conformance.test.ts`, which runs the test kit's `describeDriver`, and
   `words.test.ts` in every driver;
-- `driver.test.ts`, and `driver-<feature>.test.ts` once it grows;
-- `<module>.test.ts` for each module it tests;
-- `fake-<device>.ts` for the stand-in device or hub;
+- `driver.test.ts`, and once it grows, `driver-<feature>.test.ts` or a
+  file named for the feature (`recovery.test.ts`, `now-playing.test.ts`);
+- `<module>.test.ts` for a module's own tests, or
+  `<module>-<feature>.test.ts` for one feature of it
+  (`reports-power.test.ts`); a test may cover the modules a feature uses;
+- `fake-<thing>.ts` for a stand-in device or hub, and for the protocol
+  helpers a stand-in uses (`fake-protobuf.ts`);
 - `homes.ts` for test homes and timings, `support.ts` for set-up the tests
   share, and fixtures named for what they hold (`motion-sensors.ts`);
 - `recordings/` for captured device traffic, recorded with
@@ -258,7 +265,8 @@ for the name alone. So some files keep older names:
 - Zigbee says what a device is to the core in `devices.ts` and
   `exposes.ts`, and turns Zigbee2MQTT's values into kinds' in `values.ts`
   beside `states.ts`;
-- ESPHome maps a device's entities onto capabilities in `entities.ts`,
+- ESPHome maps a device's entities onto capabilities in `entities.ts` and
+  `session-details.ts`, which also keeps what a connection says of itself,
   beside `registration.ts`;
 - Shelly's `parts.ts` holds its registration and states, and Apple Home
   Devices keeps them in `tv.ts`, `speaker.ts` and `playing.ts`;

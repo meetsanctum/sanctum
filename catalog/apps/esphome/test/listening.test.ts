@@ -1,7 +1,7 @@
 import { MediaPlayerState, VoiceAssistantEvent } from "esphome-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { add, startHome } from "./support.js";
+import { add, startHome } from "./homes.js";
 import { voicePe } from "./voice-pe.js";
 
 // A smart speaker's requests, once the core takes them: the driver asks the

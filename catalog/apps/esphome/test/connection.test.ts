@@ -8,7 +8,8 @@ import {
   type ConnectionEvents,
 } from "../src/connection.js";
 import { FakeDevice, newKey } from "./fake-device.js";
-import { entitiesOf, keyOf, nextMac, timings } from "./support.js";
+import { timings } from "./homes.js";
+import { entitiesOf, keyOf, nextMac } from "./support.js";
 
 // A device's connection where it can go wrong: a session that closes before
 // it's taken over, a setup the driver couldn't finish, a connection gone

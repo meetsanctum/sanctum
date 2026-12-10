@@ -3,7 +3,7 @@ import { MediaPlayerFormatPurpose, type Entity } from "esphome-client";
 
 import type { Session } from "./connection.js";
 import { mapEntities } from "./entities.js";
-import { streamsOverApi } from "./registration.js";
+import { streamsOverApi } from "./models.js";
 import { speakerPartsOf } from "./speaker.js";
 
 // Each connection has its own entity keys and capabilities. A device with a

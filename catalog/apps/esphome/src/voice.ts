@@ -12,7 +12,7 @@ import {
 } from "esphome-client";
 
 import type { Session } from "./connection.js";
-import { hasVoiceAssistant } from "./registration.js";
+import { hasVoiceAssistant } from "./models.js";
 import { describeSession } from "./session-details.js";
 
 // A device with a voice assistant, such as a smart speaker, waits for an
