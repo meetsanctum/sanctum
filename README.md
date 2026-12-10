@@ -222,5 +222,8 @@ The [footprints](apps/client/src/README.md#footprints-and-appliances) in a
 room's line and the moving icons of appliances use Lucide's artwork, under
 the ISC licence.
 
+The website's [Reddit mark](apps/website/src/app/README.md) is by the
+Simple Icons contributors, under CC0 1.0 Universal.
+
 The [code of conduct](CODE_OF_CONDUCT.md) is the Contributor Covenant 3.0,
 by the Organization for Ethical Source under CC BY-SA 4.0.
