@@ -698,6 +698,13 @@ describe("Settings → Linked Devices", () => {
       "Update Sanctum in your home to change these settings.",
     );
     expect(dialog()!.querySelector("[role=switch]")).toBeNull();
+    // Said once, with no Extras card to say it again.
+    expect(
+      dialog()!.textContent!.split("Update Sanctum in your home").length - 1,
+    ).toBe(1);
+    expect(
+      [...dialog()!.querySelectorAll("h3")].map((each) => each.textContent),
+    ).toEqual(["Effects and Motion"]);
   });
 
   it("turns a device's big lights switch on and off under Extras, on its own", async () => {

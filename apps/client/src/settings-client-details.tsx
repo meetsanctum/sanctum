@@ -513,27 +513,30 @@ function Drawing(props: {
           )}
         </div>
       </section>
-      <section
-        aria-labelledby={`${id}-extras-heading`}
-        className="flex flex-col gap-2"
-      >
-        <h3 id={`${id}-extras-heading`} className={`m-0 ${label}`}>
-          {all.extras}
-        </h3>
-        <div className="flex flex-col gap-4 rounded-lg bg-card px-4 py-3.5 text-card-foreground">
-          {extrasSupported ? (
-            <Setting
-              id={`${id}-big-lights-switch`}
-              title={words.bigLightsSwitch}
-              about={words.bigLightsSwitchAbout}
-              on={bigSwitch}
-              onChange={(on) => void save({ bigLightsSwitch: on })}
-            />
-          ) : (
-            <p className={`m-0 ${label}`}>{words.needsUpdate}</p>
-          )}
-        </div>
-      </section>
+      {/* A core from before both says to update once, above. */}
+      {(supported || extrasSupported) && (
+        <section
+          aria-labelledby={`${id}-extras-heading`}
+          className="flex flex-col gap-2"
+        >
+          <h3 id={`${id}-extras-heading`} className={`m-0 ${label}`}>
+            {all.extras}
+          </h3>
+          <div className="flex flex-col gap-4 rounded-lg bg-card px-4 py-3.5 text-card-foreground">
+            {extrasSupported ? (
+              <Setting
+                id={`${id}-big-lights-switch`}
+                title={words.bigLightsSwitch}
+                about={words.bigLightsSwitchAbout}
+                on={bigSwitch}
+                onChange={(on) => void save({ bigLightsSwitch: on })}
+              />
+            ) : (
+              <p className={`m-0 ${label}`}>{words.needsUpdate}</p>
+            )}
+          </div>
+        </section>
+      )}
       {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
     </>
   );
