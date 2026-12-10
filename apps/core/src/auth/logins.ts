@@ -28,7 +28,7 @@ import * as opaque from "@serenity-kit/opaque";
 import { and, asc, count, eq, gt, isNotNull, isNull } from "drizzle-orm";
 
 import type { RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import type { People, Person } from "../people/people.js";
 import { personalCaller } from "./callers.js";
 import { clientInfo, type Clients, type Principal } from "./clients.js";
@@ -240,7 +240,7 @@ export function createLogins(
       if (!entry) {
         throw new AuthError("expired");
       }
-      const claimed = db.transaction(() => {
+      const claimed = durably(db, () => {
         if (isClaimed(db)) {
           throw new AuthError("claimed");
         }
@@ -342,7 +342,7 @@ export function createLogins(
         throw refuse("channel_mismatch");
       }
       const personId = entry.personId;
-      const signedIn = db.transaction(() => {
+      const signedIn = durably(db, () => {
         // A reset or removal since the start invalidates the sign-in.
         const login = loginOf(personId);
         const person = people.get(personId);
@@ -414,7 +414,7 @@ export function createLogins(
       if (!entry || entry.clientId !== principal.client.id) {
         throw new AuthError("expired");
       }
-      db.transaction(() => {
+      durably(db, () => {
         if (!people.get(entry.personId)) {
           throw new AuthError("not_found");
         }
@@ -471,7 +471,7 @@ export function createLogins(
     // sign in. Their personal devices sign out with it: without a sign-in,
     // nothing is left that they sign in again with.
     removeLogin(principal: Principal, input: RemoveLogin) {
-      const signedOut = db.transaction(() => {
+      const signedOut = durably(db, () => {
         const removed = db
           .delete(authLogins)
           .where(eq(authLogins.personId, input.personId))
@@ -574,7 +574,7 @@ export function createLogins(
       if (!bound) {
         throw refuse("channel_mismatch");
       }
-      db.transaction(() => {
+      durably(db, () => {
         // The old record must still be the one that was proven.
         const login = loginOf(personId);
         if (!login || login.registrationRecord !== entry.record) {
@@ -641,7 +641,7 @@ export function createLogins(
       if (!entry || entry.clientId !== principal.client.id) {
         throw new AuthError("expired");
       }
-      db.transaction(() => {
+      durably(db, () => {
         // The sign-in must be the one this started from: same username,
         // and no other change since.
         const login = loginOf(personId);

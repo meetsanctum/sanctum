@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Principal } from "../src/auth/clients.js";
+import { durably } from "../src/database.js";
 import {
   lampsCore,
   openLive,
@@ -130,7 +131,7 @@ describe("a live connection", () => {
     const kept = listenAs(core, ben.token);
 
     expect(() =>
-      core.db.transaction(() => {
+      durably(core.db, () => {
         core.people.remove(ben.person.id);
         throw new Error("undone");
       }),
@@ -154,7 +155,7 @@ describe("a live connection", () => {
     });
     const kept = listenAs(core, ben.token);
 
-    core.db.transaction(() => {
+    durably(core.db, () => {
       core.people.remove(ben.person.id);
       expect(kept.closed).toBe(false);
     });

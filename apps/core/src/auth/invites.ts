@@ -32,7 +32,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { randomInt, randomUUID } from "node:crypto";
 
 import type { RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import type { People } from "../people/people.js";
 import { personalCaller } from "./callers.js";
 import { clientInfo, type Clients, type Principal } from "./clients.js";
@@ -341,7 +341,7 @@ export function createInvites(
         keyStretching: keyStretching.profile,
       });
       const replaced = current?.id;
-      const made = db.transaction(() => {
+      const made = durably(db, () => {
         const lookup = freeLookup();
         const at = now();
         if (replaced) {
@@ -424,7 +424,7 @@ export function createInvites(
         throw new AuthError("expired");
       }
       let replaced: string | undefined;
-      const made = db.transaction(() => {
+      const made = durably(db, () => {
         const kind = entry.inviteKind;
         replaced = checkMake(
           principal,
@@ -487,16 +487,18 @@ export function createInvites(
       if (invite.id !== input.inviteId) {
         throw new AuthError("invite_changed");
       }
-      db.update(authInvites)
-        .set({ endedReason: "cancelled", endedAt: now() })
-        .where(eq(authInvites.id, invite.id))
-        .run();
-      record({
-        action: "invite.cancel",
-        outcome: "ok",
-        personId: principal.person?.id,
-        clientId: principal.client.id,
-        subjectId: input.personId,
+      durably(db, () => {
+        db.update(authInvites)
+          .set({ endedReason: "cancelled", endedAt: now() })
+          .where(eq(authInvites.id, invite.id))
+          .run();
+        record({
+          action: "invite.cancel",
+          outcome: "ok",
+          personId: principal.person?.id,
+          clientId: principal.client.id,
+          subjectId: input.personId,
+        });
       });
       choosing.drop((choice) => choice.inviteId === invite.id);
     },
@@ -675,7 +677,7 @@ export function createInvites(
         });
         throw new AuthError("channel_mismatch");
       }
-      const done = db.transaction(() => {
+      const done = durably(db, () => {
         const invite = inviteById(entry.inviteId);
         const person = invite && people.get(invite.personId);
         if (

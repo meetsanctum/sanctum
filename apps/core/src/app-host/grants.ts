@@ -5,7 +5,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { eq } from "drizzle-orm";
 
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import type { Rule } from "./gate.js";
 import { appGrants } from "./schema.js";
 
@@ -122,7 +122,9 @@ export function createAppGrants(
     ): boolean {
       if (!permissionIds(app.permissions).includes(permission)) return false;
       if (rows(app.id).get(permission) === granted) return false;
-      db.transaction(() => {
+      // On the disk: a permission taken away must not come back after a
+      // power cut, and the manager has already acted on it.
+      durably(db, () => {
         const set = { granted, updatedAt: now() };
         db.insert(appGrants)
           .values({ appId: app.id, permission, ...set })

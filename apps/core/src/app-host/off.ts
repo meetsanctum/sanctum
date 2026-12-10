@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-
+import { durably, type CoreDatabase } from "../database.js";
 import { appsOff } from "./schema.js";
 
 // The apps someone has turned off, which stay off across restarts and new
 // versions until someone turns them on.
 
 export function createAppsOff(
-  db: BetterSQLite3Database,
+  db: CoreDatabase,
   options: { now?: () => Date } = {},
 ) {
   const now = options.now ?? (() => new Date());
@@ -22,12 +21,16 @@ export function createAppsOff(
       );
     },
 
+    // Turning an app off is on the disk, so a power cut can't start it again.
     set(appId: string, off: boolean) {
       if (off) {
-        db.insert(appsOff)
-          .values({ appId, turnedOffAt: now() })
-          .onConflictDoNothing()
-          .run();
+        durably(db, () =>
+          db
+            .insert(appsOff)
+            .values({ appId, turnedOffAt: now() })
+            .onConflictDoNothing()
+            .run(),
+        );
       } else {
         db.delete(appsOff).where(eq(appsOff.appId, appId)).run();
       }
