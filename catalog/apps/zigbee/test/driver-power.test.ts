@@ -136,4 +136,21 @@ describe("a plug that measures", () => {
     await wait(pollMs * 3);
     expect(asked(name).length).toBe(before);
   });
+
+  it("is asked again once it is back online, though it says nothing", async () => {
+    const core = await running();
+    const { key, name } = fresh("replugged_plug");
+    await bridge.add(plug(key, name), { state: "ON", power: 30, energy: 1 });
+    await core.until(() => !!core.latest(key, "power"), "reported");
+    await bridge.unplug(name);
+    await core.until(
+      () => core.reports.at(-1)?.availability === "offline",
+      "offline",
+    );
+    const before = asked(name).length;
+
+    await bridge.replug(name);
+    await core.until(() => asked(name).length > before, "asked again");
+    expect(core.reports.at(-1)?.availability).toBe("online");
+  });
 });

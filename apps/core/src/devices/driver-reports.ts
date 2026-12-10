@@ -9,6 +9,7 @@ import {
   type ThermostatFeatures,
   type ThermostatState,
   type CapabilityKind,
+  type PowerState,
 } from "@meetsanctum/app-sdk";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -23,6 +24,7 @@ import type { createCommandTracking } from "./commands.js";
 import { unknownFirmware } from "./firmware.js";
 import type { createNaming } from "./naming.js";
 import type { DeviceReads } from "./reads.js";
+import { createPowerPacing, type HeldPower } from "./power-pacing.js";
 import { writeCapabilities } from "./registration.js";
 import { deviceCapabilities, devices } from "./schema.js";
 import { observe, reconcile } from "./sync.js";
@@ -37,6 +39,11 @@ import { observe, reconcile } from "./sync.js";
 // the players whose stored state names it with no picture, or with one that
 // has gone, as after the core restarts; that isn't them answering, so it
 // leaves when they were last seen, the log and onReport alone.
+//
+// What a plug draws goes on at the pace a person reads it (power-pacing.ts):
+// a report whose reading is held changes nothing of the device but the rest
+// of what it says, and leaves when it was last seen until the held reading
+// goes on, so a report that says nothing new tells no one.
 
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
 
@@ -171,6 +178,210 @@ export function createDriverReports(
     }
   }
 
+  const pacing = createPowerPacing({
+    now,
+    pass({ driver, key, capability, state, heardAt }: HeldPower) {
+      try {
+        take(driver, { key, states: { [capability]: state } }, heardAt);
+      } catch {
+        // The device, or its meter, has gone since: there's nothing to pass.
+      }
+    },
+  });
+
+  // What a driver reported of one of its devices; a held reading going on
+  // passes `heardAt`, when it was heard, which it was last seen at.
+  function take(driver: string, input: unknown, heardAt?: Date) {
+    const parsed = deviceReport.safeParse(input);
+    if (!parsed.success) {
+      throw invalid(
+        `${driver} sent a report the core cannot take`,
+        parsed.error,
+      );
+    }
+    const { key, availability, states = {}, battery, batteryLow } = parsed.data;
+    const device = reads.byKey(driver, key);
+    if (!device) {
+      throw new ActionError("not_found", `${driver} has no device ${key}`);
+    }
+    const heard = Object.entries(states).map(([capabilityId, state]) => {
+      const capability = capabilityRow(device.id, capabilityId);
+      if (!capability) {
+        throw new ActionError(
+          "not_found",
+          `${driver}'s device ${key} has no capability ${capabilityId}`,
+        );
+      }
+      // A reading it can't have is taken out before the state is
+      // judged, so the rest of the report still counts.
+      const checked = withoutImpossibleReadings(
+        capability.kind,
+        capability.features,
+        state,
+      );
+      if (checked.readingError && checked.state === null) {
+        return { capability, observed: null, readingError: true };
+      }
+      const observed = capabilityOf(capability.kind).state.safeParse(
+        checked.state,
+      );
+      if (!observed.success) {
+        throw invalid(
+          `${driver} reported a ${capability.kind} state the core cannot take`,
+          observed.error,
+        );
+      }
+      // A state its own features rule out, as a mode it lacks, is no
+      // more taken than one that doesn't parse.
+      const ruledOut =
+        capability.kind === "thermostat"
+          ? thermostatStateProblem(
+              capability.features as ThermostatFeatures,
+              observed.data as ThermostatState,
+            )
+          : null;
+      if (ruledOut) {
+        throw new Error(
+          `${driver} reported a thermostat state the core cannot take: ${ruledOut}`,
+        );
+      }
+      // A thermostat that can't tell what it does is taken to heat or
+      // cool by its temperature against its targets.
+      const said =
+        capability.kind === "thermostat"
+          ? withActionWorkedOut(
+              observed.data as ThermostatState,
+              capability.observed,
+              checked.readingError,
+            )
+          : observed.data;
+      return {
+        capability,
+        observed: said as Record<string, unknown>,
+        readingError: checked.readingError,
+      };
+    });
+    // A meter's reading held to go on later is left out (power-pacing.ts).
+    const observations = heard.filter(
+      ({ capability, observed, readingError }) =>
+        heardAt !== undefined ||
+        capability.kind !== "power" ||
+        observed === null ||
+        pacing.goesOn(
+          {
+            driver,
+            key,
+            device: device.id,
+            capability: capability.id,
+            state: observed as PowerState,
+            heardAt: now(),
+          },
+          device.availability === "online" &&
+            !capability.readingError &&
+            !readingError
+            ? (capability.observed as PowerState | null)
+            : null,
+        ),
+    );
+    const isHeld = observations.length < heard.length;
+    const learned = new Set<string>();
+    for (const observation of observations) {
+      if (
+        observation.capability.kind !== "media" ||
+        observation.observed === null
+      ) {
+        continue;
+      }
+      observation.observed = withArtwork(driver, observation.observed, learned);
+    }
+    // The shared timestamp is visible without access to microphone state.
+    const sharedAnswer =
+      availability === "online" ||
+      battery !== undefined ||
+      batteryLow !== undefined ||
+      heard.some(({ capability }) => capability.kind !== "audio");
+    changing(device.id, () =>
+      db.transaction(() => {
+        const at = now();
+        for (const {
+          capability,
+          observed: reported,
+          readingError,
+        } of observations) {
+          const where = and(
+            eq(deviceCapabilities.deviceId, device.id),
+            eq(deviceCapabilities.id, capability.id),
+          );
+          if (reported === null) {
+            // A sensor whose only reading was impossible reads nothing
+            // now. It takes no commands, so there is nothing to settle.
+            db.update(deviceCapabilities)
+              .set({
+                observed: null,
+                readingError,
+                ...(capability.observed !== null && { changedAt: at }),
+                updatedAt: at,
+              })
+              .where(where)
+              .run();
+            continue;
+          }
+          const observed = observe(capability, reported);
+          deviceLog.reported(
+            device.id,
+            capability,
+            observed,
+            at,
+            commands.sentAt(device.id, capability.id),
+          );
+          const settled = reconcile(capability, observed);
+          db.update(deviceCapabilities)
+            .set({
+              observed,
+              ...settled,
+              awaiting: settled.awaiting ?? null,
+              readingError,
+              ...(changedFields(capability, observed) && { changedAt: at }),
+              updatedAt: at,
+            })
+            .where(where)
+            .run();
+          commands.reported(device.id, capability.id, capability, observed);
+        }
+        // One its network no longer has stays offline until a list has it
+        // again or its driver registers it, whatever a late report says.
+        const left = device.leftAt !== null;
+        if (battery !== undefined || batteryLow !== undefined) {
+          deviceLog.battery(device, { battery, batteryLow }, at);
+        }
+        // A held reading going on was heard before any report since.
+        const seenAt = heardAt ?? at;
+        const isSeen =
+          sharedAnswer &&
+          !isHeld &&
+          !(device.lastSeenAt && device.lastSeenAt > seenAt);
+        db.update(devices)
+          .set({
+            availability: left
+              ? "offline"
+              : (availability ?? device.availability),
+            lastSeenAt: isSeen ? seenAt : device.lastSeenAt,
+            battery: battery ?? device.battery,
+            batteryLow: batteryLow ?? device.batteryLow,
+          })
+          .where(eq(devices.id, device.id))
+          .run();
+        if (availability && !left) {
+          deviceLog.availability(device, availability);
+        }
+      }),
+    );
+    if (heardAt === undefined && (sharedAnswer || heard.length > 0)) {
+      options.onReport?.(device.id);
+    }
+    for (const key of learned) fillWaiting(key);
+  }
+
   return {
     // A driver brings one of its devices in, or updates it, by its own key.
     register(
@@ -250,177 +461,12 @@ export function createDriverReports(
 
     // A driver reports what one of its own devices said, by its own key.
     report(driver: string, input: unknown) {
-      const parsed = deviceReport.safeParse(input);
-      if (!parsed.success) {
-        throw invalid(
-          `${driver} sent a report the core cannot take`,
-          parsed.error,
-        );
-      }
-      const {
-        key,
-        availability,
-        states = {},
-        battery,
-        batteryLow,
-      } = parsed.data;
-      const device = reads.byKey(driver, key);
-      if (!device) {
-        throw new ActionError("not_found", `${driver} has no device ${key}`);
-      }
-      const observations = Object.entries(states).map(
-        ([capabilityId, state]) => {
-          const capability = capabilityRow(device.id, capabilityId);
-          if (!capability) {
-            throw new ActionError(
-              "not_found",
-              `${driver}'s device ${key} has no capability ${capabilityId}`,
-            );
-          }
-          // A reading it can't have is taken out before the state is
-          // judged, so the rest of the report still counts.
-          const checked = withoutImpossibleReadings(
-            capability.kind,
-            capability.features,
-            state,
-          );
-          if (checked.readingError && checked.state === null) {
-            return { capability, observed: null, readingError: true };
-          }
-          const observed = capabilityOf(capability.kind).state.safeParse(
-            checked.state,
-          );
-          if (!observed.success) {
-            throw invalid(
-              `${driver} reported a ${capability.kind} state the core cannot take`,
-              observed.error,
-            );
-          }
-          // A state its own features rule out, as a mode it lacks, is no
-          // more taken than one that doesn't parse.
-          const ruledOut =
-            capability.kind === "thermostat"
-              ? thermostatStateProblem(
-                  capability.features as ThermostatFeatures,
-                  observed.data as ThermostatState,
-                )
-              : null;
-          if (ruledOut) {
-            throw new Error(
-              `${driver} reported a thermostat state the core cannot take: ${ruledOut}`,
-            );
-          }
-          // A thermostat that can't tell what it does is taken to heat or
-          // cool by its temperature against its targets.
-          const said =
-            capability.kind === "thermostat"
-              ? withActionWorkedOut(
-                  observed.data as ThermostatState,
-                  capability.observed,
-                  checked.readingError,
-                )
-              : observed.data;
-          return {
-            capability,
-            observed: said as Record<string, unknown>,
-            readingError: checked.readingError,
-          };
-        },
-      );
-      const learned = new Set<string>();
-      for (const observation of observations) {
-        if (
-          observation.capability.kind !== "media" ||
-          observation.observed === null
-        ) {
-          continue;
-        }
-        observation.observed = withArtwork(
-          driver,
-          observation.observed,
-          learned,
-        );
-      }
-      // The shared timestamp is visible without access to microphone state.
-      const sharedAnswer =
-        availability === "online" ||
-        battery !== undefined ||
-        batteryLow !== undefined ||
-        observations.some(({ capability }) => capability.kind !== "audio");
-      changing(device.id, () =>
-        db.transaction(() => {
-          const at = now();
-          for (const {
-            capability,
-            observed: reported,
-            readingError,
-          } of observations) {
-            const where = and(
-              eq(deviceCapabilities.deviceId, device.id),
-              eq(deviceCapabilities.id, capability.id),
-            );
-            if (reported === null) {
-              // A sensor whose only reading was impossible reads nothing
-              // now. It takes no commands, so there is nothing to settle.
-              db.update(deviceCapabilities)
-                .set({
-                  observed: null,
-                  readingError,
-                  ...(capability.observed !== null && { changedAt: at }),
-                  updatedAt: at,
-                })
-                .where(where)
-                .run();
-              continue;
-            }
-            const observed = observe(capability, reported);
-            deviceLog.reported(
-              device.id,
-              capability,
-              observed,
-              at,
-              commands.sentAt(device.id, capability.id),
-            );
-            const settled = reconcile(capability, observed);
-            db.update(deviceCapabilities)
-              .set({
-                observed,
-                ...settled,
-                awaiting: settled.awaiting ?? null,
-                readingError,
-                ...(changedFields(capability, observed) && { changedAt: at }),
-                updatedAt: at,
-              })
-              .where(where)
-              .run();
-            commands.reported(device.id, capability.id, capability, observed);
-          }
-          // One its network no longer has stays offline until a list has it
-          // again or its driver registers it, whatever a late report says.
-          const left = device.leftAt !== null;
-          if (battery !== undefined || batteryLow !== undefined) {
-            deviceLog.battery(device, { battery, batteryLow }, at);
-          }
-          db.update(devices)
-            .set({
-              availability: left
-                ? "offline"
-                : (availability ?? device.availability),
-              lastSeenAt: sharedAnswer ? at : device.lastSeenAt,
-              battery: battery ?? device.battery,
-              batteryLow: batteryLow ?? device.batteryLow,
-            })
-            .where(eq(devices.id, device.id))
-            .run();
-          if (availability && !left) {
-            deviceLog.availability(device, availability);
-          }
-        }),
-      );
-      if (sharedAnswer || observations.length > 0) {
-        options.onReport?.(device.id);
-      }
-      for (const key of learned) fillWaiting(key);
+      take(driver, input);
+    },
+
+    // As the core stops: no held reading goes on.
+    close() {
+      pacing.close();
     },
   };
 }

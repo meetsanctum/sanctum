@@ -411,6 +411,33 @@ describe("an app's client", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a machine's cycle live only to an app that may read power", () => {
+    const washer: DeviceInfo = {
+      ...plug,
+      type: "washing-machine",
+      cycle: { state: "running", since: "2026-12-10T10:00:00.000Z" },
+      cycleSettings: {
+        startWatts: 10,
+        finishWatts: 3,
+        finishForMs: 300_000,
+        learnt: false,
+        own: {},
+      },
+    };
+    const switches = setup(["devices.read:switch"]);
+    const power = setup(["devices.read:switch", "devices.read:power"]);
+    const heard: LiveMessage[] = [];
+    const told: LiveMessage[] = [];
+    switches.client.subscribe({ message: (message) => heard.push(message) });
+    power.client.subscribe({ message: (message) => told.push(message) });
+    switches.live.publish({ type: "device", id: washer.id, device: washer });
+    power.live.publish({ type: "device", id: washer.id, device: washer });
+
+    const { cycle: _cycle, cycleSettings: _settings, ...unseen } = washer;
+    expect(heard).toEqual([{ type: "device", id: washer.id, device: unseen }]);
+    expect(told).toEqual([{ type: "device", id: washer.id, device: washer }]);
+  });
+
   it("hands on presses, and captures them, only for an app that may read buttons", async () => {
     const press: LiveMessage = {
       type: "press",

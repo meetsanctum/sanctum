@@ -3,7 +3,7 @@ import type {
   HistoryField,
   HistoryPeriod,
 } from "@meetsanctum/app-sdk";
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 
 import type { CoreDatabase } from "../database.js";
 import {
@@ -31,6 +31,24 @@ const periodMs: Record<HistoryPeriod, number> = {
   hour: times.hourMs,
 };
 
+/**
+ * The ids of the readings a power meter's count goes on from at `before`,
+ * as two values for `in (…)`: its last known reading, and its greatest in
+ * the hour before, which a count that dropped to near zero may come back
+ * to (countOn).
+ */
+export function countedFrom(series: SQL, before: number) {
+  const known = sql`series_id = ${series} and at < ${before}
+    and availability != 'offline'
+    and json_type(state, '$.energy') in ('integer', 'real')`;
+  return sql`
+    (select id from ${historyStates} where ${known}
+      order by at desc, id desc limit 1),
+    (select id from ${historyStates} where ${known}
+      and at >= ${before - times.hourMs}
+      order by json_extract(state, '$.energy') desc, at desc, id desc limit 1)`;
+}
+
 export function createRollups(db: CoreDatabase) {
   function compiledThrough(period: HistoryPeriod): number | null {
     return (
@@ -53,7 +71,7 @@ export function createRollups(db: CoreDatabase) {
       .run();
   }
 
-  // Keep both the latest state and the last known counter reading: an
+  // Keep both the latest state and what a counter counts on from: an
   // offline state ends coverage without forgetting what the count rose from.
   function carriedIds(before: number) {
     return sql`
@@ -64,13 +82,7 @@ export function createRollups(db: CoreDatabase) {
       ) where n = 1
       union
       select ${historyStates.id} from ${historySeries}
-      join ${historyStates} on ${historyStates.id} = (
-        select id from ${historyStates}
-        where series_id = ${historySeries.id} and at < ${before}
-          and availability != 'offline'
-          and json_type(state, '$.energy') in ('integer', 'real')
-        order by at desc, id desc limit 1
-      )
+      join ${historyStates} on ${historyStates.id} in (${countedFrom(sql`${historySeries.id}`, before)})
       where ${historySeries.kind} = 'power'`;
   }
 

@@ -29,6 +29,7 @@ import type { CoreDatabase } from "../database.js";
 import type { PlacesModule } from "../places/places.js";
 import { createDeviceLog } from "./activity.js";
 import { agentMediaCommand } from "./agent-commands.js";
+import { refuseTurningOffWhatStaysOn } from "./app-commands.js";
 import { createAnnouncementDelivery } from "./announce.js";
 import { ownDeviceType } from "./classification.js";
 import { createCommandTracking } from "./commands.js";
@@ -269,7 +270,7 @@ export function createDevices(
     changing,
     forget: (id, capability) => commands.forget(id, capability),
   });
-  const reports = createDriverReports(db, {
+  const { close: closeReports, ...reports } = createDriverReports(db, {
     record,
     deviceLog,
     commands,
@@ -607,9 +608,17 @@ export function createDevices(
       const target = admitted(who, device, () =>
         visible(device, capability, view),
       );
-      admitted(who, target.device.id, () =>
-        gate.permit(actor, deviceCommandRule(target.capability.kind)),
-      );
+      admitted(who, target.device.id, () => {
+        gate.permit(actor, deviceCommandRule(target.capability.kind));
+        if (app !== null) {
+          refuseTurningOffWhatStaysOn(
+            app,
+            target.device,
+            target.capability,
+            command,
+          );
+        }
+      });
       return run(actor, app, who, view, target, command, whileOn);
     },
 
@@ -804,6 +813,7 @@ export function createDevices(
 
     close() {
       commands.close();
+      closeReports();
     },
   };
 }

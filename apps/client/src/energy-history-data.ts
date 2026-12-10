@@ -10,9 +10,8 @@ import { hourMs } from "./device-history-data";
 // What a plug that counts its energy used each day of the home's last 7,
 // from core History: the hourly roll-ups of how fast its count rose, and,
 // for the time since the last of them, its readings, each rise counted on
-// the day of the reading that shows it. A reading below the one before is
-// a plug that counts again from zero, so it counts on from its value, as
-// the core's roll-ups do.
+// the day of the reading that shows it, as the core's roll-ups count it
+// (countOn).
 
 /** A day's kWh, from the start of its day on the home clock: null where nothing was known of it. */
 export type EnergyDay = { start: number; value: number | null };
@@ -32,10 +31,48 @@ const levelOf = (state: Omit<HistoryState, "at">) =>
     ? state.state.energy
     : null;
 
+// More than a home's whole supply draws, three phases of 100 A at 230 V
+// being 69 kW: what a count can have risen by between two readings at most.
+const mostKw = 100;
+
+type Count = { level: number; at: number; peak: number | null };
+
+/**
+ * What a plug's count rose by at a reading, and what it counts on from
+ * after, as the core's roll-ups count it. A drop to below half of its level
+ * is a plug that counts again from zero, so it rose by the reading; a
+ * smaller step back is the count's noise, which changes nothing. A count
+ * that comes back from near zero to what it read before never started
+ * again, so it counts on from that. No rise is more than the plug can have
+ * drawn since the reading before.
+ */
+function countOn(
+  count: Count | null,
+  value: number,
+  at: number,
+): { rise: number; count: Count } {
+  if (count === null)
+    return { rise: 0, count: { level: value, at, peak: null } };
+  const { level, peak } = count;
+  if (value < level && value >= level / 2) return { rise: 0, count };
+  const most = (mostKw * Math.max(0, at - count.at)) / hourMs;
+  if (value < level) {
+    return {
+      rise: Math.min(value, most),
+      count: { level: value, at, peak: peak ?? level },
+    };
+  }
+  const back = peak !== null && value >= peak;
+  return {
+    rise: Math.min(value - (back ? peak : level), most),
+    count: { level: value, at, peak: back ? null : peak },
+  };
+}
+
 /**
  * Each rise of the count after `from`, at the reading that shows it, from
- * the readings since the roll-ups, the first of them what it was at
- * `from`, and the readings seen live since, where those are newer.
+ * the readings since the roll-ups, the first of them what it counts on
+ * from at `from`, and the readings seen live since, where those are newer.
  */
 export function risesSince(
   states: Pick<DeviceHistory, "states">["states"],
@@ -56,18 +93,31 @@ export function risesSince(
     }
   }
   const rises: { at: number; kWh: number }[] = [];
-  for (const [index, reading] of readings.entries()) {
-    const before = readings[index - 1];
-    if (!before || reading.at < from) continue;
-    rises.push({
-      at: reading.at,
-      kWh:
-        reading.level >= before.level
-          ? reading.level - before.level
-          : reading.level,
-    });
+  let count: Count | null = null;
+  for (const reading of readings) {
+    const counted = countOn(count, reading.level, reading.at);
+    if (count && reading.at >= from) {
+      rises.push({ at: reading.at, kWh: counted.rise });
+    }
+    count = counted.count;
   }
   return rises;
+}
+
+/**
+ * The live readings with one more: the first and the latest of each minute,
+ * which count the same as all of them, so a page left open while History
+ * can't be read keeps a few.
+ */
+export function withReading(
+  readings: readonly EnergyReading[],
+  reading: EnergyReading,
+): EnergyReading[] {
+  const minute = (at: number) => Math.floor(at / 60_000);
+  const before = readings.at(-2);
+  return before && minute(before.at) === minute(reading.at)
+    ? [...readings.slice(0, -1), reading]
+    : [...readings, reading];
 }
 
 /**

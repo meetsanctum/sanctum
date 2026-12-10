@@ -25,7 +25,9 @@ export type DeviceHistory = {
   kept: boolean;
   /**
    * What it was at `from`, which may have begun before it, then each change
-   * until `to`, oldest first; empty while nothing has been recorded.
+   * until `to`, oldest first; empty while nothing has been recorded. A
+   * meter's begins with the readings its count goes on from: the last it
+   * read, and the highest in the hour before `from`.
    */
   states: HistoryState[];
 };

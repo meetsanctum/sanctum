@@ -113,6 +113,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     joining,
     intervals: () => timing.intervals,
     forgetState(key) {
+      wentOffline.delete(key);
       polls.forget(key);
       firmware.forget(key);
       timing.forget(key);
@@ -204,13 +205,22 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     }
   }
 
+  // Devices said to be offline since the app started.
+  const wentOffline = new Set<string>();
+
   async function reportAvailability(
     device: ZigbeeDeviceEntry,
     payload: Buffer,
   ) {
     const availability = availabilityValue(payload);
     if (availability === "offline") {
+      wentOffline.add(device.key);
       polls.forget(device.key);
+    } else if (availability === "online" && wentOffline.delete(device.key)) {
+      // Back online, it is read: what it shows may have changed while it
+      // was away, and a plug that says nothing until asked is asked what it
+      // draws again only once it says it is on.
+      read(device);
     }
     // A battery-powered device that has not been heard from is likely
     // asleep rather than gone.

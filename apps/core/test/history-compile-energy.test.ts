@@ -91,3 +91,56 @@ it.each([9, 11 * 24 * 60 + 9])(
     });
   },
 );
+
+it("counts on from before a drop to zero compiled in an earlier 5 minutes", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "sanctum-history-"));
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const { db, close } = openCoreDatabase(folder);
+  onTestFinished(close);
+  const start = Date.parse("2026-12-01T12:00:00Z");
+  const at = (minutes: number) => new Date(start + minutes * minute);
+  db.insert(devices)
+    .values({
+      id: "meter",
+      driver: "sanctum.example",
+      key: "meter",
+      driverName: "Washer plug",
+      availability: "online",
+      createdAt: at(0),
+      updatedAt: at(0),
+    })
+    .run();
+  const { id: seriesId } = db
+    .insert(historySeries)
+    .values({ deviceId: "meter", capabilityId: "meter", kind: "power" })
+    .returning()
+    .get();
+  const reads = (minutes: number, energy: number) => ({
+    seriesId,
+    at: at(minutes),
+    availability: "online" as const,
+    state: { power: 0, energy },
+  });
+  const rollups = createRollups(db);
+  // The plug reads zero as it starts, then what it had counted.
+  db.insert(historyStates)
+    .values([reads(0, 123.4), reads(4, 0)])
+    .run();
+  rollups.compile(at(5).getTime());
+  db.insert(historyStates).values(reads(6, 123.45)).run();
+  rollups.compile(at(10).getTime());
+
+  const used = db
+    .select()
+    .from(historyStatistics)
+    .where(
+      and(
+        eq(historyStatistics.seriesId, seriesId),
+        eq(historyStatistics.period, "5m"),
+        eq(historyStatistics.field, "energy"),
+      ),
+    )
+    .all()
+    .reduce((sum, row) => sum + (row.mean * row.seconds) / 3600, 0);
+  expect(used).toBeCloseTo(0.05, 6);
+});

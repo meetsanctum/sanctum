@@ -378,8 +378,14 @@ describe("what the core keeps through a power cut", () => {
         .where(eq(deviceTable.id, id))
         .get()!.cycle;
 
+    const advance = (ms: number) => {
+      at = new Date(at.getTime() + ms);
+    };
     draw(2);
+    advance(5 * 60_000);
+    draw(3);
     expect(stored()).toMatchObject({ state: "idle", standby: 2 });
+    advance(6 * 60_000);
     draw(3);
     expect(stored()).toMatchObject({ state: "idle", standby: 3 });
     expect(onDisk()).toBe(0);

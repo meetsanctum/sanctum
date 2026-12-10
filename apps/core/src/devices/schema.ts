@@ -42,9 +42,11 @@ export type StoredCycle = {
   since: string | null;
   above?: string;
   below?: string;
+  /** Since when what it draws is unknown while it runs, as while offline. */
+  unknown?: string;
   /**
-   * What it draws while idle, learnt from the last hour it
-   * was: its finished line sits a little above it.
+   * What it draws while idle, learnt from what it held for minutes in the
+   * last hour it was: its finished line sits a little above it.
    */
   standby?: number;
 };

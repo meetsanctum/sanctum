@@ -186,6 +186,33 @@ describe("confirmed power-on settings", () => {
     },
   );
 
+  it("sets every plug it can before failing for one that can't say how it starts", async () => {
+    const { powerOn, plug, devices, network, get, set, listed, kept } = setup();
+    const silent = { ...plug, key: "0x02", friendlyName: "Freezer plug" };
+    devices.set(silent.key, silent);
+    network.add(silent.key);
+    const both = {
+      devices: [
+        { key: silent.key, device: "device:0x02", capabilities: ["switch"] },
+        ...listed.devices,
+      ],
+    };
+
+    await expect(powerOn.staysOn(both)).rejects.toThrow(
+      /could not set how Freezer plug start/,
+    );
+    expect(get.mock.calls).toEqual([[silent, { power_on_behavior: "" }]]);
+    expect(set.mock.calls).toEqual([[plug, { power_on_behavior: "on" }]]);
+    expect(await kept()).toEqual([
+      { key: plug.key, property: "power_on_behavior", value: "previous" },
+    ]);
+
+    // Tried again, only the one that couldn't say is asked.
+    await expect(powerOn.staysOn(both)).rejects.toThrow(silent.friendlyName);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
   it("retries a listed device missing from the bridge", async () => {
     const { powerOn, plug, devices, set, listed } = setup();
     devices.delete(plug.key);

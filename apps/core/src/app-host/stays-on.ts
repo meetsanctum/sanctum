@@ -11,16 +11,24 @@ import type { InstalledApp } from "./installed.js";
 // each driver that can set how its devices start (driver.staysOn) hears every
 // one of its devices that stays on, as it starts and each time one joins or
 // leaves them, and has those start on and every other one start as it did
-// before. A call that fails is tried again with what is current then, and a
-// driver that starts again hears them all again.
+// before. A call that fails is tried again with what is current then, each
+// wait twice the last up to an hour, since a plug that is unplugged for good
+// fails every time; a call that succeeds, or a change to the list, starts
+// from the short wait again, and a driver that starts again hears them all
+// again.
 
 const againMs = 30_000;
+const mostMs = 60 * 60_000;
 
 type Told = {
   entry: InstalledApp;
   runId: number;
   // What it last took in, as JSON; null until it has.
   sent: string | null;
+  // What a call that failed was handed, as JSON, and how long until it is
+  // tried again.
+  failed?: string;
+  waitMs: number;
   lastError?: string;
   isPending: boolean;
   retry?: NodeJS.Timeout;
@@ -61,8 +69,10 @@ export function createStaysOnHandOut(options: {
   staysOn: (appId: string, staysOn: DriverStaysOn) => Promise<void>;
   log: (message: string) => void;
   againMs?: number;
+  mostMs?: number;
 }) {
   const { installed, log } = options;
+  const firstWaitMs = options.againMs ?? againMs;
   const told = new Map<string, Told>();
   let isClosed = false;
 
@@ -102,10 +112,13 @@ export function createStaysOnHandOut(options: {
         await options.staysOn(appId, staysOn);
         if (!isCurrent(appId, state)) return;
         state.sent = sent;
+        state.failed = undefined;
+        state.waitMs = firstWaitMs;
         state.lastError = undefined;
       } catch (error) {
         if (!isCurrent(appId, state)) return;
         state.sent = null;
+        state.failed = sent;
         const message = error instanceof Error ? error.message : String(error);
         if (message !== state.lastError) {
           log(
@@ -116,8 +129,9 @@ export function createStaysOnHandOut(options: {
         state.retry = setTimeout(() => {
           state.retry = undefined;
           sync();
-        }, options.againMs ?? againMs);
+        }, state.waitMs);
         state.retry.unref();
+        state.waitMs = Math.min(state.waitMs * 2, options.mostMs ?? mostMs);
         break;
       }
     }
@@ -138,10 +152,23 @@ export function createStaysOnHandOut(options: {
       let state = told.get(appId);
       if (state?.entry !== entry || state.runId !== entry.runId) {
         forget(appId);
-        state = { entry, runId: entry.runId, sent: null, isPending: false };
+        state = {
+          entry,
+          runId: entry.runId,
+          sent: null,
+          waitMs: firstWaitMs,
+          isPending: false,
+        };
         told.set(appId, state);
       }
-      if (state.isPending || state.retry) continue;
+      if (state.isPending) continue;
+      if (state.retry) {
+        // A changed list is handed over at once; the same one waits.
+        if (JSON.stringify(staysOnOf(appId)) === state.failed) continue;
+        clearTimeout(state.retry);
+        state.retry = undefined;
+        state.waitMs = firstWaitMs;
+      }
       state.isPending = true;
       void tell(appId, state);
     }
