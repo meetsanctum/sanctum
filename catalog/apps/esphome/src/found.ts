@@ -7,7 +7,7 @@ import { createFoundList } from "@meetsanctum/app-sdk/driver-kit";
 
 import type { Address, Session, Timings } from "./connection.js";
 import { askUnderZeroKey, isOlderFirmware, type Answer } from "./keys.js";
-import { makerOf } from "./registration.js";
+import { makerOf } from "./models.js";
 import { beforeProvisioning, type Announced } from "./sightings.js";
 
 // The devices ESPHome found and hasn't added, and what each says of its key.

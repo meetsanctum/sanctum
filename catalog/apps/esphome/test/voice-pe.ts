@@ -6,7 +6,7 @@ import {
 } from "esphome-client";
 
 import type { FakeEntity } from "./fake-device.js";
-import type { startHome } from "./support.js";
+import type { startHome } from "./homes.js";
 
 // A Home Assistant Voice PE as its firmware shows itself over the API: its
 // player, its button's presses, its microphones' Mute switch and its LED

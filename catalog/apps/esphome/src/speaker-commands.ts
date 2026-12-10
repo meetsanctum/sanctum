@@ -2,7 +2,7 @@ import { ActionError, type DriverCommand } from "@meetsanctum/app-sdk";
 import { ConnectionError, entityId, type Entity } from "esphome-client";
 
 import type { Session } from "./connection.js";
-import { startsConversation } from "./registration.js";
+import { startsConversation } from "./models.js";
 import { describeSession } from "./session-details.js";
 import { muteCommand } from "./speaker.js";
 import { mediaCommandOf } from "./states.js";

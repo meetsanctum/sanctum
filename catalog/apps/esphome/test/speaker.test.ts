@@ -1,7 +1,7 @@
 import { MediaPlayerState, VoiceAssistantEvent } from "esphome-client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { add, announce, startHome } from "./support.js";
+import { add, announce, startHome } from "./homes.js";
 import { player, voicePe } from "./voice-pe.js";
 
 // A smart speaker, such as the Home Assistant Voice PE: a device with a voice

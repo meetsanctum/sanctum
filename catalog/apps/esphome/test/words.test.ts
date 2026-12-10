@@ -10,7 +10,7 @@ import { expect, it } from "vitest";
 
 import { createEsphomeApp } from "../src/index.js";
 import { esphomeWords } from "../src/words.js";
-import { migrationsFolder } from "./support.js";
+import { migrationsFolder } from "./homes.js";
 
 // ESPHome's words in German: every entry worded, its name and the words
 // both languages share kept, and its manifest, its devices' problems and

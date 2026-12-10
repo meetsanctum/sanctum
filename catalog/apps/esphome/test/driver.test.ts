@@ -2,18 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { maxAppSecrets } from "@meetsanctum/app-sdk";
 import { ColorMode, type Entity } from "esphome-client";
 
-import { makerOf, typeOf } from "../src/registration.js";
+import { makerOf, typeOf } from "../src/models.js";
 import { mapEntities } from "../src/entities.js";
 import { secretOf } from "../src/keys.js";
 import { newKey, type FakeDevice } from "./fake-device.js";
-import {
-  add,
-  announce,
-  keyOf,
-  signalEntity,
-  startHome,
-  timings,
-} from "./support.js";
+import { add, announce, startHome, timings } from "./homes.js";
+import { keyOf, signalEntity } from "./support.js";
 
 // ESPHome's devices from being found to being removed: added with the key
 // they were flashed with, or without encryption where they have none, never

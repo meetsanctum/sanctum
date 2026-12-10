@@ -8,7 +8,7 @@ import {
 
 import type { Session } from "./connection.js";
 import { ringColourDistance, ringRgb } from "./ring-colour.js";
-import { hasVoiceAssistant } from "./registration.js";
+import { hasVoiceAssistant } from "./models.js";
 
 // A smart speaker's own parts: the Mute switch its firmware has, which is
 // its microphones in the core (its `audio` part), and its ring, the LED

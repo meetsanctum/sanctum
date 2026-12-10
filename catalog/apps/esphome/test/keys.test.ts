@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { connectOnce } from "../src/connection.js";
 import { givenOf, secretOf, zeroKey } from "../src/keys.js";
 import { newKey } from "./fake-device.js";
-import { add, announce, keyOf, startHome, timings } from "./support.js";
+import { add, announce, startHome, timings } from "./homes.js";
+import { keyOf } from "./support.js";
 
 // Keys Sanctum gives: a device built to be given its key later gets 32
 // random bytes of its own, only ever over a connection encrypted with the

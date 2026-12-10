@@ -3,15 +3,8 @@ import { afterEach } from "vitest";
 
 import type { FakeDevice } from "./fake-device.js";
 import { FakeDevice as Device, newKey } from "./fake-device.js";
-import {
-  add,
-  announce,
-  app,
-  entitiesOf,
-  keyOf,
-  migrationsFolder,
-  nextMac,
-} from "./support.js";
+import { add, announce, app, migrationsFolder } from "./homes.js";
+import { entitiesOf, keyOf, nextMac } from "./support.js";
 
 // The capability test suite, with each device played by a fake ESPHome
 // device on a real socket, encrypted with its own key, added as someone

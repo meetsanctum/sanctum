@@ -27,7 +27,8 @@ import {
   type Timings,
 } from "./connection.js";
 import type { Mapping } from "./entities.js";
-import { makerOf, registrationOf } from "./registration.js";
+import { makerOf } from "./models.js";
+import { registrationOf } from "./registration.js";
 import { createFacts, type Facts } from "./facts.js";
 import { createFound } from "./found.js";
 import { createKeying } from "./keying.js";

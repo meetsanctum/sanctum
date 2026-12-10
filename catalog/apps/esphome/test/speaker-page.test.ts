@@ -2,7 +2,7 @@ import { ConnectionLostError } from "esphome-client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { SpeakerState } from "../src/speaker.js";
-import { add, announce, startHome } from "./support.js";
+import { add, announce, startHome } from "./homes.js";
 import { player, voicePe } from "./voice-pe.js";
 
 // A smart speaker's own parts: its microphones, its `audio` part in the
