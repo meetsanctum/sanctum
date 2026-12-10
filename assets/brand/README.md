@@ -34,6 +34,8 @@ lower case: "sanctum". In running text the name stays "Sanctum".
 | `sanctum-macos-icon.icns`         | 64 to 1024  | The desktop app's icon, drawn like the SVG.                             |
 | `photos/living-room-dusk.jpg`     | 1254 × 1254 | The brand's photo, generated for the brand guide.                       |
 | `photos/living-room-plant.jpg`    | 2000 × 1200 | The website's hero: that photo at its plant, mirrored, lightly blurred. |
+| `photos/kitchen-fridge.jpg`       | 1536 × 1024 | A kitchen's fridge in daylight, in that photo's style, for posts.       |
+| `photos/kitchen-dishwasher.jpg`   | 1536 × 1024 | The same kitchen: its dishwasher just finished, a speaker above.        |
 | `readme-hero.jpg`                 | 2000 × 700  | The README's hero: the logo over that photo, lightly blurred.           |
 | `readme-home.jpg`                 | 2000 × 1305 | The README's product shot: the Mac app's Home dashboard in dark mode.   |
 | `readme-light.jpg`                | 2000 × 1305 | The README's second shot: a light's colours in the Mac app.             |
