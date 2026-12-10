@@ -1,5 +1,9 @@
 // Zigbee2MQTT's values and the capability kinds' (light, switch).
 
+export function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function numericValue(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;

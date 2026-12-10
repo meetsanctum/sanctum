@@ -605,6 +605,42 @@ describe("sleep and wake", () => {
 });
 
 describe("drops and restarts", () => {
+  it("ends a dropped player's hold while its new item's picture is still missing", async () => {
+    vi.useFakeTimers();
+    const box = livingRoom();
+    const { core } = await playing(box);
+    let release!: () => void;
+    box.pictureHold = new Promise((resolve) => (release = resolve));
+    try {
+      box.play({ ...film, artwork: false });
+      await vi.advanceTimersByTimeAsync(timings.gatherMs);
+      expect(stateOf(core, box)?.media?.title).toBe(film.title);
+
+      box.play({ ...film, title: "Family: Season 1" });
+      await vi.advanceTimersByTimeAsync(timings.gatherMs);
+      expect(box.pictures).toBe(1);
+      expect(stateOf(core, box)?.media?.title).toBe(film.title);
+      box.playerReachable = false;
+      box.endSessions();
+
+      await vi.advanceTimersByTimeAsync(timings.holdMs - 1);
+      expect(stateOf(core, box)).toMatchObject({
+        activity: "playing",
+        media: { title: film.title },
+      });
+      await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
+      expect(stateOf(core, box)).toMatchObject({
+        activity: "idle",
+        app: null,
+        media: null,
+      });
+    } finally {
+      release();
+      await core.stop();
+      vi.useRealTimers();
+    }
+  });
+
   it("holds what plays while the player is tried again", async () => {
     const box = livingRoom();
     const { core } = await playing(box);
