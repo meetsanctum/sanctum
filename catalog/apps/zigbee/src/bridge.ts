@@ -9,47 +9,42 @@ import {
   type MotionCommand,
   type SwitchCommand,
 } from "@meetsanctum/app-sdk";
-import { randomUUID } from "node:crypto";
-import mqtt, { type MqttClient } from "mqtt";
 
-import { deviceEntries, type ZigbeeDeviceEntry } from "./devices.js";
+import { createBroker } from "./broker.js";
+import { createDeviceList } from "./device-list.js";
+import type { ZigbeeDeviceEntry } from "./devices.js";
 import { createFirstList } from "./first-list.js";
-import { createFirmwareUpdates, firmwareRequests } from "./firmware-updates.js";
+import { createFirmwareUpdates } from "./firmware-updates.js";
 import { createJoining } from "./joining.js";
-import { MessageQueue } from "./message-queue.js";
 import { createMotionTiming } from "./motion-timing.js";
 import { motionPayload, type MotionMapping } from "./motion.js";
 import { createPowerPolls } from "./power-polls.js";
 import { createHolds } from "./presses.js";
 import { createDeviceReporter } from "./reports.js";
-import { bridgeResponse, createPendingRequests } from "./requests.js";
 import { commandPayload, movePayload } from "./states.js";
-import {
-  defaultBaseTopic,
-  type ZigbeeDevice,
-  type ZigbeeMessage,
-} from "./types.js";
+import type { ZigbeeMessage } from "./types.js";
 import {
   availabilityValue,
   isRecord,
+  messageOf,
   numericValue,
   parseJson,
   stringValue,
 } from "./values.js";
 
-// The driver's connection to Zigbee2MQTT, through the broker account the
-// core hands it (ctx.services.connection), from the app's start until its
-// stop. It keeps the Drivers contract: the devices Zigbee2MQTT lists are
-// registered with the core, what they say is reported, and the core's
-// commands are published on <device>/set for the device's report to
-// confirm, as are its moves of a light's brightness while a remote is held,
-// or for how long an Aqara motion sensor waits, as Zigbee2MQTT's device
-// option (motion-timing.ts). While the core lets devices join, the driver
-// says how each one that joins is getting on, and it asks Zigbee2MQTT to
-// remove a device when the core removes it. It follows each device's
-// firmware as Zigbee2MQTT publishes it with the device's state, and checks
-// for, starts and stops updates over the air and asks a device how it is
-// when someone asks.
+// The driver's side of Zigbee2MQTT, over its connection to the broker
+// (broker.ts), from the app's start until its stop. It keeps the Drivers
+// contract: the devices Zigbee2MQTT lists are registered with the core
+// (device-list.ts), what they say is reported, and the core's commands are
+// published on <device>/set for the device's report to confirm, as are its
+// moves of a light's brightness while a remote is held, or for how long an
+// Aqara motion sensor waits, as Zigbee2MQTT's device option
+// (motion-timing.ts). While the core lets devices join, the driver says how
+// each one that joins is getting on, and it asks Zigbee2MQTT to remove a
+// device when the core removes it. It follows each device's firmware as
+// Zigbee2MQTT publishes it with the device's state, and checks for, starts
+// and stops updates over the air and asks a device how it is when someone
+// asks.
 
 export type BridgeOptions = {
   /** How long Zigbee2MQTT has to answer a request, in ms. */
@@ -79,30 +74,7 @@ export type BridgeStatus = {
   joinUntil: string | null;
 };
 
-// The requests the driver makes of Zigbee2MQTT, answered on
-// bridge/response/<name>.
-const requestNames = [
-  "permit_join",
-  "device/remove",
-  "device/options",
-  ...firmwareRequests,
-] as const;
-type RequestName = (typeof requestNames)[number];
-
-const bridgeTopics = [
-  "state",
-  "info",
-  "devices",
-  "event",
-  ...requestNames.map((name) => `response/${name}`),
-];
-
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
-  const reconnectWaitMs = options.reconnectWaitMs ?? 3_000;
   // Removing a device that does not answer takes Zigbee2MQTT a while to
   // give up on; the core waits 30 seconds for the driver.
   const removeMs = options.removeMs ?? 25_000;
@@ -111,45 +83,48 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
   // which takes an hour or more.
   const checkMs = options.checkMs ?? 25_000;
   const updateMs = options.updateMs ?? 4 * 60 * 60_000;
-  const requests = createPendingRequests(options.answerMs ?? 10_000);
-  const status: BridgeStatus = {
-    broker: "connecting",
+  const status: Omit<BridgeStatus, "broker"> = {
     bridge: "unknown",
     joinUntil: null,
   };
-  let base = defaultBaseTopic;
-  let queue: MessageQueue | undefined;
-  let client: MqttClient | undefined;
-  let closed = false;
-  let draining = false;
-  let handling = Promise.resolve();
-  let needsStateRefresh = false;
-  let lastError: string | undefined;
-  let droppedLoggedAt = 0;
-  // The devices in Zigbee2MQTT's latest list that the core has taken, by
-  // key and by name.
-  const devices = new Map<string, ZigbeeDeviceEntry>();
-  const byName = new Map<string, ZigbeeDeviceEntry>();
-  // The registration the core last took for each key, so an unchanged
-  // list registers nothing again.
-  const registered = new Map<string, string>();
-  // Every device in Zigbee2MQTT's latest list, by key, taken or not; none
-  // until the first list arrives.
-  let listed: Set<string> | undefined;
-  // That list as it came, to register a device again from.
-  let latestList: unknown = [];
   const firstList = createFirstList(options.listWithinMs ?? 20_000);
+  const broker = createBroker(ctx, {
+    reconnectWaitMs: options.reconnectWaitMs,
+    answerMs: options.answerMs,
+    deviceTopics: () => list.topics(),
+    connected() {
+      firstList.connected();
+      list.refreshAll();
+    },
+    disconnected: () => firstList.disconnected(),
+    arrived: (message) => firstList.receive(message, broker.base()),
+    handle,
+  });
+  const { topic, publish, request } = broker;
   const joining = createJoining((key, stage, description) =>
     ctx.devices.joining({ key, stage, description }),
   );
+  const list = createDeviceList({
+    ctx,
+    broker,
+    firstList,
+    joining,
+    intervals: () => timing.intervals,
+    forgetState(key) {
+      polls.forget(key);
+      firmware.forget(key);
+      timing.forget(key);
+    },
+    read,
+  });
   // Each remote's holds, said once until its release.
   const holds = createHolds();
   const firmware = createFirmwareUpdates({
     ctx,
-    devices,
-    send,
-    isOnline: () => status.bridge === "online" && !!client?.connected,
-    isClosed: () => closed,
+    devices: list.devices,
+    send: broker.send,
+    isOnline: () => status.bridge === "online" && broker.isConnected(),
+    isClosed: broker.isClosed,
     checkMs,
     updateMs,
     progressEveryMs: options.progressEveryMs,
@@ -157,12 +132,12 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
   });
   const timing = createMotionTiming({
     ctx,
-    device: (key) => devices.get(key),
+    device: list.get,
     request,
-    registerAgain,
+    registerAgain: list.registerAgain,
   });
   const polls = createPowerPolls({
-    device: (key) => devices.get(key),
+    device: list.get,
     get: (device, payload) =>
       publish(topic(device.friendlyName, "get"), payload),
     log: ctx.log,
@@ -175,57 +150,6 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     firmware,
     polls,
   });
-
-  // A resume catches up between messages, so an older list cannot finish
-  // after a newer one or report a device the newer list no longer has.
-  function inOrder(work: () => Promise<void>) {
-    const next = handling.then(work);
-    handling = next.catch(() => undefined);
-    return next;
-  }
-
-  const topic = (...parts: string[]) => [base, ...parts].join("/");
-  const deviceTopics = (name: string) => [
-    topic(name),
-    topic(name, "availability"),
-  ];
-
-  function subscribe(topics: string[]) {
-    if (topics.length > 0 && client?.connected) {
-      client.subscribeAsync(topics).catch((error: unknown) => {
-        ctx.log(
-          `could not subscribe to ${topics.join(", ")} (${messageOf(error)})`,
-        );
-      });
-    }
-  }
-
-  function unsubscribe(topics: string[]) {
-    if (topics.length > 0 && client?.connected) {
-      client.unsubscribeAsync(topics).catch(() => undefined);
-    }
-  }
-
-  // The client once the broker answers; a command does not wait long for
-  // a connection that was lost.
-  async function connected() {
-    const deadline = Date.now() + reconnectWaitMs;
-    while (!closed && !client?.connected) {
-      if (Date.now() >= deadline) {
-        throw new Error("not connected to the broker");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    if (closed || !client) {
-      throw new Error("the Zigbee app has stopped");
-    }
-    return client;
-  }
-
-  async function publish(to: string, payload: unknown) {
-    const mqttClient = await connected();
-    await mqttClient.publishAsync(to, JSON.stringify(payload), { qos: 0 });
-  }
 
   // Asks a device that is awake what it shows now, so the core learns it
   // without waiting for the device to change. Battery-powered devices
@@ -246,143 +170,6 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     ask(device).catch((error: unknown) => {
       ctx.log(`could not read ${device.friendlyName} (${messageOf(error)})`);
     });
-  }
-
-  // Registers a device unless the core has it as it is; false when the
-  // core would not take it.
-  async function take(entry: ZigbeeDeviceEntry) {
-    if (closed) return false;
-    const registration = JSON.stringify(entry.registration);
-    if (registered.get(entry.key) === registration) {
-      return true;
-    }
-    try {
-      await ctx.devices.register(entry.registration);
-    } catch (error) {
-      ctx.log(`could not register ${entry.friendlyName} (${messageOf(error)})`);
-      return false;
-    }
-    if (!registered.has(entry.key)) {
-      ctx.log(`registered ${entry.friendlyName} (${entry.key})`);
-    }
-    registered.set(entry.key, registration);
-    return true;
-  }
-
-  // What the driver keeps of a device until it is back in a list.
-  function forgetState(key: string) {
-    registered.delete(key);
-    polls.forget(key);
-    firmware.forget(key);
-    timing.forget(key);
-  }
-
-  async function syncDevices(payload: unknown) {
-    if (!Array.isArray(payload)) return;
-    latestList = payload;
-    const list = payload.filter(isRecord) as ZigbeeDevice[];
-    listed = new Set(
-      list.flatMap((device) => stringValue(device.ieee_address) ?? []),
-    );
-    // A device that left the list is registered afresh if it comes back,
-    // as when it is removed and joins again.
-    for (const key of registered.keys()) {
-      if (!listed.has(key)) {
-        forgetState(key);
-      }
-    }
-    const subscribed = new Set(byName.keys());
-    const taken: ZigbeeDeviceEntry[] = [];
-    const changedCapabilities = new Set<string>();
-    for (const entry of deviceEntries(payload, timing.intervals)) {
-      const previous = devices.get(entry.key);
-      if (await take(entry)) {
-        taken.push(entry);
-        if (
-          JSON.stringify(previous?.capabilities) !==
-          JSON.stringify(entry.capabilities)
-        ) {
-          changedCapabilities.add(entry.key);
-        }
-        continue;
-      }
-      // The core keeps what it took before, so a device it has stays
-      // reachable as it was, under its current name, until the next list
-      // tries again.
-      if (previous) {
-        taken.push({ ...previous, friendlyName: entry.friendlyName });
-      }
-    }
-    if (closed) {
-      return;
-    }
-    devices.clear();
-    byName.clear();
-    for (const entry of taken) {
-      devices.set(entry.key, entry);
-      byName.set(entry.friendlyName, entry);
-    }
-    // The list is every device Zigbee2MQTT has, so the core marks the rest
-    // offline: one that left by itself, as after a reset, even while the
-    // driver was not running, stays in the core until someone removes it
-    // or it joins again, as itself; until then nothing reaches it. One the
-    // core is removing it forgets instead. A device the core would not take
-    // this time is still on the network.
-    let unsaid: string | undefined;
-    await ctx.devices.present({ keys: [...listed] }).catch((error: unknown) => {
-      unsaid = messageOf(error);
-      ctx.log(`could not say which devices are here (${unsaid})`);
-    });
-    unsubscribe(
-      [...subscribed].filter((name) => !byName.has(name)).flatMap(deviceTopics),
-    );
-    const added = taken.filter((entry) => !subscribed.has(entry.friendlyName));
-    subscribe(added.flatMap((entry) => deviceTopics(entry.friendlyName)));
-    // What changed while the broker was away is lost with the session, so
-    // after a reconnect it reads every device again, by its current name.
-    // A changed definition can give a known device something new to read.
-    const refresh = needsStateRefresh
-      ? taken
-      : taken.filter(
-          (entry) =>
-            !subscribed.has(entry.friendlyName) ||
-            changedCapabilities.has(entry.key),
-        );
-    refresh.forEach(read);
-    needsStateRefresh = false;
-    await joining.listed(list, (key) => devices.has(key));
-    // The start waits for the first list. A device the core wouldn't take
-    // stays out, as on any list; a core that can't hear which are here fails it.
-    firstList.taken(unsaid);
-    return unsaid;
-  }
-
-  // Forgets a device Zigbee2MQTT no longer has, so nothing it said late
-  // reaches the core.
-  function forget(key: string) {
-    const device = devices.get(key);
-    devices.delete(key);
-    forgetState(key);
-    holds.forget(key);
-    listed?.delete(key);
-    if (device) {
-      byName.delete(device.friendlyName);
-      unsubscribe(deviceTopics(device.friendlyName));
-    }
-  }
-
-  // Registers a device again from the latest list, with what the driver
-  // has learned of it since.
-  async function registerAgain(key: string) {
-    const entry = deviceEntries(latestList, timing.intervals).find(
-      (each) => each.key === key,
-    );
-    if (!entry || !(await take(entry)) || closed) {
-      return devices.get(key);
-    }
-    devices.set(entry.key, entry);
-    byName.set(entry.friendlyName, entry);
-    return entry;
   }
 
   // Changes a motion sensor's settings: Zigbee2MQTT's option first, which
@@ -458,7 +245,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     if (name.startsWith(bridge)) {
       const subject = name.slice(bridge.length);
       if (subject === "devices") {
-        await syncDevices(parseJson(payload));
+        await list.sync(parseJson(payload));
       } else if (subject === "state") {
         const state = availabilityValue(payload);
         if (state !== status.bridge) {
@@ -466,7 +253,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
           if (state === "online") {
             // The retained list may arrive while Zigbee2MQTT is stopped,
             // with nobody to answer the reads it led to.
-            devices.forEach(read);
+            list.devices.forEach(read);
           }
         }
         status.bridge = state;
@@ -477,10 +264,10 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       }
       return;
     }
-    const rest = name.slice(base.length + 1);
+    const rest = name.slice(broker.base().length + 1);
     const suffix = "/availability";
     if (rest.endsWith(suffix)) {
-      const device = byName.get(rest.slice(0, -suffix.length));
+      const device = list.byName(rest.slice(0, -suffix.length));
       if (device) {
         await reportAvailability(device, payload);
       }
@@ -488,88 +275,16 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     }
     // A device's retained state is older than anything the core may have
     // heard since; Zigbee2MQTT keeps none unless someone configured it to.
-    const device = byName.get(rest);
+    const device = list.byName(rest);
     if (device && !retained) {
       await reportState(device, payload);
     }
   }
 
-  // Handles waiting messages one at a time, in order.
-  async function drain() {
-    draining = true;
-    try {
-      for (
-        let message = queue?.next();
-        message && !closed;
-        message = queue?.next()
-      ) {
-        try {
-          const current = message;
-          await inOrder(() => handle(current));
-        } catch (error) {
-          ctx.log(`could not handle ${message.topic} (${messageOf(error)})`);
-        }
-      }
-    } finally {
-      draining = false;
-    }
-  }
-
-  // Asks Zigbee2MQTT's bridge for something, resolving once the request
-  // is out with its answer to come, told apart from others by its
-  // transaction.
-  async function send(
-    name: RequestName,
-    payload: Record<string, unknown>,
-    ms?: number,
-  ) {
-    const transaction = `sanctum-${randomUUID()}`;
-    const answer = requests.wait(transaction, name.replace(/[_/]/g, " "), ms);
-    // Awaited once the request is out; until then a refusal or a timeout
-    // must not go unhandled.
-    answer.catch(() => undefined);
-    try {
-      await publish(topic("bridge", "request", name), {
-        ...payload,
-        transaction,
-      });
-    } catch (error) {
-      requests.forget(transaction);
-      throw error;
-    }
-    return { answer };
-  }
-
-  // Asks and waits for the answer.
-  async function request(
-    name: RequestName,
-    payload: Record<string, unknown>,
-    ms?: number,
-  ) {
-    return (await send(name, payload, ms)).answer;
-  }
-
-  function receive(message: ZigbeeMessage) {
-    if (closed || !queue) {
-      return;
-    }
-    firstList.receive(message, base);
-    if (
-      requestNames.some(
-        (name) => message.topic === topic("bridge", "response", name),
-      )
-    ) {
-      requests.answer(bridgeResponse(message.payload));
-      return;
-    }
-    const { dropped } = queue.enqueue(message);
-    if (dropped > 0 && Date.now() - droppedLoggedAt > 30_000) {
-      droppedLoggedAt = Date.now();
-      ctx.log(`dropped ${dropped} messages it could not keep up with`);
-    }
-    if (!draining) {
-      void drain();
-    }
+  // Forgets a device Zigbee2MQTT no longer has, its holds with it.
+  function forget(key: string) {
+    list.forget(key);
+    holds.forget(key);
   }
 
   return {
@@ -577,70 +292,17 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
      * Gets the broker account from the core, then connects and keeps
      * reconnecting until close. Resolves once it has started connecting.
      */
-    async open() {
-      const connection = await ctx.services.connection("zigbee2mqtt");
-      const account = connection.mqtt;
-      if (closed) {
-        return;
-      }
-      if (!account) {
-        throw new Error(
-          "the zigbee2mqtt service came without a broker account",
-        );
-      }
-      base = stringValue(connection.baseTopic) ?? defaultBaseTopic;
-      queue = new MessageQueue(base);
-      const mqttClient = mqtt.connect(account.url, {
-        username: account.username,
-        password: account.password,
-        clientId: `sanctum-zigbee-${randomUUID().slice(0, 8)}`,
-        reconnectPeriod: 2_000,
-        // It subscribes again itself on every connection.
-        resubscribe: false,
-        // A command that waited for the broker would switch a light long
-        // after it was asked.
-        queueQoSZero: false,
-      });
-      client = mqttClient;
-      mqttClient.on("connect", () => {
-        firstList.connected();
-        needsStateRefresh = true;
-        status.broker = "connected";
-        lastError = undefined;
-        ctx.log(`connected to the broker at ${account.url}`);
-        subscribe([
-          ...bridgeTopics.map((each) => topic("bridge", each)),
-          ...[...byName.keys()].flatMap(deviceTopics),
-        ]);
-      });
-      mqttClient.on("close", () => {
-        if (status.broker === "connected" && !closed) {
-          ctx.log("lost the broker; reconnecting");
-        }
-        status.broker = "disconnected";
-        firstList.disconnected();
-      });
-      mqttClient.on("error", (error) => {
-        // Said once, not on every attempt to reconnect.
-        if (error.message !== lastError) {
-          lastError = error.message;
-          ctx.log(`broker: ${error.message}`);
-        }
-      });
-      mqttClient.on("message", (to, payload, packet) =>
-        receive({ topic: to, payload, retained: packet.retain }),
-      );
-    },
+    open: () => broker.open(),
 
     /** Once its first device list is registered and said to the core. */
     listed: () => firstList.wait(),
 
     /** After the core restarted: its latest list, which are here and their states. */
     async resume() {
-      await inOrder(async () => {
-        needsStateRefresh = true;
-        if (listed) {
-          const unsaid = await syncDevices(latestList);
+      await broker.inOrder(async () => {
+        list.refreshAll();
+        if (list.hasList()) {
+          const unsaid = await list.resync();
           if (unsaid !== undefined) {
             throw new Error(`could not say which devices are here (${unsaid})`);
           }
@@ -654,7 +316,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
      * light back and publishes where it got to.
      */
     async move(move: DriverMove) {
-      const device = devices.get(move.key);
+      const device = list.get(move.key);
       const capability = device?.capabilities.find(
         (each) => each.id === move.capability && each.kind === "light",
       );
@@ -676,7 +338,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
 
     /** Carries out a command the core hands the driver; the device's report confirms it. */
     async command(command: DriverCommand) {
-      const device = devices.get(command.key);
+      const device = list.get(command.key);
       const capability = device?.capabilities.find(
         (each) => each.id === command.capability && each.kind === command.kind,
       );
@@ -731,7 +393,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
      * has yet to arrive, has gone already.
      */
     async remove({ key, force }: Pick<DriverRemoval, "key" | "force">) {
-      if (listed && !listed.has(key)) {
+      if (list.hasList() && !list.isListed(key)) {
         forget(key);
         return;
       }
@@ -753,7 +415,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
 
     /** Asks a device how it is now; its state answers (Check connection). */
     async probe({ key }: DriverDevice) {
-      const device = devices.get(key);
+      const device = list.get(key);
       if (!device) {
         throw new ActionError("not_found", `No Zigbee device ${key}`);
       }
@@ -767,7 +429,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
 
     /** Has a device show itself, as a light blinks (Blink). */
     async identify({ key }: DriverDevice) {
-      const device = devices.get(key);
+      const device = list.get(key);
       if (!device) {
         throw new ActionError("not_found", `No Zigbee device ${key}`);
       }
@@ -783,6 +445,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     status(): BridgeStatus {
       const { joinUntil } = status;
       return {
+        broker: broker.state(),
         ...status,
         joinUntil:
           joinUntil && Date.parse(joinUntil) > Date.now() ? joinUntil : null,
@@ -790,15 +453,11 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     },
 
     async close() {
-      closed = true;
+      broker.stop();
       firstList.close();
       firmware.close();
       polls.close();
-      queue?.clear();
-      requests.cancel("the Zigbee app stopped");
-      const mqttClient = client;
-      client = undefined;
-      await mqttClient?.endAsync(true);
+      await broker.close();
     },
   };
 }
