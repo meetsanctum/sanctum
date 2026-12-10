@@ -3,7 +3,6 @@ import {
   mediaPlaybacks,
   type AppContext,
   type DeviceRegistration,
-  type MediaActivity,
   type MediaCommand,
   type MediaState,
 } from "@meetsanctum/app-sdk";
@@ -12,21 +11,13 @@ import type { Player, PlayerRequest } from "@meetsanctum/apple-home-connect";
 
 import type { Boxes, PlayerEndpoint } from "./boxes.js";
 import { logText } from "./companion-link.js";
-import { createPictures } from "./pictures.js";
 import {
   createPlayerLink,
   type PlayerLink,
   type PlayerTimings,
 } from "./player-link.js";
-import {
-  activityOf,
-  appOf,
-  checkPlayback,
-  itemOf,
-  mediaOf,
-  takesOf,
-} from "./playing.js";
-import { mediaId } from "./tv.js";
+import { checkPlayback } from "./playing.js";
+import { createReports, mediaId, type ReportTimings } from "./reports.js";
 
 // One added HomePod: its player connection, which it pairs afresh without a
 // code on each open, for what plays, playback and its volume. A HomePod has
@@ -35,20 +26,13 @@ import { mediaId } from "./tv.js";
 // without it, offline. What it plays comes as the HomePod means it: the
 // library reads its reports.
 
-export type SpeakerTimings = PlayerTimings & {
-  /** How long without the player before the HomePod is offline. */
-  offlineMs: number;
-  /** How long the last state holds while the player is down. */
-  holdMs: number;
-  /** How long a start waits to hear from the player. */
-  settleMs: number;
-  /** How long a new item's report waits for its picture. */
-  pictureWaitMs: number;
-  /** How long changes gather before a report. */
-  gatherMs: number;
-  /** How long a command waits for the player to open. */
-  commandWaitMs: number;
-};
+export type SpeakerTimings = PlayerTimings &
+  ReportTimings & {
+    /** How long without the player before the HomePod is offline. */
+    offlineMs: number;
+    /** How long a command waits for the player to open. */
+    commandWaitMs: number;
+  };
 
 export const defaultSpeakerTimings = {
   offlineMs: 30_000,
@@ -108,43 +92,11 @@ export function createSpeaker(options: SpeakerOptions) {
   let stopped = false;
   // Whether its registration is this app's, else it registers again.
   let upToDate = true;
-  let startedAt = now();
-  let settled = false;
   let desiredOnline: boolean | null = null;
   let reportedOnline: boolean | null = null;
   let availabilityReport: Promise<void> | null = null;
   let availabilityRetry: NodeJS.Timeout | null = null;
   let offline: NodeJS.Timeout | null = null;
-  let held: MediaState | null = null;
-  let droppedAt: number | null = null;
-  let reported: string | null = null;
-  let reportAgain = false;
-  let before: { item: string; activity: MediaActivity } | null = null;
-  let gather: NodeJS.Timeout | null = null;
-  let wake: { timer: NodeJS.Timeout; at: number } | null = null;
-  let updates = Promise.resolve();
-
-  function schedule() {
-    if (stopped || gather) return;
-    gather = setTimeout(() => {
-      gather = null;
-      updates = updates.then(publish, publish);
-    }, timings.gatherMs);
-  }
-
-  function wakeAt(at: number) {
-    // Keep the earliest deadline. Its report schedules any later ones.
-    if (stopped || (wake && wake.at <= at)) return;
-    if (wake) clearTimeout(wake.timer);
-    const timer = setTimeout(
-      () => {
-        wake = null;
-        schedule();
-      },
-      Math.max(0, at - now()),
-    );
-    wake = { timer, at };
-  }
 
   function say(on: boolean) {
     if (on === desiredOnline) return;
@@ -204,19 +156,17 @@ export function createSpeaker(options: SpeakerOptions) {
       slept() {},
       changed() {
         const open = player.player;
-        if (open || player.failed) settled = true;
+        if (open || player.failed) reports.settled();
         if (open) {
-          droppedAt = null;
+          reports.opened();
           if (offline) clearTimeout(offline);
           offline = null;
           say(true);
         } else {
           goingOffline();
-          if (held && droppedAt === null) {
-            droppedAt = now();
-          }
+          reports.dropped();
         }
-        schedule();
+        reports.schedule();
       },
       // Without keys, its pairing is never lost.
       lost() {},
@@ -224,14 +174,19 @@ export function createSpeaker(options: SpeakerOptions) {
     },
   });
 
-  const pictures = createPictures({
+  const reports = createReports({
     ctx,
+    key,
     name: () => speaker.name,
-    waitMs: timings.pictureWaitMs,
+    timings,
     now,
     current: () => player.player,
-    schedule,
-    wakeAt,
+    async beforeReport() {
+      if (upToDate) return;
+      await register();
+      upToDate = true;
+    },
+    compose,
   });
 
   async function register() {
@@ -243,7 +198,7 @@ export function createSpeaker(options: SpeakerOptions) {
           model: speaker.model,
         }),
       );
-      reported = null;
+      reports.registered();
     } catch (error) {
       ctx.log(
         `Couldn't update ${logText(speaker.name)}: ` +
@@ -252,72 +207,17 @@ export function createSpeaker(options: SpeakerOptions) {
     }
   }
 
-  async function publish() {
-    if (stopped) return;
-    if (!upToDate) {
-      await register();
-      upToDate = true;
-      if (stopped) return;
-    }
-    const state = await compose(player.player);
-    if (state === null || stopped) return;
-    const text = JSON.stringify(state);
-    if (text === reported && !reportAgain) return;
-    reportAgain = false;
-    try {
-      await ctx.devices.report({ key, states: { [mediaId]: state } });
-      reported = text;
-      pictures.named(state.media?.artwork ?? null);
-    } catch (error) {
-      ctx.log(
-        `Couldn't pass on ${logText(speaker.name)}: ` +
-          logText(error instanceof Error ? error.message : String(error)),
-      );
-    }
-  }
-
-  async function compose(open: Player | null): Promise<MediaState | null> {
-    if (!open) {
-      const holdUntil = droppedAt === null ? null : droppedAt + timings.holdMs;
-      if (held && holdUntil !== null && now() < holdUntil) {
-        wakeAt(holdUntil);
-        return held;
-      }
-      const settleAt = startedAt + timings.settleMs;
-      if (!settled && now() < settleAt) {
-        wakeAt(settleAt);
-        return null;
-      }
-      held = null;
-      before = null;
-      return { activity: "idle", app: null, media: null };
-    }
-    // Artwork can take time to upload. Read the track and session together.
-    const playing = open.playing;
+  async function compose(): Promise<MediaState | null> {
+    const open = player.player;
+    if (!open) return reports.whileDown();
+    // The session is the track's, read with it; the volume is read as the
+    // report goes, after any picture is in.
     const group = open.group;
-    const item = itemOf(playing);
-    const activity = activityOf(playing.state, item, before);
-    const app = activity === "idle" ? null : appOf(playing);
-    const media = activity === "idle" ? null : mediaOf(playing, now());
-    const takes = activity === "idle" ? null : takesOf(open);
-    if (media) {
-      const picture = await pictures.pictureFor(open, playing, item);
-      if (picture === "wait") return null;
-      if (picture) media.artwork = picture;
-    }
-    const volume =
-      open.volume === null ? {} : { volume: Math.round(open.volume) };
-    const state: MediaState = {
-      activity,
-      app,
-      media,
-      ...(takes ? { takes } : {}),
+    return reports.playing(open, (state) => ({
+      ...state,
       ...(group === null ? {} : { group }),
-      ...volume,
-    };
-    before = { item, activity };
-    held = state;
-    return state;
+      ...(open.volume === null ? {} : { volume: Math.round(open.volume) }),
+    }));
   }
 
   async function connected() {
@@ -348,10 +248,10 @@ export function createSpeaker(options: SpeakerOptions) {
     },
 
     start(at: PlayerEndpoint | null, opened?: Player) {
-      startedAt = now();
+      reports.started();
       goingOffline();
       player.start(null, at, opened);
-      schedule();
+      reports.schedule();
     },
 
     /** Registers it again on start where its playback is out of date. */
@@ -372,8 +272,7 @@ export function createSpeaker(options: SpeakerOptions) {
           open.volume !== null &&
           Math.round(open.volume) === command.volume
         ) {
-          reportAgain = true;
-          schedule();
+          reports.again();
           return;
         }
         await open.setVolume(command.volume);
@@ -390,16 +289,12 @@ export function createSpeaker(options: SpeakerOptions) {
           (!playing && state === "paused") ||
           (playing && state === "playing" && open.can("play") === "no")
         ) {
-          reportAgain = true;
-          schedule();
+          reports.again();
           return;
         }
         checkPlayback(open, playing ? "play" : "pause", speaker.name);
         await open.send(playing ? "play" : "pause");
-        if (playing && state === "playing") {
-          reportAgain = true;
-          schedule();
-        }
+        if (playing && state === "playing") reports.again();
         return;
       }
       if ("playback" in command) return playback(command.playback);
@@ -409,12 +304,11 @@ export function createSpeaker(options: SpeakerOptions) {
 
     async stop() {
       stopped = true;
-      if (gather) clearTimeout(gather);
-      if (wake) clearTimeout(wake.timer);
+      const reported = reports.stop();
       if (offline) clearTimeout(offline);
       if (availabilityRetry) clearTimeout(availabilityRetry);
       player.stop();
-      await Promise.all([updates, availabilityReport]);
+      await Promise.all([reported, availabilityReport]);
     },
   };
 }

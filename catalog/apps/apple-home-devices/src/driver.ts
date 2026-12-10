@@ -26,6 +26,7 @@ import { createBoxes, type Boxes, type PlayerEndpoint } from "./boxes.js";
 import { logText } from "./companion-link.js";
 import { isHomePodName, modelName } from "./models.js";
 import { createPairings, type BoxKeys } from "./pairing.js";
+import { mediaId } from "./reports.js";
 import { createSightings, type Box } from "./sightings.js";
 import {
   createSpeaker,
@@ -36,7 +37,6 @@ import {
 import {
   createTv,
   isCurrent,
-  mediaId,
   registrationOf,
   type Tv,
   type TvTimings,
