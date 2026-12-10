@@ -48,9 +48,9 @@ export const en = {
   },
   /**
    * What must stay on, off since a time today or a day before: "Off since
-   * 09:12: turn it on", "Off since 3 Dec: turn it on".
+   * 09:12", "Off since 3 Dec". Its row's Turn on button says what to do.
    */
-  offSince: (time: string) => `Off since ${time}: turn it on`,
+  offSince: (time: string) => `Off since ${time}`,
   // A device's reasons after the one that leads.
   following: {
     left: "Not paired any more",

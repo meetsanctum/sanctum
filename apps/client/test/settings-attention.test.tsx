@@ -588,7 +588,7 @@ describe("Needs attention", () => {
       await show([fridge]);
       const row = rowOf("Kitchen Fridge");
       expect(row.textContent).toBe(
-        "Kitchen FridgeOff since 09:12: turn it on · Office · Hue smart plugTurn on",
+        "Kitchen FridgeOff since 09:12 · Office · Hue smart plugTurn on",
       );
       expect(row.querySelector(".text-destructive")).not.toBeNull();
 
