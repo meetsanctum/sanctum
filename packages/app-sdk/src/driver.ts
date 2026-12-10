@@ -27,6 +27,7 @@ export function assertDriver(app: AppDefinition, asked: readonly string[]) {
     "remove",
     "add",
     "identify",
+    "staysOn",
     "cancelAdd",
     "cancelRepair",
   ] as const) {

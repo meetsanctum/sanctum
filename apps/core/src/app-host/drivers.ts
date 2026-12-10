@@ -12,6 +12,7 @@ import {
   type DriverDiscovery,
   type DriverRemoval,
   type DriverRepair,
+  type DriverStaysOn,
   type StaticManifest,
 } from "@meetsanctum/app-sdk";
 import type { AppStorage } from "@meetsanctum/app-sdk/storage";
@@ -22,8 +23,9 @@ import { announceRule, deviceCommandRule, type Gate } from "./gate.js";
 // What Devices asks of driver apps, the Drivers contract: their devices'
 // commands, moving a light while a remote's button is held, letting new
 // devices join, removing one, firmware, asking a device how it is, repairing
-// one and adding one it found. Only a driver that takes calls gets them: one
-// that is paused or stopped is unavailable for them.
+// one, adding one it found and having those that stay on start on after a
+// power cut. Only a driver that takes calls gets them: one that is paused or
+// stopped is unavailable for them.
 
 // Adding a device may give it its key first, then reach it again with it, and
 // a step of repairing one that asks may pair with it again.
@@ -289,6 +291,21 @@ export function createDriverCalls<Entry extends Driving>(options: {
             throw new ActionCallError("unavailable");
           }
           return driver.identify(ctx, device);
+        },
+      );
+    },
+
+    // Hands a driver every one of its devices that stays on, as itself.
+    staysOn(driverId: string, staysOn: DriverStaysOn) {
+      return toDriver(
+        driverId,
+        { kind: "app", id: driverId },
+        "keep devices on after a power cut",
+        (driver, ctx) => {
+          if (!driver.staysOn) {
+            throw new ActionCallError("unavailable");
+          }
+          return driver.staysOn(ctx, staysOn);
         },
       );
     },

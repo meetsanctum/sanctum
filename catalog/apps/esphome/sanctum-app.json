@@ -6,7 +6,7 @@
   },
   "version": "0.13.0",
   "core": "^2.1.0",
-  "protocol": 51,
+  "protocol": 52,
   "summary": {
     "en": "Brings your ESPHome lights, plugs, sensors, buttons and speakers into your home.",
     "de": "Bindet Lichter, Steckdosen, Sensoren, Taster und Lautsprecher mit ESPHome ein."

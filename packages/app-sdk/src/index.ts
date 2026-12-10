@@ -85,6 +85,7 @@ export * from "./device-types.js";
 export * from "./devices.js";
 export * from "./presses.js";
 export * from "./device-registration.js";
+export type { DriverStaysOn } from "./device-shown-as.js";
 export * from "./entities.js";
 export * from "./entity-publisher.js";
 export * from "./cycles.js";
@@ -518,6 +519,7 @@ const driverHooks = [
   "firmware",
   "probe",
   "identify",
+  "staysOn",
   "repair",
   "discovered",
   "add",

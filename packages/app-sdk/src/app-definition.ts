@@ -4,6 +4,7 @@ import type { AppManifestFields } from "./app-manifest.js";
 import type { AppContext, RequestContext } from "./context.js";
 import type { DriverCancelAdd, DriverCancelRepair } from "./device-asking.js";
 import type { DevicePageDefinition } from "./device-pages.js";
+import type { DriverStaysOn } from "./device-shown-as.js";
 import type { DriverCommand, DriverMove } from "./devices.js";
 import type { Provides } from "./entities.js";
 import type {
@@ -162,6 +163,13 @@ export interface AppDefinition extends AppManifestFields {
      * one it is (Blink). Only a device registered with `identify` is asked.
      */
     identify?(ctx: AppContext, device: DriverDevice): Promise<void>;
+    /**
+     * Has its devices that stay on start on after a power cut, where they
+     * have a setting for how they start: every one of `devices`, and every
+     * other one back as it was before it was set. It hears all of them
+     * each time, so it may set only what differs; it resolves once it has.
+     */
+    staysOn?(ctx: AppContext, staysOn: DriverStaysOn): Promise<void>;
     /**
      * What can be wrong with its devices, by id, in its own words, which it
      * names for a device with ctx.devices.problem (device-problems.ts).

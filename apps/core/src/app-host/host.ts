@@ -57,6 +57,7 @@ import type { AppsOff } from "./off.js";
 import type { EmittedEvent, JobCalls, KeptWorkflowCalls } from "./app-work.js";
 import { createApartStarts } from "./apart-starts.js";
 import { createDiscoveryHandOut } from "./discovered.js";
+import { createStaysOnHandOut } from "./stays-on.js";
 import { createLanPolicies } from "./lan.js";
 import { createAppInstaller } from "./install.js";
 import type { AppVersions } from "./versions.js";
@@ -180,6 +181,9 @@ export function createAppHost(options: {
   // What drivers hear of the home's network, and what those that reach
   // devices may reach, follow whether each runs.
   let handOut: ReturnType<typeof createDiscoveryHandOut> | undefined;
+  // What drivers that set how devices start hear of those that stay on
+  // (stays-on.ts), which follows whether each runs.
+  let staysOn: ReturnType<typeof createStaysOnHandOut> | undefined;
   const lan = createLanPolicies({
     core: randomUUID(),
     manager,
@@ -193,6 +197,7 @@ export function createAppHost(options: {
     announceNow(entry);
     lan.sync();
     handOut?.sync();
+    staysOn?.sync();
   };
 
   // Counts a call under way until it settles.
@@ -408,6 +413,13 @@ export function createAppHost(options: {
     sightings: () => options.sightings?.() ?? [],
     reachable: (entry) => lan.reachable(entry),
     discovered: (appId, discovery) => drivers.discovered(appId, discovery),
+    log,
+  });
+  staysOn = createStaysOnHandOut({
+    installed,
+    accepts,
+    devices: options.devices,
+    staysOn: (appId, devices) => drivers.staysOn(appId, devices),
     log,
   });
 
@@ -651,6 +663,9 @@ export function createAppHost(options: {
       handOut!.sync();
     },
 
+    // A device joined or left those that stay on (stays-on.ts).
+    staysOnChanged: () => staysOn!.sync(),
+
     /** Whether an app is installed and takes calls now: not paused. */
     isRunning(appId: string) {
       const entry = installed.get(appId);
@@ -755,6 +770,7 @@ export function createAppHost(options: {
       isClosing = true;
       await installing;
       handOut?.close();
+      staysOn?.close();
       lan.close();
       options.updates.close();
       const replacementsEnded = apartStarts.close();

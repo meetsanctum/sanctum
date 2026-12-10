@@ -125,6 +125,21 @@ Sanctum can't take.
   source gives no `https` address, or one with a name, password, query or
   fragment: the address is kept and shown with the player's state.
 
+## Devices that stay on
+
+A fridge, a freezer, a router or another always-on device is shown as one so that nothing turns it
+off by accident ([what stays on](/devices/types/#a-plug-or-switch-shown-as-an-appliance)),
+and a power cut shouldn't either. A driver whose devices have a setting for
+how they start after a power cut can have `driver.staysOn`. Sanctum hands it
+every one of its devices that stays on, each by its key with the switches or
+lights it is switched by. It does this as the driver starts, each time a
+device joins or leaves them, and again 30 seconds after a call that failed.
+
+Set each of those to start on, and put every other device you set back as
+it was before. The driver hears the whole list each time, so it keeps what
+each device had before it set it, and sets only what differs. A device
+without such a setting is left as it is.
+
 ## In the code
 
 The types, categories and parts are defined in `@meetsanctum/app-sdk`
@@ -136,6 +151,7 @@ The types, categories and parts are defined in `@meetsanctum/app-sdk`
 | `device-categories.ts`   | The categories and the kind of part each holds          |
 | `devices.ts`             | The parts: what each can do, says and is asked          |
 | `device-registration.ts` | What a driver registers, and the check of its type      |
+| `device-shown-as.ts`     | What a device starts shown as, and those that stay on   |
 | `media.ts`               | The media part: what a player can do, says and is asked |
 | `audio.ts`               | The microphones part: muting, and the wake word heard   |
 | `listening.ts`           | A smart speaker's request: its sound and its steps      |
