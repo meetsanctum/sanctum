@@ -218,27 +218,27 @@ Each role has one name. A driver keeps only the files its roles need, in a
 flat `src/`: apart from `ui/` for a page, it has no folders. Migrations,
 which Drizzle Kit writes, sit beside it in `migrations/`.
 
-| Role                                                          | File                                                           | Who has it                   |
-| ------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------- |
-| The manifest, permissions, and hand-offs to the driver        | `index.ts`                                                     | Every driver                 |
-| The Drivers contract                                          | `driver.ts`, or `bridge.ts` for a hub                          | Every driver                 |
-| Words                                                         | `words.ts`, `words.en.ts`, `words.de.ts`                       | Every driver                 |
-| The device as the core keeps it (`registrationOf`)            | `registration.ts`                                              | Every driver                 |
-| States and commands between the protocol and Sanctum's kinds  | `states.ts`                                                    | Every driver                 |
-| What a device is, from what it announces or says              | `models.ts`                                                    | Where it isn't trivial       |
-| One added device: its state, reports and problems             | named for the device (`tv.ts`, `speaker.ts`), or `device.ts`   | Network drivers              |
-| A kept connection                                             | `connection.ts`, or `<name>-link.ts` when a device has several | Network drivers              |
-| The wire, where the app speaks it itself                      | named for it (`rpc.ts`, `requests.ts`, `boxes.ts`)             | Where no library speaks it   |
-| Announcements: service names and `announcedOf`                | `sightings.ts`                                                 | Network drivers              |
-| The Add devices list beyond the shared piece, such as probing | `found.ts`                                                     | Where needed                 |
-| Adding a device someone picked from Add devices               | `adding.ts`                                                    | Where it is more than a call |
-| Pairing, keys and passwords                                   | `pairing.ts`, `keys.ts`                                        | Where a device asks for them |
-| Secrets' names                                                | in that file, or `secrets.ts` where there is none              | Where the app keeps secrets  |
-| What it tells the core as things happen                       | `reports.ts`                                                   | Where it is more than a call |
-| A feature of its own                                          | named for it (`motion.ts`, `power.ts`)                         | Where needed                 |
-| Storage                                                       | `schema.ts`, `facts.ts`                                        | Apps with a database         |
-| A device page                                                 | `page.ts`, `ui/`                                               | Apps with a page             |
-| A hub's connection, its device list, joining and first list   | `broker.ts`, `device-list.ts`, `joining.ts`, `first-list.ts`   | Hub drivers                  |
+| Role                                                          | File                                                                                       | Who has it                   |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------- |
+| The manifest, permissions, and hand-offs to the driver        | `index.ts`                                                                                 | Every driver                 |
+| The Drivers contract                                          | `driver.ts`, or `bridge.ts` for a hub                                                      | Every driver                 |
+| Words                                                         | `words.ts`, `words.en.ts`, `words.de.ts`                                                   | Every driver                 |
+| The device as the core keeps it (`registrationOf`)            | `registration.ts`                                                                          | Every driver                 |
+| States and commands between the protocol and Sanctum's kinds  | `states.ts`                                                                                | Every driver                 |
+| What a device is, from what it announces or says              | `models.ts`                                                                                | Where it isn't trivial       |
+| One added device: its state, reports and problems             | named for the device (`tv.ts`, `speaker.ts`), or `device.ts`                               | Network drivers              |
+| A kept connection                                             | `connection.ts`, or `<name>-link.ts` when a device has several                             | Network drivers              |
+| The wire, where the app speaks it itself                      | named for it (`rpc.ts`, `requests.ts`, `boxes.ts`)                                         | Where no library speaks it   |
+| Announcements: service names and `announcedOf`                | `sightings.ts`                                                                             | Network drivers              |
+| The Add devices list beyond the shared piece, such as probing | `found.ts`                                                                                 | Where needed                 |
+| Adding a device someone picked from Add devices               | `adding.ts`                                                                                | Where it is more than a call |
+| Pairing, keys and passwords                                   | `pairing.ts`, `keys.ts`                                                                    | Where a device asks for them |
+| Secrets' names                                                | in that file, or `secrets.ts` where there is none                                          | Where the app keeps secrets  |
+| What it tells the core as things happen                       | `reports.ts`                                                                               | Where it is more than a call |
+| A feature of its own                                          | named for it (`motion.ts`, `power.ts`)                                                     | Where needed                 |
+| Storage                                                       | `schema.ts`, `facts.ts`                                                                    | Apps with a database         |
+| A device page                                                 | `page.ts`, `ui/`                                                                           | Apps with a page             |
+| A hub's connection, its device list, joining and first list   | the connection named for it (`broker.ts`), `device-list.ts`, `joining.ts`, `first-list.ts` | Hub drivers                  |
 
 Tests follow the same roles:
 
@@ -262,8 +262,8 @@ for the name alone. So some files keep older names:
   beside `registration.ts`;
 - Shelly's `parts.ts` holds its registration and states, and Apple Home
   Devices keeps them in `tv.ts`, `speaker.ts` and `playing.ts`;
-- ESPHome and Shelly keep one added device in `driver.ts`, and Shelly and
-  Apple Home Devices name their secrets there.
+- ESPHome and Shelly keep one added device in `driver.ts`. Shelly and
+  Apple Home Devices also add a device and name their secrets there.
 
 ## Releasing the connector
 
