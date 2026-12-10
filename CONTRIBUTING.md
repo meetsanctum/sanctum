@@ -231,13 +231,14 @@ which Drizzle Kit writes, sit beside it in `migrations/`.
 | The wire, where the app speaks it itself                      | named for it (`rpc.ts`, `requests.ts`, `boxes.ts`)             | Where no library speaks it   |
 | Announcements: service names and `announcedOf`                | `sightings.ts`                                                 | Network drivers              |
 | The Add devices list beyond the shared piece, such as probing | `found.ts`                                                     | Where needed                 |
+| Adding a device someone picked from Add devices               | `adding.ts`                                                    | Where it is more than a call |
 | Pairing, keys and passwords                                   | `pairing.ts`, `keys.ts`                                        | Where a device asks for them |
 | Secrets' names                                                | in that file, or `secrets.ts` where there is none              | Where the app keeps secrets  |
 | What it tells the core as things happen                       | `reports.ts`                                                   | Where it is more than a call |
 | A feature of its own                                          | named for it (`motion.ts`, `power.ts`)                         | Where needed                 |
 | Storage                                                       | `schema.ts`, `facts.ts`                                        | Apps with a database         |
 | A device page                                                 | `page.ts`, `ui/`                                               | Apps with a page             |
-| A hub's joining and first list                                | `joining.ts`, `first-list.ts`                                  | Hub drivers                  |
+| A hub's connection, its device list, joining and first list   | `broker.ts`, `device-list.ts`, `joining.ts`, `first-list.ts`   | Hub drivers                  |
 
 Tests follow the same roles:
 
