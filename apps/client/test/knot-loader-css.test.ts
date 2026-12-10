@@ -17,6 +17,36 @@ import {
 
 beforeAll(loadBuiltStyles, 30_000);
 
+it("places the room's lights switch over columns four to six and four rows, hiding it from 640 px", () => {
+  expect(declarationsOf(".col-start-4")).toContainEqual([
+    "grid-column-start",
+    "4",
+  ]);
+  expect(declarationsOf(".col-span-3")).toContainEqual([
+    "grid-column",
+    "span 3/span 3",
+  ]);
+  expect(declarationsOf(".row-start-1")).toContainEqual([
+    "grid-row-start",
+    "1",
+  ]);
+  expect(declarationsOf(".row-span-4")).toContainEqual([
+    "grid-row",
+    "span 4/span 4",
+  ]);
+  expect(declarationsOf(".auto-rows-\\(--cell\\)")).toContainEqual([
+    "grid-auto-rows",
+    "var(--cell)",
+  ]);
+  expect(
+    rules
+      .filter((rule) => rule.selectors.includes(".sm\\:hidden"))
+      .map(({ media, declarations }) => ({ media, declarations })),
+  ).toEqual([
+    { media: "@media(width>=40rem)", declarations: ["display:none"] },
+  ]);
+});
+
 it("gives the sign-in screen a fixed height on old and new web views", () => {
   const heights = (supports?: string) =>
     declarationsOf(".sheet-screen", supports).filter(
@@ -138,33 +168,6 @@ it("bounds the notification list by the viewport and scrolls its rows", () => {
   expect(declarationsOf(".home-screen")).toContainEqual([
     "--bar-bottom",
     normalise("calc(var(--frame) + 8px + env(safe-area-inset-bottom))"),
-  ]);
-});
-
-it("lifts the notification tab above the lights switch and reserves space on narrow screens", () => {
-  const narrow = (selector: string) =>
-    rules
-      .filter((rule) => rule.selectors.includes(selector))
-      .map(({ media, declarations }) => ({ media, declarations }));
-  expect(narrow(".home-screen[data-lights-bar]")).toEqual([
-    {
-      media: "@medianotalland(width>=40rem)",
-      declarations: [
-        "--bar-bottom:calc(var(--frame) + 8px + 64px + 8px + env(safe-area-inset-bottom))",
-      ],
-    },
-  ]);
-  expect(narrow(".home-screen[data-lights-bar][data-bar] .page")).toEqual([
-    {
-      media: "@medianotalland(width>=40rem)",
-      declarations: ["padding-bottom:calc(24px + env(safe-area-inset-bottom))"],
-    },
-  ]);
-  expect(narrow(".home-screen[data-bar] .room-lights-bar")).toEqual([
-    {
-      media: "@medianotalland(width>=40rem)",
-      declarations: ["padding-top:60px"],
-    },
   ]);
 });
 

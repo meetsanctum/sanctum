@@ -142,12 +142,12 @@ const buttonVariants = cva(
         // words, White at 8% under the pointer, 12% while pressed.
         "notification-row":
           "font-normal text-white hover:bg-white/8 hover:text-white active:bg-white/12 aria-disabled:hover:bg-transparent",
-        // A room's lights' switch pinned to the foot of its page on a
-        // small screen: Carbon glass over the page, frosted, solid under
-        // Reduce effects; White with Carbon words while any light is on
-        // (data-on), as an active tile is.
-        "lights-bar":
-          "border-0 bg-[color-mix(in_srgb,var(--carbon)_84%,transparent)] text-white frosted hover:text-white reduce-effects:bg-(--carbon) data-on:bg-white data-on:text-(--carbon) data-on:hover:text-(--carbon)",
+        // A room's lights' big switch in its row on a small screen: a
+        // tile's frosted glass, the same under the pointer, White with
+        // Carbon words while any light is on (data-on), as an active tile
+        // is.
+        "lights-switch":
+          "border-0 bg-(--tile) text-(--tile-ink) frosted hover:text-(--tile-ink) data-on:bg-(--tile-on) data-on:text-(--tile-on-ink) data-on:hover:text-(--tile-on-ink)",
         // The notification bar's tab, floating over the page: frosted over
         // a place (data-glass), solid over an app's page.
         notification:
@@ -279,11 +279,11 @@ const buttonVariants = cva(
         // much as the list's rows (6 px of list and 8 of row), so the tab
         // and the rows line up.
         notification: "h-[52px] justify-start rounded-md px-3.5",
-        // The lights' switch at a room page's foot: the line's width, as
-        // high as a device's tile with its corners, its words and 20 px
-        // symbol centred.
-        "lights-bar":
-          "h-16 w-full gap-2.5 rounded-lg px-4 text-base font-semibold [&_svg:not([class*='size-'])]:size-5",
+        // A room's lights' big switch: as big as the grid's places it
+        // takes, with a tile's corners, its 32 px symbol over its words,
+        // which wrap rather than cut off.
+        "lights-switch":
+          "h-full w-full flex-col gap-4 rounded-lg p-4 text-lg font-semibold whitespace-normal [&_svg:not([class*='size-'])]:size-8",
       },
     },
     defaultVariants: {

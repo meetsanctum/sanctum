@@ -114,13 +114,16 @@ const buttons = () =>
   [...container.querySelectorAll("button")] as HTMLButtonElement[];
 const named = (label: string) =>
   buttons().find((each) => each.getAttribute("aria-label") === label);
-// A room's row, by what each of its tiles says.
+// A room's row, by what each of its looks says, without the room's lights'
+// big switch that leads it on the room's page (room-lights.test.tsx).
 const rowOf = (room: string) =>
   [
     ...(container
       .querySelector(`[role=group][aria-label='Looks in ${room}']`)
       ?.querySelectorAll("button") ?? []),
-  ].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+  ]
+    .map((each) => each.getAttribute("aria-label") ?? each.textContent)
+    .filter((label) => !label?.startsWith("Turn "));
 const posted = (path: string) =>
   vi
     .mocked(coreJson)
@@ -158,6 +161,21 @@ afterEach(async () => {
 });
 
 describe("a room's row", () => {
+  it("hides the switch's empty grid on wider screens while keeping the chips", async () => {
+    await show("room", [glow]);
+    const chip = named("Glow in Office")!;
+    const row = chip.closest("[role=group]")!;
+    const grid = named("Turn off lights in Office")!.parentElement!;
+    expect(grid.matches(".tile-grid")).toBe(true);
+    expect(grid.children).toHaveLength(1);
+    expect(grid.classList).toContain("sm:hidden");
+    expect(grid.classList).not.toContain("hidden");
+    for (const element of [chip, chip.parentElement!, row]) {
+      expect(element.classList).not.toContain("sm:hidden");
+      expect(element.classList).not.toContain("hidden");
+    }
+  });
+
   it("has apps' buttons as chips, then their tiles, with no heading", async () => {
     await show("room");
     expect(rowOf("Office")).toEqual(["Glow in Office", "Relax in Office"]);
@@ -230,6 +248,31 @@ describe("a room's row", () => {
     );
   });
 
+  it("reserves the first four rows' right half for the small-screen lights switch without hiding looks", async () => {
+    await show("room");
+    const big = named("Turn off lights in Office")!;
+    const look = named("Relax in Office")!;
+    const grid = look.parentElement!;
+    expect(big.parentElement).toBe(grid);
+    expect(grid.classList).toContain("tile-grid");
+    expect(grid.classList).toContain("auto-rows-(--cell)");
+    for (const placement of [
+      "col-start-4",
+      "col-span-3",
+      "row-start-1",
+      "row-span-4",
+      "sm:hidden",
+    ]) {
+      expect(big.classList).toContain(placement);
+    }
+    // Only the switch disappears at the wider breakpoint, not its looks
+    // or the row and grid that hold them.
+    for (const element of [look, grid, big.closest("[role=group]")!]) {
+      expect(element.classList).not.toContain("sm:hidden");
+      expect(element.classList).not.toContain("hidden");
+    }
+  });
+
   it("puts a tile section of a lower weight first, as Natural Light's before the moods", async () => {
     // Natural Light's tiles weigh 100, Moods' 200.
     const sun: AppInfo = {
@@ -245,7 +288,11 @@ describe("a room's row", () => {
     expect(rowOf("Office")).toEqual(["Glow in Office", "Relax in Office"]);
     const grid = named("Relax in Office")!.parentElement!;
     expect(grid.matches(".tile-grid")).toBe(true);
-    expect(grid.firstElementChild).toBe(named("Glow in Office"));
+    // After the lights' big switch, which leads the grid on the room's page.
+    expect(grid.children[0]?.getAttribute("aria-label")).toBe(
+      "Turn off lights in Office",
+    );
+    expect(grid.children[1]).toBe(named("Glow in Office"));
     expect(named("Glow in Office")?.getAttribute("aria-pressed")).toBe("true");
     expect(named("Relax in Office")?.getAttribute("aria-pressed")).toBe(
       "false",

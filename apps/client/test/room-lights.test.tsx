@@ -431,36 +431,32 @@ describe("a room's Lights tile", () => {
   });
 });
 
-describe("a room's lights bar at the foot of its page", () => {
-  it("turns off every light while any is on, and marks the screen while it is there", async () => {
-    const screen = document.createElement("div");
-    screen.className = "home-screen";
-    document.body.append(screen);
-    screen.append(container);
+describe("a room's lights' big switch in its row", () => {
+  it("turns off every light while any is on, leading the room's looks", async () => {
     await show();
-    expect(screen.dataset.lightsBar).toBe("");
-    const bar = button("Turn off lights in Office")!;
-    expect(bar.textContent).toBe("Turn off lights");
-    expect(bar.dataset.on).toBe("");
-    await click(bar);
+    const big = button("Turn off lights in Office")!;
+    expect(big.textContent).toBe("Turn off lights");
+    expect(big.dataset.on).toBe("");
+    expect(big.closest("[role=group]")?.getAttribute("aria-label")).toBe(
+      "Looks in Office",
+    );
+    expect(big.parentElement?.firstElementChild).toBe(big);
+    // With no looks the row holds the switch alone, and goes with it on a
+    // wider screen.
+    expect(big.closest("[role=group]")?.classList).toContain("sm:hidden");
+    await click(big);
     expect(posted()).toEqual([
       { place: { kind: "room", id: "office" }, to: "off" },
     ]);
-    await act(async () => {
-      root.unmount();
-    });
-    expect(screen.dataset.lightsBar).toBeUndefined();
-    root = createRoot(container);
-    screen.remove();
   });
 
   it("turns the room on by its rule while none is, and is White from the press", async () => {
     devices = [officeLight("desk", null), officeLight("shelf", null)];
     await show();
-    const bar = button("Turn on lights in Office")!;
-    expect(bar.textContent).toBe("Turn on lights");
-    expect(bar.dataset.on).toBeUndefined();
-    await click(bar);
+    const big = button("Turn on lights in Office")!;
+    expect(big.textContent).toBe("Turn on lights");
+    expect(big.dataset.on).toBeUndefined();
+    await click(big);
     expect(posted()).toEqual([
       { place: { kind: "room", id: "office" }, to: "on" },
     ]);
@@ -479,19 +475,19 @@ describe("a room's lights bar at the foot of its page", () => {
     ["reduced", "unreached"],
     ["reduced", "rejected"],
   ])(
-    "shows a failed %s-motion press on the bar when the command is %s",
+    "shows a failed %s-motion press on the switch when the command is %s",
     async (motion, outcome) => {
       const previous = document.documentElement.dataset.motion;
       document.documentElement.dataset.motion = motion;
       try {
         devices = [officeLight("desk", null)];
         await show();
-        const bar = button("Turn on lights in Office")!;
-        const wash = bar.querySelector<HTMLElement>("span[aria-hidden]")!;
+        const big = button("Turn on lights in Office")!;
+        const wash = big.querySelector<HTMLElement>("span[aria-hidden]")!;
         const flash = vi.fn();
         const shake = vi.fn();
         wash.animate = flash;
-        bar.animate = shake;
+        big.animate = shake;
         expect(flash).not.toHaveBeenCalled();
         expect(shake).not.toHaveBeenCalled();
         if (outcome === "rejected") {
@@ -504,12 +500,12 @@ describe("a room's lights bar at the foot of its page", () => {
           });
         }
 
-        await click(bar);
+        await click(big);
         expect(posted()).toEqual([
           { place: { kind: "room", id: "office" }, to: "on" },
         ]);
-        expect(button("Turn on lights in Office")).toBe(bar);
-        expect(bar.dataset.on).toBeUndefined();
+        expect(button("Turn on lights in Office")).toBe(big);
+        expect(big.dataset.on).toBeUndefined();
         expect(flash).toHaveBeenCalledTimes(1);
         expect(flash.mock.calls[0]![0]).toContainEqual({
           opacity: 0.65,
@@ -524,7 +520,7 @@ describe("a room's lights bar at the foot of its page", () => {
     },
   );
 
-  it.each(["tile", "bar"])(
+  it.each(["tile", "switch"])(
     "shares the pending turn-on from the %s so the other control turns it off",
     async (first) => {
       devices = [officeLight("desk", null), officeLight("shelf", null)];
