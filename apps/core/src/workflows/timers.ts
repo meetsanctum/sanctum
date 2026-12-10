@@ -2,7 +2,7 @@ import type { WorkflowGraph, WorkflowNode } from "@meetsanctum/app-sdk";
 import { localParts } from "@meetsanctum/app-sdk/clock";
 import { and, eq, isNotNull, lte, min } from "drizzle-orm";
 
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import type { Motion, PlaceMotion } from "../devices/motion.js";
 import type {
   NoMotionTriggerConfig,
@@ -365,7 +365,10 @@ export function createTimers(
           node.piece === "time"
             ? advanceTime(node, at, timer, dueAt)
             : nextFor(node, at, timer.sunDay);
-        db.update(workflowTimers).set(next).where(one(timer)).run();
+        // On the disk before the run, or a power cut could run it again.
+        durably(db, () =>
+          db.update(workflowTimers).set(next).where(one(timer)).run(),
+        );
         // A place that had motion again, or whose sensors stopped
         // answering, is not quiet: its timer waits for the next quiet
         // spell, or is due later now.

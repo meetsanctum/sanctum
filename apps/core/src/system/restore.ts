@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { systemRestores } from "./schema.js";
 
 // Restores from a backup. The manager holds no auth logic: when it puts back
@@ -79,7 +79,7 @@ export function createRestores(
         return false;
       }
       const at = now();
-      const signedOut = db.transaction(() => {
+      const signedOut = durably(db, () => {
         const count = options.signOutEveryone(at);
         db.insert(systemRestores)
           .values({

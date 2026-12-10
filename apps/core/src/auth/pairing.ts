@@ -35,7 +35,7 @@ import {
 } from "node:crypto";
 
 import type { RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { changedBy } from "./callers.js";
 import { clientInfo, type Clients, type Principal } from "./clients.js";
 import { codeLookups } from "./code-lookups.js";
@@ -440,7 +440,7 @@ export function createPairing(
     // request. A request is approved once.
     approve(principal: Principal, input: PairApprove) {
       const by = changedBy(principal);
-      db.transaction(() => {
+      durably(db, () => {
         const exchange = approverExchange(principal, input);
         const request = byId(exchange.requestId);
         if (
@@ -483,7 +483,7 @@ export function createPairing(
       input: PairPoll,
       transport: ClientTransport,
     ): Promise<PairPolled> {
-      const collected = db.transaction(() => {
+      const collected = durably(db, () => {
         const { request, exchange } = deviceRequest(
           input.deviceSecret,
           transport,

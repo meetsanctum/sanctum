@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { people } from "./schema.js";
 
 // The People module: who lives in the home and how they look across the
@@ -218,7 +218,7 @@ export function createPeople(
     // Their login and personal clients go with them (auth/schema.ts).
     remove(id: string, by?: ChangedBy) {
       flushChanges();
-      const person = db.transaction((tx) => {
+      const person = durably(db, (tx) => {
         const removed = tx
           .delete(people)
           .where(eq(people.id, id))

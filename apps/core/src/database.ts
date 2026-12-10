@@ -25,6 +25,10 @@ export type CoreDatabase = BetterSQLite3Database & {
   $client: Database.Database;
 };
 
+type CoreTransaction = Parameters<
+  Parameters<CoreDatabase["transaction"]>[0]
+>[0];
+
 export type OpenCoreDatabase = {
   db: CoreDatabase;
   // Checkpoints the write-ahead log, so the file is whole on its own.
@@ -32,20 +36,40 @@ export type OpenCoreDatabase = {
 };
 
 /**
- * Runs `work` in one transaction that's on the disk once it returns. SQLite as it's
- * set up here can lose its last commits in a power cut, which is fine for almost
- * everything and not for what an update's commit rests on.
+ * Runs `work` in one transaction that's on the disk once it returns. The database
+ * is set up to lose its last commits in a power cut, which is fine for almost
+ * everything: devices report their state again, and someone redoes an edit. Not
+ * for what must not come back once it's gone, such as a revoked sign-in or a
+ * used code, nor for what the manager or an app acts on once the core says it's
+ * done. A commit on the disk takes every commit before it there too.
+ * The connection runs on NORMAL, as openCoreDatabase() sets it; this returns
+ * it to NORMAL when work returns or throws.
+ *
+ * Inside another durably() it joins that transaction, which commits to the
+ * disk. Refused inside any other transaction, where SQLite can't change how it
+ * syncs.
  */
-export function durably<T>(db: CoreDatabase, work: () => T): T {
+export function durably<T>(
+  db: CoreDatabase,
+  work: (tx: CoreTransaction) => T,
+): T {
   const sqlite = db.$client;
-  const before = sqlite.pragma("synchronous", { simple: true }) as number;
+  if (durableNow.has(sqlite)) return db.transaction(work);
+  if (sqlite.inTransaction) {
+    throw new Error("durably() can't run inside another transaction");
+  }
   sqlite.pragma("synchronous = FULL");
+  durableNow.add(sqlite);
   try {
     return db.transaction(work);
   } finally {
-    sqlite.pragma(`synchronous = ${before}`);
+    durableNow.delete(sqlite);
+    sqlite.pragma("synchronous = NORMAL");
   }
 }
+
+// Connections in a durably() transaction now.
+const durableNow = new WeakSet<Database.Database>();
 
 // Opens the database, migrating it to this build's schema.
 export function openCoreDatabase(
@@ -56,6 +80,10 @@ export function openCoreDatabase(
   const sqlite = new Database(join(dataDir, coreDatabaseFile));
   try {
     sqlite.pragma("journal_mode = WAL");
+    // A power cut may take the last commits but leaves the file whole; a
+    // crash of the core takes none. Each commit waits for no disk: what
+    // must last commits through durably().
+    sqlite.pragma("synchronous = NORMAL");
     sqlite.pragma("foreign_keys = ON");
     migrateDatabase(
       sqlite,

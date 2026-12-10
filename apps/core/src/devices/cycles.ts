@@ -12,7 +12,7 @@ import { eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
-import type { CoreDatabase } from "../database.js";
+import { durably, type CoreDatabase } from "../database.js";
 import { ActionCallError } from "../app-host/errors.js";
 import { learnIdlePower } from "./idle-power.js";
 import { devices as deviceTable, type StoredCycle } from "./schema.js";
@@ -340,9 +340,27 @@ export function createCycles(
     timers.set(id, timer);
   }
 
-  function write(id: string, cycle: StoredCycle | null) {
+  // State changes go on the disk, so a power cut doesn't repeat a finish
+  // or its automations. Pending waits and learnt draw need no disk wait.
+  function write(
+    id: string,
+    cycle: StoredCycle | null,
+    stored: StoredCycle | null,
+  ) {
     devices.changing(id, () => {
-      db.update(deviceTable).set({ cycle }).where(eq(deviceTable.id, id)).run();
+      const save = () =>
+        db
+          .update(deviceTable)
+          .set({ cycle })
+          .where(eq(deviceTable.id, id))
+          .run();
+      const before = stored ?? idle;
+      const after = cycle ?? idle;
+      if (before.state !== after.state || before.since !== after.since) {
+        durably(db, save);
+      } else {
+        save();
+      }
       if (cycle) storedIds.add(id);
       else storedIds.delete(id);
     });
@@ -358,7 +376,7 @@ export function createCycles(
     const { cycle: stored, own } = storedOf(device.id);
     if (!rule || !reading) {
       // No longer a machine whose plug measures: it has no cycle.
-      if (stored) write(device.id, null);
+      if (stored) write(device.id, null, stored);
       idleDraws.delete(device.id);
       wait(device.id, null);
       return;
@@ -377,7 +395,7 @@ export function createCycles(
     const cycle: StoredCycle =
       standby === undefined ? next.cycle : { ...next.cycle, standby };
     if (JSON.stringify(cycle) !== JSON.stringify(stored ?? idle)) {
-      write(device.id, cycle);
+      write(device.id, cycle, stored);
     }
     wait(device.id, next.dueAt);
     if (next.did === "finished") {
