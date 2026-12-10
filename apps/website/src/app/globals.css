@@ -31,6 +31,18 @@
   box-sizing: border-box;
 }
 
+/* A link to a part of the page, such as Join the waitlist, scrolls to it
+   and leaves room above it, rather than jumping it to the window's edge. */
+html {
+  scroll-padding-top: clamp(24px, 4vw, 48px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   margin: 0;
   font-size: 17px;
@@ -541,68 +553,6 @@ code {
 
 .parts > div:last-child {
   margin-top: 24px;
-}
-
-footer {
-  width: 100%;
-  margin-top: clamp(96px, 12vw, 176px);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 4px 24px;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--silver);
-}
-
-footer a {
-  padding: 4px 0;
-}
-
-.made {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.made svg {
-  fill: var(--white);
-}
-
-/* The lockup as wide as the page, the knot 0.933 of the name's size and
-   0.35 of itself away as in .logo, and only its top 0.75 em shown: the page
-   ends through the letters' lower quarter. */
-.closing-logo {
-  align-self: stretch;
-  height: 13.6vw;
-  margin: clamp(56px, 8vw, 112px) calc(-1 * var(--pad)) 0;
-  display: flex;
-  justify-content: center;
-  overflow: hidden;
-  color: var(--quiet);
-}
-
-.closing-logo div {
-  height: 1em;
-  display: flex;
-  align-items: center;
-  gap: 0.327em;
-  font-size: 18.2vw;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  text-transform: lowercase;
-  white-space: nowrap;
-}
-
-/* Lowered by the difference between the line's middle and the word's, so
-   the knot centres on the word, t included. */
-.closing-logo svg {
-  flex: none;
-  width: 0.933em;
-  height: 0.933em;
-  transform: translateY(0.034em);
 }
 
 /* Too narrow for the words and the window side by side: the window goes
