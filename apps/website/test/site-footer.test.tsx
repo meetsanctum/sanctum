@@ -87,3 +87,10 @@ it("leads to the waitlist, and ends with the repository's papers", () => {
     ["Security", `${repositoryUrl}/blob/main/SECURITY.md`],
   ]);
 });
+
+it("keeps Join the waitlist on a page with a form of its own", () => {
+  act(() => root.render(<SiteFooter ownWaitlist />));
+  expect(links(".brand .outline")).toEqual([
+    ["Join the waitlist", "#waitlist"],
+  ]);
+});

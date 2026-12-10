@@ -84,15 +84,17 @@ const papers: Link[] = [
 
 // The end of every page of the site's own: where to follow the project, a
 // card each, then the footer's columns and its last line, and the logo once
-// more under it, very large, its foot cut off by the page's end.
-export function SiteFooter() {
+// more under it, very large, its foot cut off by the page's end. Join the
+// waitlist leads to the page's own form where it has one, else to the
+// landing page's.
+export function SiteFooter(props: { ownWaitlist?: boolean }) {
   return (
     <>
       <section className="follow" aria-labelledby="follow-title">
         <h2 id="follow-title">Follow along</h2>
         <p className="lead">
-          {productName} is made in the open. Ask a question, share your home and
-          hear first when something new ships.
+          {productName} is made in the open. Ask a question, share your home or
+          follow how it's built.
         </p>
         <ul className="places">
           {places.map((place) => (
@@ -121,7 +123,10 @@ export function SiteFooter() {
               <span>{productName}</span>
             </a>
             <p>A smart home for everyone</p>
-            <a className="outline" href="/#waitlist">
+            <a
+              className="outline"
+              href={props.ownWaitlist ? "#waitlist" : "/#waitlist"}
+            >
               Join the waitlist
             </a>
           </div>
