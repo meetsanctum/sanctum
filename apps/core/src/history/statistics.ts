@@ -209,14 +209,55 @@ export function rollUps(
   return rollups;
 }
 
+// More than a home's whole supply draws, three phases of 100 A at 230 V
+// being 69 kW: what a counter can have counted between two readings at
+// most, so a reading that jumps further counts only that.
+const mostKw = 100;
+
+/**
+ * What a counter counts on from: its level, read at `at`, and, after it
+ * dropped to near zero, what it read before, while it is below that.
+ */
+type Count = { level: number; at: number; peak: number | null };
+
+/**
+ * What a counter rose by at a reading, and what it counts on from after.
+ * A drop to below half of its level is a device that counts again from
+ * zero, so it rose by the reading; a smaller step back is the count's
+ * noise, which changes nothing. A count that comes back from near zero to
+ * what it read before never started again, so it counts on from that. No
+ * rise is more than the device can have drawn since the reading before.
+ */
+export function countOn(
+  count: Count | null,
+  value: number,
+  at: number,
+): { rise: number; count: Count } {
+  if (count === null)
+    return { rise: 0, count: { level: value, at, peak: null } };
+  const { level, peak } = count;
+  if (value < level && value >= level / 2) return { rise: 0, count };
+  const most = (mostKw * Math.max(0, at - count.at)) / 3_600_000;
+  if (value < level) {
+    return {
+      rise: Math.min(value, most),
+      count: { level: value, at, peak: peak ?? level },
+    };
+  }
+  const back = peak !== null && value >= peak;
+  return {
+    rise: Math.min(value - (back ? peak : level), most),
+    count: { level: value, at, peak: back ? null : peak },
+  };
+}
+
 /**
  * A counter's roll-up of each period of `periodMs` from `from` until `to`,
  * by its start: how fast it rose while it was known, per hour, so its mean
  * times its hours is what it counted then, as kWh for a power meter's
  * energy. A rise belongs to the period of the reading that shows it, so
- * none is lost between periods rolled up apart. A reading below the one
- * before is a device that counts again from zero, so it counts on from its
- * value. The first sample may be before `from`, as the value it rose from.
+ * none is lost between periods rolled up apart, and is counted as countOn
+ * says. Samples may begin before `from`, as what it counts on from.
  */
 export function riseUps(
   samples: readonly Sample[],
@@ -225,15 +266,15 @@ export function riseUps(
   periodMs: number,
 ): Map<number, Rollup> {
   const rises = new Map<number, number>();
-  let level: number | null = null;
+  let count: Count | null = null;
   for (const sample of samples) {
     if (sample.value === null) continue;
-    if (level !== null && sample.at >= from && sample.at < to) {
-      const rise = sample.value >= level ? sample.value - level : sample.value;
+    const counted = countOn(count, sample.value, sample.at);
+    if (count !== null && sample.at >= from && sample.at < to) {
       const start = from + Math.floor((sample.at - from) / periodMs) * periodMs;
-      rises.set(start, (rises.get(start) ?? 0) + rise);
+      rises.set(start, (rises.get(start) ?? 0) + counted.rise);
     }
-    level = sample.value;
+    count = counted.count;
   }
   const rollups = new Map<number, Rollup>();
   for (const [start, known] of rollUps(samples, from, to, periodMs)) {

@@ -14,7 +14,12 @@ import { z } from "zod";
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
 import { durably, type CoreDatabase } from "../database.js";
 import { ActionCallError } from "../app-host/errors.js";
-import { learnIdlePower } from "./idle-power.js";
+import {
+  learnIdlePower,
+  noIdleDraws,
+  sustainedIdlePower,
+  type IdleDraws,
+} from "./idle-power.js";
 import { devices as deviceTable, type StoredCycle } from "./schema.js";
 
 // A washing machine's, a dryer's or a dishwasher's cycle, from what its plug
@@ -22,18 +27,26 @@ import { devices as deviceTable, type StoredCycle } from "./schema.js";
 // over its running line for long enough, and it has finished once it has
 // stayed under its finished line for longer than its programmes pause. It
 // says Finished for 12 hours, or until it runs again. Turned off while it
-// runs, it was cut short, not finished. Every client and the activity log
+// runs, or unheard from for longer than it could be sure of finishing, it
+// was cut short, not finished. Every client and the activity log
 // read the one answer the core keeps on the device, which a restart
 // neither loses nor repeats: a wait under way when it stopped goes on.
 //
 // Its type's rule fits most machines. One that draws a few watts while it
 // idles, as with its display on, finishes a little above that, learnt from
-// the last hour it idled; and the household may set its own lines and wait
-// from its menu in Settings → Devices, each in place of the type's.
+// what it held for minutes in the last hour it idled; and the household may
+// set its own lines and wait from its menu in Settings → Devices, each in
+// place of the type's.
 
 const minute = 60_000;
 // How far above what it draws while idle its finished line sits.
 const standbyMargin = 3;
+// How long what it draws may be unknown while it runs, as while its plug
+// is offline, and its cycle still go on: a driver's restart or an app's
+// update takes a few minutes. Past that, or past its finished wait where
+// that is longer, it may have finished unseen, so a quiet reading then
+// says it was cut short, not that it has just finished.
+const unknownForMs = 15 * minute;
 
 /**
  * The rule a machine goes by: its type's, with the household's own values
@@ -114,8 +127,19 @@ export function nextCycle(
       cycle.state === "running"
         ? { ...idle }
         : { state: cycle.state, since: cycle.since };
-  } else if (reading.watts !== null) {
+  } else if (reading.watts === null) {
+    // Since when it is unknown, kept so a long silence can't end in a
+    // Finished for a programme that ended long before.
+    if (cycle.state === "running") cycle.unknown ??= iso;
+  } else {
     const { watts } = reading;
+    if (cycle.state === "running" && cycle.unknown) {
+      const lost =
+        now - at(cycle.unknown) > Math.max(unknownForMs, rule.finishForMs);
+      delete cycle.unknown;
+      // Quiet after a long silence: cut short. Still drawing, it runs on.
+      if (lost && watts < rule.finishWatts) cycle = { ...idle };
+    }
     if (cycle.state === "running") {
       if (watts < rule.finishWatts) {
         const below = cycle.below ?? iso;
@@ -274,7 +298,7 @@ export function createCycles(
 
   // What it drew while idle over the last hour, by device, kept only in
   // memory: what it learnt from it is kept with its cycle.
-  const idleDraws = new Map<string, { at: number; watts: number }[]>();
+  const idleDraws = new Map<string, IdleDraws>();
 
   function storedOf(id: string) {
     const row = db
@@ -288,9 +312,10 @@ export function createCycles(
     return { cycle: row?.cycle ?? null, own: row?.settings ?? null };
   }
 
-  // What it draws while idle, from what it drew while it
-  // idled over the last hour, and what it draws now: none while it runs or
-  // waits to run, or before it said anything while idle.
+  // What it draws while idle, from what it held for minutes while it idled
+  // over the last hour: learnt as an idle stretch ends too, as when it
+  // starts, but only while it isn't running, and kept as it was until it
+  // has held a draw that long.
   function standbyOf(
     id: string,
     cycle: StoredCycle,
@@ -306,22 +331,18 @@ export function createCycles(
       !cycle.above &&
       reading.watts < rule.startWatts;
     const kept = learnIdlePower(
-      idleDraws.get(id) ?? [],
+      idleDraws.get(id) ?? noIdleDraws,
       at,
       learning ? reading.watts! : undefined,
     );
     idleDraws.set(id, kept);
-    if (!learning) return learnt;
-    const maximum = kept.reduce(
-      (maximum, each) => Math.max(maximum, each.watts),
-      0,
-    );
-    const rounded = Math.round(maximum * 2) / 2;
+    if (cycle.state === "running") return learnt;
+    const held = sustainedIdlePower(kept);
+    if (held === undefined) return learnt;
+    const rounded = Math.round(held * 2) / 2;
     // Half-watt steps avoid writes for small idle fluctuations. Keep the
     // precision where rounding would stop it finishing at its idle draw.
-    return cycleRuleOf(rule, null, rounded).finishWatts > maximum
-      ? rounded
-      : maximum;
+    return cycleRuleOf(rule, null, rounded).finishWatts > held ? rounded : held;
   }
 
   function wait(id: string, dueAt: number | null) {

@@ -17,6 +17,7 @@ import {
   energyDays,
   risesSince,
   rolledUpTo,
+  withReading,
   type EnergyDay,
   type EnergyReading,
 } from "./energy-history-data";
@@ -105,14 +106,15 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
     };
   }, [device.id, meter.id, timeZone]);
 
-  // Keep each live rise until the fetched readings include it, even if the
-  // plug resets or goes offline before History is refreshed.
+  // Keep live readings until the fetched history includes them, even if the
+  // plug goes offline before History is refreshed. Keep the first and
+  // latest of each minute to bound the readings held by a display.
   const energy =
     device.availability !== "offline" ? meter.state?.energy : undefined;
   useEffect(() => {
     if (energy !== undefined) {
       const at = Date.now();
-      setSeen((readings) => [...readings, { energy, at }]);
+      setSeen((readings) => withReading(readings, { energy, at }));
     }
   }, [energy]);
 

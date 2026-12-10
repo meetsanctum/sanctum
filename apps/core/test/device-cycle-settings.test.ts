@@ -180,6 +180,10 @@ it("has a plug that doesn't measure have no settings", async () => {
 it("learns what it draws while idle, and finishes a little above it", async () => {
   const { core, maya, id } = await washerHome();
   await draws(6);
+  // Not from one reading: from what it held for five minutes.
+  expect((await settingsOf(core, maya.token, id))!.finishWatts).toBe(5);
+  core.advance(5 * minute);
+  await draws(6.1);
   expect((await settingsOf(core, maya.token, id))!.finishWatts).toBe(9);
 
   await draws(2000);
@@ -192,9 +196,11 @@ it("learns what it draws while idle, and finishes a little above it", async () =
   await draws(6.2);
   expect(core.devices.get(id)!.cycle?.state).toBe("finished");
 
-  // An hour later, idle at 1 W, its line is its type's again.
-  core.advance(61 * minute);
+  // Idle at 1 W for an hour, its line is its type's again.
+  core.advance(minute);
   await draws(1);
+  core.advance(61 * minute);
+  await draws(1.1);
   expect((await settingsOf(core, maya.token, id))!.finishWatts).toBe(5);
 });
 

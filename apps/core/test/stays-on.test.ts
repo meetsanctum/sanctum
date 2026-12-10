@@ -17,7 +17,7 @@ import { claimed, post } from "./support.js";
 // A fridge, a freezer or a router starts on after a power cut: the core
 // hands each driver that can set how its devices start every one of its
 // devices that stays on, as it starts and each time one joins or leaves
-// them, and again after a call that failed.
+// them, and again after a call that failed, less often the longer it fails.
 
 useCleanUps();
 
@@ -50,6 +50,7 @@ describe("handing a driver the devices that stay on", () => {
   function setUp(
     staysOn: (id: string, input: DriverStaysOn) => Promise<void>,
     hooks = ["command", "staysOn"],
+    mostMs = 30,
   ) {
     const entry = {
       app: { id: "sanctum.example" },
@@ -68,6 +69,7 @@ describe("handing a driver the devices that stay on", () => {
       staysOn,
       log,
       againMs: 30,
+      mostMs,
     });
     return {
       entry,
@@ -155,6 +157,49 @@ describe("handing a driver the devices that stay on", () => {
     handOut.sync();
     await vi.advanceTimersByTimeAsync(0);
     expect(log).toHaveBeenCalledTimes(4);
+    handOut.close();
+  });
+
+  it("waits twice as long after each failure, and the short wait after a success or a change", async () => {
+    vi.useFakeTimers();
+    let fails = true;
+    const staysOn = vi.fn(async () => {
+      if (fails) throw new Error("not now");
+    });
+    const { handOut, setDevices } = setUp(staysOn, ["command", "staysOn"], 120);
+    const calledAt = async (ms: number, times: number) => {
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect(staysOn).toHaveBeenCalledTimes(times - 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(staysOn).toHaveBeenCalledTimes(times);
+    };
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(staysOn).toHaveBeenCalledTimes(1);
+    await calledAt(30, 2);
+    await calledAt(60, 3);
+    await calledAt(120, 4);
+    await calledAt(120, 5);
+
+    // The same list waits its turn; a changed one is handed over at once.
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(staysOn).toHaveBeenCalledTimes(5);
+    setDevices([plug("fridge", ["switch", "usb"])]);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(staysOn).toHaveBeenCalledTimes(6);
+    await calledAt(30, 7);
+    await calledAt(60, 8);
+
+    fails = false;
+    await calledAt(120, 9);
+    fails = true;
+    setDevices([]);
+    handOut.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(staysOn).toHaveBeenCalledTimes(10);
+    await calledAt(30, 11);
     handOut.close();
   });
 

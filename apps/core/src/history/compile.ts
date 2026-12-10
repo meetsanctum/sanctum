@@ -6,6 +6,7 @@ import type {
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 
 import type { CoreDatabase } from "../database.js";
+import { countedFrom } from "./counter-baseline.js";
 import {
   historyCompiled,
   historySeries,
@@ -53,9 +54,14 @@ export function createRollups(db: CoreDatabase) {
       .run();
   }
 
-  // Keep both the latest state and the last known counter reading: an
+  // Keep both the latest state and what a counter counts on from: an
   // offline state ends coverage without forgetting what the count rose from.
   function carriedIds(before: number) {
+    const counters = countedFrom(
+      db,
+      sql`select ${historySeries.id} from ${historySeries} where ${historySeries.kind} = 'power'`,
+      before,
+    );
     return sql`
       select id from (
         select id,
@@ -63,15 +69,7 @@ export function createRollups(db: CoreDatabase) {
         from ${historyStates} where at < ${before}
       ) where n = 1
       union
-      select ${historyStates.id} from ${historySeries}
-      join ${historyStates} on ${historyStates.id} = (
-        select id from ${historyStates}
-        where series_id = ${historySeries.id} and at < ${before}
-          and availability != 'offline'
-          and json_type(state, '$.energy') in ('integer', 'real')
-        order by at desc, id desc limit 1
-      )
-      where ${historySeries.kind} = 'power'`;
+      select id from ${historyStates} where id in (${counters})`;
   }
 
   // Where a period's roll-ups begin when none has been made: at the first

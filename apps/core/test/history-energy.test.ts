@@ -77,3 +77,43 @@ it("keeps what it draws as a mean and what it used a day, over a reset", async (
   expect(power).toMatchObject({ min: 0, max: 2000, seconds: 3600 });
   expect(power.mean).toBeCloseTo((2000 * 20 + 10 * 29) / 60, 6);
 });
+
+it("reads what its count goes on from, though it was offline at the start", async () => {
+  const { core, maya, meter } = await meterHome();
+  const hour =
+    Math.ceil((core.now().getTime() + 10 * minute) / (60 * minute)) *
+    60 *
+    minute;
+  core.advance(hour - 2 * minute - core.now().getTime());
+  await draws(core, 2000, 20);
+  core.advance(minute);
+  await radio.unplug("meter-1");
+  await settled();
+  core.advance(6 * minute);
+  // It comes back having counted on.
+  radio.gadgets.get("meter-1")!.answers = true;
+  await core.devices.report("test.lamps", {
+    key: "meter-1",
+    availability: "online",
+    states: { meter: { power: 2000, energy: 22 } },
+  });
+  await settled();
+  const params = new URLSearchParams({
+    device: meter.id,
+    capability: "meter",
+    from: new Date(hour - 1).toISOString(),
+  });
+  const answer = (
+    await get(core, `/api/history/states?${params}`, { token: maya.token })
+  ).json();
+  expect(
+    answer.states.map((each: { availability: string; state: unknown }) => [
+      each.availability,
+      each.state,
+    ]),
+  ).toEqual([
+    ["online", { power: 2000, energy: 20 }],
+    ["offline", { power: 2000, energy: 20 }],
+    ["online", { power: 2000, energy: 22 }],
+  ]);
+});

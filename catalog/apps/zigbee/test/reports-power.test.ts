@@ -91,9 +91,12 @@ describe("power polling through device reports", () => {
         expect.objectContaining({ key: "0x01" }),
         { power: "", energy: "" },
       );
+      // Its answer repeats, so it is asked again a minute later.
       vi.advanceTimersByTime(10_000);
       await say(payload);
-      vi.advanceTimersByTime(20_000);
+      vi.advanceTimersByTime(49_999);
+      expect(get).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
       expect(get).toHaveBeenCalledTimes(2);
     },
   );

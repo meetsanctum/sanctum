@@ -395,6 +395,12 @@ export class FakeBridge {
     await this.publish(`${name}/availability`, { state: "offline" }, true);
   }
 
+  /** The device answers again; Zigbee2MQTT says only that it is online. */
+  async replug(name: string) {
+    this.devices.get(name)!.answers = true;
+    await this.publish(`${name}/availability`, { state: "online" }, true);
+  }
+
   /** The device says something of its own, as when its wall switch is used. */
   async say(name: string, state: Record<string, unknown>) {
     const device = this.devices.get(name)!;

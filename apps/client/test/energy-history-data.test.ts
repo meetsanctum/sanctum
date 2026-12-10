@@ -1,7 +1,13 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { describe, expect, it } from "vitest";
 
-import { energyDays, risesSince, rolledUpTo } from "../src/energy-history-data";
+import {
+  energyDays,
+  type EnergyReading,
+  risesSince,
+  rolledUpTo,
+  withReading,
+} from "../src/energy-history-data";
 
 // What a plug that counts its energy used each day: the hours rolled up,
 // then its readings since, a count that drops counting on from its value.
@@ -91,6 +97,106 @@ describe("a plug's rises since the hours rolled up", () => {
         live,
       ),
     ).toEqual(before);
+  });
+});
+
+describe("a plug's count that drops", () => {
+  const from = today + 17 * hour;
+  const used = (rises: { kWh: number }[]) =>
+    rises.reduce((sum, rise) => sum + rise.kWh, 0);
+
+  it("counts on from what it read before when it comes back from near zero", () => {
+    expect(
+      used(
+        risesSince([reading(from - 60_000, 123.4)], from, [
+          { energy: 0, at: from + 60_000 },
+          { energy: 0.01, at: from + 2 * 60_000 },
+          { energy: 123.42, at: from + 3 * 60_000 },
+        ]),
+      ),
+    ).toBeCloseTo(0.03, 9);
+  });
+
+  it("leaves out a step back, and its return", () => {
+    expect(
+      used(
+        risesSince(
+          [
+            reading(from - 60_000, 12.34),
+            reading(from + 60_000, 12.33),
+            reading(from + 2 * 60_000, 12.34),
+            reading(from + 3 * 60_000, 12.35),
+          ],
+          from,
+          [],
+        ),
+      ),
+    ).toBeCloseTo(0.01, 9);
+  });
+
+  it("rises no more than a home can draw between two readings", () => {
+    expect(
+      risesSince(
+        [reading(from - 60_000, 12), reading(from + 60_000, 1012)],
+        from,
+        [],
+      ),
+    ).toEqual([{ at: from + 60_000, kWh: expect.closeTo(100 / 30, 9) }]);
+  });
+
+  it("counts from the last reading before going offline over the start", () => {
+    // As the core answers from just before the start: the last reading,
+    // then the offline state the start falls in.
+    expect(
+      risesSince(
+        [
+          reading(from - 2 * 60_000, 10),
+          reading(from - 60_000, 10, true),
+          reading(from + 5 * 60_000, 12),
+        ],
+        from,
+        [],
+      ),
+    ).toEqual([{ at: from + 5 * 60_000, kWh: expect.closeTo(2, 9) }]);
+  });
+});
+
+describe("a plug's live readings", () => {
+  it.each([
+    [1, 1.01, 0, 0.01],
+    [0.1, 0, 0.06, 0.11],
+    [1, 0.99, 1, 1.01],
+    [1, 1001, 1001.01, 1001.02],
+  ])(
+    "bounds a minute of changing counters to two readings: %j",
+    (...levels) => {
+      const minute = Math.floor(now / 60_000) * 60_000;
+      const full = levels.map((energy, index) => ({
+        energy,
+        at: minute + index * 15_000,
+      }));
+      let compact: EnergyReading[] = [];
+      for (const reading of full) compact = withReading(compact, reading);
+      expect(compact).toEqual([full[0], full.at(-1)]);
+    },
+  );
+
+  it("keep the first and the latest of each minute", () => {
+    const minute = Math.floor(now / 60_000) * 60_000;
+    let readings = withReading([], { energy: 1, at: minute });
+    for (const second of [10, 20, 30]) {
+      readings = withReading(readings, {
+        energy: 1 + second / 1000,
+        at: minute + second * 1000,
+      });
+    }
+    readings = withReading(readings, { energy: 1.1, at: minute + 60_000 });
+
+    expect(readings).toEqual([
+      { energy: 1, at: minute },
+      { energy: 1.03, at: minute + 30_000 },
+      { energy: 1.1, at: minute + 60_000 },
+    ]);
   });
 });
 

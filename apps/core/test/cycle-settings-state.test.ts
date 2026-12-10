@@ -176,6 +176,8 @@ it("starts the finished wait anew when its power line changes", async () => {
 it("finishes above a fractional idle draw close to its running line", async () => {
   const home = await machine();
   home.draws(9.8);
+  home.advance(5 * minute);
+  home.draws(9.8);
   const finish = home.get().cycleSettings!.finishWatts;
   expect(finish).toBeGreaterThan(9.8);
   expect(finish).toBeLessThan(10);
@@ -191,24 +193,76 @@ it("finishes above a fractional idle draw close to its running line", async () =
 it("stores idle draw in half-watt steps without rewriting each small increase", async () => {
   const home = await machine();
   home.draws(0.4);
+  home.advance(5 * minute);
+  home.draws(0.4);
   expect(home.stored().cycle?.standby).toBe(0.5);
   home.changing.mockClear();
-  for (const watts of [0.45, 0.5, 0.6, 0.7]) home.draws(watts);
+  for (const watts of [0.45, 0.5, 0.6, 0.7]) {
+    home.draws(watts);
+    home.advance(5 * minute);
+  }
+  home.draws(0.7);
   expect(home.changing).not.toHaveBeenCalled();
+  home.draws(0.8);
+  home.advance(6 * minute);
   home.draws(0.8);
   expect(home.stored().cycle?.standby).toBe(1);
   expect(home.changing).toHaveBeenCalledTimes(1);
 });
 
-it("keeps a higher idle reading until it leaves the learning hour", async () => {
+it("keeps a higher held idle draw until it leaves the learning hour", async () => {
   const home = await machine();
   home.draws(6);
   home.advance(30 * minute);
   home.draws(1);
   expect(home.get().cycleSettings!.finishWatts).toBe(9);
-  home.advance(31 * minute);
+  home.advance(30 * minute);
+  home.draws(1.1);
+  expect(home.get().cycleSettings!.finishWatts).toBe(9);
+  home.advance(30 * minute);
   home.draws(1.1);
   expect(home.get().cycleSettings!.finishWatts).toBe(5);
+});
+
+it("doesn't learn a moment's higher draw as it starts", async () => {
+  const home = await machine();
+  home.draws(1);
+  home.advance(30 * minute);
+  home.draws(1.1);
+  expect(home.get().cycleSettings!.finishWatts).toBe(5);
+  // 8 W once as its door locks, then its pump.
+  home.draws(8);
+  home.advance(20_000);
+  home.draws(2000);
+  home.advance(minute);
+  home.draws(2100);
+  expect(home.get().cycle?.state).toBe("running");
+  expect(home.get().cycleSettings!.finishWatts).toBe(5);
+  // A soak at 6 to 8 W is a pause, not its end.
+  home.advance(30 * minute);
+  home.draws(7);
+  home.advance(6 * minute);
+  home.draws(6.5);
+  expect(home.get().cycle?.state).toBe("running");
+  expect(home.record).not.toHaveBeenCalledWith(
+    expect.objectContaining({ action: "device.finished" }),
+  );
+});
+
+it("learns from a draw held while idle, ended by its start", async () => {
+  const home = await machine();
+  // Its display's 6 W, reported once, then its pump half an hour later.
+  home.draws(6);
+  home.advance(30 * minute);
+  home.draws(2000);
+  expect(home.get().cycleSettings!.finishWatts).toBe(9);
+  home.advance(minute);
+  home.draws(2100);
+  home.advance(40 * minute);
+  home.draws(6);
+  home.advance(5 * minute);
+  home.draws(6.2);
+  expect(home.get().cycle?.state).toBe("finished");
 });
 
 it("finishes immediately and records once when an active wait is shortened", async () => {

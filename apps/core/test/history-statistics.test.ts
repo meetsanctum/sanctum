@@ -187,6 +187,53 @@ describe("a counter's roll-ups", () => {
     expect(used(rollups.get(at(0))!)).toBeCloseTo(0.75, 9);
   });
 
+  it("count on from what it read before when it comes back from near zero", () => {
+    const rollups = riseUps(
+      [
+        { at: at(-1), value: 123.4 },
+        { at: at(1), value: 0 },
+        { at: at(2), value: 0.01 },
+        { at: at(3), value: 123.42 },
+      ],
+      at(0),
+      at(5),
+      5 * minute,
+    );
+
+    expect(used(rollups.get(at(0))!)).toBeCloseTo(0.03, 9);
+  });
+
+  it("leave out a step back, and its return", () => {
+    const rollups = riseUps(
+      [
+        { at: at(-1), value: 12.34 },
+        { at: at(1), value: 12.33 },
+        { at: at(2), value: 12.34 },
+        { at: at(3), value: 12.35 },
+      ],
+      at(0),
+      at(5),
+      5 * minute,
+    );
+
+    expect(used(rollups.get(at(0))!)).toBeCloseTo(0.01, 9);
+  });
+
+  it("rise no more than a home can draw between two readings", () => {
+    const rollups = riseUps(
+      [
+        { at: at(-1), value: 12 },
+        { at: at(1), value: 1012 },
+      ],
+      at(0),
+      at(5),
+      5 * minute,
+    );
+
+    // 100 kW for the 2 minutes since the reading before.
+    expect(used(rollups.get(at(0))!)).toBeCloseTo(100 / 30, 9);
+  });
+
   it("count a rise once, in the period of the reading that shows it", () => {
     const samples = [
       { at: at(4), value: 1 },

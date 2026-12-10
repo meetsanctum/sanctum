@@ -58,7 +58,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
     // 0.10.0: no page of its own; the shell draws its default page.
     // 0.11.0: its manifest in English and German.
     // 0.12.0: what stays on starts on after a power cut, in its own database.
-    version: "0.12.0",
+    version: "0.12.1",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "radio-tower", color: "graphite" },

@@ -153,26 +153,65 @@ describe("asking a quiet plug", () => {
     return { made, asked };
   }
 
-  it("asks for its power and energy each 30 s it says nothing while on", () => {
+  it("asks for its power and energy 30 s after it says nothing while on", () => {
     const { made, asked } = polls();
     made.heard(plug.key, { switch: true });
     vi.advanceTimersByTime(29_999);
     expect(asked).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(asked).toEqual([{ power: "", energy: "" }]);
-    vi.advanceTimersByTime(30_000);
-    expect(asked).toHaveLength(2);
   });
 
-  it("keeps asking one whose messages repeat the reading it last heard", () => {
+  it("asks half as often each time it answers the same, to every 4 minutes", () => {
+    const { made, asked } = polls();
+    made.heard(plug.key, { switch: true }, 9);
+    const answer = () => made.heard(plug.key, { switch: true }, 9);
+    const times: number[] = [];
+    let last = 0;
+    for (let second = 1; second <= 1200; second++) {
+      vi.advanceTimersByTime(1000);
+      if (asked.length > last) {
+        last = asked.length;
+        times.push(second);
+        answer();
+      }
+    }
+    expect(times).toEqual([30, 90, 210, 450, 690, 930, 1170]);
+  });
+
+  it("keeps the longer wait for messages that repeat the reading it last heard", () => {
     const { made, asked } = polls();
     made.heard(plug.key, { switch: true }, 30);
-    for (let second = 0; second < 120; second += 20) {
+    for (let second = 0; second < 240; second += 20) {
       vi.advanceTimersByTime(20_000);
       // A message of the link's quality, with the power Zigbee2MQTT kept.
       made.heard(plug.key, {}, 30);
     }
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks each 30 s again once a reading changes or a switch turns on", () => {
+    const { made, asked } = polls();
+    made.heard(plug.key, { switch: true }, 0);
+    vi.advanceTimersByTime(30_000 + 60_000 + 120_000);
+    expect(asked).toHaveLength(3);
+    made.heard(plug.key, { switch: true }, 2000);
+    vi.advanceTimersByTime(30_000);
     expect(asked).toHaveLength(4);
+
+    vi.advanceTimersByTime(60_000 + 120_000);
+    expect(asked).toHaveLength(6);
+    made.heard(plug.key, { switch: false });
+    made.heard(plug.key, { switch: true });
+    vi.advanceTimersByTime(30_000);
+    expect(asked).toHaveLength(7);
+
+    // Another outlet of it turned on, while one already is.
+    vi.advanceTimersByTime(60_000 + 120_000);
+    expect(asked).toHaveLength(9);
+    made.heard(plug.key, { switch: true, usb: true });
+    vi.advanceTimersByTime(30_000);
+    expect(asked).toHaveLength(10);
   });
 
   it("never asks one that reports its changes", () => {

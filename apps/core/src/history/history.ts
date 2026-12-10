@@ -39,6 +39,7 @@ import {
   historyStatistics,
 } from "./schema.js";
 import { createRollups } from "./compile.js";
+import { countedFrom } from "./counter-baseline.js";
 import { recordedState } from "./sources.js";
 import { isRecorded, type Recorded } from "./statistics.js";
 import { historyTimes as times } from "./time.js";
@@ -497,6 +498,20 @@ export function createHistory(
               .orderBy(desc(historyStates.at), desc(historyStates.id))
               .limit(1)
               .get();
+      // What a meter's count goes on from (countedFrom), which an offline
+      // state at `from` would hide, comes before it.
+      const countsFrom =
+        id === null || !before || capability.kind !== "power"
+          ? []
+          : db
+              .select()
+              .from(historyStates)
+              .where(
+                sql`${historyStates.id} in (${countedFrom(db, sql`${id}`, from.getTime() + 1)})
+                  and ${historyStates.id} != ${before.id}`,
+              )
+              .orderBy(asc(historyStates.at), asc(historyStates.id))
+              .all();
       const during =
         id === null
           ? []
@@ -519,7 +534,9 @@ export function createHistory(
         from: from.toISOString(),
         to: to.toISOString(),
         kept: !notKept.has(query.device),
-        states: [...(before ? [before] : []), ...during].map(read),
+        states: [...countsFrom, ...(before ? [before] : []), ...during].map(
+          read,
+        ),
       };
     },
 

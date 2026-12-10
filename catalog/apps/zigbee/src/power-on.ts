@@ -168,9 +168,12 @@ export function createPowerOn({
 
     /**
      * Has every listed device start on after a power cut, keeping how it
-     * started before, and puts every other one it set back. A device that
-     * could not be set is named in the error, and the core hands the list
-     * again later.
+     * started before, and puts every other one it set back. Each device is
+     * tried, whatever another's outcome; one that could not be set is named
+     * in the error, and the core hands the list again later, when only what
+     * isn't set yet is asked or set again. One that can't say how it starts
+     * fails rather than being skipped: it is most often unplugged, and is
+     * set to start on once it answers.
      */
     staysOn({ devices: listed }: DriverStaysOn) {
       const call = ++latest;

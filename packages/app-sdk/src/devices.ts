@@ -546,12 +546,17 @@ export type DeviceInfo = {
   key?: string;
 };
 
-/** Whether a device's switches are served as lights (asRegistered). */
+/**
+ * Whether a device's switches are served as lights (asRegistered). A
+ * light of its own, as a plug shown as a light that its driver registers
+ * again as a light, is a light: the choice it keeps changes nothing.
+ */
 export function servesSwitchesAsLights(
-  device: Pick<DeviceInfo, "shownAs" | "capabilities">,
+  device: Pick<DeviceInfo, "shownAs" | "ownType" | "capabilities">,
 ): boolean {
   return (
     device.shownAs === "light" &&
+    device.ownType !== "light" &&
     !device.capabilities.some((capability) => capability.kind === "switch")
   );
 }

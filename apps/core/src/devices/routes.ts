@@ -23,6 +23,7 @@ import {
 } from "../app-host/page-requests.js";
 import { changedBy } from "../auth/callers.js";
 import type { Principal } from "../auth/clients.js";
+import { refuseTurningOffWhatStaysOn } from "./app-commands.js";
 import type { Devices } from "./devices.js";
 import { removalRule } from "./removal.js";
 import type { Cycles } from "./cycles.js";
@@ -123,21 +124,29 @@ export function registerDeviceRoutes(
 
   app.post("/api/devices/command", async (request): Promise<CapabilityInfo> => {
     const view = deviceViewForPage(request);
-    // From an app's page, only a kind its app controls.
+    // From an app's page, only a kind its app controls, and nothing that
+    // stays on turned off unless the page is its driver's.
     if (request.pageApp) {
-      const { device, capability } = (request.body ?? {}) as {
+      const { device, capability, command } = (request.body ?? {}) as {
         device?: unknown;
         capability?: unknown;
+        command?: unknown;
       };
       try {
-        commandFromPage(
-          request,
-          typeof device === "string"
-            ? devices
-                .get(device, view)
-                ?.capabilities.find((each) => each.id === capability)?.kind
-            : undefined,
+        const target =
+          typeof device === "string" ? devices.get(device, view) : null;
+        const part = target?.capabilities.find(
+          (each) => each.id === capability,
         );
+        commandFromPage(request, part?.kind);
+        if (target && part) {
+          refuseTurningOffWhatStaysOn(
+            request.pageApp.app,
+            target,
+            part,
+            command,
+          );
+        }
       } catch (error) {
         if (error instanceof ActionCallError) {
           record({

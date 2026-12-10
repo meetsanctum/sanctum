@@ -259,6 +259,45 @@ describe("a plug shown as a light", () => {
     });
   });
 
+  it("is the light it is once its driver registers it again as one", async () => {
+    const { core, maya, plug, show } = await plugCore();
+    await show("light");
+    core.devices.register("sanctum.example", {
+      key: "plug-1",
+      name: "Kettle plug",
+      type: "light",
+      capabilities: [
+        {
+          id: "power",
+          kind: "light",
+          features: { brightness: true, colorTemperature: null, color: false },
+        },
+      ],
+    });
+    await settled();
+
+    const light = {
+      id: "power",
+      kind: "light",
+      features: { brightness: true, colorTemperature: null, color: false },
+    };
+    expect(await deviceOf(core, maya.token, plug)).toMatchObject({
+      type: "light",
+      ownType: "light",
+      capabilities: [light],
+    });
+    // Its driver sees the light it registered, not a switch.
+    expect(core.devices.get(plug, { own: "sanctum.example" })).toMatchObject({
+      capabilities: [light],
+    });
+    const history = await get(
+      core,
+      `/api/history/states?${new URLSearchParams({ device: plug, capability: "power" })}`,
+      { token: maya.token },
+    );
+    expect(history.json().kind).toBe("light");
+  });
+
   it("keeps one history, whatever it is shown as", async () => {
     const { core, maya, plug, show } = await plugCore();
     const history = () =>

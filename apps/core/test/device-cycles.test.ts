@@ -141,27 +141,106 @@ describe("a machine's cycle", () => {
     ).toEqual(finished);
   });
 
-  it.each([
-    { state: "idle" as const, since: null, above: iso(t0) },
-    { state: "running" as const, since: iso(t0), below: iso(t0) },
-  ])(
-    "preserves a $state wait without a timer while power is unknown",
-    (cycle) => {
-      for (const elapsed of [30_000, 20 * minute]) {
-        expect(
-          nextCycle(cycle, washer, { on: true, watts: null }, t0 + elapsed),
-        ).toEqual({ cycle, dueAt: null, did: null });
-      }
+  it("preserves a start's wait without a timer while power is unknown", () => {
+    const cycle = { state: "idle" as const, since: null, above: iso(t0) };
+    for (const elapsed of [30_000, 20 * minute]) {
       expect(
-        nextCycle(
-          cycle,
-          washer,
-          { on: true, watts: cycle.state === "idle" ? 2000 : 1 },
-          t0 + 20 * minute,
-        ).did,
-      ).toBe(cycle.state === "idle" ? "started" : "finished");
-    },
-  );
+        nextCycle(cycle, washer, { on: true, watts: null }, t0 + elapsed),
+      ).toEqual({ cycle, dueAt: null, did: null });
+    }
+    expect(
+      nextCycle(cycle, washer, { on: true, watts: 2000 }, t0 + 20 * minute).did,
+    ).toBe("started");
+  });
+
+  it("goes on through a short dropout while it runs, and its quiet wait too", () => {
+    const quiet = {
+      state: "running" as const,
+      since: iso(t0),
+      below: iso(t0 + 30 * minute),
+    };
+    const offline = nextCycle(
+      quiet,
+      washer,
+      { on: true, watts: null },
+      t0 + 31 * minute,
+    );
+    expect(offline).toEqual({
+      cycle: { ...quiet, unknown: iso(t0 + 31 * minute) },
+      dueAt: null,
+      did: null,
+    });
+    // Still unknown: since when stays.
+    expect(
+      nextCycle(
+        offline.cycle,
+        washer,
+        { on: true, watts: null },
+        t0 + 40 * minute,
+      ).cycle,
+    ).toEqual(offline.cycle);
+    expect(
+      nextCycle(
+        offline.cycle,
+        washer,
+        { on: true, watts: 1 },
+        t0 + 36 * minute,
+      ),
+    ).toEqual({
+      cycle: { state: "finished", since: iso(t0 + 36 * minute) },
+      dueAt: t0 + 36 * minute + finishedForMs,
+      did: "finished",
+    });
+    // Back mid-programme after 14 minutes, it runs on from when it began.
+    expect(
+      nextCycle(
+        offline.cycle,
+        washer,
+        { on: true, watts: 400 },
+        t0 + 45 * minute,
+      ),
+    ).toEqual({
+      cycle: { state: "running", since: iso(t0) },
+      dueAt: null,
+      did: null,
+    });
+  });
+
+  it("was cut short, not finished, when it comes back quiet after a long silence", () => {
+    const running = { state: "running" as const, since: iso(t0) };
+    const offline = nextCycle(
+      running,
+      washer,
+      { on: true, watts: null },
+      t0 + 10 * minute,
+    ).cycle;
+    // Days later, its plug answers with what it draws while idle.
+    expect(
+      nextCycle(
+        offline,
+        washer,
+        { on: true, watts: 1 },
+        t0 + 3 * 24 * 60 * minute,
+      ),
+    ).toEqual({
+      cycle: { state: "idle", since: null },
+      dueAt: null,
+      did: null,
+    });
+    // Still drawing after a long silence, it still runs.
+    expect(
+      nextCycle(offline, washer, { on: true, watts: 400 }, t0 + 60 * minute)
+        .cycle,
+    ).toEqual(running);
+    // A wait of its own longer than a quarter of an hour is a pause it makes.
+    const ownWait = { ...washer, finishForMs: 60 * minute };
+    expect(
+      nextCycle(offline, ownWait, { on: true, watts: 1 }, t0 + 50 * minute),
+    ).toMatchObject({
+      cycle: { state: "running", below: iso(t0 + 50 * minute) },
+      did: null,
+    });
+  });
 
   it("expires Finished even while power is unknown and another start is pending", () => {
     const cycle = {

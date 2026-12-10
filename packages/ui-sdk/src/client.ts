@@ -181,7 +181,18 @@ export function createAppClient(
     const capabilities = device.capabilities.filter((capability) =>
       access.kinds.reads.has(capability.kind),
     );
-    return capabilities.length > 0 ? { ...device, capabilities } : null;
+    if (capabilities.length === 0) return null;
+    // A cycle is told from what the plug draws, so only an app that may
+    // read that sees it, as in the core's reads.
+    const { cycle, cycleSettings, ...rest } = device;
+    return {
+      ...rest,
+      ...(access.kinds.reads.has("power") && {
+        ...(cycle && { cycle }),
+        ...(cycleSettings && { cycleSettings }),
+      }),
+      capabilities,
+    };
   }
 
   return {
