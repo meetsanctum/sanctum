@@ -56,7 +56,7 @@ export const en = {
   lightsIn: (room: string) => `Lights in ${room}`,
   /** What screen readers call a floor's lights' detail. */
   lightsOn: (floor: string) => `Lights on ${floor}`,
-  // The big switch in a room's row on a small screen.
+  // The big switch in a room's row, on a device that has it.
   turnOnLights: "Turn on lights",
   /** What screen readers call it: "Turn on lights in Office". */
   turnOnLightsIn: (room: string) => `Turn on lights in ${room}`,

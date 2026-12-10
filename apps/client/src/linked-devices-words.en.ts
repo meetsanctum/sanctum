@@ -78,6 +78,8 @@ export const en = {
   newName: "New name",
   /** The heading over a device's two switches in its Details. */
   effectsAndMotion: "Effects and Motion",
+  /** The heading over a device's big lights switch in its Details. */
+  extras: "Extras",
   signOut: "Sign out",
   /** In this device's Details, in place of Sign out. */
   signOutHere:
@@ -109,6 +111,11 @@ export const en = {
     effectsNotOff: "Reduce effects wasn't turned off",
     motionNotOn: "Reduce motion wasn't turned on",
     motionNotOff: "Reduce motion wasn't turned off",
+    bigLightsSwitch: "Big lights switch",
+    bigLightsSwitchAbout:
+      "Each room's page starts with one big switch for its lights, easy to hit without looking.",
+    bigLightsSwitchNotOn: "Big lights switch wasn't turned on",
+    bigLightsSwitchNotOff: "Big lights switch wasn't turned off",
     done: "Done",
   },
   // Devices without the app, which show the home in a web browser, over

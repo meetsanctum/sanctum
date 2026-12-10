@@ -77,6 +77,7 @@ export function clientInfo(
     current: client.id === currentId,
     reduceEffects: client.reduceEffects,
     reduceMotion: client.reduceMotion,
+    bigLightsSwitch: client.bigLightsSwitch,
   };
 }
 
@@ -446,10 +447,11 @@ export function createClients(
       });
     },
 
-    // Whether a client draws with Reduce effects and Reduce motion, each set
-    // on its own on any client as its name is, and told to it at once so it
-    // draws so without waiting to read Me again. Not for an agent, which
-    // draws nothing.
+    // Whether a client draws with Reduce effects and Reduce motion, and
+    // whether its rooms' pages lead with a big lights switch, each set on its
+    // own on any client as its name is, and told to it at once so it draws
+    // so without waiting to read Me again. Not for an agent, which draws
+    // nothing.
     setDrawing(principal: Principal, input: SetClientDrawing) {
       const { saved, changed } = db.transaction(() => {
         const client = manageable(input.id);
@@ -458,15 +460,17 @@ export function createClients(
         }
         const reduceEffects = input.reduceEffects ?? client.reduceEffects;
         const reduceMotion = input.reduceMotion ?? client.reduceMotion;
+        const bigLightsSwitch = input.bigLightsSwitch ?? client.bigLightsSwitch;
         if (
           reduceEffects === client.reduceEffects &&
-          reduceMotion === client.reduceMotion
+          reduceMotion === client.reduceMotion &&
+          bigLightsSwitch === client.bigLightsSwitch
         ) {
           return { saved: client, changed: false };
         }
         const saved = db
           .update(authClients)
-          .set({ reduceEffects, reduceMotion })
+          .set({ reduceEffects, reduceMotion, bigLightsSwitch })
           .where(eq(authClients.id, input.id))
           .returning()
           .get()!;

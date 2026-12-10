@@ -32,6 +32,7 @@ const client: ClientInfo = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
 
 const me = (changes: Partial<ClientInfo>): Me => ({
@@ -101,6 +102,7 @@ it("draws as Me says and keeps a copy", async () => {
   expect(JSON.parse(stored.get("drawing")!)).toEqual({
     reduceEffects: true,
     reduceMotion: true,
+    bigLightsSwitch: false,
   });
 
   await act(async () =>
@@ -113,6 +115,7 @@ it("draws as Me says and keeps a copy", async () => {
   expect(JSON.parse(stored.get("drawing")!)).toEqual({
     reduceEffects: true,
     reduceMotion: false,
+    bigLightsSwitch: false,
   });
   await act(async () => root.unmount());
 });
@@ -149,5 +152,60 @@ it("leaves the look as it is where Me says something other than on or off", asyn
   );
   expect(html().effects).toBeUndefined();
   expect(stored.has("drawing")).toBe(false);
+  await act(async () => root.unmount());
+});
+
+function BigSwitchProbe(props: { me?: Me; seen: boolean[] }) {
+  drawing.useDrawing(props.me);
+  props.seen.push(drawing.useBigLightsSwitch());
+  return null;
+}
+
+it("leads rooms' pages with the big lights switch as Me says, and keeps it in the copy", async () => {
+  const seen: boolean[] = [];
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<BigSwitchProbe seen={seen} />));
+  expect(seen.at(-1)).toBe(false);
+
+  await act(async () =>
+    root.render(
+      <BigSwitchProbe me={me({ bigLightsSwitch: true })} seen={seen} />,
+    ),
+  );
+  expect(seen.at(-1)).toBe(true);
+  expect(JSON.parse(stored.get("drawing")!)).toMatchObject({
+    bigLightsSwitch: true,
+  });
+
+  await act(async () =>
+    root.render(
+      <BigSwitchProbe me={me({ bigLightsSwitch: false })} seen={seen} />,
+    ),
+  );
+  expect(seen.at(-1)).toBe(false);
+  await act(async () => root.unmount());
+});
+
+it("takes the big lights switch from its kept copy, and leaves it off in a copy from before it", async () => {
+  stored.set(
+    "drawing",
+    JSON.stringify({
+      reduceEffects: false,
+      reduceMotion: false,
+      bigLightsSwitch: true,
+    }),
+  );
+  await drawing.followStoredDrawing();
+  const seen: boolean[] = [];
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<BigSwitchProbe seen={seen} />));
+  expect(seen.at(-1)).toBe(true);
+
+  stored.set(
+    "drawing",
+    JSON.stringify({ reduceEffects: false, reduceMotion: false }),
+  );
+  await act(async () => drawing.followStoredDrawing());
+  expect(seen.at(-1)).toBe(false);
   await act(async () => root.unmount());
 });

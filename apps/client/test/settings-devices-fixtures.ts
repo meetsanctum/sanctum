@@ -124,4 +124,5 @@ export const macbook = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 } as const;

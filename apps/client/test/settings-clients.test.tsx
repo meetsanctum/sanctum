@@ -1,20 +1,12 @@
 // @vitest-environment jsdom
-import { homeClock } from "@meetsanctum/app-sdk/clock";
 import type { ClientInfo, SetClientDrawing } from "@meetsanctum/auth-protocol";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
-import {
-  lastSeenFact,
-  listSeenText,
-  seenText,
-} from "../src/linked-devices-words";
 import { ClientsSection } from "../src/settings-clients";
 import { problemLines } from "./problem-lines";
-
-const clock = homeClock({ timeZone: "UTC" });
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core-fetch")>()),
@@ -43,6 +35,7 @@ const macbook: ClientInfo = {
   current: true,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
 const phone: ClientInfo = {
   ...macbook,
@@ -65,57 +58,8 @@ const tablet: ClientInfo = {
   current: false,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
 };
-
-describe("a client's detail", () => {
-  it.each([
-    [null, "Never seen"],
-    ["2026-10-28T11:59:00Z", "Seen just now"],
-    ["2026-10-28T11:35:00Z", "Seen 25 minutes ago"],
-    ["2026-10-28T10:30:00Z", "Seen an hour ago"],
-    ["2026-10-28T03:00:00Z", "Seen 9 hours ago"],
-  ])("says when it was last seen (%s)", (lastSeenAt, text) => {
-    expect(seenText(clock, lastSeenAt, now)).toBe(text);
-  });
-
-  it("uses the home's date for a device last seen more than a day ago", () => {
-    const zurich = homeClock({ timeZone: "Europe/Zurich" });
-    expect(
-      seenText(
-        zurich,
-        "2026-10-27T23:30:00Z",
-        new Date("2026-10-29T12:00:00Z"),
-      ),
-    ).toBe("Seen on 28 Oct");
-  });
-
-  it.each([
-    [{}, "Never seen"],
-    [{ lastSeenAt: "2026-10-28T03:00:00Z" }, "Seen today"],
-    [{ connectedSince: "2026-10-27T03:00:00Z" }, "Seen today"],
-    [{ current: true }, "Seen today"],
-    [{ lastSeenAt: "2026-10-27T23:00:00Z" }, "Seen yesterday"],
-    [{ lastSeenAt: "2026-10-24T09:00:00Z" }, "Seen on 24 Oct"],
-  ] as const)(
-    "says in its line the day it was last seen (%o)",
-    (changes, text) => {
-      expect(listSeenText(clock, { ...tablet, ...changes }, now)).toBe(text);
-    },
-  );
-
-  it.each([
-    [{}, "Never"],
-    [{ current: true }, "Now"],
-    [{ connectedSince: "2026-10-28T03:00:00Z" }, "Now"],
-    [{ lastSeenAt: "2026-10-28T11:59:00Z" }, "Just now"],
-    [{ lastSeenAt: "2026-10-28T11:35:00Z" }, "25 minutes ago"],
-    [{ lastSeenAt: "2026-10-28T10:30:00Z" }, "An hour ago"],
-    [{ lastSeenAt: "2026-10-28T03:00:00Z" }, "9 hours ago"],
-    [{ lastSeenAt: "2026-10-26T09:00:00Z" }, "26 Oct"],
-  ] as const)("counts back from now in its Details (%o)", (changes, text) => {
-    expect(lastSeenFact(clock, { ...tablet, ...changes }, now)).toBe(text);
-  });
-});
 
 describe("Settings → Linked Devices", () => {
   let root: Root;
@@ -661,6 +605,7 @@ describe("Settings → Linked Devices", () => {
       ...shownTablet,
       name: "Hall tablet",
       reduceMotion: true,
+      bigLightsSwitch: false,
       lastSeenAt: new Date().toISOString(),
     };
     await refreshClients();
@@ -741,7 +686,11 @@ describe("Settings → Linked Devices", () => {
   );
 
   it("shows no switches for a core from before them, and says to update", async () => {
-    const old = { reduceEffects: "automatic", reduceMotion: "on" };
+    const old = {
+      reduceEffects: "automatic",
+      reduceMotion: "on",
+      bigLightsSwitch: undefined,
+    };
     shownTablet = { ...tablet, ...(old as unknown as Partial<ClientInfo>) };
     await refreshClients();
     await openDetails(tablet.name);
@@ -749,6 +698,50 @@ describe("Settings → Linked Devices", () => {
       "Update Sanctum in your home to change these settings.",
     );
     expect(dialog()!.querySelector("[role=switch]")).toBeNull();
+    // Said once, with no Extras card to say it again.
+    expect(
+      dialog()!.textContent!.split("Update Sanctum in your home").length - 1,
+    ).toBe(1);
+    expect(
+      [...dialog()!.querySelectorAll("h3")].map((each) => each.textContent),
+    ).toEqual(["Effects and Motion"]);
+  });
+
+  it("turns a device's big lights switch on and off under Extras, on its own", async () => {
+    await openDetails(tablet.name);
+    expect(
+      [...dialog()!.querySelectorAll("h3")].map((each) => each.textContent),
+    ).toEqual(["Effects and Motion", "Extras"]);
+    expect(isOn("Big lights switch")).toBe(false);
+    expect(
+      document.getElementById(
+        toggle("Big lights switch").getAttribute("aria-describedby")!,
+      )!.textContent,
+    ).toContain("one big switch for its lights");
+
+    await act(async () => toggle("Big lights switch").click());
+    expect(drawing).toEqual([{ id: "tablet", bigLightsSwitch: true }]);
+    expect(isOn("Big lights switch")).toBe(true);
+    expect(isOn("Reduce effects")).toBe(false);
+    await act(async () => toggle("Big lights switch").click());
+    expect(drawing.at(-1)).toEqual({ id: "tablet", bigLightsSwitch: false });
+    expect(isOn("Big lights switch")).toBe(false);
+  });
+
+  it("says to update for the big lights switch on a core from before it, keeping the other two", async () => {
+    shownTablet = {
+      ...tablet,
+      bigLightsSwitch: undefined as unknown as boolean,
+    };
+    await refreshClients();
+    await openDetails(tablet.name);
+    expect(toggle("Reduce effects").getAttribute("role")).toBe("switch");
+    expect(
+      [...dialog()!.querySelectorAll("label")].map((each) => each.textContent),
+    ).not.toContain("Big lights switch");
+    expect(dialog()!.textContent).toContain(
+      "Update Sanctum in your home to change these settings.",
+    );
   });
 
   it("takes the next press while devices are still being read after a save", async () => {

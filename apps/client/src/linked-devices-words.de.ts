@@ -65,6 +65,7 @@ export const de: Words<typeof en> = {
   rename: "Umbenennen",
   newName: "Neuer Name",
   effectsAndMotion: "Effekte und Bewegung",
+  extras: "Extras",
   signOut: "Abmelden",
   signOutHere:
     "Um dieses Gerät abzumelden, nutze dein Menü unten in der Seitenleiste.",
@@ -93,6 +94,11 @@ export const de: Words<typeof en> = {
     effectsNotOff: "„Effekte reduzieren“ wurde nicht ausgeschaltet",
     motionNotOn: "„Bewegung reduzieren“ wurde nicht eingeschaltet",
     motionNotOff: "„Bewegung reduzieren“ wurde nicht ausgeschaltet",
+    bigLightsSwitch: "Großer Lichtschalter",
+    bigLightsSwitchAbout:
+      "Die Seite jedes Raums beginnt mit einem großen Schalter für sein Licht, leicht zu treffen, ohne hinzusehen.",
+    bigLightsSwitchNotOn: "„Großer Lichtschalter“ wurde nicht eingeschaltet",
+    bigLightsSwitchNotOff: "„Großer Lichtschalter“ wurde nicht ausgeschaltet",
     done: "Fertig",
   },
   withoutApp: {

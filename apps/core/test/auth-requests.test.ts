@@ -226,6 +226,57 @@ describe("clients", () => {
     expect(heard).toHaveLength(4);
   });
 
+  it("turn a client's big lights switch on and off on its own, off at first", async () => {
+    const core = await testCore();
+    const claim = await claimed(core);
+    const display = sharedClient(core);
+    const heard: unknown[] = [];
+    core.auth.connections.add(core.auth.clients.authenticate(display.token)!, {
+      close() {},
+      send: (message) => heard.push(JSON.parse(String(message))),
+    });
+    const me = async () =>
+      (await get(core, "/api/auth/me", { token: display.token })).json().client;
+    expect(await me()).toMatchObject({ bigLightsSwitch: false });
+
+    const set = await post(
+      core,
+      "/api/auth/clients/drawing",
+      { id: display.id, bigLightsSwitch: true },
+      { token: claim.token },
+    );
+    // Reduce effects and Reduce motion stay as they were.
+    expect(set.json()).toMatchObject({
+      id: display.id,
+      reduceEffects: false,
+      reduceMotion: false,
+      bigLightsSwitch: true,
+    });
+    expect(heard).toEqual([{ type: "client" }]);
+    await post(
+      core,
+      "/api/auth/clients/drawing",
+      { id: display.id, reduceEffects: true },
+      { token: claim.token },
+    );
+    expect(await me()).toMatchObject({
+      reduceEffects: true,
+      bigLightsSwitch: true,
+    });
+
+    await post(
+      core,
+      "/api/auth/clients/drawing",
+      { id: display.id, bigLightsSwitch: false },
+      { token: claim.token },
+    );
+    expect(await me()).toMatchObject({
+      reduceEffects: true,
+      bigLightsSwitch: false,
+    });
+    expect(heard).toHaveLength(3);
+  });
+
   it("refuse anything but on or off, and an agent's drawing", async () => {
     const core = await testCore();
     const claim = await claimed(core);
@@ -233,6 +284,7 @@ describe("clients", () => {
     for (const body of [
       { id: display.id, reduceEffects: "on" },
       { id: display.id, reduceMotion: "automatic" },
+      { id: display.id, bigLightsSwitch: 1 },
     ]) {
       const refused = await post(core, "/api/auth/clients/drawing", body, {
         token: claim.token,

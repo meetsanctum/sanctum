@@ -195,9 +195,9 @@ What is under which licence, and what neither covers, is in
   action where closing is what is left to do.
 - One layout for tablets, desktops and phones: nothing reachable only by
   touch (a tap on empty space, a swipe, a long press), since a mouse never
-  finds it. Below 640 px a room's page also leads its row with a big
-  lights switch, a bigger way to the Lights tile's press, which every
-  screen keeps.
+  finds it. A device with its big lights switch on also leads a room's
+  row with one big switch, a bigger way to the Lights tile's press, which
+  every screen keeps.
 - Build client UI from shadcn components, styled with Tailwind utilities on
   the theme's tokens (`bg-background`, `text-muted-foreground`, `rounded-md`).
   Those apps' pages use live in `packages/ui-sdk/src/components/ui`; those
@@ -217,10 +217,10 @@ What is under which licence, and what neither covers, is in
   state more plainly: its mode, Reduce effects and Reduce motion change how
   a screen is drawn, and a person's language how it is worded on the
   devices they sign in on, never what it shows or does; shared screens and
-  smart speakers keep the home's language. Reduce effects and Reduce motion
-  are two switches of each client's, set on any client and independent of
-  each other: off until someone turns one on, and nothing else, such as the
-  device or its system, turns either on.
+  smart speakers keep the home's language. Reduce effects, Reduce motion
+  and the big lights switch are switches of each client's, set on any
+  client and independent of each other: off until someone turns one on,
+  and nothing else, such as the device or its system, turns any on.
 - Keep layout stable and lightweight: live `backdrop-filter` only for the
   dashboard's frosted glass, through the `frosted` utility, which draws no
   blur under Reduce effects (`data-effects="reduced"` on `<html>`, set by

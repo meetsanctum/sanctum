@@ -74,6 +74,7 @@ const client = (changes: Partial<ClientInfo>): ClientInfo => ({
   current: false,
   reduceEffects: false,
   reduceMotion: false,
+  bigLightsSwitch: false,
   ...changes,
 });
 

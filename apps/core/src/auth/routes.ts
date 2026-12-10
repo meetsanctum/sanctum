@@ -116,6 +116,7 @@ const schemas = {
     id,
     reduceEffects: z.boolean().optional(),
     reduceMotion: z.boolean().optional(),
+    bigLightsSwitch: z.boolean().optional(),
   }) satisfies z.ZodType<SetClientDrawing>,
   setLoginStart: z.object({
     personId: id,

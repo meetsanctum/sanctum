@@ -42,6 +42,7 @@ const admin: Me = {
     current: true,
     reduceEffects: false,
     reduceMotion: false,
+    bigLightsSwitch: false,
   },
   person: {
     id: "maya",

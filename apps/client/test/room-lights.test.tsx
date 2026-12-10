@@ -32,6 +32,13 @@ vi.mock("../src/core-fetch", () => ({
   currentCredential: () => ({ token: "client" }),
 }));
 
+// Whether this device has its big lights switch on (drawing.ts).
+const bigSwitch = vi.hoisted(() => ({ on: true }));
+vi.mock("../src/drawing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/drawing")>()),
+  useBigLightsSwitch: () => bigSwitch.on,
+}));
+
 // A room's Lights tile: every light in the room as one, first among its
 // lights, with a detail of a light's controls for all of them.
 
@@ -202,6 +209,7 @@ async function setLevel(input: HTMLInputElement, level: number) {
 }
 
 beforeEach(() => {
+  bigSwitch.on = true;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -432,6 +440,14 @@ describe("a room's Lights tile", () => {
 });
 
 describe("a room's lights' big switch in its row", () => {
+  it("isn't there on a device without it, where the Lights tile switches", async () => {
+    bigSwitch.on = false;
+    await show();
+    expect(button("Turn off lights in Office")).toBeUndefined();
+    expect(container.querySelector("[role=group]")).toBeNull();
+    expect(button("Lights in Office, 2 on · 70%")).toBeDefined();
+  });
+
   it("turns off every light while any is on, leading the room's looks", async () => {
     await show();
     const big = button("Turn off lights in Office")!;
@@ -441,9 +457,8 @@ describe("a room's lights' big switch in its row", () => {
       "Looks in Office",
     );
     expect(big.parentElement?.firstElementChild).toBe(big);
-    // With no looks the row holds the switch alone, and goes with it on a
-    // wider screen.
-    expect(big.closest("[role=group]")?.classList).toContain("sm:hidden");
+    // With no looks the row holds the switch alone, at every width.
+    expect(big.closest("[role=group]")?.classList).not.toContain("sm:hidden");
     await click(big);
     expect(posted()).toEqual([
       { place: { kind: "room", id: "office" }, to: "off" },

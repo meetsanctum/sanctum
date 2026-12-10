@@ -25,6 +25,13 @@ const openStatus = vi.fn();
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
+// Whether this device has its big lights switch on (drawing.ts).
+const bigSwitch = vi.hoisted(() => ({ on: true }));
+vi.mock("../src/drawing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/drawing")>()),
+  useBigLightsSwitch: () => bigSwitch.on,
+}));
+
 // A room's row of looks: apps' buttons as chips, then apps' tiles, on its
 // page and on Home, with no heading. The room's lights are its Lights tile's,
 // first among its devices.
@@ -131,6 +138,7 @@ const posted = (path: string) =>
     .map(([, init]) => init?.json);
 
 beforeEach(() => {
+  bigSwitch.on = true;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   live = createLiveFeed();
   devices = [lamp, hallLight];
@@ -161,19 +169,25 @@ afterEach(async () => {
 });
 
 describe("a room's row", () => {
-  it("hides the switch's empty grid on wider screens while keeping the chips", async () => {
+  it("keeps the big switch's grid under the chips at every width", async () => {
     await show("room", [glow]);
     const chip = named("Glow in Office")!;
     const row = chip.closest("[role=group]")!;
     const grid = named("Turn off lights in Office")!.parentElement!;
     expect(grid.matches(".tile-grid")).toBe(true);
     expect(grid.children).toHaveLength(1);
-    expect(grid.classList).toContain("sm:hidden");
-    expect(grid.classList).not.toContain("hidden");
-    for (const element of [chip, chip.parentElement!, row]) {
+    for (const element of [grid, chip, chip.parentElement!, row]) {
       expect(element.classList).not.toContain("sm:hidden");
       expect(element.classList).not.toContain("hidden");
     }
+  });
+
+  it("holds only the looks on a device without the big switch", async () => {
+    bigSwitch.on = false;
+    await show("room");
+    expect(named("Turn off lights in Office")).toBeUndefined();
+    const grid = named("Relax in Office")!.parentElement!;
+    expect(grid.firstElementChild).toBe(named("Relax in Office"));
   });
 
   it("has apps' buttons as chips, then their tiles, with no heading", async () => {
@@ -248,7 +262,7 @@ describe("a room's row", () => {
     );
   });
 
-  it("reserves the first four rows' right half for the small-screen lights switch without hiding looks", async () => {
+  it("reserves the last three columns' first four rows for the big lights switch at every width", async () => {
     await show("room");
     const big = named("Turn off lights in Office")!;
     const look = named("Relax in Office")!;
@@ -256,18 +270,17 @@ describe("a room's row", () => {
     expect(big.parentElement).toBe(grid);
     expect(grid.classList).toContain("tile-grid");
     expect(grid.classList).toContain("auto-rows-(--cell)");
+    // Placed from the grid's end, so it is at the right edge however many
+    // columns a wider screen has.
     for (const placement of [
-      "col-start-4",
-      "col-span-3",
+      "col-start-[-4]",
+      "col-end-[-1]",
       "row-start-1",
       "row-span-4",
-      "sm:hidden",
     ]) {
       expect(big.classList).toContain(placement);
     }
-    // Only the switch disappears at the wider breakpoint, not its looks
-    // or the row and grid that hold them.
-    for (const element of [look, grid, big.closest("[role=group]")!]) {
+    for (const element of [big, look, grid, big.closest("[role=group]")!]) {
       expect(element.classList).not.toContain("sm:hidden");
       expect(element.classList).not.toContain("hidden");
     }
