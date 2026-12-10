@@ -228,7 +228,7 @@ type Count = { level: number; at: number; peak: number | null };
  * what it read before never started again, so it counts on from that. No
  * rise is more than the device can have drawn since the reading before.
  */
-function countOn(
+export function countOn(
   count: Count | null,
   value: number,
   at: number,

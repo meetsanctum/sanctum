@@ -38,7 +38,8 @@ import {
   historyStates,
   historyStatistics,
 } from "./schema.js";
-import { countedFrom, createRollups } from "./compile.js";
+import { createRollups } from "./compile.js";
+import { countedFrom } from "./counter-baseline.js";
 import { recordedState } from "./sources.js";
 import { isRecorded, type Recorded } from "./statistics.js";
 import { historyTimes as times } from "./time.js";
@@ -506,7 +507,7 @@ export function createHistory(
               .select()
               .from(historyStates)
               .where(
-                sql`${historyStates.id} in (${countedFrom(sql`${id}`, from.getTime() + 1)})
+                sql`${historyStates.id} in (${countedFrom(db, sql`${id}`, from.getTime() + 1)})
                   and ${historyStates.id} != ${before.id}`,
               )
               .orderBy(asc(historyStates.at), asc(historyStates.id))

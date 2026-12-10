@@ -3,9 +3,10 @@ import type {
   HistoryField,
   HistoryPeriod,
 } from "@meetsanctum/app-sdk";
-import { and, asc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 
 import type { CoreDatabase } from "../database.js";
+import { countedFrom } from "./counter-baseline.js";
 import {
   historyCompiled,
   historySeries,
@@ -30,24 +31,6 @@ const periodMs: Record<HistoryPeriod, number> = {
   "5m": times.fiveMinutesMs,
   hour: times.hourMs,
 };
-
-/**
- * The ids of the readings a power meter's count goes on from at `before`,
- * as two values for `in (…)`: its last known reading, and its greatest in
- * the hour before, which a count that dropped to near zero may come back
- * to (countOn).
- */
-export function countedFrom(series: SQL, before: number) {
-  const known = sql`series_id = ${series} and at < ${before}
-    and availability != 'offline'
-    and json_type(state, '$.energy') in ('integer', 'real')`;
-  return sql`
-    (select id from ${historyStates} where ${known}
-      order by at desc, id desc limit 1),
-    (select id from ${historyStates} where ${known}
-      and at >= ${before - times.hourMs}
-      order by json_extract(state, '$.energy') desc, at desc, id desc limit 1)`;
-}
 
 export function createRollups(db: CoreDatabase) {
   function compiledThrough(period: HistoryPeriod): number | null {
@@ -74,6 +57,11 @@ export function createRollups(db: CoreDatabase) {
   // Keep both the latest state and what a counter counts on from: an
   // offline state ends coverage without forgetting what the count rose from.
   function carriedIds(before: number) {
+    const counters = countedFrom(
+      db,
+      sql`select ${historySeries.id} from ${historySeries} where ${historySeries.kind} = 'power'`,
+      before,
+    );
     return sql`
       select id from (
         select id,
@@ -81,9 +69,7 @@ export function createRollups(db: CoreDatabase) {
         from ${historyStates} where at < ${before}
       ) where n = 1
       union
-      select ${historyStates.id} from ${historySeries}
-      join ${historyStates} on ${historyStates.id} in (${countedFrom(sql`${historySeries.id}`, before)})
-      where ${historySeries.kind} = 'power'`;
+      select id from ${historyStates} where id in (${counters})`;
   }
 
   // Where a period's roll-ups begin when none has been made: at the first

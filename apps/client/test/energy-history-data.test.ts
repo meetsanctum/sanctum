@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   energyDays,
+  type EnergyReading,
   risesSince,
   rolledUpTo,
   withReading,
@@ -161,6 +162,56 @@ describe("a plug's count that drops", () => {
 });
 
 describe("a plug's live readings", () => {
+  it("preserves recovery from the fetched baseline while compacting", () => {
+    const minute = Math.floor(now / 60_000) * 60_000;
+    const states = [reading(minute - 60_000, 0.1), reading(minute - 30_000, 0)];
+    const full = [0, 0.06, 0.11, 0.12].map((energy, index) => ({
+      energy,
+      at: minute + index * 15_000,
+    }));
+    let compact: EnergyReading[] = [];
+    for (const reading of full) compact = withReading(compact, reading, states);
+    const used = (readings: EnergyReading[]) =>
+      risesSince(states, minute, readings).reduce(
+        (sum, rise) => sum + rise.kWh,
+        0,
+      );
+    expect(used(full)).toBeCloseTo(0.08, 9);
+    expect(used(compact)).toBeCloseTo(used(full), 9);
+  });
+
+  it("keeps readings until the counter baseline is known", () => {
+    const full = [0, 0.06, 0.11].map((energy, index) => ({
+      energy,
+      at: now + index * 15_000,
+    }));
+    let kept: EnergyReading[] = [];
+    for (const reading of full) kept = withReading(kept, reading, null);
+    expect(kept).toEqual(full);
+  });
+
+  it.each([
+    [[1, 1.01, 0, 0.01], 0.02],
+    [[0.1, 0, 0.06, 0.11], 0.07],
+    [[1, 0.99, 1, 1.01], 0.01],
+    [[1, 1001, 1001.01, 1001.02], 100 / 240 + 0.02],
+  ])("preserves the rises and recovery of %j", (levels, expected) => {
+    const minute = Math.floor(now / 60_000) * 60_000;
+    let compact: EnergyReading[] = [];
+    const full = levels.map((energy, index) => ({
+      energy,
+      at: minute + index * 15_000,
+    }));
+    for (const reading of full) compact = withReading(compact, reading);
+    const used = (readings: EnergyReading[]) =>
+      risesSince([], minute, readings).reduce((sum, rise) => sum + rise.kWh, 0);
+    expect(used(full)).toBeCloseTo(expected, 9);
+    expect(used(compact)).toBeCloseTo(expected, 9);
+    // Another reading must recover from the same accepted level and peak.
+    const next = { energy: levels.at(-1)! + 0.01, at: minute + 60_000 };
+    expect(used([...compact, next])).toBeCloseTo(used([...full, next]), 9);
+  });
+
   it("keep the first and the latest of each minute", () => {
     const minute = Math.floor(now / 60_000) * 60_000;
     let readings = withReading([], { energy: 1, at: minute });

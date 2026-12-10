@@ -74,7 +74,7 @@ const driver = defineApp({
 });
 
 const switches = defineApp({
-  id: "sanctum.switches",
+  id: "sanctum.example.switches",
   name: "Switches",
   version: "0.1.0",
   core: "^2.0.0",
@@ -114,13 +114,13 @@ describe("an app turning off what stays on", () => {
   it("is refused from another app's page, which may still turn it on", async () => {
     const { off, isOn, fromPage } = await fridgeHome();
 
-    const refused = await fromPage("sanctum.switches", off);
+    const refused = await fromPage("sanctum.example.switches", off);
     expect(refused.statusCode).toBe(403);
     expect(refused.json()).toEqual({ error: "forbidden" });
     await settled();
     expect(isOn()).toEqual({ on: true });
 
-    const on = await fromPage("sanctum.switches", {
+    const on = await fromPage("sanctum.example.switches", {
       ...off,
       command: { on: true },
     });
@@ -130,7 +130,11 @@ describe("an app turning off what stays on", () => {
   it("is refused from another app's code", async () => {
     const { off, isOn, fromCode } = await fridgeHome();
 
-    const refused = await fromCode("sanctum.switches", "switches.command", off);
+    const refused = await fromCode(
+      "sanctum.example.switches",
+      "switches.command",
+      off,
+    );
     expect(refused.statusCode).toBe(403);
     expect(refused.json()).toMatchObject({ error: "forbidden" });
     await settled();

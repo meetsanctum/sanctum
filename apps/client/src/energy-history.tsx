@@ -107,16 +107,18 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
   }, [device.id, meter.id, timeZone]);
 
   // Keep each live rise until the fetched readings include it, even if the
-  // plug resets or goes offline before History is refreshed: the first and
-  // the latest reading of each minute, so they stay few while it can't be.
+  // plug resets or goes offline before History is refreshed. Compact only
+  // readings that preserve its rises from the fetched counter baseline.
   const energy =
     device.availability !== "offline" ? meter.state?.energy : undefined;
   useEffect(() => {
     if (energy !== undefined) {
       const at = Date.now();
-      setSeen((readings) => withReading(readings, { energy, at }));
+      setSeen((readings) =>
+        withReading(readings, { energy, at }, loaded?.states.states ?? null),
+      );
     }
-  }, [energy]);
+  }, [energy, loaded?.states]);
 
   if (!loaded) {
     return failed ? <Part title={words.title} headline={all.cantRead} /> : null;

@@ -1,4 +1,8 @@
-import { idleWatts, type PowerState } from "@meetsanctum/app-sdk";
+import {
+  idleWatts,
+  type CycleRule,
+  type PowerState,
+} from "@meetsanctum/app-sdk";
 
 // What a plug draws, as its driver reports it, goes on at the pace a person
 // reads it. A meter reports every change, to the hundredth of a watt, and a
@@ -7,11 +11,12 @@ import { idleWatts, type PowerState } from "@meetsanctum/app-sdk";
 // with slow processors among them, though no tile shows watts. So a reading
 // goes on at once when it matters: the first, one after the plug read
 // nothing or was offline, one that moves by a tenth and at least a watt, and
-// one that crosses into or out of drawing nothing to speak of. Any other is
+// one that crosses a cycle's lines or into or out of drawing nothing to
+// speak of. Any other is
 // held, and the latest held goes on once its window ends: a change of what
 // it draws within 15 seconds, one of the energy it counted alone, or none,
-// within a minute. A machine's cycle waits a minute or more over or under
-// its lines (cycles.ts), so a hold of seconds never changes what it tells.
+// within a minute. Crossings go on at once so a cycle's waits follow what
+// the machine draws, even just before a wait ends.
 
 export const powerWindowMs = 15_000;
 export const energyWindowMs = 60_000;
@@ -30,11 +35,15 @@ export type HeldPower = {
 type Held = HeldPower & { dueAt: number };
 
 // Whether a reading says something the last one that went on didn't.
-function matters(before: PowerState, reading: PowerState) {
+function matters(before: PowerState, reading: PowerState, cycle?: CycleRule) {
   const moved = Math.abs(reading.power - before.power);
   return (
     (moved >= 1 && moved >= before.power * step) ||
     before.power <= idleWatts !== reading.power <= idleWatts ||
+    (cycle !== undefined &&
+      (before.power > cycle.startWatts !== reading.power > cycle.startWatts ||
+        before.power < cycle.finishWatts !==
+          reading.power < cycle.finishWatts)) ||
     // A counter that starts again, or starts or stops counting.
     (before.energy === undefined) !== (reading.energy === undefined) ||
     (reading.energy ?? 0) < (before.energy ?? 0)
@@ -82,7 +91,11 @@ export function createPowerPacing(options: {
      * when the plug read nothing or was offline since); one that doesn't is
      * held until its window ends, the latest in place of any before it.
      */
-    goesOn(reading: HeldPower, before: PowerState | null): boolean {
+    goesOn(
+      reading: HeldPower,
+      before: PowerState | null,
+      cycle?: CycleRule,
+    ): boolean {
       const key = keyOf(reading.device, reading.capability);
       const at = now().getTime();
       const last = passedAt.get(key);
@@ -91,7 +104,11 @@ export function createPowerPacing(options: {
           ? powerWindowMs
           : energyWindowMs;
       const dueAt = last === undefined ? at : last + windowMs;
-      if (before === null || matters(before, reading.state) || at >= dueAt) {
+      if (
+        before === null ||
+        matters(before, reading.state, cycle) ||
+        at >= dueAt
+      ) {
         passedAt.set(key, at);
         held.delete(key);
         stop(key);

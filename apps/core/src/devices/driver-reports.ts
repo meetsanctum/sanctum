@@ -3,6 +3,7 @@ import {
   capabilityOf,
   deviceRegistrationForProtocol,
   deviceReport,
+  deviceTypeTraits,
   withActionWorkedOut,
   withoutImpossibleReadings,
   thermostatStateProblem,
@@ -21,6 +22,8 @@ import { durably, type CoreDatabase } from "../database.js";
 import { changedStateFieldsOf } from "../history/sources.js";
 import type { createDeviceLog } from "./activity.js";
 import type { createCommandTracking } from "./commands.js";
+import { deviceType } from "./classification.js";
+import { cycleRuleOf } from "./cycles.js";
 import { unknownFirmware } from "./firmware.js";
 import type { createNaming } from "./naming.js";
 import type { DeviceReads } from "./reads.js";
@@ -183,8 +186,10 @@ export function createDriverReports(
     pass({ driver, key, capability, state, heardAt }: HeldPower) {
       try {
         take(driver, { key, states: { [capability]: state } }, heardAt);
-      } catch {
-        // The device, or its meter, has gone since: there's nothing to pass.
+      } catch (error) {
+        // A removed device or meter has nothing to receive the reading.
+        if (error instanceof ActionError && error.code === "not_found") return;
+        console.error("Couldn't apply a held power reading.", error);
       }
     },
   });
@@ -262,6 +267,7 @@ export function createDriverReports(
       };
     });
     // A meter's reading held to go on later is left out (power-pacing.ts).
+    const cycle = deviceTypeTraits(deviceType(device)).cycle;
     const observations = heard.filter(
       ({ capability, observed, readingError }) =>
         heardAt !== undefined ||
@@ -281,6 +287,9 @@ export function createDriverReports(
             !readingError
             ? (capability.observed as PowerState | null)
             : null,
+          cycle
+            ? cycleRuleOf(cycle, device.cycleSettings, device.cycle?.standby)
+            : undefined,
         ),
     );
     const isHeld = observations.length < heard.length;

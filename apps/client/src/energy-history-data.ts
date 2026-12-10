@@ -69,16 +69,10 @@ function countOn(
   };
 }
 
-/**
- * Each rise of the count after `from`, at the reading that shows it, from
- * the readings since the roll-ups, the first of them what it counts on
- * from at `from`, and the readings seen live since, where those are newer.
- */
-export function risesSince(
+function readingsSince(
   states: Pick<DeviceHistory, "states">["states"],
-  from: number,
   live: readonly EnergyReading[],
-): { at: number; kWh: number }[] {
+) {
   const readings = states.flatMap((state) => {
     const level = levelOf(state);
     return level === null ? [] : [{ at: Date.parse(state.at), level }];
@@ -92,6 +86,16 @@ export function risesSince(
       readings.push({ at: reading.at, level: reading.energy });
     }
   }
+  return readings;
+}
+
+/** Each rise after `from`, from fetched readings and the newer live ones. */
+export function risesSince(
+  states: Pick<DeviceHistory, "states">["states"],
+  from: number,
+  live: readonly EnergyReading[],
+): { at: number; kWh: number }[] {
+  const readings = readingsSince(states, live);
   const rises: { at: number; kWh: number }[] = [];
   let count: Count | null = null;
   for (const reading of readings) {
@@ -105,19 +109,41 @@ export function risesSince(
 }
 
 /**
- * The live readings with one more: the first and the latest of each minute,
- * which count the same as all of them, so a page left open while History
- * can't be read keeps a few.
+ * The live readings with one more, dropping the previous one in a minute
+ * only when both its rise and the counter state survive. Resets, recovery,
+ * noise and capped rises can need intermediate readings too.
  */
 export function withReading(
   readings: readonly EnergyReading[],
   reading: EnergyReading,
+  states: Pick<DeviceHistory, "states">["states"] | null = [],
 ): EnergyReading[] {
   const minute = (at: number) => Math.floor(at / 60_000);
   const before = readings.at(-2);
-  return before && minute(before.at) === minute(reading.at)
-    ? [...readings.slice(0, -1), reading]
-    : [...readings, reading];
+  if (
+    states !== null &&
+    before &&
+    minute(before.at) === minute(reading.at) &&
+    (states.length === 0 || before.at > Date.parse(states.at(-1)!.at))
+  ) {
+    let count: Count | null = null;
+    for (const kept of readingsSince(states, readings.slice(0, -1))) {
+      count = countOn(count, kept.level, kept.at).count;
+    }
+    const last = readings.at(-1)!;
+    const previous = countOn(count, last.energy, last.at);
+    const full = countOn(previous.count, reading.energy, reading.at);
+    const compact = countOn(count, reading.energy, reading.at);
+    if (
+      Math.abs(previous.rise + full.rise - compact.rise) < 1e-12 &&
+      full.count.level === compact.count.level &&
+      full.count.at === compact.count.at &&
+      full.count.peak === compact.count.peak
+    ) {
+      return [...readings.slice(0, -1), reading];
+    }
+  }
+  return [...readings, reading];
 }
 
 /**
