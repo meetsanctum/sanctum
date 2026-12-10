@@ -57,7 +57,8 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
     // 0.7.0: a battery its device says is low.
     // 0.10.0: no page of its own; the shell draws its default page.
     // 0.11.0: its manifest in English and German.
-    version: "0.11.3",
+    // 0.12.0: what stays on starts on after a power cut, in its own database.
+    version: "0.12.0",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "radio-tower", color: "graphite" },
@@ -75,6 +76,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
         needed: true,
       },
     ],
+    migrations: "migrations",
     actions: [status],
     events: [],
     // Returns once it has Zigbee2MQTT's device list, every device the core
@@ -142,6 +144,9 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
       },
       async identify(_ctx, device) {
         await running().identify(device);
+      },
+      async staysOn(_ctx, staysOn) {
+        await running().staysOn(staysOn);
       },
     },
   });

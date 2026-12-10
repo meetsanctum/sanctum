@@ -50,6 +50,7 @@ describe("power polling through device reports", () => {
     const report = createDeviceReporter({
       ctx,
       polls,
+      powerOn: { heard: () => undefined },
       firmware,
       holds: createHolds(),
       timing: createMotionTiming({

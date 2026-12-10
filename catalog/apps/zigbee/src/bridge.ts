@@ -5,6 +5,7 @@ import {
   type DriverDevice,
   type DriverMove,
   type DriverRemoval,
+  type DriverStaysOn,
   type LightCommand,
   type MotionCommand,
   type SwitchCommand,
@@ -18,6 +19,7 @@ import { createFirmwareUpdates } from "./firmware-updates.js";
 import { createJoining } from "./joining.js";
 import { createMotionTiming } from "./motion-timing.js";
 import { motionPayload, type MotionMapping } from "./motion.js";
+import { createPowerOn } from "./power-on.js";
 import { createPowerPolls } from "./power-polls.js";
 import { createHolds } from "./presses.js";
 import { createDeviceReporter } from "./reports.js";
@@ -114,6 +116,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       polls.forget(key);
       firmware.forget(key);
       timing.forget(key);
+      powerOn.forget(key);
     },
     read,
   });
@@ -143,12 +146,24 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     log: ctx.log,
     everyMs: options.powerPollMs,
   });
+  const powerOn = createPowerOn({
+    ctx,
+    device: list.get,
+    // Until the first list, every device may still be on the network.
+    isOnNetwork: (key) => !list.hasList() || list.isListed(key),
+    get: (device, payload) =>
+      publish(topic(device.friendlyName, "get"), payload),
+    set: (device, payload) =>
+      publish(topic(device.friendlyName, "set"), payload),
+    answerMs: options.answerMs,
+  });
   const reportState = createDeviceReporter({
     ctx,
     timing,
     holds,
     firmware,
     polls,
+    powerOn,
   });
 
   // Asks a device that is awake what it shows now, so the core learns it
@@ -407,6 +422,9 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       forget(key);
       ctx.log(`removed ${key}${force ? " by force" : ""}`);
     },
+
+    /** Has the devices that stay on start on after a power cut (power-on.ts). */
+    staysOn: (staysOn: DriverStaysOn) => powerOn.staysOn(staysOn),
 
     /** Checks for, starts and stops updates over the air (firmware-updates.ts). */
     checkFirmware: (device: DriverDevice) => firmware.check(device),

@@ -88,7 +88,7 @@ function feature(expose: ZigbeeExpose, ...names: string[]) {
 }
 
 // The capability id the core takes: short, lower case.
-function capabilityId(expose: ZigbeeExpose, kind: string) {
+export function capabilityId(expose: ZigbeeExpose, kind: string) {
   const id = (expose.endpoint ?? "")
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, "-")

@@ -6,6 +6,7 @@ import {
 
 import { capabilityMappings, type CapabilityMapping } from "./exposes.js";
 import { versionOf } from "./firmware.js";
+import { powerOnOf } from "./power-on.js";
 import { access, type ZigbeeDevice, type ZigbeeExpose } from "./types.js";
 import { stringValue } from "./values.js";
 
@@ -30,6 +31,8 @@ export type ZigbeeDeviceEntry = {
   capabilities: CapabilityMapping[];
   /** What to set to have it show itself (Blink), where it can. */
   identify: Record<string, string> | null;
+  /** The property each switch or light starts by after a power cut (power-on.ts). */
+  powerOn: Record<string, string>;
   registration: DeviceRegistration;
 };
 
@@ -172,6 +175,7 @@ function entryOf(
     battery,
     capabilities,
     identify,
+    powerOn: powerOnOf(device.definition?.exposes ?? [], capabilities),
     registration: {
       key,
       name,
