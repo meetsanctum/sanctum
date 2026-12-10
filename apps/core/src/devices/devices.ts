@@ -33,6 +33,7 @@ import { refuseTurningOffWhatStaysOn } from "./app-commands.js";
 import { createAnnouncementDelivery } from "./announce.js";
 import { ownDeviceType } from "./classification.js";
 import { createCommandTracking } from "./commands.js";
+import { createDriverLookups } from "./driver-lookups.js";
 import { createDriverReports } from "./driver-reports.js";
 import { createNaming } from "./naming.js";
 import { createPresence } from "./presence.js";
@@ -543,11 +544,6 @@ export function createDevices(
       return device && viewOf(device, view);
     },
 
-    /** A driver's devices, hidden or not, as when it's removed or added back. */
-    ofDriver(driver: string): DeviceInfo[] {
-      return loadEvery().filter((device) => device.driver === driver);
-    },
-
     // A client's or an AI agent's command: the gate admits who is behind it.
     async commandFor(
       caller: Caller,
@@ -771,33 +767,7 @@ export function createDevices(
       writeSetBy(deviceId, capabilityId, setBy);
     },
 
-    // A device as the core keeps it, with its driver and key.
-    row(id: string) {
-      return reads.device(id) ?? null;
-    },
-
-    // A driver's own id for each of its devices, by the core's.
-    keysOf(driver: string): ReadonlyMap<string, string> {
-      return new Map(
-        db
-          .select({ id: devices.id, key: devices.key })
-          .from(devices)
-          .where(eq(devices.driver, driver))
-          .all()
-          .map(({ id, key }) => [id, key]),
-      );
-    },
-
-    // The core's id for a driver's device, if it has it.
-    idFor(driver: string, key: string): string | null {
-      return (
-        db
-          .select({ id: devices.id })
-          .from(devices)
-          .where(and(eq(devices.driver, driver), eq(devices.key, key)))
-          .get()?.id ?? null
-      );
-    },
+    ...createDriverLookups(db, reads, loadEvery),
 
     // Removes a device (removal.ts).
     remove: removal.remove,

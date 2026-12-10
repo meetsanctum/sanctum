@@ -45,8 +45,8 @@ import { observe, reconcile } from "./sync.js";
 //
 // What a plug draws goes on at the pace a person reads it (power-pacing.ts):
 // a report whose reading is held changes nothing of the device but the rest
-// of what it says, and leaves when it was last seen until the held reading
-// goes on, so a report that says nothing new tells no one.
+// of what it says. Only a report that says nothing else new leaves when
+// it was last seen until the held reading goes on.
 
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
 
@@ -312,6 +312,7 @@ export function createDriverReports(
     changing(device.id, () =>
       db.transaction(() => {
         const at = now();
+        let observationChanged = false;
         for (const {
           capability,
           observed: reported,
@@ -322,6 +323,10 @@ export function createDriverReports(
             eq(deviceCapabilities.id, capability.id),
           );
           if (reported === null) {
+            observationChanged ||=
+              isHeld &&
+              (capability.observed !== null ||
+                capability.readingError !== readingError);
             // A sensor whose only reading was impossible reads nothing
             // now. It takes no commands, so there is nothing to settle.
             db.update(deviceCapabilities)
@@ -336,6 +341,10 @@ export function createDriverReports(
             continue;
           }
           const observed = observe(capability, reported);
+          observationChanged ||=
+            isHeld &&
+            (JSON.stringify(capability.observed) !== JSON.stringify(observed) ||
+              capability.readingError !== readingError);
           deviceLog.reported(
             device.id,
             capability,
@@ -367,7 +376,13 @@ export function createDriverReports(
         const seenAt = heardAt ?? at;
         const isSeen =
           sharedAnswer &&
-          !isHeld &&
+          (!isHeld ||
+            observationChanged ||
+            (availability !== undefined &&
+              !left &&
+              availability !== device.availability) ||
+            (battery !== undefined && battery !== device.battery) ||
+            (batteryLow !== undefined && batteryLow !== device.batteryLow)) &&
           !(device.lastSeenAt && device.lastSeenAt > seenAt);
         db.update(devices)
           .set({

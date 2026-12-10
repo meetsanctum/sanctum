@@ -17,6 +17,64 @@ import {
 
 const minute = 60_000;
 
+it("reconstructs only the last hour and its last known seed", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "sanctum-history-"));
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const { db, close } = openCoreDatabase(folder);
+  onTestFinished(close);
+  const before = Date.parse("2026-12-01T12:00:00Z");
+  const at = (minutes: number) => new Date(before + minutes * minute);
+  db.insert(devices)
+    .values({
+      id: "meter",
+      driver: "sanctum.example",
+      key: "meter",
+      driverName: "Washer plug",
+      availability: "online",
+      createdAt: at(-120),
+      updatedAt: at(-120),
+    })
+    .run();
+  const { id: seriesId } = db
+    .insert(historySeries)
+    .values({ deviceId: "meter", capabilityId: "meter", kind: "power" })
+    .returning()
+    .get();
+  const reads = (minutes: number, energy: number) => ({
+    seriesId,
+    at: at(minutes),
+    availability: "online" as const,
+    state: { power: 0, energy },
+  });
+  db.insert(historyStates)
+    .values([
+      reads(-120, 1),
+      reads(-119, 0),
+      reads(-61, 0.6),
+      { ...reads(-60.5, 10), availability: "offline" },
+      { ...reads(-60.25, 10), state: { power: 0 } },
+      reads(-60, 0.65),
+      reads(-30, 0.7),
+      reads(0, 0.8),
+    ])
+    .run();
+  const carried = (minutes: number) =>
+    db
+      .select()
+      .from(historyStates)
+      .where(
+        sql`${historyStates.id} in (${countedFrom(db, sql`${seriesId}`, at(minutes).getTime())})`,
+      )
+      .all()
+      .map((row) => row.state?.energy);
+  // Replaying the older peak and reset would keep [1, 0, 0.7] instead.
+  expect(carried(0)).toEqual([0.7]);
+  // The peak and reset remain available while they are within the hour.
+  expect(carried(-60.1)).toEqual([1, 0, 0.6]);
+  // No known readings in the hour still carries the last known seed.
+  expect(carried(61)).toEqual([0.8]);
+});
+
 it.each([9, 11 * 24 * 60 + 9])(
   "keeps a counter baseline across compilation and %i minutes offline",
   async (returnsAt) => {
@@ -148,7 +206,7 @@ it("counts on from before a drop to zero compiled in an earlier 5 minutes", asyn
 });
 
 it.each([false, true])(
-  "preserves a reset above half its former peak through compilation and cleanup %s",
+  "counts on from a reset through compilation and cleanup %s",
   async (purge) => {
     const folder = await mkdtemp(join(tmpdir(), "sanctum-history-"));
     onTestFinished(() => rm(folder, { recursive: true, force: true }));
@@ -206,7 +264,8 @@ it.each([false, true])(
       rollups.compile(at(boundary).getTime());
       rollups.purge(at(boundary).getTime());
     }
-    // The readings used by state queries must reconstruct the same reset.
+    // Within the hour the reset is carried too; after a long silence only
+    // the latest known reading seeds recovery.
     const carried = db
       .select()
       .from(historyStates)
@@ -215,7 +274,9 @@ it.each([false, true])(
       )
       .all()
       .sort((a, b) => a.at.getTime() - b.at.getTime());
-    expect(carried.map((row) => row.state?.energy)).toEqual([1, 0, 0.6]);
+    expect(carried.map((row) => row.state?.energy)).toEqual(
+      purge ? [0.6] : [1, 0, 0.6],
+    );
     const next = reads(boundary + 1, 0.61);
     const samples = samplesOf(
       "power",
@@ -236,11 +297,11 @@ it.each([false, true])(
     db.insert(historyStates).values(next).run();
     rollups.compile(at(boundary + 5).getTime());
     expect(used() - before).toBeCloseTo(0.01, 9);
-    // Returning to the peak after an hour still recovers the old counter.
+    // The former peak cancels recovery only while it is still carried.
     db.insert(historyStates)
-      .values(reads(boundary + 61, 1.01))
+      .values(reads(boundary + 21, 1.01))
       .run();
-    rollups.compile(at(boundary + 65).getTime());
-    expect(used() - before).toBeCloseTo(0.02, 9);
+    rollups.compile(at(boundary + 25).getTime());
+    expect(used() - before).toBeCloseTo(purge ? 0.41 : 0.02, 9);
   },
 );

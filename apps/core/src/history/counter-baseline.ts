@@ -1,29 +1,42 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type { CoreDatabase } from "../database.js";
-import { historyStates } from "./schema.js";
+import { historySeries, historyStates } from "./schema.js";
 import { countOn } from "./statistics.js";
+import { historyTimes } from "./time.js";
 
 /**
  * The readings that reconstruct each counter at `before`: its accepted
  * level, and, while recovering from a reset, the peak and the last reset.
  * The reset keeps a level above half the peak from looking like noise.
- * Retaining these readings through cleanup also keeps recovery across a
- * long silence, without retaining every intervening reading.
+ * Recovery reaches back an hour, seeded by the last known reading before
+ * it. Cleanup retains the readings that reconstruct that recovery.
  */
 export function countedFrom(db: CoreDatabase, series: SQL, before: number) {
+  const from = before - historyTimes.hourMs;
+  // Keep series outermost so the index uses both bounds of each time range.
   const readings = db.all<{
     id: number;
     series: number;
     at: number;
     energy: number;
   }>(sql`
-    select id, series_id as series, at, json_extract(state, '$.energy') as energy
-    from ${historyStates}
-    where series_id in (${series}) and at < ${before}
-      and availability != 'offline'
-      and json_type(state, '$.energy') in ('integer', 'real')
-    order by series_id, at, id`);
+    select h.id, h.series_id as series, h.at,
+      json_extract(h.state, '$.energy') as energy
+    from ${historySeries} s
+    cross join ${historyStates} h
+    where s.id in (${series}) and h.series_id = s.id
+      and h.at < ${before}
+      and h.at >= coalesce((
+        select seed.at from ${historyStates} seed
+        where seed.series_id = s.id and seed.at < ${from}
+          and seed.availability != 'offline'
+          and json_type(seed.state, '$.energy') in ('integer', 'real')
+        order by seed.at desc, seed.id desc limit 1
+      ), ${from})
+      and h.availability != 'offline'
+      and json_type(h.state, '$.energy') in ('integer', 'real')
+    order by h.series_id, h.at, h.id`);
   const ids: number[] = [];
   let current: number | undefined;
   let count: ReturnType<typeof countOn>["count"] | null = null;

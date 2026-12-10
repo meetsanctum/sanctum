@@ -71,8 +71,64 @@ async function meterReports() {
     vi.advanceTimersByTime(ms);
   };
   const watts = () => reads.capability(id, "meter")!.observed!.power as number;
-  return { db, id, draws, advance, watts, now };
+  return { db, id, draws, advance, watts, now, reports, reads };
 }
+
+it.each([
+  { states: { power: { on: true } } },
+  { battery: 80 },
+  { batteryLow: true },
+  { availability: "unknown" },
+])("updates last seen when a held report also changes %j", async (change) => {
+  const { id, draws, advance, watts, now, reports, reads } =
+    await meterReports();
+  reports.report("sanctum.example", {
+    key: "plug",
+    states: { power: { on: false } },
+    battery: 90,
+    batteryLow: false,
+  });
+  draws(1000);
+  const seen = reads.device(id)!.lastSeenAt;
+  advance(1000);
+  reports.report("sanctum.example", {
+    key: "plug",
+    availability: "online",
+    battery: 90,
+    batteryLow: false,
+    ...change,
+    states: {
+      power: { on: false },
+      ...change.states,
+      meter: { power: 1005, energy: 1 },
+    },
+  });
+  expect(watts()).toBe(1000);
+  expect(reads.device(id)!.lastSeenAt).toEqual(now());
+  expect(reads.device(id)!.lastSeenAt).not.toEqual(seen);
+});
+
+it("keeps last seen when a held report repeats everything else", async () => {
+  const { id, draws, advance, watts, reports, reads } = await meterReports();
+  reports.report("sanctum.example", {
+    key: "plug",
+    states: { power: { on: true } },
+    battery: 90,
+    batteryLow: false,
+  });
+  draws(1000);
+  const seen = reads.device(id)!.lastSeenAt;
+  advance(1000);
+  reports.report("sanctum.example", {
+    key: "plug",
+    availability: "online",
+    states: { power: { on: true }, meter: { power: 1005, energy: 1 } },
+    battery: 90,
+    batteryLow: false,
+  });
+  expect(watts()).toBe(1000);
+  expect(reads.device(id)!.lastSeenAt).toEqual(seen);
+});
 
 it.each([
   { own: null, standby: undefined },
