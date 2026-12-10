@@ -1,0 +1,232 @@
+/* Where to follow the project: a section like the page's others, its
+   heading centred over a card for each place. */
+.follow {
+  width: 100%;
+  margin-top: var(--gap);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.places {
+  width: min(100%, 1120px);
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  text-align: left;
+}
+
+.places a {
+  height: 100%;
+  min-height: 176px;
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+}
+
+.places a:hover {
+  background: var(--tile);
+}
+
+/* The place's mark, and the arrow that says the link leaves the site. */
+.places .marks {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.places .marks svg:last-child {
+  color: var(--silver);
+}
+
+.places .name {
+  margin-top: auto;
+  padding-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.places strong {
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.places .name span,
+.places .about {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--silver);
+}
+
+.places .about {
+  margin-top: 4px;
+}
+
+/* The logo and its line beside three columns of links, then the last line:
+   the copyright and Zurich, and the repository's papers. */
+.site-footer {
+  width: 100%;
+  max-width: 1360px;
+  margin-top: clamp(96px, 12vw, 176px);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.site-footer .columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 40px 48px;
+}
+
+.site-footer .logo {
+  width: fit-content;
+}
+
+.site-footer .brand p {
+  margin: 14px 0 24px;
+  color: var(--silver);
+}
+
+.site-footer h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.site-footer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer nav a,
+.site-footer .foot a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--silver);
+  text-decoration: none;
+}
+
+.site-footer nav a:hover,
+.site-footer .foot a:hover {
+  color: var(--white);
+}
+
+.site-footer .foot {
+  margin-top: 72px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+  font-size: 14px;
+  color: var(--silver);
+}
+
+.site-footer .foot > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
+
+.made {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.made svg {
+  fill: var(--white);
+}
+
+/* The lockup as wide as the page, the knot 0.933 of the name's size and
+   0.35 of itself away as in .logo, and only its top 0.75 em shown: the page
+   ends through the letters' lower quarter. */
+.closing-logo {
+  align-self: stretch;
+  height: 13.6vw;
+  margin: clamp(56px, 8vw, 112px) calc(-1 * var(--pad)) 0;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--quiet);
+}
+
+.closing-logo div {
+  height: 1em;
+  display: flex;
+  align-items: center;
+  gap: 0.327em;
+  font-size: 18.2vw;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+/* Lowered by the difference between the line's middle and the word's, so
+   the knot centres on the word, t included. */
+.closing-logo svg {
+  flex: none;
+  width: 0.933em;
+  height: 0.933em;
+  transform: translateY(0.034em);
+}
+
+/* Too narrow for the logo beside the columns: it goes above them. */
+@media (max-width: 1023px) {
+  .site-footer .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .site-footer .brand {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On a phone the cards stack, the columns go two by two, and the last line
+   breaks into its parts. */
+@media (max-width: 720px) {
+  .places {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .places a {
+    min-height: 132px;
+    padding: 20px;
+  }
+
+  .site-footer .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+
+  .site-footer .foot {
+    margin-top: 48px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .site-footer .foot > div:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

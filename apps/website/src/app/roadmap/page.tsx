@@ -70,7 +70,7 @@ export default async function Page(props: {
         </section>
       </main>
 
-      <SiteFooter />
+      <SiteFooter ownWaitlist />
     </div>
   );
 }

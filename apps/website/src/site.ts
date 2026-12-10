@@ -8,3 +8,4 @@ export const siteUrl = (
 export const docsUrl = "https://docs.meetsanctum.com";
 export const repositoryUrl = "https://github.com/meetsanctum/sanctum";
 export const xUrl = "https://x.com/meetsanctum";
+export const redditUrl = "https://www.reddit.com/r/meetsanctum/";
