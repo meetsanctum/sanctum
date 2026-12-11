@@ -96,6 +96,7 @@ const marks = ["yes", "partly", "no"] as const;
 const words = { yes: "yes", partly: "partly", no: "no" };
 const legend = { yes: "Yes", partly: "Partly: the note says how far", no: "No" };
 const lookOf = (look: CategoryLook) => look ?? "every";
+const id = (title: string) => title.toLowerCase().replace(/\s+/g, "-");
 ---
 
 <div class="not-content devices-by-app">
@@ -181,8 +182,8 @@ const lookOf = (look: CategoryLook) => look ?? "every";
     <input
       type="search"
       class="filter"
-      placeholder="Filter, such as plug or volume"
-      aria-label="Filter the rows"
+      placeholder="Filter devices and features, such as plug"
+      aria-label="Filter devices and features"
     />
     <div class="show" role="radiogroup" aria-label="Rows to show">
       <input type="radio" name="devices-by-app-show" id="show-all" value="all" checked />
@@ -229,10 +230,11 @@ const lookOf = (look: CategoryLook) => look ?? "every";
       </thead>
       <tbody>
         {
-          rows.map((row) => {
+          rows.map((row, index) => {
             const Icon = row.category.look ? icons[row.category.look] : null;
             return (
               <tr
+                id={rows[index - 1]?.category !== row.category ? id(row.category.title) : undefined}
                 class:list={{ first: row.first, device: row.kind === "device" }}
                 data-kind={row.kind}
                 data-type={row.type.name}
@@ -392,7 +394,7 @@ const lookOf = (look: CategoryLook) => look ?? "every";
     color: var(--sl-color-white);
   }
 
-  .stat + .stat {
+  .stat:not([hidden]) ~ .stat:not([hidden]) {
     margin-top: 1rem;
   }
 
@@ -602,6 +604,10 @@ const lookOf = (look: CategoryLook) => look ?? "every";
 
   tbody tr.first > * {
     border-top-color: var(--hairline-strong);
+  }
+
+  tbody tr[id] {
+    scroll-margin-top: 3rem;
   }
 
   td.category span {

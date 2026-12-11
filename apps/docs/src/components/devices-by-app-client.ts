@@ -14,8 +14,10 @@ export function initializeDevicesByApp() {
     const empty = root.querySelector<HTMLTableRowElement>("tbody tr.empty")!;
     const count = root.querySelector<HTMLElement>(".count")!;
     const cards = [...root.querySelectorAll<HTMLElement>(".card")];
+    let countTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const update = () => {
+    const update = (delayCount = false) => {
+      clearTimeout(countTimer);
       const words = filter.value
         .trim()
         .toLowerCase()
@@ -36,7 +38,11 @@ export function initializeDevicesByApp() {
         ),
       );
       empty.hidden = shown.length > 0;
-      count.textContent = `${shown.length} of ${rows.length} rows`;
+      const updateCount = () => {
+        count.textContent = `${shown.length} of ${rows.length} rows`;
+      };
+      if (delayCount) countTimer = setTimeout(updateCount, 400);
+      else updateCount();
 
       cards.forEach((card) => {
         const column = 3 + Number(card.dataset.app);
@@ -73,8 +79,9 @@ export function initializeDevicesByApp() {
       });
     };
 
-    filter.addEventListener("input", update);
-    for (const radio of radios) radio.addEventListener("change", update);
+    filter.addEventListener("input", () => update(true));
+    for (const radio of radios)
+      radio.addEventListener("change", () => update());
     // Browsers can restore both the search text and the selected row kind.
     update();
   }

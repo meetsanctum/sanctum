@@ -1,5 +1,13 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import DevicesByApp from "../src/components/DevicesByApp.astro";
 import { apps, groups } from "../src/components/devices-by-app";
 import { initializeDevicesByApp } from "../src/components/devices-by-app-client";
@@ -16,12 +24,36 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  vi.useFakeTimers();
   page = document.createElement("div");
   page.innerHTML = html;
   document.body.replaceChildren(page);
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("the devices by app table", () => {
+  it("keeps each category anchor on its first row", () => {
+    for (const [index, id] of [
+      "lights",
+      "environment",
+      "security",
+      "switches",
+      "media",
+      "buttons",
+      "every-device",
+    ].entries()) {
+      const anchors = page.querySelectorAll(`#${id}`);
+      expect(anchors).toHaveLength(1);
+      const firstRow = [...page.querySelectorAll("tbody tr[data-kind]")].find(
+        (row) => text(row.querySelector(".category")) === groups[index]!.title,
+      );
+      expect(anchors[0]).toBe(firstRow);
+    }
+  });
+
   it("has a row for each device type and each of its features", () => {
     const expected = groups.flatMap((category) =>
       category.types.flatMap((type) => [
@@ -115,6 +147,7 @@ describe("the devices by app table", () => {
       "Volume",
     ]);
     expect(shown[0]!.classList.contains("first")).toBe(true);
+    vi.advanceTimersByTime(400);
     expect(text(page.querySelector(".count"))).toBe("1 of 37 rows");
 
     const counts = [0, 1, 0, 1];
@@ -143,6 +176,44 @@ describe("the devices by app table", () => {
         ).toBe(`${expected * 100}%`);
       }
     }
+  });
+
+  it("waits for typing to pause before announcing the row count", () => {
+    initializeDevicesByApp();
+    const filter = page.querySelector<HTMLInputElement>(".filter")!;
+    const count = page.querySelector(".count");
+    filter.value = "pl";
+    filter.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(300);
+    filter.value = "plug";
+    filter.dispatchEvent(new Event("input"));
+
+    expect(
+      page.querySelectorAll("tbody tr[data-kind]:not([hidden])"),
+    ).toHaveLength(6);
+    expect(
+      text(page.querySelector(".card .stat[data-kind='device'] .figure")),
+    ).toBe("Devices supported 1 of 1");
+    vi.advanceTimersByTime(399);
+    expect(text(count)).toBe("37 of 37 rows");
+    vi.advanceTimersByTime(1);
+    expect(text(count)).toBe("6 of 37 rows");
+  });
+
+  it("announces a row selection immediately and cancels a pending count", () => {
+    initializeDevicesByApp();
+    const filter = page.querySelector<HTMLInputElement>(".filter")!;
+    filter.value = "plug";
+    filter.dispatchEvent(new Event("input"));
+    const features = page.querySelector<HTMLInputElement>(
+      ".show input[value='feature']",
+    )!;
+    features.checked = true;
+    features.dispatchEvent(new Event("change"));
+
+    expect(text(page.querySelector(".count"))).toBe("5 of 37 rows");
+    vi.advanceTimersByTime(400);
+    expect(text(page.querySelector(".count"))).toBe("5 of 37 rows");
   });
 
   it("combines the row selection with search and recovers after clearing", () => {
@@ -177,6 +248,7 @@ describe("the devices by app table", () => {
       page.querySelectorAll("tbody tr[data-kind]:not([hidden])"),
     ).toHaveLength(0);
     expect(page.querySelector<HTMLElement>("tr.empty")!.hidden).toBe(false);
+    vi.advanceTimersByTime(400);
     expect(text(page.querySelector(".count"))).toBe("0 of 37 rows");
     for (const stat of page.querySelectorAll<HTMLElement>(".stat")) {
       expect(stat.hidden).toBe(true);
