@@ -53,6 +53,15 @@ function createOpenDevice() {
     openFromApp(tile: Tile) {
       if (!opened.open) openFromRoom(tile);
     },
+    /**
+     * A device's detail by its id, as from Settings → Devices: on its first
+     * page, as its room's tile opens it. Every device has a tile, one of its
+     * own where none of its parts has one, so its first stands for it.
+     */
+    openById(tiles: readonly Tile[], deviceId: string) {
+      const tile = tiles.find((each) => each.deviceId === deviceId);
+      if (tile) openFromRoom(tile);
+    },
     /** A room's line as a list, from the symbols in its page's top bar. */
     openRoomStatus: (roomId: string) =>
       set({ key: roomStatusKey(roomId), open: true, openFirstPage: false }),

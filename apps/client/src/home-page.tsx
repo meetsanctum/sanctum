@@ -115,6 +115,8 @@ type HomePageProps = {
   setEditingHome: (editing: boolean) => void;
   openDevice: (tile: Tile) => void;
   openRoomDevice: (tile: Tile) => void;
+  /** A device's detail by its id, as from Settings → Devices. */
+  openDeviceById: (tiles: readonly Tile[], deviceId: string) => void;
   /** A room's line as a list, from its page's top bar. */
   openRoomStatus: (roomId: string) => void;
   openAppDevice: (tile: Tile) => void;
@@ -199,6 +201,7 @@ function HomePageWithDevices({
   setEditingHome,
   openDevice,
   openRoomDevice,
+  openDeviceById,
   openRoomStatus,
   sectionEntities,
   widgetCards,
@@ -253,6 +256,7 @@ function HomePageWithDevices({
                   : current,
               )
             }
+            onOpenDevice={(deviceId) => openDeviceById(devices.tiles, deviceId)}
             homeBackground={
               dashboardBackground[
                 dashboards?.find((each) => each.kind === "home")?.background ??

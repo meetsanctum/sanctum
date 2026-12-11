@@ -94,6 +94,8 @@ export function SettingsPage(props: {
   // Opens an app as Apps does: its own page, or the shell's default one for
   // an app without one. AI models opens Ollama's, and an add opens the app.
   onOpenApp?: (appId: string) => void;
+  // Opens a device's detail over Settings, from its row in Devices.
+  onOpenDevice?: (deviceId: string) => void;
   // Home's background, which an app's previews stand on; mocha unless said.
   homeBackground?: string;
   me?: Me;
@@ -248,6 +250,7 @@ export function SettingsPage(props: {
           onOpenApps={() => props.open(appsSettingsPage)}
           group={group}
           onOpenApp={openApp}
+          onOpenDevice={props.onOpenDevice}
           known={props.devices.devices}
           knownRooms={props.devices.places?.rooms}
           // Back puts focus on the category's row it came from.
