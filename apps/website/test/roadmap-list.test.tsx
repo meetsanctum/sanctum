@@ -140,6 +140,22 @@ it("narrows both lists to one product, and counts each filter within the other",
   expect(window.location.search).toBe("?status=done");
 });
 
+it("draws the statuses as segments and the products as chips in the rows' colours", () => {
+  render();
+  expect(radio("status", "all").closest("fieldset")!.className).toBe(
+    "segments",
+  );
+  expect(radio("product", "").closest("fieldset")!.className).toBe("chips");
+  const dot = (value: string) =>
+    radio("product", value).parentElement!.querySelector<HTMLElement>(".dot");
+  // All products has no colour of its own.
+  expect(dot("")).toBeNull();
+  expect(dot("Devices")!.style.background).toBe("rgb(217, 161, 59)");
+  expect(
+    radio("status", "all").parentElement!.querySelector(".dot"),
+  ).toBeNull();
+});
+
 it("folds a group and opens it again", () => {
   render();
   const head =

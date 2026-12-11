@@ -19,8 +19,9 @@ const showNames: Record<Show, string> = { all: "All", ...statusNames };
 const allProducts = "All products";
 
 // The list and its two filters: which status, and which part of the
-// product. On a computer each is a row of segments; on a phone, where they
-// don't fit across, a pop-up menu.
+// product. On a computer the statuses are a row of segments and the products
+// a row of chips, which wraps as products are added; on a phone, where they
+// don't fit across, each is a pop-up menu.
 export function RoadmapList(props: {
   items: Item[];
   products: Product[];
@@ -49,7 +50,7 @@ export function RoadmapList(props: {
   const groups = groupsFor(items, show, product);
   const productChoices = [
     { value: "", name: allProducts },
-    ...products.map((p) => ({ value: p.name, name: p.name })),
+    ...products.map((p) => ({ value: p.name, name: p.name, color: p.color })),
   ].map((choice) => ({
     ...choice,
     count: productCount(items, show, choice.value || null),
@@ -75,6 +76,7 @@ export function RoadmapList(props: {
         <Segments
           legend="Product"
           name="product"
+          look="chips"
           value={product ?? ""}
           choices={productChoices}
           onChoose={(value) => choose(show, value || null)}
@@ -138,21 +140,25 @@ export function RoadmapList(props: {
   );
 }
 
-// One filter: radio buttons drawn as segments, and the same choices as a
-// pop-up menu for a phone. CSS shows one of the two.
+// One filter: radio buttons drawn as segments in one fill, or as chips each
+// in its own with the colour the rows show, and the same choices as a pop-up
+// menu for a phone. CSS shows one of the two. Chips wrap onto another line
+// without breaking a fill, so the products take them.
 function Segments(props: {
   legend: string;
   name: string;
+  look?: "segments" | "chips";
   value: string;
-  choices: { value: string; name: string; count: number }[];
+  choices: { value: string; name: string; count: number; color?: string }[];
   onChoose: (value: string) => void;
 }) {
+  const chips = props.look === "chips";
   return (
     <>
-      <fieldset className="segments">
+      <fieldset className={chips ? "chips" : "segments"}>
         <legend className="visually-hidden">{props.legend}</legend>
         {props.choices.map((choice) => (
-          <label className="segment" key={choice.value}>
+          <label className={chips ? "chip" : "segment"} key={choice.value}>
             <input
               type="radio"
               name={props.name}
@@ -160,6 +166,13 @@ function Segments(props: {
               checked={choice.value === props.value}
               onChange={() => props.onChoose(choice.value)}
             />
+            {choice.color && (
+              <span
+                className="dot"
+                style={{ background: choice.color }}
+                aria-hidden="true"
+              />
+            )}
             <span>{choice.name}</span>
             <span className="tally">{choice.count}</span>
           </label>
