@@ -1,5 +1,7 @@
+import type { SensorMeasure } from "@meetsanctum/app-sdk";
 import {
   CircleDot,
+  Droplet,
   Flame,
   Footprints,
   Lightbulb,
@@ -66,6 +68,9 @@ const levelAt = (at: Drag, clientX: number) =>
 // does a sensor's, which shows its readings, a motion sensor's, white while
 // it sees motion, and a contact sensor's, white while it is open; its icon
 // is dashed while nothing is known of it, since a closed one would say more.
+// A sensor that reads the temperature shows it where its icon would be, as
+// a thermostat does, and what else it reads under its name, each reading
+// after its measure's icon.
 // A thermostat's tile opens its detail too. It shows the temperature it
 // goes by where a round would be, in Ember while it heats and Sky while it
 // cools, and its name alone, on one line: what it is doing goes to screen
@@ -267,11 +272,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
       : tile.kind === "button"
         ? CircleDot
         : tile.kind === "sensor"
-          ? // A sensor that only reads the light level, such as a motion
-            // sensor's, has the light level's sun.
-            tile.measures?.every((measure) => measure === "illuminance")
-            ? Sun
-            : Thermometer
+          ? sensorIcon(tile.measures)
           : tile.kind === "motion"
             ? Footprints
             : tile.kind === "contact"
@@ -303,11 +304,13 @@ export const DeviceTile = memo(function DeviceTile(props: {
         aria-haspopup={onOpen ? "dialog" : undefined}
         aria-describedby={playbackDescription ? descriptionId : undefined}
         aria-label={
-          onOpen || tile.statusSpokenOnly
-            ? status
-              ? `${label}, ${status}`
-              : label
-            : props.label
+          tile.readingLine
+            ? `${label}, ${tile.readingLine.spoken}`
+            : onOpen || tile.statusSpokenOnly
+              ? status
+                ? `${label}, ${status}`
+                : label
+              : props.label
         }
         lang={onOpen && preview !== null ? language : undefined}
         disabled={!onOpen && !canToggle}
@@ -344,11 +347,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
           <span aria-hidden="true" className="size-10 shrink-0" />
         ) : plays ? (
           <MediaRound tile={tile} />
-        ) : tile.kind === "thermostat" ? (
+        ) : tile.kind === "thermostat" || tile.temperature ? (
           <span
             aria-hidden="true"
             data-action={tile.action}
-            className="relative flex size-10 shrink-0 items-center justify-center data-[action=cooling]:text-(--sky-text) data-[action=heating]:text-(--ember-text)"
+            className="relative flex h-10 min-w-10 shrink-0 items-center justify-center data-[action=cooling]:text-(--sky-text) data-[action=heating]:text-(--ember-text)"
           >
             {tile.temperature ? (
               <Degrees text={tile.temperature} />
@@ -385,13 +388,18 @@ export const DeviceTile = memo(function DeviceTile(props: {
                 status under it, so tiles in a row line up. */}
             <span className="truncate text-sm font-medium">{tile.name}</span>
             {/* A tile with nothing to say shows its name alone. */}
-            {status && !tile.statusSpokenOnly && (
-              <span
-                lang={preview === null ? undefined : language}
-                className={`truncate ${statusLook}`}
-              >
-                {status}
-              </span>
+            {tile.readingLine ? (
+              <ReadingLine line={tile.readingLine} look={statusLook} />
+            ) : (
+              status &&
+              !tile.statusSpokenOnly && (
+                <span
+                  lang={preview === null ? undefined : language}
+                  className={`truncate ${statusLook}`}
+                >
+                  {status}
+                </span>
+              )
             )}
           </span>
         )}
@@ -444,9 +452,57 @@ export const DeviceTile = memo(function DeviceTile(props: {
   );
 });
 
+// A sensor's icon by what it measures: a thermometer while it measures the
+// temperature, else the light level's sun where that is all it measures, as
+// a motion sensor's, else humidity's droplet.
+function sensorIcon(measures: Tile["measures"]) {
+  if (!measures || measures.includes("temperature")) return Thermometer;
+  return measures.every((measure) => measure === "illuminance") ? Sun : Droplet;
+}
+
+const readingIcons = {
+  temperature: Thermometer,
+  humidity: Droplet,
+  illuminance: Sun,
+} satisfies Record<SensorMeasure, LucideIcon>;
+
+// A sensor's line under its name: what is wrong, then each reading after
+// its measure's icon, which the room's line on Home has too, in the line's
+// size and colour. The icons part the readings, so no dot sits between
+// them. Screen readers hear the tile's label instead.
+function ReadingLine(props: {
+  line: NonNullable<Tile["readingLine"]>;
+  look: string;
+}) {
+  const { note, readings } = props.line;
+  if (!note && readings.length === 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap ${props.look}`}
+    >
+      {note && <span className="truncate">{note}</span>}
+      {readings.map(({ measure, text }) => {
+        const Icon = readingIcons[measure];
+        return (
+          <span
+            key={measure}
+            className="inline-flex shrink-0 items-center gap-[3px] tabular-nums"
+          >
+            <Icon className="size-[13px] shrink-0 stroke-[2.25]" />
+            {text}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 // A thermostat's temperature where a round would be: 17 px, its figures
 // all one width so a changing tenth doesn't shift it, its degree sign
-// smaller and raised so "19.5°" fits the round's 40 px.
+// smaller and raised so "19.5°" fits the round's 40 px. One that doesn't,
+// as a sensor's "−12.5°" outdoors, widens its place rather than lose a
+// figure.
 function Degrees(props: { text: string }) {
   const degree = props.text.endsWith("°");
   const value = degree ? props.text.slice(0, -1) : props.text;

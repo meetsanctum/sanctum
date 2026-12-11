@@ -668,7 +668,7 @@ describe("a sensor's detail", () => {
       vi.setSystemTime(new Date("2026-10-31T12:00:00Z"));
       devices = [climateSensor(87)];
       await show();
-      await click(button("Office sensor, 21.5° · 48%"));
+      await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
       expect(dialog()?.textContent).toContain("Updated 3 minutes ago");
 
       await act(async () => vi.advanceTimersByTime(2 * 60_000));
@@ -685,7 +685,7 @@ describe("a sensor's detail", () => {
       vi.setSystemTime(new Date("2026-10-31T12:02:00Z"));
       devices = [climateSensor(87)];
       await show();
-      await click(button("Office sensor, 21.5° · 48%"));
+      await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
       const queries = vi
         .mocked(coreJson)
         .mock.calls.filter(([path]) => path.includes("period=5m"))
@@ -726,7 +726,7 @@ describe("a sensor's detail", () => {
         return original(path, init);
       });
       await show();
-      await click(button("Office sensor, 21.5° · 48%"));
+      await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
       const chart = dialog()!.querySelector<HTMLElement>(
         '[aria-label="Temperature over the last 24 hours"]',
       )!;
@@ -746,7 +746,7 @@ describe("a sensor's detail", () => {
     devices = [climateSensor(87)];
     await show();
 
-    await click(button("Office sensor, 21.5° · 48%"));
+    await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
 
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Office sensor");
     expect(dialog()?.textContent).toContain("Office · Updated 3 minutes ago");
@@ -793,7 +793,7 @@ describe("a sensor's detail", () => {
       }),
     );
 
-    await click(button("Office sensor, 70.7° · 48%"));
+    await click(button("Office sensor, Temperature 70.7°, Humidity 48%"));
 
     expect(dialog()?.textContent).toContain("Battery low, 8%: replace it soon");
     expect(dialog()?.textContent).toContain("70.7°");
