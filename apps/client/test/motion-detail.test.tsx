@@ -319,7 +319,7 @@ describe("a motion sensor's detail", () => {
   });
 
   it("has a light level column on Readings, and opens there from its readings' tile", async () => {
-    await open("Office motion sensor, 21° · 320 lx");
+    await open("Office motion sensor, Temperature 21°, Light level 320 lx");
 
     expect(tabs()).toEqual([
       ["Motion", "false"],
@@ -341,7 +341,7 @@ describe("a motion sensor's detail", () => {
         .find((each) => each.getAttribute("aria-label") === "Readings")!
         .querySelector("svg")!
         .getAttribute("class");
-    await open("Office motion sensor, 21° · 320 lx");
+    await open("Office motion sensor, Temperature 21°, Light level 320 lx");
     expect(readingsIcon()).toContain("lucide-thermometer");
     await act(async () => root.unmount());
     devices = [motionSensor({ illuminance: 320 })];

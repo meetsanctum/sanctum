@@ -131,7 +131,7 @@ describe("a thermostat's tile", () => {
       "Living Room Thermostat, 19.5° · Heating to 21°",
     );
     const temperature = container.querySelector("[data-action=heating]")!;
-    expect(temperature.className).toContain("size-10");
+    expect(temperature.className).toContain("min-w-10");
     expect(temperature.className).toContain(
       "data-[action=heating]:text-(--ember-text)",
     );
@@ -269,5 +269,99 @@ describe("a tile's round", () => {
     );
     await render(lamp);
     expect(rounds()).toHaveLength(1);
+  });
+});
+
+describe("a sensor's tile that reads the temperature", () => {
+  const sensor: Tile = {
+    key: "office/temperature",
+    deviceId: "office",
+    capabilityId: "temperature",
+    kind: "sensor",
+    roomId: null,
+    name: "Office Environment Sensor",
+    status: "21.4° · 47% · 120 lx",
+    on: false,
+    look: "off",
+    dims: false,
+    disabled: false,
+    readings: { temperature: 21.4, humidity: 47, illuminance: 120 },
+    measures: ["temperature", "humidity", "illuminance"],
+    temperature: "21.4°",
+    readingLine: {
+      readings: [
+        { measure: "humidity", text: "47%" },
+        { measure: "illuminance", text: "120 lx" },
+      ],
+      spoken: "Temperature 21.4°, Humidity 47%, Light level 120 lx",
+    },
+  };
+  const render = (tile: Tile) =>
+    act(async () => {
+      root.render(
+        <DeviceTile
+          tile={tile}
+          onToggle={onToggle}
+          onDim={onDim}
+          onOpen={() => {}}
+        />,
+      );
+    });
+
+  it("shows its temperature in the tile's ink where its icon would be, and what else it reads after each measure's icon", async () => {
+    await render(sensor);
+    const button = container.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe(
+      "Office Environment Sensor, Temperature 21.4°, Humidity 47%, Light level 120 lx",
+    );
+    expect(container.querySelector("[data-action]")).toBeNull();
+    expect(container.querySelector("svg.lucide-thermometer")).toBeNull();
+    expect(button.textContent).toBe("21.4°Office Environment Sensor47%120 lx");
+    expect(button.textContent).not.toContain("·");
+    const icons = [...container.querySelectorAll("svg")].map((icon) =>
+      icon.getAttribute("class"),
+    );
+    expect(icons).toEqual([
+      expect.stringContaining("lucide-droplet"),
+      expect.stringContaining("lucide-sun"),
+    ]);
+  });
+
+  it("shows its name alone when the temperature is all it reads", async () => {
+    await render({
+      ...sensor,
+      readingLine: { readings: [], spoken: "Temperature 21.4°" },
+    });
+    expect(container.querySelector("button")!.textContent).toBe(
+      "21.4°Office Environment Sensor",
+    );
+  });
+
+  it("has its thermometer back, and says what is wrong first, without a temperature", async () => {
+    await render({
+      ...sensor,
+      temperature: undefined,
+      readingLine: {
+        note: "Sensor error",
+        readings: [{ measure: "humidity", text: "71%" }],
+        spoken: "Sensor error, Humidity 71%",
+      },
+    });
+    expect(container.querySelector("svg.lucide-thermometer")).not.toBeNull();
+    expect(container.querySelector("button")!.textContent).toBe(
+      "Office Environment SensorSensor error71%",
+    );
+  });
+
+  it("has humidity's droplet when that is what it measures, without a temperature", async () => {
+    await render({
+      ...sensor,
+      status: "58%",
+      readings: { humidity: 58 },
+      measures: ["humidity"],
+      temperature: undefined,
+      readingLine: undefined,
+    });
+    expect(container.querySelector("svg.lucide-droplet")).not.toBeNull();
   });
 });

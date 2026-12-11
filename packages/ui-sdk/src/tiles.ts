@@ -88,10 +88,22 @@ export type Tile = {
    */
   action?: "heating" | "cooling";
   /**
-   * The temperature a thermostat goes by now ("19.5°"), which its tile
-   * shows in place of an icon, in the 40 px a round takes on other tiles.
+   * The temperature a thermostat goes by now ("19.5°"), or a sensor reads,
+   * which its tile shows in place of an icon, in the 40 px a round takes on
+   * other tiles.
    */
   temperature?: string;
+  /**
+   * What a sensor's line under its name shows in place of its status: what
+   * is wrong, such as "Sensor error", then each reading but the temperature
+   * it leads with after its measure's icon ("48%", "320 lx"). Screen
+   * readers hear `spoken`, each reading by its measure's name.
+   */
+  readingLine?: {
+    note?: string;
+    readings: { measure: SensorMeasure; text: string }[];
+    spoken: string;
+  };
   /**
    * Whether its status is for screen readers alone: a thermostat's tile
    * shows its temperature and name, and a line under them only when

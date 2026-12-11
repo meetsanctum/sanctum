@@ -29,7 +29,7 @@ import {
   type Media,
 } from "./media";
 import { motionText } from "./motion";
-import { readingsText } from "./readings";
+import { readingsOf } from "./readings";
 import {
   isThermostat,
   thermostatTile,
@@ -369,7 +369,11 @@ const isSensor = (capability: CapabilityInfo): capability is Sensor =>
 // now. Nothing is known of one that is offline, and one that has just
 // joined waits for its first reading, which can take a while: sensors on a
 // battery say something only every few minutes. A reading it can't have
-// shows as a sensor error ahead of those it reads well.
+// shows as a sensor error ahead of those it reads well. Its temperature
+// takes its icon's place, as a thermostat's does, and the line under its
+// name keeps what else it reads, each after its measure's icon, which
+// screen readers hear by the measure's name. A sensor that reads one thing
+// it has no temperature for keeps its icon and says it in words.
 function sensorTile(
   language: Language,
   device: DeviceInfo,
@@ -407,15 +411,32 @@ function sensorTile(
     (sensor) =>
       sensor.readingError && readings[sensor.features.measures] === undefined,
   );
+  const read = readingsOf(language, [readings], unit);
   const status = [
     ...(wrong ? [words.sensorError] : []),
-    readingsText(language, [readings], unit),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return status
-    ? { ...base, status, readings }
-    : { ...base, status: words.waitingForReading };
+    ...read.map((each) => each.text),
+  ].join(" · ");
+  if (!status) return { ...base, status: words.waitingForReading };
+  const temperature = read.find((each) => each.measure === "temperature");
+  if (!temperature && base.measures.length === 1) {
+    return { ...base, status, readings };
+  }
+  return {
+    ...base,
+    status,
+    readings,
+    ...(temperature && { temperature: temperature.text }),
+    readingLine: {
+      ...(wrong && { note: words.sensorError }),
+      readings: read
+        .filter((each) => each !== temperature)
+        .map(({ measure, text }) => ({ measure, text })),
+      spoken: [
+        ...(wrong ? [words.sensorError] : []),
+        ...read.map((each) => `${words.measures[each.measure]} ${each.spoken}`),
+      ].join(", "),
+    },
+  };
 }
 
 type Motion = Extract<CapabilityInfo, { kind: "motion" }>;
