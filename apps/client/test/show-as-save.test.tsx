@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import type { DeviceInfo, PairingInfo } from "@meetsanctum/app-sdk";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { DeviceSettings } from "../src/device-settings";
 import { DevicesSection } from "../src/settings-devices";
-import { unknownHome } from "./home-fixtures";
 import { light, places, zigbee } from "./settings-devices-fixtures";
 
 vi.mock("../src/core-fetch", async (original) => ({
@@ -32,6 +32,50 @@ const windowDevice: DeviceInfo = {
   shownAs: "window",
   name: "Hall window",
 };
+
+// A device's Settings, the last page of its detail, with the devices the
+// detail has: a change's answer and the live feed's messages apply to them,
+// as the shell's do.
+function SettingsOf(props: {
+  live: ReturnType<typeof createLiveFeed>;
+  initial: DeviceInfo;
+}) {
+  const [shown, setShown] = useState([props.initial]);
+  const { live } = props;
+  useEffect(
+    () =>
+      live.subscribe({
+        message(message) {
+          if (message.type !== "device") return;
+          const { id, device } = message;
+          setShown((current) =>
+            device
+              ? current.map((each) => (each.id === id ? device : each))
+              : current.filter((each) => each.id !== id),
+          );
+        },
+      }),
+    [live],
+  );
+  const device = shown[0];
+  if (!device) return <p>Gone</p>;
+  return (
+    <DeviceSettings
+      device={device}
+      devices={shown}
+      rooms={places.rooms}
+      appName={zigbee.name}
+      onChanged={(changed) =>
+        setShown((current) =>
+          current.map((each) => (each.id === changed.id ? changed : each)),
+        )
+      }
+      onRemoved={(gone) =>
+        setShown((current) => current.filter((each) => each.id !== gone))
+      }
+    />
+  );
+}
 
 describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
   let root: Root;
@@ -112,12 +156,11 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
   async function show() {
     await act(async () => {
       root.render(
-        <DevicesSection
-          apps={[zigbee]}
-          live={live}
-          home={unknownHome}
-          group="security"
-        />,
+        where === "Settings" ? (
+          <SettingsOf live={live} initial={sensor} />
+        ) : (
+          <DevicesSection apps={[zigbee]} live={live} group="security" />
+        ),
       );
     });
     if (where === "Add devices") {
@@ -141,7 +184,7 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
 
   async function choose(title: string) {
     // On a card in Add devices, a button with the choice in effect opens the
-    // choices; in Settings, they are a level down in the device's menu.
+    // choices; in Settings, the Show as row of its General card.
     if (where === "Add devices") {
       await enter(
         document.querySelector(
@@ -150,11 +193,8 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
       );
     } else {
       await enter(
-        document.querySelector(`button[aria-label="${sensor.name}: more"]`)!,
-      );
-      await enter(
-        [...document.querySelectorAll("[role=menuitem]")].find(
-          (item) => item.textContent === "Show as",
+        [...container.querySelectorAll("button")].find((button) =>
+          button.textContent?.startsWith("Show as"),
         )!,
       );
     }
@@ -180,14 +220,16 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
     expect(container.textContent).not.toContain("Hall door");
   });
 
-  it("keeps a device removed while its save was waiting out of the list", async () => {
+  it("keeps a device removed while its save was waiting gone", async () => {
     await show();
     await choose("Door");
     await act(async () => {
       live.publish({ type: "device", id: sensor.id, device: null });
     });
     await act(async () => replies[0]!(door));
-    expect(container.textContent).toContain("No security devices any more");
+    expect(container.textContent).toContain(
+      where === "Settings" ? "Gone" : "No security devices any more",
+    );
     expect(container.textContent).not.toContain("Hall door");
   });
 
@@ -205,14 +247,13 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
     await show();
     failure = new TypeError("Failed to fetch");
     await choose("Door");
-    // On the device's line in Settings, and in the dialog while adding.
+    // A notice in both: under the General card in Settings, in the dialog
+    // while adding.
     const said = () =>
       (where === "Settings"
-        ? container.querySelector("li")!
+        ? container.querySelector("section")!
         : document.querySelector("[role=dialog]")!
       ).textContent;
-    // A notice in both: under the device's row in Settings, in the dialog
-    // while adding.
     const problem =
       "Sanctum didn't answer. Check that it's on, then try again.";
     expect(said()).toContain(problem);
@@ -240,7 +281,7 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
     if (where === "Add devices") {
       expect(document.querySelector("[role=dialog] [role=alert]")).toBeNull();
     } else {
-      expect(container.querySelector("li [data-slot=alert]")).toBeNull();
+      expect(container.querySelector("[data-slot=alert]")).toBeNull();
       expect(container.querySelector("[role=status]")!.textContent).toBe("");
     }
   });

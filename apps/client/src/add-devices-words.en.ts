@@ -136,15 +136,15 @@ export const en = {
   blinking: "Blinking…",
   blinkNamed: (name: string) => `Blink ${name}`,
   didntBlink: (name: string) => `${name} didn't blink`,
-  remove: devicePage.menu.remove,
+  remove: "Remove",
   removeNamed: (name: string) => `Remove ${name}`,
-  showAs: devicePage.menu.showAs,
+  showAs: devicePage.settings.showAs,
   /** Its choices, for a screen reader: "Desk: show as". */
   showAsOf: (name: string) => `${name}: show as`,
   /** Its menu button, for a screen reader: "Desk: show as, Door". */
   showAsChosen: (name: string, shownAs: string) =>
     `${name}: show as, ${shownAs}`,
-  room: devicePage.menu.room,
+  room: devicePage.settings.room,
   newRoom: "New room",
   addRoom: placesSettings.addRoom,
   /** A device or a room by its name. */

@@ -15,7 +15,6 @@ import { CoreError, coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
 import { counted } from "../src/places-settings-words.en";
 import { removalWarning, roomDetail } from "../src/settings-rooms";
-import { unknownHome } from "./home-fixtures";
 import { problemLines } from "./problem-lines";
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
@@ -235,7 +234,6 @@ describe("Settings → Rooms", () => {
           core={{ state: "online", version: "1.2.3" } as never}
           live={live}
           devices={{ devices: [], places: undefined }}
-          home={unknownHome}
           onUpdating={() => undefined}
         />,
       ),

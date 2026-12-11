@@ -26,6 +26,8 @@ type Opened = {
   open: boolean;
   /** A room's tile opens on the device's first page. */
   openFirstPage: boolean;
+  /** A row in Settings → Devices opens it on its Settings. */
+  openPage?: "settings";
 };
 
 // Grouped tiles keep their key even when they show a different capability.
@@ -56,14 +58,23 @@ function createOpenDevice() {
       if (!opened.open) openFromRoom(tile);
     },
     /**
-     * A device's detail by its id, as from Settings → Devices: on its first
-     * page, from the tile that stands for it on its room's page.
+     * A device's detail by its id, as from Settings → Devices: on its
+     * Settings, from the tile that stands for it on its room's page.
      */
-    openById(devices: Pick<Devices, "tiles" | "devices">, deviceId: string) {
+    openSettings(
+      devices: Pick<Devices, "tiles" | "devices">,
+      deviceId: string,
+    ) {
       const tile = oneTilePerDevice(devices.tiles, devices.devices).find(
         (each) => each.tile.deviceId === deviceId,
       )?.tile;
-      if (tile) openFromRoom(tile);
+      if (tile)
+        set({
+          key: detailKey(tile),
+          open: true,
+          openFirstPage: true,
+          openPage: "settings",
+        });
     },
     /** A room's line as a list, from the symbols in its page's top bar. */
     openRoomStatus: (roomId: string) =>
@@ -89,7 +100,13 @@ export function useOpenDevice() {
 
 type DetailProps = Omit<
   ComponentProps<typeof DeviceDetail>,
-  "tileKey" | "openFirstPage" | "open" | "onClose" | "devices" | "isCovering"
+  | "tileKey"
+  | "openFirstPage"
+  | "openPage"
+  | "open"
+  | "onClose"
+  | "devices"
+  | "isCovering"
 >;
 
 /**
@@ -115,6 +132,7 @@ export function OpenDeviceDetail(props: DetailProps & { opened: OpenDevice }) {
       onCovering={covering}
       tileKey={current.key}
       openFirstPage={current.openFirstPage}
+      openPage={current.openPage}
       open={current.open}
       isCovering={isCovering}
       onClose={opened.close}

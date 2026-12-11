@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CoreError, coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
 import { PreferencesSection } from "../src/settings-preferences";
-import { unknownHome } from "./home-fixtures";
 import { problemLines } from "./problem-lines";
 
 // Settings → Apps → the app: every app opens its own page, with its
@@ -188,7 +187,6 @@ async function show(me: Me, page = "app", app = weather.id) {
         core={{ state: "online", version: "1.2.3" } as never}
         live={live}
         devices={{ devices: [], places: undefined }}
-        home={unknownHome}
         onUpdating={() => undefined}
       />,
     ),

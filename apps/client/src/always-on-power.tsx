@@ -40,6 +40,8 @@ export function AlwaysOnControls(props: {
   pages: readonly SwipePage[];
   initial?: string;
   onPageChange?: (id: string) => void;
+  /** A page to show, as a link on another page asks (SwipePages). */
+  show?: { id: string };
 }) {
   const { language, words } = useWords(devicePageWords);
   return (
@@ -59,6 +61,7 @@ export function AlwaysOnControls(props: {
         ]}
         initial={props.initial}
         onPageChange={props.onPageChange}
+        show={props.show}
       />
     </div>
   );

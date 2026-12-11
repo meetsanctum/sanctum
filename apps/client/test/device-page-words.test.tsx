@@ -25,6 +25,7 @@ describe("a device's pages in German", () => {
         "Thermostat",
         "Offline",
         "Name",
+        "Firmware",
         "7 · 8",
         "Offline · 7",
         "Firmware 7",

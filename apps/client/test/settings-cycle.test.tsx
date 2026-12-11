@@ -1,25 +1,22 @@
 // @vitest-environment jsdom
 import type {
-  AppInfo,
   CapabilityInfo,
   DeviceCycleSettings,
   DeviceInfo,
   Places,
 } from "@meetsanctum/app-sdk";
-import type { Me } from "@meetsanctum/auth-protocol";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
 import { cycleChoices } from "../src/cycle-settings";
-import { SettingsPage } from "../src/settings";
-import { unknownHome } from "./home-fixtures";
+import { DeviceSettings } from "../src/device-settings";
 
-// A washing machine's Running and finished settings in Settings → Devices:
-// its place in the device's menu, dimmed with why where its plug can't tell,
-// and the dialog that sends each change at once.
+// A washing machine's Running and finished settings: their row on the
+// Running and Finished card of a device's Settings, dimmed with why where
+// its plug can't tell, and the dialog that sends each change at once.
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core-fetch")>()),
@@ -114,38 +111,13 @@ describe("a machine's choices", () => {
   });
 });
 
-describe("Settings → Devices' Running and finished", () => {
+describe("a device's Running and finished", () => {
   let root: Root;
   let container: HTMLDivElement;
   let devices: DeviceInfo[];
   let requests: { path: string; json?: unknown }[];
   let answers: Record<string, () => unknown>;
   const live = createLiveFeed();
-  const zigbee: AppInfo = {
-    id: "sanctum.zigbee",
-    name: "Zigbee",
-    version: "0.3.0",
-    icon: { glyph: "radio-tower", color: "graphite" },
-    pages: ["main"],
-    permissions: ["devices.register"],
-    requests: [],
-    state: "running",
-    settings: null,
-    provides: { entities: [], widgets: [], roomSections: [], devicePages: [] },
-  };
-  const me = {
-    client: {
-      id: "macbook",
-      name: "Maya's MacBook",
-      kind: "personal",
-      platform: "macos",
-      personId: "maya",
-      createdAt: "2026-10-26T12:00:00Z",
-      lastSeenAt: "2026-10-28T11:59:30Z",
-      current: true,
-    },
-    person: { id: "maya", name: "Maya", avatar: null, colour: "#c5cdac" },
-  } as Me;
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -186,24 +158,45 @@ describe("Settings → Devices' Running and finished", () => {
     vi.unstubAllGlobals();
   });
 
-  async function show() {
-    await act(async () =>
-      root.render(
-        <SettingsPage
-          page="device-group"
-          params={{ id: "switches" }}
-          open={() => undefined}
-          back={() => undefined}
-          apps={[zigbee]}
-          me={me}
-          core={{ state: "online", version: "1.2.3" } as never}
-          live={live}
-          devices={{ devices: [], places: undefined }}
-          home={unknownHome}
-          onUpdating={() => undefined}
-        />,
-      ),
+  // A device's Settings, the last page of its detail, with the devices the
+  // detail has, which take a change's answer and the live feed's messages.
+  function Host() {
+    const [shown, setShown] = useState(devices);
+    useEffect(
+      () =>
+        live.subscribe({
+          message(message) {
+            if (message.type !== "device") return;
+            const { id, device } = message;
+            setShown((current) =>
+              device
+                ? current.map((each) => (each.id === id ? device : each))
+                : current.filter((each) => each.id !== id),
+            );
+          },
+        }),
+      [],
     );
+    const device = shown[0];
+    if (!device) return null;
+    return (
+      <DeviceSettings
+        device={device}
+        devices={shown}
+        rooms={places.rooms}
+        appName="Zigbee"
+        onChanged={(changed) =>
+          setShown((current) =>
+            current.map((each) => (each.id === changed.id ? changed : each)),
+          )
+        }
+        onRemoved={() => undefined}
+      />
+    );
+  }
+
+  async function show() {
+    await act(async () => root.render(<Host />));
   }
 
   const press = (element: HTMLElement) =>
@@ -213,20 +206,13 @@ describe("Settings → Devices' Running and finished", () => {
       ),
     );
 
-  async function menuItems() {
-    await press(
-      document.querySelector<HTMLButtonElement>(
-        'button[aria-label="Bathroom Washing Machine: more"]',
-      )!,
+  const row = () =>
+    [...container.querySelectorAll<HTMLButtonElement>("button")].find((each) =>
+      each.textContent?.startsWith("Running and finished"),
     );
-    return [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
-  }
 
   async function openSettings() {
-    const item = (await menuItems()).find((each) =>
-      each.textContent?.startsWith("Running and finished"),
-    )!;
-    await act(async () => item.click());
+    await act(async () => row()!.click());
     return dialog();
   }
 
@@ -243,25 +229,23 @@ describe("Settings → Devices' Running and finished", () => {
     await act(async () => item.click());
   }
 
-  it("is in a machine's menu", async () => {
+  it("is on a machine's Running and Finished card", async () => {
     await show();
-    const item = (await menuItems()).find((each) =>
-      each.textContent?.startsWith("Running and finished"),
-    )!;
-    expect(item.textContent).toBe("Running and finished…");
-    expect(item.getAttribute("aria-disabled")).toBeNull();
+    expect(
+      [...container.querySelectorAll("h3")].map((each) => each.textContent),
+    ).toContain("Running and Finished");
+    expect(row()!.textContent).toBe("Running and finished");
+    expect(row()!.disabled).toBe(false);
   });
 
   it("dims it, with why, for a plug that doesn't measure", async () => {
     devices = [washer(null, false)];
     await show();
-    const dimmed = (await menuItems()).find((each) =>
-      each.textContent?.startsWith("Running and finished"),
-    )!;
+    const dimmed = row()!;
     expect(dimmed.textContent).toBe(
-      "Running and finished…It doesn't measure power",
+      "Running and finishedIt doesn't measure power",
     );
-    expect(dimmed.getAttribute("aria-disabled")).toBe("true");
+    expect(dimmed.disabled).toBe(true);
   });
 
   it("says what it draws now, sends each change at once, and offers its defaults once one is its own", async () => {

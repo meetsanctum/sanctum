@@ -1,28 +1,27 @@
 // @vitest-environment jsdom
 import type { DeviceInfo } from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
-import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activityWords } from "../src/activity/entries";
 import { coreJson } from "../src/core-fetch";
-import type { OnHome } from "../src/dashboards";
-import { DevicesSection } from "../src/settings-devices";
+import { deviceDetail } from "../src/device-line";
+import { DeviceSettings } from "../src/device-settings";
 import { entry } from "./activity-fixtures";
-import { unknownHome } from "./home-fixtures";
-import { light, office, places, zigbee } from "./settings-devices-fixtures";
+import { light, office, places } from "./settings-devices-fixtures";
 
 vi.mock("../src/core-fetch", async (original) => ({
   ...(await original<typeof import("../src/core-fetch")>()),
   coreJson: vi.fn(),
 }));
 
-// Include in room summaries, in a device's menu in Settings → Devices: only
-// for a device that reads a temperature or a humidity, with what it does
-// under it, saved as the device's own choice. One left out says so on its
-// line, and the activity log says when it was left out or included.
+// Include in room summaries, a switch on the Readings card of a device's
+// Settings: only for a device that reads a temperature or a humidity, with
+// what it does under it, saved as the device's own choice. One left out
+// says so on its line, and the activity log says when it was left out or
+// included.
 
 const reading = (measures: "temperature" | "humidity" | "illuminance") =>
   ({
@@ -42,18 +41,29 @@ const flow = (extra: Partial<DeviceInfo> = {}): DeviceInfo => ({
   ...extra,
 });
 
+// The device's Settings, taking a save's answer as its detail does, with
+// its line in Settings → Devices beside it.
+function Shown(props: { device: DeviceInfo }) {
+  const [device, setDevice] = useState(props.device);
+  return (
+    <>
+      <p data-line="">{deviceDetail("en", device, places.rooms)}</p>
+      <DeviceSettings
+        device={device}
+        devices={[device]}
+        rooms={places.rooms}
+        appName={null}
+        onChanged={setDevice}
+        onRemoved={() => undefined}
+      />
+    </>
+  );
+}
+
 describe("Include in room summaries", () => {
   let root: Root;
   let container: HTMLDivElement;
-  const live = createLiveFeed();
-  let devices: DeviceInfo[];
   let saved: Record<string, unknown>[];
-  const home: OnHome = {
-    ...unknownHome,
-    devices: [],
-    add: async () => undefined,
-    remove: async () => undefined,
-  };
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -61,14 +71,8 @@ describe("Include in room summaries", () => {
     vi.mocked(coreJson).mockReset();
     vi.mocked(coreJson).mockImplementation(async (path, init = {}) => {
       switch (path) {
-        case "/api/devices":
-          return devices;
-        case "/api/places":
-          return places;
         case "/api/history/devices":
           return [];
-        case "/api/devices/pairing":
-          return { until: null, found: [], drivers: [], joined: [] };
         case "/api/devices/update": {
           const json = init.json as Record<string, unknown>;
           saved.push(json);
@@ -89,79 +93,54 @@ describe("Include in room summaries", () => {
     vi.unstubAllGlobals();
   });
 
-  async function show() {
-    await act(async () => {
-      root.render(
-        <DevicesSection
-          apps={[zigbee]}
-          live={live}
-          home={home}
-          group="environment"
-        />,
-      );
-    });
+  async function show(device: DeviceInfo) {
+    await act(async () => root.render(<Shown device={device} />));
   }
 
-  async function openMenu(name: string) {
-    await act(async () => {
-      document
-        .querySelector(`button[aria-label="${name}: more"]`)!
-        .dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-        );
-    });
-  }
-
-  const item = () =>
-    [...document.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")].find(
-      (each) => each.textContent?.startsWith("Include in room summaries"),
+  const toggle = () => {
+    const label = [...container.querySelectorAll("label")].find(
+      (each) => each.textContent === "Include in room summaries",
     );
-  const line = () => container.querySelector("li")!.textContent;
+    return label ? document.getElementById(label.htmlFor) : null;
+  };
+  const said = () =>
+    document.getElementById(toggle()!.getAttribute("aria-describedby")!)!
+      .textContent;
+  const line = () => container.querySelector("[data-line]")!.textContent;
 
   it("leaves a sensor out and includes it again, saying whether it counts", async () => {
-    devices = [flow()];
-    await show();
-    await openMenu("Heating Flow");
-    expect(item()?.getAttribute("aria-checked")).toBe("true");
-    expect(item()?.textContent).toBe(
-      "Include in room summariesCounts for Office and Environment",
-    );
+    await show(flow());
+    expect(toggle()?.getAttribute("role")).toBe("switch");
+    expect(toggle()?.getAttribute("aria-checked")).toBe("true");
+    expect(said()).toBe("Counts for Office and Environment");
 
-    await act(async () => item()!.click());
+    await act(async () => toggle()!.click());
     expect(saved).toEqual([{ id: "flow", inRoomSummaries: false }]);
     expect(line()).toContain("Not counting for Office");
+    expect(toggle()?.getAttribute("aria-checked")).toBe("false");
+    expect(said()).toBe("Left out of Office and Environment");
 
-    await openMenu("Heating Flow");
-    expect(item()?.getAttribute("aria-checked")).toBe("false");
-    expect(item()?.textContent).toBe(
-      "Include in room summariesLeft out of Office and Environment",
-    );
-
-    await act(async () => item()!.click());
+    await act(async () => toggle()!.click());
     expect(saved).toEqual([
       { id: "flow", inRoomSummaries: false },
       { id: "flow", inRoomSummaries: true },
     ]);
     expect(line()).not.toContain("Not counting for Office");
-
-    await openMenu("Heating Flow");
-    expect(item()?.getAttribute("aria-checked")).toBe("true");
-    expect(item()?.textContent).toBe(
-      "Include in room summariesCounts for Office and Environment",
-    );
+    expect(toggle()?.getAttribute("aria-checked")).toBe("true");
+    expect(said()).toBe("Counts for Office and Environment");
   });
 
   it("is only on a device that reads a temperature or a humidity", async () => {
-    devices = [
+    await show(
       flow({
         id: "lux",
         name: "Hall Lux",
         capabilities: [reading("illuminance")],
       }),
-    ];
-    await show();
-    await openMenu("Hall Lux");
-    expect(item()).toBeUndefined();
+    );
+    expect(container.textContent).toContain("General");
+    expect(toggle()).toBeNull();
+    expect(container.textContent).not.toContain("Readings");
   });
 });
 

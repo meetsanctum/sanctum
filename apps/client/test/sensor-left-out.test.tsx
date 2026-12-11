@@ -13,29 +13,31 @@ vi.mock("../src/core-fetch", () => ({
 vi.mock("../src/artwork", () => ({ useArtwork: vi.fn(() => null) }));
 
 // A sensor left out of its room's summaries says so at the foot of its
-// Readings, by its room, with the way to change it in Settings.
+// Readings, by its room, with Change in Settings, which shows the detail's
+// Settings in place.
 
 const pipe: DeviceInfo = {
   ...sensor("pipe", "office", 31, null),
   inRoomSummaries: false,
 };
-const openSettings = vi.fn<(device: DeviceInfo) => void>();
 const { dialog, open } = deviceDetailFixture({
   devices: [pipe, sensor("desk", "office", 21.4, 47)],
-  onOpenDeviceSettings: openSettings,
 });
 
 describe("a sensor left out of its room's summaries", () => {
-  it("says it's not counting for its room, and opens its setting", async () => {
+  it("says it's not counting for its room, and shows its Settings", async () => {
     await open("pipe/temperature");
     expect(dialog().textContent).toContain("Not counting for Office.");
     const change = [...dialog().querySelectorAll("button")].find(
       (each) => each.textContent === "Change in Settings",
     )!;
     await act(async () => change.click());
-    expect(openSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "pipe" }),
+    const tab = dialog().querySelector<HTMLElement>(
+      '[role="tab"][aria-selected="true"]',
     );
+    expect(tab?.getAttribute("aria-label")).toBe("Settings");
+    expect(document.activeElement).toBe(tab);
+    expect(dialog().textContent).toContain("Include in room summaries");
   });
 
   it("says nothing of it for one that counts", async () => {

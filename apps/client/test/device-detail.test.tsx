@@ -295,7 +295,7 @@ describe("a device's detail", () => {
       [...dialog()!.querySelectorAll('[role="tab"]')].map((each) =>
         each.getAttribute("aria-label"),
       ),
-    ).toEqual(["Colour", "Brightness", "History", "Activity"]);
+    ).toEqual(["Colour", "Brightness", "History", "Activity", "Settings"]);
   });
 
   it("says who did what to it on its Activity page, and opens the home's Activity", async () => {
@@ -322,7 +322,11 @@ describe("a device's detail", () => {
     const asked = vi
       .mocked(coreJson)
       .mock.calls.map(([path]) => path)
-      .filter((path) => path.startsWith("/api/history/"));
+      // Its Settings asks whether its history is kept.
+      .filter(
+        (path) =>
+          path.startsWith("/api/history/") && path !== "/api/history/devices",
+      );
     expect(asked).toHaveLength(2);
     expect(asked[0]).toMatch(
       /^\/api\/history\/states\?device=lamp&capability=light&to=/,
@@ -346,7 +350,7 @@ describe("a device's detail", () => {
       [...dialog()!.querySelectorAll('[role="tab"]')].map((each) =>
         each.getAttribute("aria-label"),
       ),
-    ).toEqual(["Power", "History", "Activity"]);
+    ).toEqual(["Power", "History", "Activity", "Settings"]);
     expect(dialog()?.textContent).toContain(
       "doesn't keep this device's history",
     );
@@ -431,6 +435,7 @@ describe("a device's detail", () => {
         "Presses, from Presses",
         "History",
         "Activity",
+        "Settings",
       ]);
     },
   );
@@ -608,7 +613,7 @@ describe("a remote's detail", () => {
     }
   });
 
-  it("opens a remote no app adds a page for on its Activity", async () => {
+  it("opens a remote no app adds a page for on its Activity, with its Settings after", async () => {
     devices = [remote];
     await show();
 
@@ -616,7 +621,11 @@ describe("a remote's detail", () => {
 
     expect(dialog()?.textContent).toContain("Last press");
     expect(dialog()?.textContent).not.toContain("From apps");
-    expect(dialog()!.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    expect(
+      [...dialog()!.querySelectorAll('[role="tab"]')].map((each) =>
+        each.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Activity", "Settings"]);
   });
 });
 
@@ -631,7 +640,7 @@ describe("the detail of a device Sanctum cannot use", () => {
     capabilities: [],
   };
 
-  it("opens from its tile with its name, its place and what its driver calls it, on its Activity alone", async () => {
+  it("opens from its tile with its name, its place and what its driver calls it, on its Activity, then its Settings", async () => {
     devices = [purifier];
     await show();
 
@@ -640,8 +649,12 @@ describe("the detail of a device Sanctum cannot use", () => {
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Unknown device");
     expect(dialog()?.textContent).toContain("No room · STARKVIND air purifier");
     expect(dialog()?.textContent).toContain("Last change");
-    // Nothing of it to control, and no other page.
-    expect(dialog()!.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    // Nothing of it to control, and no other page but its Settings.
+    expect(
+      [...dialog()!.querySelectorAll('[role="tab"]')].map((each) =>
+        each.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Activity", "Settings"]);
     expect(dialog()!.querySelector('[role="slider"]')).toBeNull();
     expect(posted()).toEqual([]);
   });
@@ -750,12 +763,12 @@ describe("a sensor's detail", () => {
 
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Office sensor");
     expect(dialog()?.textContent).toContain("Office · Updated 3 minutes ago");
-    // Its readings first, then its Activity.
+    // Its readings first, then its Activity and Settings.
     expect(
       [...dialog()!.querySelectorAll('[role="tab"]')].map((each) =>
         each.getAttribute("aria-label"),
       ),
-    ).toEqual(["Readings", "Activity"]);
+    ).toEqual(["Readings", "Activity", "Settings"]);
     // Each reading's section on Readings, each with its week inside.
     const page = dialog()!.querySelector('[role="tabpanel"][id$="-readings"]')!;
     const readings = [...page.querySelectorAll("section h3")]

@@ -18,7 +18,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
 import { zoneName } from "../src/settings-overview";
-import { unknownHome } from "./home-fixtures";
 import { light, office, zigbee } from "./settings-devices-fixtures";
 
 // Settings' first page: a row for each area, which says how it stands in a
@@ -171,7 +170,6 @@ async function show(
           core={{ state: "online", version: "1.2.3" } as never}
           live={live}
           devices={{ devices: props.devices ?? [], places: props.places }}
-          home={unknownHome}
           onUpdating={() => undefined}
           status={{ problems: [], host: null } as never}
         />

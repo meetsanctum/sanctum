@@ -67,7 +67,6 @@ import {
   isSettingsRouteAvailable,
   useSettingsNavigation,
 } from "./settings-navigation";
-import { deviceGroupOf } from "./device-groups";
 import { StickOffer } from "./stick-offer";
 import { getShell, type FoundHost, type StoredHost } from "./shell";
 import { ShellFrame } from "./shell-frame";
@@ -79,7 +78,6 @@ import {
   activitySettingsPage,
   appsSettingsPage,
   automationsApp,
-  deviceGroupSettingsPage,
   modelsSettingsPage,
   settingsApp,
   settingsPageTitle,
@@ -723,7 +721,7 @@ function HomeScreen(
                             setEditingHome={setEditingHome}
                             openDevice={openDevice}
                             openRoomDevice={openRoomDevice}
-                            openDeviceById={openedDevice.openById}
+                            openDeviceSettings={openedDevice.openSettings}
                             openAppDevice={openedDevice.openFromApp}
                             openRoomStatus={openedDevice.openRoomStatus}
                             sectionEntities={sectionEntities}
@@ -771,12 +769,6 @@ function HomeScreen(
                 onOpenStatus={() => {
                   closeDevice();
                   opener(settingsApp.id)(systemSettingsPage);
-                }}
-                onOpenDeviceSettings={(device) => {
-                  closeDevice();
-                  openSettingsPage(deviceGroupSettingsPage, {
-                    id: deviceGroupOf(device),
-                  });
                 }}
               />
               <AssistantChatHost

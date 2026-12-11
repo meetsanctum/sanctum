@@ -30,6 +30,7 @@ export const button: CapabilityInfo = {
 type DetailOptions = {
   open?: boolean;
   openFirstPage?: boolean;
+  openPage?: "settings";
   apps?: readonly HostedApp[];
 };
 
@@ -38,7 +39,6 @@ export function deviceDetailFixture(
     devices?: DeviceInfo[];
     apps?: readonly HostedApp[];
     pageApps?: readonly HostedApp[];
-    onOpenDeviceSettings?: (device: DeviceInfo) => void;
   } = {},
 ) {
   let root: Root;
@@ -52,6 +52,7 @@ export function deviceDetailFixture(
         container={container}
         tileKey={props.tileKey}
         openFirstPage={props.openFirstPage}
+        openPage={props.openPage}
         open={props.open ?? true}
         isCovering={false}
         devices={shown}
@@ -63,7 +64,6 @@ export function deviceDetailFixture(
         onShowActivity={() => {}}
         onOpenAppSettings={() => {}}
         onOpenStatus={() => {}}
-        onOpenDeviceSettings={defaults.onOpenDeviceSettings}
       />
     );
   }

@@ -7,11 +7,12 @@ import { light } from "./settings-devices-fixtures";
 import {
   admin,
   button,
-  choose,
   pairing,
+  press,
   setDevices,
   setPairing,
   show,
+  showSettings,
 } from "./settings-devices-harness";
 import { answerRoute } from "./settings-found-devices-support";
 
@@ -63,10 +64,11 @@ describe.each(["Settings", "Add devices"])(
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
         .mockResolvedValueOnce(fan);
       answerRoute("/api/devices/update", save);
-      await show(admin, "switches");
       if (where === "Settings") {
-        await choose(`${plug.name}: more`, "Show as…");
+        await showSettings(plug.id);
+        await press("Show as");
       } else {
+        await show(admin, "switches");
         await act(async () => button("Add devices").click());
         await act(async () => {
           [

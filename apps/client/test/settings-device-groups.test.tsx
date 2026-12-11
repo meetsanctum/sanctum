@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
 import { deferred } from "./deferred";
-import { unknownHome } from "./home-fixtures";
 import {
   light,
   macbook,
@@ -87,7 +86,6 @@ describe("Settings → Devices' categories", () => {
           core={{ state: "online", version: "1.2.3" } as never}
           live={live}
           devices={{ devices: known, places }}
-          home={unknownHome}
           onUpdating={() => undefined}
         />,
       ),
@@ -157,18 +155,19 @@ describe("Settings → Devices' categories", () => {
     );
   });
 
-  it("draws from the devices the shell has, before its own read answers", async () => {
+  it("draws from the devices the shell has, before its own read answers, and reads no history", async () => {
     let answer!: (devices: DeviceInfo[]) => void;
     devicesReply = new Promise((resolve) => (answer = resolve));
     await show([light("desk", "Light")]);
     expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([
       "Lights: 1 device",
     ]);
+    // Whether a device keeps its history is its Settings' to read.
     expect(
       vi
         .mocked(coreJson)
         .mock.calls.filter(([path]) => path === "/api/history/devices"),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
 
     await act(async () => answer([light("desk", "Light"), remote]));
     expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([
@@ -183,26 +182,6 @@ describe("Settings → Devices' categories", () => {
     const lamp = light("desk", "Light", { roomId: "office" });
     await show([lamp], "lights");
     expect(container.textContent).toContain("Office · Hue Essential");
-    const trigger = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Light: more"]',
-    )!;
-    await act(async () =>
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-      ),
-    );
-    const room = [...document.querySelectorAll('[role="menuitem"]')].find(
-      (item) => item.textContent === "Room",
-    )!;
-    await act(async () =>
-      room.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-      ),
-    );
-    expect(
-      document.querySelector('[role="menuitemradio"][aria-checked="true"]')
-        ?.textContent,
-    ).toBe("Office");
     await act(async () => resolve([lamp]));
   });
 });

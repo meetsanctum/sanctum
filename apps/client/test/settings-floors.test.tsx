@@ -18,7 +18,6 @@ import {
   floorRemovalWarning,
   inOrder,
 } from "../src/settings-floors";
-import { unknownHome } from "./home-fixtures";
 import { problemLines } from "./problem-lines";
 
 // Settings → Rooms' floors: their lines and order, the sheet that adds and
@@ -223,7 +222,6 @@ describe("Settings → Rooms' floors", () => {
             core={{ state: "online", version: "1.2.3" } as never}
             live={live}
             devices={{ devices: [], places: undefined }}
-            home={unknownHome}
             onUpdating={() => undefined}
           />
         </LanguageProvider>,
