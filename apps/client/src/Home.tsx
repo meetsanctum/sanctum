@@ -774,7 +774,7 @@ function HomeScreen(
                 }}
                 onOpenDeviceSettings={(device) => {
                   closeDevice();
-                  opener(settingsApp.id)(deviceGroupSettingsPage, {
+                  openSettingsPage(deviceGroupSettingsPage, {
                     id: deviceGroupOf(device),
                   });
                 }}

@@ -111,7 +111,7 @@ describe("opening a device's detail by its id", () => {
     return opened!;
   }
 
-  it("opens its first tile on the device's first page", () => {
+  it("opens the tile its room's page shows, on its first page", () => {
     const opened = store();
     const devices = [light("desk", "Desk"), lamp];
     opened.openById({ tiles: tilesOf("en", devices, places), devices }, "lamp");

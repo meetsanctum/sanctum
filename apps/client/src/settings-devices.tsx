@@ -551,7 +551,7 @@ export function DevicesSection(props: {
                       <Button
                         variant="row"
                         size="row"
-                        className="-ms-2.5 w-auto min-w-0 flex-1"
+                        className="-ms-2.5 min-w-0 flex-1"
                         onClick={() => onOpenDevice(device.id)}
                       >
                         {line}
