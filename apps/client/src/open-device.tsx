@@ -8,10 +8,12 @@ import {
 } from "react";
 
 import { DeviceDetail } from "./device-detail";
+import { oneTilePerDevice } from "./device-tile-sections";
 import { useHomeDevices } from "./home-devices";
 import { tileKey } from "./device-tiles";
 import { PlaceLightsDetail } from "./place-lights-detail";
 import { placeOfLightsKey } from "./room-lights";
+import type { Devices } from "./use-devices";
 import {
   roomOfStatusKey,
   RoomStatusDetail,
@@ -52,6 +54,16 @@ function createOpenDevice() {
     openFromRoom,
     openFromApp(tile: Tile) {
       if (!opened.open) openFromRoom(tile);
+    },
+    /**
+     * A device's detail by its id, as from Settings → Devices: on its first
+     * page, from the tile that stands for it on its room's page.
+     */
+    openById(devices: Pick<Devices, "tiles" | "devices">, deviceId: string) {
+      const tile = oneTilePerDevice(devices.tiles, devices.devices).find(
+        (each) => each.tile.deviceId === deviceId,
+      )?.tile;
+      if (tile) openFromRoom(tile);
     },
     /** A room's line as a list, from the symbols in its page's top bar. */
     openRoomStatus: (roomId: string) =>

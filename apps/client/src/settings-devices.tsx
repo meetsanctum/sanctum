@@ -18,7 +18,7 @@ import {
   useHomeClock,
   useWords,
 } from "@meetsanctum/ui-sdk";
-import { Radio } from "lucide-react";
+import { ChevronRight, Radio } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AddDevices } from "./add-devices";
@@ -80,7 +80,8 @@ import type { ServiceNotSetUp } from "./system-status";
 // remote's press shows on its line for a few seconds, so pressing it shows
 // that Sanctum hears it. A motion sensor's settings are changed from its
 // menu, each sent at once (motion-settings.tsx), and so are a machine's
-// Running and finished (cycle-settings.tsx). Every client checks for
+// Running and finished (cycle-settings.tsx). A device's row opens its
+// detail over the page, as its tile does. Every client checks for
 // firmware updates, starts and stops them and checks a device's connection,
 // and its line says how that goes (device-firmware.tsx). A device on a
 // battery says its charge on its line; one gone quiet or low leads it, in
@@ -109,6 +110,8 @@ export function DevicesSection(props: {
   // Opens an app's page in Settings, as adding a device of an app that
   // isn't running offers.
   onOpenApp?: (appId: string) => void;
+  // Opens a device's detail, the overlay its tiles open, from its row.
+  onOpenDevice?: (deviceId: string) => void;
   // The devices the shell already has, which the page shows until its own
   // read answers, so it never opens blank.
   known?: readonly DeviceInfo[];
@@ -510,11 +513,8 @@ export function DevicesSection(props: {
                   (capability) => historyFields[capability.kind].length > 0,
                 );
                 const result = results[device.id];
-                return (
-                  <li
-                    key={device.id}
-                    className="flex flex-wrap items-center gap-3"
-                  >
+                const line = (
+                  <>
                     <DeviceIcon device={device} />
                     <DeviceLine
                       device={device}
@@ -537,6 +537,32 @@ export function DevicesSection(props: {
                         pressed[device.id],
                       )}
                     />
+                  </>
+                );
+                const { onOpenDevice } = props;
+                return (
+                  <li
+                    key={device.id}
+                    className="flex flex-wrap items-center gap-3"
+                  >
+                    {onOpenDevice ? (
+                      // Its icon and line open its detail, as its tile
+                      // does; its Update and its menu stay beside them.
+                      <Button
+                        variant="row"
+                        size="row"
+                        className="-ms-2.5 min-w-0 flex-1"
+                        onClick={() => onOpenDevice(device.id)}
+                      >
+                        {line}
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted-foreground"
+                        />
+                      </Button>
+                    ) : (
+                      line
+                    )}
                     {button && (
                       <Button
                         variant="outline"

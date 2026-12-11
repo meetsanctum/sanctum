@@ -723,6 +723,7 @@ function HomeScreen(
                             setEditingHome={setEditingHome}
                             openDevice={openDevice}
                             openRoomDevice={openRoomDevice}
+                            openDeviceById={openedDevice.openById}
                             openAppDevice={openedDevice.openFromApp}
                             openRoomStatus={openedDevice.openRoomStatus}
                             sectionEntities={sectionEntities}
@@ -773,7 +774,7 @@ function HomeScreen(
                 }}
                 onOpenDeviceSettings={(device) => {
                   closeDevice();
-                  opener(settingsApp.id)(deviceGroupSettingsPage, {
+                  openSettingsPage(deviceGroupSettingsPage, {
                     id: deviceGroupOf(device),
                   });
                 }}

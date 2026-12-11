@@ -33,6 +33,7 @@ import { homeWords } from "./home-words";
 import { HomeWidgets, type ShownCard } from "./home-widgets";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { lazyPage } from "./lazy-page";
+import type { OpenDevice } from "./open-device";
 import { HomeStatus } from "./home-status";
 import {
   CategoryPage,
@@ -115,6 +116,8 @@ type HomePageProps = {
   setEditingHome: (editing: boolean) => void;
   openDevice: (tile: Tile) => void;
   openRoomDevice: (tile: Tile) => void;
+  /** A device's detail by its id, as from Settings → Devices. */
+  openDeviceById: OpenDevice["openById"];
   /** A room's line as a list, from its page's top bar. */
   openRoomStatus: (roomId: string) => void;
   openAppDevice: (tile: Tile) => void;
@@ -199,6 +202,7 @@ function HomePageWithDevices({
   setEditingHome,
   openDevice,
   openRoomDevice,
+  openDeviceById,
   openRoomStatus,
   sectionEntities,
   widgetCards,
@@ -253,6 +257,7 @@ function HomePageWithDevices({
                   : current,
               )
             }
+            onOpenDevice={(deviceId) => openDeviceById(devices, deviceId)}
             homeBackground={
               dashboardBackground[
                 dashboards?.find((each) => each.kind === "home")?.background ??
