@@ -22,9 +22,53 @@
   gap: 8px;
 }
 
+/* The products as chips, each in its own fill, so a second line of them
+   reads as more choices rather than a broken row. */
+.roadmap .chips {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.roadmap .chip {
+  position: relative;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.roadmap .chip:hover {
+  background: var(--tile);
+}
+
+.roadmap .chip:has(:checked) {
+  background: var(--white);
+  color: var(--carbon);
+}
+
+.roadmap .chip .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
 /* The radio button itself is drawn by its label, and stays for the
    keyboard: arrow keys move between the choices. */
-.roadmap .segments input {
+.roadmap .segments input,
+.roadmap .chips input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -32,7 +76,8 @@
   cursor: pointer;
 }
 
-.roadmap .segments label:has(:focus-visible) {
+.roadmap .segments label:has(:focus-visible),
+.roadmap .chips label:has(:focus-visible) {
   outline: 2px solid var(--electric-blue);
   outline-offset: 2px;
 }
@@ -43,11 +88,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.roadmap .segments label:has(:checked) .tally {
+.roadmap .segments label:has(:checked) .tally,
+.roadmap .chips label:has(:checked) .tally {
   color: var(--steel);
 }
 
-/* On a phone, a pop-up menu in place of each row of segments. */
+/* On a phone, a pop-up menu in place of each row of segments or chips. */
 .roadmap .roadmap-filters .menu {
   position: relative;
   display: none;
@@ -305,7 +351,8 @@
     margin-top: 40px;
   }
 
-  .roadmap .roadmap-filters .segments {
+  .roadmap .roadmap-filters .segments,
+  .roadmap .roadmap-filters .chips {
     display: none;
   }
 
