@@ -175,8 +175,15 @@
   border-radius: 50%;
 }
 
-/* The status marks, told apart by shape as well as by word. */
+/* The status marks, told apart by shape as well as by word, each in the
+   colour Linear gives its status, so they are known at a glance. In
+   planning takes In Refinement's. */
 .roadmap .mark {
+  --backlog: #bec2c8;
+  --planning: #f7c8c1;
+  --progress: #f2c94c;
+  --review: #4cb782;
+  --done: #5e6ad2;
   flex: none;
   width: 14px;
   height: 14px;
@@ -184,23 +191,29 @@
 }
 
 .roadmap .mark.backlog {
-  border: 1.5px dashed var(--silver);
+  border: 1.5px dashed var(--backlog);
 }
 
 .roadmap .mark.planning {
-  border: 1.5px solid var(--silver);
+  border: 1.5px solid var(--planning);
 }
 
 .roadmap .mark.progress {
-  border: 1.5px solid var(--white);
-  background: linear-gradient(90deg, var(--white) 50%, transparent 50%);
+  border: 1.5px solid var(--progress);
+  background: linear-gradient(90deg, var(--progress) 50%, transparent 50%);
+}
+
+.roadmap .mark.review {
+  border: 1.5px solid var(--review);
+  /* In progress's half, filled on round a quarter more. */
+  background: conic-gradient(from 180deg, var(--review) 0 75%, transparent 75%);
 }
 
 .roadmap .mark.done {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--works);
+  background: var(--done);
 }
 
 .roadmap .mark.done svg {

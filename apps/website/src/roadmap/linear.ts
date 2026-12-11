@@ -14,6 +14,8 @@ const endpoint = "https://api.linear.app/graphql";
 export const publicLabel = "Public";
 /** The label group whose labels name the parts of the product. */
 export const productGroup = "Product";
+/** The started status that says the work waits only on its review. */
+export const reviewState = "In Review";
 
 const query = `query Roadmap($after: String) {
   issues(
@@ -33,7 +35,7 @@ const query = `query Roadmap($after: String) {
       completedAt
       archivedAt
       trashed
-      state { type position }
+      state { type name position }
       labels(first: 50) { nodes { name color parent { name } } }
     }
     pageInfo { hasNextPage endCursor }
@@ -48,21 +50,31 @@ export interface LinearIssue {
   completedAt: string | null;
   archivedAt: string | null;
   trashed?: boolean | null;
-  state: { type: string; position: number };
+  state: { type: string; name: string; position: number };
   labels: {
     nodes: { name: string; color: string; parent: { name: string } | null }[];
   };
 }
 
-// Linear's kinds of status, as the page names them: In Progress and In Review
-// are in progress; In Refinement and Ready are in planning, which promises
-// no more than that they're being worked out.
+// Linear's kinds of status, as the page names them: In Refinement and Ready
+// are in planning, which promises no more than that they're being worked
+// out. Of the started ones, In Review is in review and the rest, In
+// Progress, are in progress.
 const byType: Record<string, Status> = {
   started: "progress",
   unstarted: "planning",
   backlog: "backlog",
   completed: "done",
 };
+
+function statusOf(state: LinearIssue["state"]): Status | undefined {
+  if (
+    state.type === "started" &&
+    state.name.trim().toLowerCase() === reviewState.toLowerCase()
+  )
+    return "review";
+  return byType[state.type];
+}
 
 // A dot in a colour Linear doesn't give is drawn in the page's silver.
 const fallbackColor = "#c5c7ca";
@@ -75,7 +87,7 @@ export function toRoadmap(issues: LinearIssue[]): Roadmap {
   for (const issue of issues) {
     if (seen.has(issue.id)) continue;
     seen.add(issue.id);
-    const status = byType[issue.state.type];
+    const status = statusOf(issue.state);
     if (!status || issue.trashed) continue;
     if (issue.archivedAt && status !== "done") continue;
     if (
@@ -105,14 +117,15 @@ export function toRoadmap(issues: LinearIssue[]): Roadmap {
     kept.push({ item, issue });
   }
 
-  // What's coming goes by status, and within one as Linear orders it: a
-  // later status first, In Review before In Progress, then Linear's manual
-  // order. What's done goes newest first.
+  // What's coming goes by roadmap status, a later one first. Within each,
+  // Linear's statuses go by position, later first, then by its manual order.
+  // What's done goes newest first.
   const rank: Record<Status, number> = {
-    progress: 0,
-    planning: 1,
-    backlog: 2,
-    done: 3,
+    review: 0,
+    progress: 1,
+    planning: 2,
+    backlog: 3,
+    done: 4,
   };
   kept.sort((a, b) => {
     const byStatus = rank[a.item.status] - rank[b.item.status];

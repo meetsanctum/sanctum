@@ -12,6 +12,12 @@ const apps = { name: "Apps", color: "#9b7ede" };
 const devices = { name: "Devices", color: "#d9a13b" };
 const items: Item[] = [
   {
+    id: "r",
+    title: "Example in review",
+    status: "review",
+    products: [apps],
+  },
+  {
     id: "a",
     title: "Example in progress",
     status: "progress",
@@ -88,8 +94,14 @@ function radio(name: string, value: string) {
 
 it("shows what's coming under All, and keeps what's done for Done", () => {
   render();
-  expect(groupNames()).toEqual(["In progress", "In planning", "Backlog"]);
+  expect(groupNames()).toEqual([
+    "In review",
+    "In progress",
+    "In planning",
+    "Backlog",
+  ]);
   expect(titles()).toEqual([
+    "Example in review",
     "Example in progress",
     "Example in planning",
     "Example in the backlog",
@@ -135,9 +147,10 @@ it("folds a group and opens it again", () => {
   expect(head.getAttribute("aria-expanded")).toBe("true");
   act(() => head.click());
   expect(head.getAttribute("aria-expanded")).toBe("false");
-  expect(titles()).not.toContain("Example in progress");
-  act(() => head.click());
+  expect(titles()).not.toContain("Example in review");
   expect(titles()).toContain("Example in progress");
+  act(() => head.click());
+  expect(titles()).toContain("Example in review");
 });
 
 it("says when nothing is done for a product", () => {
@@ -176,6 +189,7 @@ it("filters through both phone menus and keeps their counts and address in sync"
   expect(titles()).toEqual(["Example in planning"]);
   expect(choices(status!)).toEqual([
     "All (1)",
+    "In review (0)",
     "In progress (0)",
     "In planning (1)",
     "Backlog (0)",
@@ -200,10 +214,10 @@ it("filters through both phone menus and keeps their counts and address in sync"
   expect(window.location.search).toBe("?status=done&product=Apps");
 
   choose(status!, "all");
-  expect(titles()).toEqual(["Example in progress"]);
+  expect(titles()).toEqual(["Example in review", "Example in progress"]);
   expect(window.location.search).toBe("?product=Apps");
   choose(product!, "");
   expect(product!.value).toBe("");
-  expect(titles()).toHaveLength(3);
+  expect(titles()).toHaveLength(4);
   expect(window.location.search).toBe("");
 });

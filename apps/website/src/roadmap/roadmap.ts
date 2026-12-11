@@ -1,12 +1,19 @@
-// The roadmap: what's in progress, in planning, in the backlog and done, as
-// titles and the parts of the product each belongs to. It holds only what
-// the page shows, so the server hands the browser nothing more.
+// The roadmap: what's in review, in progress, in planning, in the backlog and
+// done, as titles and the parts of the product each belongs to. It holds
+// only what the page shows, so the server hands the browser nothing more.
 
-export type Status = "progress" | "planning" | "backlog" | "done";
+export type Status = "review" | "progress" | "planning" | "backlog" | "done";
 
-export const statuses = ["progress", "planning", "backlog", "done"] as const;
+export const statuses = [
+  "review",
+  "progress",
+  "planning",
+  "backlog",
+  "done",
+] as const;
 
 export const statusNames: Record<Status, string> = {
+  review: "In review",
   progress: "In progress",
   planning: "In planning",
   backlog: "Backlog",
@@ -63,7 +70,7 @@ export interface Group {
   open: boolean;
 }
 
-const coming = ["progress", "planning", "backlog"] as const;
+const coming = ["review", "progress", "planning", "backlog"] as const;
 
 // Done items fall into months by the time in Zurich, where Sanctum is made.
 const timeZone = "Europe/Zurich";
@@ -86,6 +93,7 @@ export function inProduct(item: Item, product: string | null) {
 export function statusCounts(items: Item[], product: string | null) {
   const counts: Record<Show, number> = {
     all: 0,
+    review: 0,
     progress: 0,
     planning: 0,
     backlog: 0,
@@ -146,6 +154,7 @@ export function groupsFor(
   }
   const forProduct = product ? ` for ${product}` : "";
   const empty: Record<(typeof coming)[number], string> = {
+    review: `Nothing in review${forProduct} right now.`,
     progress: `Nothing in progress${forProduct} right now.`,
     planning: `Nothing in planning${forProduct} right now.`,
     backlog: product

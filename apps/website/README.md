@@ -39,14 +39,16 @@ since a key that can only send cannot keep contacts.
 [Linear](https://linear.app) when the page is asked for and kept for ten
 minutes (`src/roadmap/linear.ts`). It shows every issue labelled `Public`
 that isn't a sub-issue: its title, its labels in the `Product` group, each
-with its colour, and its status, by Linear's kind of status:
+with its colour, and its status, by Linear's kind of status and, for a
+started one, whether it is In Review:
 
-| In Linear                        | On the roadmap |
-| -------------------------------- | -------------- |
-| Backlog                          | Backlog        |
-| Unstarted (In Refinement, Ready) | In planning    |
-| Started (In Progress, In Review) | In progress    |
-| Completed (Done)                 | Done, by month |
+| In Linear                                 | On the roadmap |
+| ----------------------------------------- | -------------- |
+| Backlog                                   | Backlog        |
+| Unstarted (In Refinement, Ready)          | In planning    |
+| Started (any status other than In Review) | In progress    |
+| Started: In Review                        | In review      |
+| Completed (Done)                          | Done, by month |
 
 Cancelled issues and anything else about an issue stay in Linear. A filter
 picks a status, Done among them, and another a product; the address keeps

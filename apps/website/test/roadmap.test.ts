@@ -20,6 +20,14 @@ vi.mock("next/cache", () => ({
 }));
 
 let next = 0;
+// A status Linear's team has of each kind.
+const names: Record<string, string> = {
+  backlog: "Backlog",
+  unstarted: "Ready",
+  started: "In Progress",
+  completed: "Done",
+  canceled: "Canceled",
+};
 function issue(
   type: string,
   labels: [name: string, color: string][] = [],
@@ -32,7 +40,7 @@ function issue(
     sortOrder: next,
     completedAt: null,
     archivedAt: null,
-    state: { type, position: 0 },
+    state: { type, name: names[type] ?? type, position: 0 },
     labels: {
       nodes: labels.map(([name, color]) => ({
         name,
@@ -53,11 +61,15 @@ describe("the roadmap from Linear", () => {
       issue("backlog"),
       issue("unstarted"),
       issue("started"),
+      issue("started", [], {
+        state: { type: "started", name: "In Review", position: 1 },
+      }),
       issue("completed", [], { completedAt: "2026-12-01T10:00:00Z" }),
       issue("canceled"),
       issue("triage"),
     ]);
     expect(roadmap.items.map((item) => item.status)).toEqual([
+      "review",
       "progress",
       "planning",
       "backlog",
@@ -86,9 +98,30 @@ describe("the roadmap from Linear", () => {
     expect(products.map((p) => p.name)).toEqual(["Apps", "Devices", "Setup"]);
   });
 
+  it("reads In Review by its name, whatever its case, and any other started status as in progress", () => {
+    const roadmap = toRoadmap([
+      issue("started", [], {
+        state: { type: "started", name: " in review ", position: 1 },
+      }),
+      issue("started", [], {
+        state: { type: "started", name: "In Testing", position: 2 },
+      }),
+      issue("unstarted", [], {
+        state: { type: "unstarted", name: "In Review", position: 0 },
+      }),
+    ]);
+    expect(roadmap.items.map((item) => item.status)).toEqual([
+      "review",
+      "progress",
+      "planning",
+    ]);
+  });
+
   it("orders what's coming by status, a later one first, then Linear's order, and what's done newest first", () => {
     const review = issue("started", [], { sortOrder: 5 });
-    review.state.position = 2;
+    review.state = { type: "started", name: "In Review", position: 2 };
+    const testing = issue("started", [], { sortOrder: 7 });
+    testing.state = { type: "started", name: "In Testing", position: 1 };
     const progressLate = issue("started", [], { sortOrder: 9 });
     const progressEarly = issue("started", [], { sortOrder: -3 });
     const older = issue("completed", [], {
@@ -101,11 +134,13 @@ describe("the roadmap from Linear", () => {
       older,
       progressLate,
       newer,
-      review,
       progressEarly,
+      testing,
+      review,
     ]);
     expect(items.map((item) => item.id)).toEqual([
       review.id,
+      testing.id,
       progressEarly.id,
       progressLate.id,
       newer.id,
@@ -156,6 +191,7 @@ describe("the roadmap from Linear", () => {
     expect(roadmap.products.map((product) => product.name)).toEqual(["Apps"]);
     expect(statusCounts(roadmap.items, null)).toEqual({
       all: 0,
+      review: 0,
       backlog: 0,
       planning: 0,
       progress: 0,
@@ -184,6 +220,7 @@ describe("the roadmap from Linear", () => {
 describe("the roadmap's groups", () => {
   const product = (name: string) => ({ name, color: "#c5c7ca" });
   const items: Item[] = [
+    { id: "r", title: "R", status: "review", products: [product("Devices")] },
     { id: "a", title: "A", status: "progress", products: [product("Apps")] },
     { id: "b", title: "B", status: "backlog", products: [product("Devices")] },
     { id: "c", title: "C", status: "backlog", products: [] },
@@ -214,11 +251,15 @@ describe("the roadmap's groups", () => {
   it("shows what's coming under All, a group per status, done left out", () => {
     const groups = groupsFor(items, "all", null);
     expect(groups.map((g) => [g.name, g.items.map((i) => i.id)])).toEqual([
+      ["In review", ["r"]],
       ["In progress", ["a"]],
       ["In planning", []],
       ["Backlog", ["b", "c"]],
     ]);
-    expect(groups[1]?.empty).toBe("Nothing in planning right now.");
+    expect(groups[2]?.empty).toBe("Nothing in planning right now.");
+    expect(groupsFor(items, "review", "Apps")[0]?.empty).toBe(
+      "Nothing in review for Apps right now.",
+    );
   });
 
   it("shows what's done by month in Zurich, only the latest open", () => {
@@ -243,7 +284,8 @@ describe("the roadmap's groups", () => {
 
   it("counts each filter's choices within the other's", () => {
     expect(statusCounts(items, null)).toEqual({
-      all: 3,
+      all: 4,
+      review: 1,
       progress: 1,
       planning: 0,
       backlog: 2,
@@ -251,12 +293,13 @@ describe("the roadmap's groups", () => {
     });
     expect(statusCounts(items, "Apps")).toEqual({
       all: 1,
+      review: 0,
       progress: 1,
       planning: 0,
       backlog: 0,
       done: 2,
     });
-    expect(productCount(items, "all", null)).toBe(3);
+    expect(productCount(items, "all", null)).toBe(4);
     expect(productCount(items, "done", "Apps")).toBe(2);
     expect(productCount(items, "backlog", "Devices")).toBe(1);
   });
@@ -278,7 +321,9 @@ describe("asking Linear", () => {
   });
 
   it("reads every page, with the key, and only public issues that aren't sub-issues", async () => {
-    const first = issue("started");
+    const first = issue("started", [], {
+      state: { type: "started", name: "In Review", position: 1 },
+    });
     const second = issue("backlog");
     const bodies: { query: string; variables: { after: string | null } }[] = [];
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
@@ -306,6 +351,7 @@ describe("asking Linear", () => {
       first.id,
       second.id,
     ]);
+    expect(roadmap?.items[0]?.status).toBe("review");
     expect(bodies.map((body) => body.variables.after)).toEqual([
       null,
       "cursor",
@@ -314,6 +360,7 @@ describe("asking Linear", () => {
     expect(bodies[0]?.query).toContain('eqIgnoreCase: "Public"');
     expect(bodies[0]?.query).toContain("parent: { null: true }");
     expect(bodies[0]?.query).toContain("archivedAt");
+    expect(bodies[0]?.query).toMatch(/state\s*\{[^}]*\bname\b/);
     expect(unstable_cache).toHaveBeenCalledTimes(1);
     const [read, keys, options] = vi.mocked(unstable_cache).mock.calls[0]!;
     expect(keys?.[0]).toBe("roadmap");
