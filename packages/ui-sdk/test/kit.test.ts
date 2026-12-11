@@ -168,6 +168,20 @@ describe("the kit", { timeout: 60_000 }, () => {
     expect(fonts.every((name) => name.endsWith(".woff2"))).toBe(true);
   });
 
+  it("ships Inter's semibold face and the WOFF2 file it references", () => {
+    const face =
+      read("kit.css").match(
+        /@font-face\{[^{}]*inter-latin-600-normal-[^{}]*\}/,
+      )?.[0] ?? "";
+    expect(face).toMatch(/font-family:["']?Inter["']?[;}]/);
+    expect(face).toMatch(/font-style:normal[;}]/);
+    expect(face).toMatch(/font-weight:600[;}]/);
+    const path = face.match(/url\(\.\/([^)]*\.woff2)\)/)?.[1];
+    expect(path).toBeDefined();
+    const font = readFileSync(join(dir, path!));
+    expect(font.subarray(0, 4).toString()).toBe("wOF2");
+  });
+
   it("turns off frosted blur on app pages in the frame", () => {
     expect(read("kit.css")).toMatch(
       /\.frame-page \.frosted[^{}]*\{-webkit-backdrop-filter:none;backdrop-filter:none\}/,
