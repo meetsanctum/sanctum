@@ -67,6 +67,11 @@ export type Tile = {
   /** What a sensor measures, whether it answers or not, which its icon says. */
   measures?: SensorMeasure[];
   /**
+   * False for a sensor the household left out of its room's and the home's
+   * summaries, as one on a heating pipe: its tile still shows its readings.
+   */
+  inRoomSummaries?: false;
+  /**
    * Whether a motion sensor sees motion, and when that last changed (null
    * when the core has not said), while it answers and has said either.
    */

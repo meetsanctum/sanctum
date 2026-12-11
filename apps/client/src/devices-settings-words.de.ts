@@ -55,6 +55,8 @@ export const de: Words<typeof en> = {
   notMoved: (name) => `${name} wurde nicht verschoben`,
   notShownAs: (name, type) =>
     `${name} konnte nicht als ${type} angezeigt werden`,
+  notIncluded: (name) => `${name} wurde nicht in Raumübersichten einbezogen`,
+  notLeftOut: (name) => `${name} wurde nicht aus Raumübersichten genommen`,
   notAddedTo: (name, dashboard) =>
     `${name} wurde nicht zu ${dashboard} hinzugefügt`,
   notTakenOff: (name, dashboard) =>

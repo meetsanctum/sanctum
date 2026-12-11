@@ -5,7 +5,11 @@ import type {
   MediaCommand,
   ThermostatCommand,
 } from "@meetsanctum/app-sdk";
-import { deviceTypeTraits, registerPermission } from "@meetsanctum/app-sdk";
+import {
+  deviceCategoryTitle,
+  deviceTypeTraits,
+  registerPermission,
+} from "@meetsanctum/app-sdk";
 import {
   Button,
   contactIcon,
@@ -165,6 +169,11 @@ export function DeviceDetail(props: {
   /** Opens an app's settings, for an app's page while the app isn't running. */
   onOpenAppSettings: (app: string) => void;
   onOpenStatus: () => void;
+  /**
+   * Opens the device's page in Settings → Devices, where a sensor left out
+   * of its room's summaries is changed back.
+   */
+  onOpenDeviceSettings?: (device: DeviceInfo) => void;
 }) {
   const clock = useHomeClock();
   const { language, words } = useWords(devicePageWords);
@@ -495,6 +504,18 @@ export function DeviceDetail(props: {
                     unit={unit}
                     // The Motion or Contact page has its battery.
                     battery={!motion && !contact}
+                    leftOut={
+                      device.inRoomSummaries === false
+                        ? {
+                            place:
+                              room?.name ??
+                              deviceCategoryTitle(language, "environment"),
+                            onChange:
+                              props.onOpenDeviceSettings &&
+                              (() => props.onOpenDeviceSettings!(device)),
+                          }
+                        : undefined
+                    }
                   />
                 ),
               },

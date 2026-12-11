@@ -576,6 +576,11 @@ export function deviceEntry(
           words.shownAs(shownAsNoun(language, entry.detail.type), device),
         );
       }
+      if (entry.detail && "inRoomSummaries" in entry.detail) {
+        return said(
+          words.inRoomSummaries(entry.detail.inRoomSummaries === true, device),
+        );
+      }
       if (entry.detail && "cycleSettings" in entry.detail) {
         return said(words.cycleSettings(device));
       }

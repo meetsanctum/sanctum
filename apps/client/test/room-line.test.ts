@@ -209,3 +209,55 @@ describe("a room's line with a thermostat", () => {
     ]);
   });
 });
+
+describe("a room's line with a sensor left out of its summaries", () => {
+  const pipe = (temperature: number, humidity: number | null = null) => ({
+    ...climate("pipe", "living", temperature, humidity),
+    inRoomSummaries: false as const,
+  });
+
+  it("leaves out what the sensor reads", () => {
+    expect(said([climate("desk", "living", 19.1, 55), pipe(31, 80)])).toEqual([
+      "19.1°",
+    ]);
+  });
+
+  it("has no temperature of the sensor's alone", () => {
+    expect(lineOf([pipe(31)])).toBeNull();
+  });
+
+  it("falls back to the thermostat's own temperature", () => {
+    expect(
+      lineOf([pipe(31), thermostat("t", "Radiator", "living", heating)])
+        ?.temperature?.text,
+    ).toBe("18.5°");
+  });
+
+  it("leaves out a combined sensor and thermostat's temperature, keeping its activity and controls", () => {
+    const combined = thermostat("t", "Wall Display", "living", heating);
+    combined.capabilities.push(reading("temperature", 18.5));
+    expect(lineOf([combined])?.temperature?.text).toBe("18.5°");
+
+    const line = lineOf([{ ...combined, inRoomSummaries: false }])!;
+    expect(line.temperature?.text).toBe("Heating to 22°");
+    expect(line.thermostat).toMatchObject({
+      action: "heating",
+      label: "Wall Display, Heating to 22°",
+      tile: {
+        deviceId: "t",
+        disabled: false,
+        temperature: "18.5°",
+        thermostat: { current: "18.5°" },
+      },
+    });
+    expect(
+      lineOf([
+        climate("desk", "living", 19.1, 55),
+        {
+          ...combined,
+          inRoomSummaries: false,
+        },
+      ])?.temperature?.text,
+    ).toBe("19.1°");
+  });
+});

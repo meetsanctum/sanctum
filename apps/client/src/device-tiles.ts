@@ -394,6 +394,9 @@ function sensorTile(
     dims: false,
     disabled: false,
     measures: [...new Set(sensors.map((sensor) => sensor.features.measures))],
+    ...(device.inRoomSummaries === false && {
+      inRoomSummaries: false as const,
+    }),
   };
   const words = tileWords[language];
   if (device.availability === "offline") {

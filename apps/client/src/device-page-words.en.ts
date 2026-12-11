@@ -72,6 +72,13 @@ export const en = {
     // Where its choices are too many for a submenu, and open a dialog.
     showAsMore: "Show as…",
     showOn: (home: string) => `Show on ${home}`,
+    // Whether a sensor's readings count for its room's and the home's
+    // summaries, with what that does under it, by the places it names:
+    // "Counts for Laundry and Environment".
+    inRoomSummaries: "Include in room summaries",
+    countsFor: (places: string) => `Counts for ${places}`,
+    leftOutOf: (places: string) => `Left out of ${places}`,
+    and: (room: string, category: string) => `${room} and ${category}`,
     keepHistory: "Keep history",
     motionSettings: "Motion settings",
     noMotionSettings: "It has none to change",
@@ -169,6 +176,11 @@ export const en = {
     battery: (percent: number) => `Battery ${percent}%`,
     /** A remote's press just now, by the press's name: "Double press just now". */
     pressedJustNow: (press: string) => `${press} just now`,
+    /**
+     * A sensor left out of its room's summaries, by its room or, in none,
+     * by the category: "Not counting for Laundry".
+     */
+    notCounting: (place: string) => `Not counting for ${place}`,
     /** Its update's progress bar, for a screen reader. */
     updateOf: (name: string) => `${name}'s update`,
   },

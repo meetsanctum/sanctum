@@ -35,6 +35,7 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 | Conversation | Konversation     | feminine, Konversationen   |
 | Archived     | Archiv           | neuter (the place)         |
 | Fast command | Schnellbefehl    | masculine, Schnellbefehle  |
+| Room summary | Raumübersicht    | feminine, Raumübersichten  |
 
 ## Where an AI model runs
 

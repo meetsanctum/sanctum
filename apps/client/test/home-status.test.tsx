@@ -169,6 +169,15 @@ describe("the home's status", () => {
     expect(tiles().map(shown)).toEqual(["EnvironmentNo readings"]);
   });
 
+  it("leaves out a sensor that isn't in its room's summaries", async () => {
+    devices = [
+      sensor("desk", "office", 21.4, 47),
+      { ...sensor("pipe", "office", 31, null), inRoomSummaries: false },
+    ];
+    await showStatus();
+    expect(tiles().map(shown)).toEqual(["Environment21.4°"]);
+  });
+
   it("leaves what stays on out of Home and sidebar switch counts", async () => {
     const fridge: DeviceInfo = {
       ...plugOn(true),

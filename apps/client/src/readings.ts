@@ -1,5 +1,6 @@
 import {
   sensorMeasures,
+  type DeviceInfo,
   type Language,
   type SensorMeasure,
   type TemperatureUnit,
@@ -14,7 +15,8 @@ import { tileWords } from "./tile-words";
 import type { Devices } from "./use-devices";
 
 // What sensors read, as a room's page and its line on Home, a sensor's
-// tile, the Environment category and the dashboard's status say it.
+// tile, the Environment category and the dashboard's status say it. The
+// summaries leave out the sensors the household left out of them.
 
 /** One measure of some sensors: its value, or its lowest and highest across them. */
 export type Reading = {
@@ -81,12 +83,33 @@ export function readingsText(
     .join(" · ");
 }
 
-/** The readings of the sensors among some tiles that answer. */
+/**
+ * The tiles a room's or the home's summary counts: all but the sensors the
+ * household left out of them, as one on a heating pipe, whose readings are
+ * not the room's.
+ */
+export const summarized = (tiles: readonly Tile[]) =>
+  tiles.filter((tile) => tile.inRoomSummaries !== false);
+
+/** The readings of the sensors among some tiles that answer and that summaries count. */
 export const sensorReadings = (tiles: readonly Tile[]) =>
-  tiles.flatMap((tile) =>
+  summarized(tiles).flatMap((tile) =>
     tile.kind === "sensor" && tile.readings && !tile.disabled
       ? [tile.readings]
       : [],
+  );
+
+/**
+ * Whether a device reads what a room's and the home's summaries count, a
+ * temperature or a humidity, so the household may leave it out of them.
+ */
+export const readsClimate = (device: Pick<DeviceInfo, "capabilities">) =>
+  device.capabilities.some(
+    (capability) =>
+      capability.kind === "sensor" &&
+      (climateMeasures as readonly SensorMeasure[]).includes(
+        capability.features.measures,
+      ),
   );
 
 /** The unit the home shows temperatures in. */

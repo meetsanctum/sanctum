@@ -1,4 +1,9 @@
-import type { DeviceInfo, DeviceType, Places } from "@meetsanctum/app-sdk";
+import {
+  deviceCategoryTitle,
+  type DeviceInfo,
+  type DeviceType,
+  type Places,
+} from "@meetsanctum/app-sdk";
 import { Button, useWords } from "@meetsanctum/ui-sdk";
 import {
   Activity,
@@ -11,6 +16,7 @@ import {
   RefreshCw,
   Shapes,
   SlidersHorizontal,
+  Thermometer,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -34,11 +40,12 @@ import { showAsOf } from "./device-parts";
 import { showsAsInDialog } from "./show-as-dialog";
 import { cycleSettingsState } from "./cycle-settings";
 import { hasMotionSettings, motionOf } from "./motion-settings";
+import { readsClimate } from "./readings";
 
 // A device's menu in Settings → Devices: its firmware's version, then
 // renaming it, its room, what it is shown as where it may be shown as
-// another type, whether it shows on Home, whether its history is
-// kept, a motion sensor's settings or a machine's Running and finished, its checks, dimmed with why when they
+// another type, whether it shows on Home, whether a sensor's readings
+// count for its room's summaries, whether its history is kept, a motion sensor's settings or a machine's Running and finished, its checks, dimmed with why when they
 // cannot run, Repair where its driver says how to set it right, and
 // removing it.
 
@@ -57,6 +64,9 @@ export function DeviceMenu(props: {
   // Whether it is on Home, by Home's name; none until that is known.
   home?: { name: string; on: boolean };
   onHome: (on: boolean) => void;
+  // Whether a sensor's readings count for its room's and the home's
+  // summaries (Include in room summaries).
+  onRoomSummaries: (included: boolean) => void;
   onEdit: (action: EditAction) => void;
   onRoom: (roomId: string | null) => void;
   // What it is shown as, for a device that may be shown as another type.
@@ -93,6 +103,11 @@ export function DeviceMenu(props: {
         ? words.measuresTogether
         : null;
   const showAs = showAsOf(language, device);
+  // What its readings count for, as the line under the switch names it.
+  const room = props.rooms.find((each) => each.id === device.roomId);
+  const environment = deviceCategoryTitle(language, "environment");
+  const summaries = room ? words.and(room.name, environment) : environment;
+  const included = device.inRoomSummaries !== false;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -171,6 +186,22 @@ export function DeviceMenu(props: {
           >
             <House />
             {words.showOn(props.home.name)}
+          </DropdownMenuCheckboxItem>
+        )}
+        {readsClimate(device) && (
+          <DropdownMenuCheckboxItem
+            checked={included}
+            onCheckedChange={(checked) => props.onRoomSummaries(checked)}
+          >
+            <Thermometer />
+            <span className="flex flex-col">
+              {words.inRoomSummaries}
+              <span className="text-xs text-muted-foreground">
+                {included
+                  ? words.countsFor(summaries)
+                  : words.leftOutOf(summaries)}
+              </span>
+            </span>
           </DropdownMenuCheckboxItem>
         )}
         {props.kept !== undefined && (

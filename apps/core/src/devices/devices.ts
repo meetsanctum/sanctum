@@ -653,8 +653,9 @@ export function createDevices(
       }
     },
 
-    // What the household decides about a device: its name, its room and
-    // what it is shown as.
+    // What the household decides about a device: its name, its room, what
+    // it is shown as and whether its readings count for its room's
+    // summaries.
     update(by: ChangedBy, input: unknown): DeviceInfo {
       const parsed = deviceChanges.safeParse(input);
       if (!parsed.success) {
@@ -692,7 +693,8 @@ export function createDevices(
           }
           rename(id);
           // What changed: its name, which removed entries are named by,
-          // its room, or what it is shown as, with what it then is.
+          // its room, what it is shown as, with what it then is, or whether
+          // it counts for its room's summaries.
           record({
             action: "device.update",
             outcome: "ok",
@@ -707,6 +709,9 @@ export function createDevices(
               ...("shownAs" in changes
                 ? { shownAs: load(id)!.shownAs, type: load(id)!.type }
                 : {}),
+              ...(changes.inRoomSummaries === undefined
+                ? {}
+                : { inRoomSummaries: changes.inRoomSummaries }),
             },
           });
         }),

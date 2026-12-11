@@ -164,6 +164,13 @@ export const de: Words<typeof en> = {
   takenOut: (device) => of(device, "Aus seinem Raum genommen"),
   shownAs: (noun, device) =>
     of(device, noun ? `Als ${noun} angezeigt` : "Als anderer Typ angezeigt"),
+  inRoomSummaries: (included, device) =>
+    of(
+      device,
+      included
+        ? "In Raumübersichten einbezogen"
+        : "Aus Raumübersichten genommen",
+    ),
   renamed: (name) => (name ? `In ${name} umbenannt` : "Umbenannt"),
   cycleSettings: (device) => of(device, "Läuft und fertig geändert"),
   removed: (device) => of(device, "Entfernt"),

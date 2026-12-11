@@ -1,4 +1,5 @@
 import {
+  deviceCategoryTitle,
   lowBattery,
   lowCharge,
   maintenanceOf,
@@ -26,8 +27,8 @@ import { lowBatteryText, quietText } from "./maintenance";
 export const pressShownMs = 4_000;
 
 // What follows a device's status on its line, in the language given: its
-// room, its driver's name for it, its battery, whether it is offline and a
-// press just now, each set off with a middle dot.
+// room, its driver's name for it, its battery, whether it is left out of
+// its room's summaries, whether it is offline and a press just now, each set off with a middle dot.
 export function deviceDetail(
   language: Language,
   device: DeviceInfo,
@@ -41,6 +42,12 @@ export function deviceDetail(
     device.driverName !== device.name ? device.driverName : null,
     device.battery !== null && device.battery >= lowBattery
       ? words.line.battery(device.battery)
+      : null,
+    device.inRoomSummaries === false
+      ? words.line.notCounting(
+          roomName(rooms, device.roomId) ??
+            deviceCategoryTitle(language, "environment"),
+        )
       : null,
     // One that left its network says so first instead.
     device.availability === "offline" && device.leftAt === null

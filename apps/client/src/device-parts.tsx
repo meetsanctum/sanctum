@@ -69,6 +69,7 @@ export function updateDevice(
     name?: string | null;
     roomId?: string | null;
     shownAs?: DeviceType | null;
+    inRoomSummaries?: boolean;
   },
 ) {
   return coreDevice("/api/devices/update", {

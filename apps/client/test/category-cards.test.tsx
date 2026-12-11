@@ -499,6 +499,25 @@ describe("Environment's cards", () => {
     expect(container.querySelector("header p")).toBeNull();
   });
 
+  it("leave out the sensors left out of their rooms' summaries, read or not", async () => {
+    const leftOut = (each: DeviceInfo): DeviceInfo => ({
+      ...each,
+      inRoomSummaries: false,
+    });
+    devices = [
+      sensor("desk", "office", 21.4, 47),
+      leftOut(sensor("flow", "office", 31, null)),
+      leftOut(offline(sensor("return", "office", 28.6, null))),
+    ];
+    await show("environment");
+
+    // No "1 not known" for the one that doesn't answer.
+    expect(cards().map(said)).toEqual([
+      ["Temperature", "21.4°"],
+      ["Humidity", "47%"],
+    ]);
+  });
+
   it("puts the summary row in the tab order only while it can scroll", async () => {
     vi.stubGlobal("requestAnimationFrame", (paint: FrameRequestCallback) => {
       paint(0);

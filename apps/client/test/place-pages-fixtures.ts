@@ -198,7 +198,8 @@ export function sensor(
   id: string,
   roomId: string | null,
   temperature: number,
-  humidity: number,
+  // Null for one that reads only a temperature, such as one on a pipe.
+  humidity: number | null,
   availability: DeviceInfo["availability"] = "online",
 ): DeviceInfo {
   const reading = (measure: "temperature" | "humidity", value: number) => ({
@@ -220,7 +221,7 @@ export function sensor(
     battery: 87,
     capabilities: [
       reading("temperature", temperature),
-      reading("humidity", humidity),
+      ...(humidity === null ? [] : [reading("humidity", humidity)]),
     ],
   };
 }

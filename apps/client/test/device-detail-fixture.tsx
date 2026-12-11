@@ -38,6 +38,7 @@ export function deviceDetailFixture(
     devices?: DeviceInfo[];
     apps?: readonly HostedApp[];
     pageApps?: readonly HostedApp[];
+    onOpenDeviceSettings?: (device: DeviceInfo) => void;
   } = {},
 ) {
   let root: Root;
@@ -62,6 +63,7 @@ export function deviceDetailFixture(
         onShowActivity={() => {}}
         onOpenAppSettings={() => {}}
         onOpenStatus={() => {}}
+        onOpenDeviceSettings={defaults.onOpenDeviceSettings}
       />
     );
   }

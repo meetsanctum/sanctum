@@ -497,6 +497,13 @@ export type DeviceInfo = {
    * it as: a plug shown as a light is a plug.
    */
   ownType: DeviceType;
+  /**
+   * False where the household left its readings out of its room's and the
+   * home's summaries, as for a sensor on a heating pipe or in a fridge,
+   * which measures something other than the room's air; absent where they
+   * count, as they do until someone says otherwise.
+   */
+  inRoomSummaries?: false;
   availability: Availability;
   lastSeenAt: string | null;
   capabilities: CapabilityInfo[];

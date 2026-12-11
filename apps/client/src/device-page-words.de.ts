@@ -53,6 +53,10 @@ export const de: Words<typeof en> = {
     showAs: "Anzeigen als",
     showAsMore: "Anzeigen als …",
     showOn: (home) => `Auf ${home} zeigen`,
+    inRoomSummaries: "In Raumübersichten einbeziehen",
+    countsFor: (places) => `Zählt für ${places}`,
+    leftOutOf: (places) => `Zählt nicht für ${places}`,
+    and: (room, category) => `${room} und ${category}`,
     keepHistory: "Verlauf speichern",
     motionSettings: "Bewegungseinstellungen",
     noMotionSettings: "Es hat keine, die sich ändern lassen",
@@ -132,6 +136,7 @@ export const de: Words<typeof en> = {
     battery: (percent) =>
       `Batterie ${number("de", percent / 100, { style: "percent" })}`,
     pressedJustNow: (press) => `${press}, gerade eben`,
+    notCounting: (place) => `Zählt nicht für ${place}`,
     updateOf: (name) => `Update von ${name}`,
   },
   roomOf: (name) => `Raum von ${name}`,
