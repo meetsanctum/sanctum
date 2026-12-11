@@ -1,6 +1,6 @@
 ---
-// One app's answer in a card: its mark and, beside it, its note or its
-// word. Where a note stands in for the word, the word is still read out.
+// One app's answer in a cell: its mark, its word, and under them its note.
+// Where only the doesn't apply mark shows, its word is still read out.
 // The marks' symbols and colours are DevicesByApp's.
 import type { Answer, Mark } from "./devices-by-app";
 
@@ -17,15 +17,22 @@ const words: Record<Mark, string> = {
   none: "Doesn't apply",
 };
 
-const shown = answer.note ?? (answer.mark === "none" ? null : words[answer.mark]);
-const spoken = answer.note ? `${words[answer.mark]}: ` : shown ? "" : words[answer.mark];
+// A lone doesn't apply is its dash, so the cells with an answer stand out.
+const quiet = answer.mark === "none" && !answer.note;
 ---
 
 <span class:list={["answer", answer.mark]}>
   <svg class="mark" aria-hidden="true"><use href={`#mark-${answer.mark}`}></use></svg>
   <span>
-    {spoken && <span class="hidden">{spoken}</span>}
-    {shown && <span class:list={{ word: !answer.note }}>{shown}</span>}
+    <span class:list={quiet ? "hidden" : "word"}>{words[answer.mark]}</span>
+    {
+      answer.note && (
+        <>
+          <span class="hidden">: </span>
+          <span class="note">{answer.note}</span>
+        </>
+      )
+    }
   </span>
 </span>
 
@@ -38,9 +45,9 @@ const spoken = answer.note ? `${words[answer.mark]}: ` : shown ? "" : words[answ
 
   .mark {
     flex: none;
-    width: 1.1rem;
-    height: 1.1rem;
-    margin-top: 0.05rem;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.1rem;
   }
 
   .yes .mark {
@@ -60,7 +67,15 @@ const spoken = answer.note ? `${words[answer.mark]}: ` : shown ? "" : words[answ
   }
 
   .word {
+    display: block;
+    font-weight: 600;
     color: var(--sl-color-white);
+  }
+
+  .note {
+    display: block;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
   }
 
   .hidden {

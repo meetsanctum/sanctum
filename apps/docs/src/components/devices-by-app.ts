@@ -6,7 +6,7 @@
 // A change to what an app brings in changes its answers here, and the
 // lastUpdated date of src/content/docs/devices/by-app.mdx.
 
-/** The driver apps, in the order of the cards' columns. */
+/** The driver apps, in the order of the table's columns. */
 export const apps = ["Zigbee", "ESPHome", "Shelly", "Apple Home Devices"];
 
 /** Yes, partly, no, or that the app brings in no such device. */
@@ -14,17 +14,17 @@ export type Mark = "yes" | "partly" | "no" | "none";
 
 /**
  * One app's answer, with a note where the mark alone says too little.
- * null leaves the cell empty: the app doesn't bring the device in, which
- * its answer at the card's top already says.
+ * null is a feature of a device the app doesn't bring in, which its
+ * Device supported row already says: the table shows it as doesn't apply.
  */
 export type Answer = { mark: Mark; note?: string } | null;
 
 /** Four answers, one for each app. */
 type Answers = [Answer, Answer, Answer, Answer];
 
-export type DeviceCard = {
+export type DeviceType = {
   name: string;
-  /** What it is, under its name. */
+  /** What it is. */
   what: string;
   /** Whether each app brings it in at all; null for what isn't one type. */
   apps: Answers | null;
@@ -42,10 +42,10 @@ export type CategoryLook =
   | "buttons"
   | null;
 
-export type CardGroup = {
+export type Category = {
   title: string;
   look: CategoryLook;
-  cards: DeviceCard[];
+  types: DeviceType[];
 };
 
 const yes: Answer = { mark: "yes" };
@@ -54,11 +54,11 @@ const none: Answer = { mark: "none" };
 const say = (mark: Mark, note: string): Answer => ({ mark, note });
 
 /** The device types by category, in the app's order of categories. */
-export const groups: CardGroup[] = [
+export const groups: Category[] = [
   {
     title: "Lights",
     look: "lights",
-    cards: [
+    types: [
       {
         name: "Light",
         what: "A bulb, a strip, a lamp",
@@ -81,7 +81,7 @@ export const groups: CardGroup[] = [
   {
     title: "Environment",
     look: "environment",
-    cards: [
+    types: [
       {
         name: "Thermostat",
         what: "A wall thermostat or a radiator valve",
@@ -118,7 +118,7 @@ export const groups: CardGroup[] = [
   {
     title: "Security",
     look: "security",
-    cards: [
+    types: [
       {
         name: "Motion sensor",
         what: "Sees movement",
@@ -146,7 +146,7 @@ export const groups: CardGroup[] = [
   {
     title: "Switches",
     look: "switches",
-    cards: [
+    types: [
       {
         name: "Plug",
         what: "Switches what is plugged into it",
@@ -226,7 +226,7 @@ export const groups: CardGroup[] = [
   {
     title: "Media",
     look: "media",
-    cards: [
+    types: [
       {
         name: "Media player",
         what: "A TV box or speaker, shown as a TV or a speaker",
@@ -276,7 +276,7 @@ export const groups: CardGroup[] = [
   {
     title: "Buttons",
     look: "buttons",
-    cards: [
+    types: [
       {
         name: "Button",
         what: "A remote or wall button",
@@ -295,7 +295,7 @@ export const groups: CardGroup[] = [
   {
     title: "Every device",
     look: null,
-    cards: [
+    types: [
       {
         name: "Any device",
         what: "What every device can have",
@@ -311,3 +311,13 @@ export const groups: CardGroup[] = [
     ],
   },
 ];
+
+/** How many of a column's answers say yes, partly and no. */
+export type Tally = Record<"yes" | "partly" | "no", number>;
+
+export function tally(marks: (Mark | undefined)[]): Tally {
+  const counts: Tally = { yes: 0, partly: 0, no: 0 };
+  for (const mark of marks)
+    if (mark && mark in counts) counts[mark as keyof Tally]++;
+  return counts;
+}
