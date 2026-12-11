@@ -17,6 +17,8 @@ import {
   showAppView,
 } from "./home-shell-harness";
 import { light, maya } from "./settings-devices-fixtures";
+import { motionCapability } from "./device-tiles-fixtures";
+import { kettle } from "./device-detail-fixtures";
 import { piStatus } from "./system-status-fixtures";
 
 beforeAll(() => import("../src/settings"));
@@ -122,6 +124,45 @@ describe("Settings' pages", () => {
     await act(async () => settings.click());
 
     expect(pageTitle()).toBe("Settings");
+  });
+
+  it("opens a device row's main light on its first page over Settings", async () => {
+    const lamp = light("lamp", "Desk Lamp");
+    homeData.devices = [
+      {
+        ...lamp,
+        capabilities: [
+          { ...kettle.capabilities[0]!, id: "relay" },
+          ...lamp.capabilities,
+          motionCapability(false),
+        ],
+      },
+    ];
+    await refresh();
+    await openFromOverview("Settings");
+    await openArea("Devices");
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(
+          'main button[aria-label="Lights: 1 device"]',
+        )!
+        .click(),
+    );
+    await act(async () =>
+      [...container.querySelectorAll<HTMLButtonElement>("main button")]
+        .find((button) => button.textContent?.startsWith(lamp.name))!
+        .click(),
+    );
+
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.querySelector("h2")?.textContent).toBe("Desk Lamp light");
+    expect(
+      dialog
+        ?.querySelector('[role="tab"][aria-selected="true"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Brightness");
+    expect(pageTitle()).toBe("Lights");
   });
 
   it("focuses Add devices when the last category disappears and keeps focus there on a live addition", async () => {

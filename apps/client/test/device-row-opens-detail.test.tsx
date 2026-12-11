@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import type { DeviceInfo } from "@meetsanctum/app-sdk";
-import { createLiveFeed, type Tile } from "@meetsanctum/ui-sdk";
+import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { tilesOf } from "../src/device-tiles";
 import { useOpenDevice, type OpenDevice } from "../src/open-device";
 import { DevicesSection } from "../src/settings-devices";
 import { unknownHome } from "./home-fixtures";
+import { kettle } from "./device-detail-fixtures";
 import { light, places, zigbee } from "./settings-devices-fixtures";
 
 vi.mock("../src/core-fetch", async (original) => ({
@@ -98,9 +100,6 @@ describe("opening a device's detail by its id", () => {
   beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
   afterEach(() => vi.unstubAllGlobals());
 
-  const tile = (key: string, deviceId: string) =>
-    ({ key, deviceId, capabilityId: key.split("/")[1] }) as Tile;
-
   function store() {
     let opened: OpenDevice | undefined;
     function Probe() {
@@ -114,12 +113,10 @@ describe("opening a device's detail by its id", () => {
 
   it("opens its first tile on the device's first page", () => {
     const opened = store();
-    opened.openById(
-      [tile("desk/1", "desk"), tile("lamp/2", "lamp"), tile("lamp/3", "lamp")],
-      "lamp",
-    );
+    const devices = [light("desk", "Desk"), lamp];
+    opened.openById({ tiles: tilesOf("en", devices, places), devices }, "lamp");
     expect(opened.read()).toEqual({
-      key: "lamp/2",
+      key: "lamp/light",
       open: true,
       openFirstPage: true,
     });
@@ -127,7 +124,30 @@ describe("opening a device's detail by its id", () => {
 
   it("opens nothing for a device it has no tile of", () => {
     const opened = store();
-    opened.openById([tile("desk/1", "desk")], "gone");
+    opened.openById(
+      { tiles: tilesOf("en", [lamp], places), devices: [lamp] },
+      "gone",
+    );
     expect(opened.read().open).toBe(false);
+  });
+
+  it("opens the main light when an auxiliary relay is listed first", () => {
+    const device: DeviceInfo = {
+      ...lamp,
+      capabilities: [
+        { ...kettle.capabilities[0]!, id: "relay" },
+        ...lamp.capabilities,
+      ],
+    };
+    const opened = store();
+    opened.openById(
+      { tiles: tilesOf("en", [device], places), devices: [device] },
+      device.id,
+    );
+    expect(opened.read()).toEqual({
+      key: "lamp/light",
+      open: true,
+      openFirstPage: true,
+    });
   });
 });
