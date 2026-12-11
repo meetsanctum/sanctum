@@ -81,6 +81,48 @@ it.each(["room", "firmware"])(
   },
 );
 
+it.each(["removed", "changed"])(
+  "ignores a rename reply after the device is %s live",
+  async (kind) => {
+    view.devices = [plug];
+    await view.open("plug/power", { openPage: "settings" });
+    await act(async () => button("Name").click());
+    const input = nestedDialog()!.querySelector<HTMLInputElement>("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, "Office Plug");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    let finish!: (device: DeviceInfo) => void;
+    vi.mocked(coreJson).mockImplementationOnce(
+      () => new Promise<DeviceInfo>((resolve) => (finish = resolve)),
+    );
+    await act(async () => button("Save", nestedDialog()).click());
+    expect(coreJson).toHaveBeenCalledWith("/api/devices/update", {
+      method: "POST",
+      json: { id: plug.id, name: "Office Plug" },
+    });
+    await act(async () =>
+      view.live.publish({
+        type: "device",
+        id: plug.id,
+        device: kind === "removed" ? null : { ...plug, name: "Hall Plug" },
+      }),
+    );
+    if (kind === "removed") expect(view.dialog()).toBeNull();
+    await act(async () => finish({ ...plug, name: "Office Plug" }));
+    if (kind === "removed") {
+      expect(view.dialog()).toBeNull();
+    } else {
+      expect(nestedDialog()).toBeUndefined();
+      expect(view.dialog().querySelector("h2")?.textContent).toBe("Hall Plug");
+      expect(button("Name").textContent).toContain("Hall Plug");
+    }
+  },
+);
+
 it("finishes Repair after the device changes live while its request is pending", async () => {
   const broken: DeviceInfo = {
     ...plug,

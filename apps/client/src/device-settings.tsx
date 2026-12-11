@@ -571,7 +571,9 @@ export function DeviceSettings(props: {
         editing={editing}
         appName={props.appName}
         onClose={() => setEditing(undefined)}
-        onChanged={onChanged}
+        onChanged={(response) => {
+          if (editing) answered(editing.device, response);
+        }}
         onRemoved={props.onRemoved}
         onForgotten={() => setKept(false)}
       />
