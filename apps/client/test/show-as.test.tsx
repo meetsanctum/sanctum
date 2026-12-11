@@ -163,6 +163,7 @@ describe("Show as, where it is chosen", () => {
           rooms={[office]}
           onKeep={nothing}
           onHome={nothing}
+          onRoomSummaries={nothing}
           onEdit={nothing}
           onRoom={nothing}
           onShowAs={onShowAs}

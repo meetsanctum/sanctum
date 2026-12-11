@@ -42,6 +42,7 @@ import {
   climateMeasures,
   readingsOf,
   sensorReadings,
+  summarized,
   unitOf,
   type Reading,
 } from "./readings";
@@ -293,7 +294,10 @@ function environmentCards(
       ]
     : [];
   const readings = climateMeasures.flatMap((measure) => {
-    const own = tiles.filter((tile) => tile.measures?.includes(measure));
+    // A sensor left out of the summaries counts neither as read nor as not known.
+    const own = summarized(tiles).filter((tile) =>
+      tile.measures?.includes(measure),
+    );
     if (own.length === 0) return [];
     const [reading] = readingsOf(language, sensorReadings(own), unit, [
       measure,

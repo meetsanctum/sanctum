@@ -209,3 +209,27 @@ describe("a room's line with a thermostat", () => {
     ]);
   });
 });
+
+describe("a room's line with a sensor left out of its summaries", () => {
+  const pipe = (temperature: number, humidity: number | null = null) => ({
+    ...climate("pipe", "living", temperature, humidity),
+    inRoomSummaries: false as const,
+  });
+
+  it("leaves out what the sensor reads", () => {
+    expect(said([climate("desk", "living", 19.1, 55), pipe(31, 80)])).toEqual([
+      "19.1°",
+    ]);
+  });
+
+  it("has no temperature of the sensor's alone", () => {
+    expect(lineOf([pipe(31)])).toBeNull();
+  });
+
+  it("falls back to the thermostat's own temperature", () => {
+    expect(
+      lineOf([pipe(31), thermostat("t", "Radiator", "living", heating)])
+        ?.temperature?.text,
+    ).toBe("18.5°");
+  });
+});

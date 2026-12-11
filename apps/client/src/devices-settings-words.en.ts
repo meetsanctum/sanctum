@@ -62,6 +62,8 @@ export const en = {
   notMoved: (name: string) => `${name} wasn't moved`,
   /** A type it was to be shown as, by its title: "Desk wasn't shown as Light". */
   notShownAs: (name: string, type: string) => `${name} wasn't shown as ${type}`,
+  notIncluded: (name: string) => `${name} wasn't included in room summaries`,
+  notLeftOut: (name: string) => `${name} wasn't left out of room summaries`,
   /** A dashboard by its name: "Lamp wasn't added to Home". */
   notAddedTo: (name: string, dashboard: string) =>
     `${name} wasn't added to ${dashboard}`,

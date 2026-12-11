@@ -138,8 +138,8 @@ export type ActivityCaused = {
  * - sanctum.start: `version`, `stoppedAt` if it said it stopped, and
  *   `unexpected` if it stopped without saying;
  * - sanctum.space.free: `freed`, the bytes the disk gained, or null;
- * - device.update: `name`, `roomId` and `shownAs` (with the `type` it then
- *   is), whichever changed;
+ * - device.update: `name`, `roomId`, `shownAs` (with the `type` it then
+ *   is) and `inRoomSummaries`, whichever changed;
  * - a removal: `name`, what it was called, but an app's, which `app` names;
  * - device.problem: `problem`, in its driver's words;
  * - the manager's (source `manager`): update.end with `version`, `from`

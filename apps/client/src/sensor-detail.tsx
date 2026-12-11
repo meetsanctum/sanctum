@@ -15,6 +15,7 @@ import {
   formatLightLevelRange,
   formatTemperature,
   formatTemperatureRange,
+  Button,
   icons,
   useHomeClock,
   useLanguage,
@@ -150,6 +151,11 @@ export function SensorDetail(props: {
   unit: TemperatureUnit;
   /** Whether its battery shows at the foot: not where another page has it. */
   battery?: boolean;
+  /**
+   * For a sensor left out of its room's summaries: its room's name, or
+   * the category's in none, and what opens its page in Settings → Devices.
+   */
+  leftOut?: { place: string; onChange?: () => void };
 }) {
   const { device, thermostat, unit } = props;
   const language = useLanguage();
@@ -204,7 +210,28 @@ export function SensorDetail(props: {
           />
         ))}
       </div>
+      {props.leftOut && <LeftOut {...props.leftOut} />}
       {props.battery !== false && <Battery device={device} />}
+    </div>
+  );
+}
+
+/**
+ * That a sensor's readings don't count for its room, where the household
+ * left them out of its summaries, and the way to its setting.
+ */
+function LeftOut(props: { place: string; onChange?: () => void }) {
+  const { language, words } = useWords(sensorWords);
+  return (
+    <div lang={language} className="flex flex-col items-center gap-3">
+      <p className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)">
+        {words.notCounting(props.place)}
+      </p>
+      {props.onChange && (
+        <Button variant="ring" size="sm" onClick={props.onChange}>
+          {words.changeInSettings}
+        </Button>
+      )}
     </div>
   );
 }

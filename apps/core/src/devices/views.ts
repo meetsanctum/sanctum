@@ -240,6 +240,8 @@ function deviceInfo(
     // Only a choice in effect: one that no longer fits is kept, not served.
     shownAs: type === device.shownAs ? type : null,
     ownType,
+    // Said only of one the household left out of its room's summaries.
+    ...(device.inRoomSummaries ? {} : { inRoomSummaries: false as const }),
     availability: device.availability,
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
     firmware: device.firmware,

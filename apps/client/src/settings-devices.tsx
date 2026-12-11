@@ -179,7 +179,7 @@ export function DevicesSection(props: {
   // A newer save or live message takes precedence over a late reply.
   const saveDevice = async (
     device: DeviceInfo,
-    changes: Parameters<AddFoundWork["onSave"]>[1],
+    changes: Parameters<typeof updateDevice>[1],
   ) => {
     const attempt = Symbol();
     saveAttempts.current.set(device.id, attempt);
@@ -196,10 +196,13 @@ export function DevicesSection(props: {
   // Only the latest menu choice of its kind says that it failed.
   const saveChoice = async (
     device: DeviceInfo,
-    changes: { roomId: string | null } | { shownAs: DeviceType | null },
+    changes:
+      | { roomId: string | null }
+      | { shownAs: DeviceType | null }
+      | { inRoomSummaries: boolean },
   ) => {
     const attempt = Symbol();
-    const kind = `${device.id}/${"roomId" in changes ? "room" : "shownAs"}`;
+    const kind = `${device.id}/${Object.keys(changes)[0]}`;
     saveLatest.current.set(kind, attempt);
     trying(device);
     try {
@@ -211,10 +214,14 @@ export function DevicesSection(props: {
           device,
           "roomId" in changes
             ? words.notMoved(device.name)
-            : words.notShownAs(
-                device.name,
-                shownAsTitle(language, device, changes.shownAs),
-              ),
+            : "inRoomSummaries" in changes
+              ? changes.inRoomSummaries
+                ? words.notIncluded(device.name)
+                : words.notLeftOut(device.name)
+              : words.notShownAs(
+                  device.name,
+                  shownAsTitle(language, device, changes.shownAs),
+                ),
           problemReason(language, error),
         );
       return false;
@@ -573,6 +580,9 @@ export function DevicesSection(props: {
                             keepChanged(device.id, true),
                           ),
                         )
+                      }
+                      onRoomSummaries={(inRoomSummaries) =>
+                        void saveChoice(device, { inRoomSummaries })
                       }
                       onEdit={(action) => setEditing({ action, device })}
                       onRoom={(roomId) => void saveChoice(device, { roomId })}

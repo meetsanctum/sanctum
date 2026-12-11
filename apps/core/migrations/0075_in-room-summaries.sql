@@ -1,0 +1,1 @@
+ALTER TABLE `devices` ADD `in_room_summaries` integer DEFAULT true NOT NULL;

@@ -29,6 +29,19 @@ describe("a device's line", () => {
     ).toBe("Office · Offline");
   });
 
+  it("says a sensor left out of its room's summaries isn't counting for it", () => {
+    const pipe = light("pipe", "Heating Flow", {
+      type: "sensor",
+      inRoomSummaries: false,
+    });
+    expect(deviceDetail("en", { ...pipe, roomId: office.id }, [office])).toBe(
+      "Office · Hue Essential White and Color Ambiance A60 · Not counting for Office",
+    );
+    expect(deviceDetail("en", pipe, [office])).toBe(
+      "No room · Hue Essential White and Color Ambiance A60 · Not counting for Environment",
+    );
+  });
+
   it("says a battery's charge, and leads with a low one unless an update has news", () => {
     expect(deviceDetail("en", { ...remote, battery: 64 }, [office])).toBe(
       "Office · Wireless mini switch · Battery 64%",

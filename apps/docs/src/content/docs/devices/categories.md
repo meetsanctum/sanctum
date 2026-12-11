@@ -50,6 +50,13 @@ radiator, not the room's. In each room a thermostat comes before the
 sensors. Home's Environment tile and the sidebar show the readings alone,
 such as "16.8–20.1°".
 
+A sensor that doesn't measure a room's air, such as one on a heating pipe
+or in a fridge, can stay out of those summaries. Turn off **Include in room
+summaries** in its menu in **Settings → Devices**: its readings then count
+neither for its room's temperature nor for Environment's ranges, and AI
+agents don't give them as the room's. It keeps its tile, its readings and
+its history, and its Readings page says "Not counting for" its room.
+
 Home also shows the parts of any device you add to it. The status at the
 top of Home summarises temperature or humidity, contacts, lights,
 switches and how many media players are playing across the home, including

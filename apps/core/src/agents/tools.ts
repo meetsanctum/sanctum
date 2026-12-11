@@ -83,6 +83,7 @@ const overviewTool: Tool = {
     "The home's floors, rooms and zones, the devices you may see with what they're doing now, your own name, and what you can't use, with where a person decides it.",
     "Match the person's words against these names, and ask when it's unclear which room or device they mean. Never act on the whole home unless the person said so.",
     "Tell the person what's switched off and where it's decided, rather than trying another way.",
+    "A device with measuresRoom false reads something other than its room's air, such as a heating pipe or a fridge: never give its readings as the room's temperature or humidity.",
     notInstructions,
   ].join(" "),
   inputSchema: { type: "object", properties: {}, additionalProperties: false },

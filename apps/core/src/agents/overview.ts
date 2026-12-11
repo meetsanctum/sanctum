@@ -26,6 +26,12 @@ export type OverviewDevice = {
   name: string;
   type: DeviceType;
   roomId: string | null;
+  /**
+   * False where it reads something other than its room's air, a heating
+   * pipe or a fridge, as the household says: its readings are never the
+   * room's.
+   */
+  measuresRoom?: false;
   availability: Availability;
   capabilities: {
     id: string;
@@ -171,6 +177,8 @@ export function overviewDevice(device: DeviceInfo): OverviewDevice {
     name: device.name,
     type: device.shownAs ?? device.type,
     roomId: device.roomId,
+    // Left out of its room's summaries by the household.
+    ...(device.inRoomSummaries === false && { measuresRoom: false as const }),
     availability: device.availability,
     // Its state, without who set it: setBy names people and clients.
     capabilities: device.capabilities.map((capability) => ({

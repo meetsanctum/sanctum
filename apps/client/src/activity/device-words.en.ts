@@ -251,6 +251,19 @@ export const en = {
           `shown as ${article(noun)} ${noun}`,
         )
       : about(device, "Shown as another type", "shown as another type"),
+  /** Whether its readings count for its room's summaries, as just set. */
+  inRoomSummaries: (included: boolean, device?: string) =>
+    included
+      ? about(
+          device,
+          "Included in room summaries",
+          "included in room summaries",
+        )
+      : about(
+          device,
+          "Left out of room summaries",
+          "left out of room summaries",
+        ),
   /** By its new name, in either list. */
   renamed: (name?: string) => (name ? `Renamed ${name}` : "Renamed"),
   /** A machine's Running and finished settings, changed from its menu. */

@@ -75,6 +75,12 @@ export const devices = sqliteTable(
     // The type the household shows it as in place of its own, or nothing:
     // kept as chosen and used while the device's own type allows it.
     shownAs: text("shown_as"),
+    // Whether its readings count for its room's and the home's summaries:
+    // off for a sensor on a pipe, in a fridge or anywhere else that isn't
+    // the room's air, which the household knows and its driver can't.
+    inRoomSummaries: integer("in_room_summaries", { mode: "boolean" })
+      .notNull()
+      .default(true),
     // Removing a room keeps its devices, in no room.
     roomId: text("room_id").references(() => rooms.id, {
       onDelete: "set null",
