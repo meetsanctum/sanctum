@@ -28,6 +28,7 @@ import {
   WeekRangeChart,
   type ChartScale,
 } from "@meetsanctum/ui-sdk/charts";
+import { Info } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { coreJson } from "./core-fetch";
@@ -218,21 +219,29 @@ export function SensorDetail(props: {
 
 /**
  * That a sensor's readings don't count for its room, where the household
- * left them out of its summaries, and the way to its setting.
+ * left them out of its summaries, with the way to its setting in the
+ * sentence's end: "Not counting for Laundry. Change in Settings".
  */
 function LeftOut(props: { place: string; onChange?: () => void }) {
   const { language, words } = useWords(sensorWords);
   return (
-    <div lang={language} className="flex flex-col items-center gap-3">
-      <p className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)">
+    <p
+      lang={language}
+      className="m-0 flex items-start gap-2.5 text-sm leading-5 text-white"
+    >
+      <Info aria-hidden className="mt-px size-4.5 shrink-0 text-(--silver)" />
+      <span>
         {words.notCounting(props.place)}
-      </p>
-      {props.onChange && (
-        <Button variant="ring" size="sm" onClick={props.onChange}>
-          {words.changeInSettings}
-        </Button>
-      )}
-    </div>
+        {props.onChange && (
+          <>
+            {" "}
+            <Button variant="link" size="inline" onClick={props.onChange}>
+              {words.changeInSettings}
+            </Button>
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
