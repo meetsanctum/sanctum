@@ -29,6 +29,7 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/client/src/brand.ts"]
     },
     "test": {
+      "env": ["CHROME_BIN"],
       "inputs": [
         "$TURBO_DEFAULT$",
         ".env.production",
