@@ -68,6 +68,32 @@ describe("a sensor's tile", () => {
     });
   });
 
+  it("uses German measure names and decimal numbers in its reading line", () => {
+    const [tile] = tilesOf(
+      "de",
+      [
+        device("office", "Office sensor", "living", [
+          reading("temperature", 21.47),
+          reading("humidity", 48.4),
+          reading("illuminance", 318),
+        ]),
+      ],
+      places,
+    );
+
+    expect(tile).toMatchObject({
+      temperature: "21,5°",
+      readingLine: {
+        readings: [
+          { measure: "humidity", text: "48\u00a0%" },
+          { measure: "illuminance", text: "320 lx" },
+        ],
+        spoken:
+          "Temperatur 21,5°, Luftfeuchtigkeit 48\u00a0%, Helligkeit 320 lx",
+      },
+    });
+  });
+
   it("says a sensor error ahead of what it reads well", () => {
     const wrong = (measure: "temperature" | "humidity") => ({
       ...reading(measure, null),
@@ -113,6 +139,14 @@ describe("a sensor's tile", () => {
         undefined,
         { note: "Sensor error", readings: [], spoken: "Sensor error" },
       ],
+    ]);
+    expect(tiles("de").map((tile) => tile.readingLine)).toEqual([
+      {
+        note: "Sensorfehler",
+        readings: [{ measure: "illuminance", text: "5 lx" }],
+        spoken: "Sensorfehler, Helligkeit 5 lx",
+      },
+      { note: "Sensorfehler", readings: [], spoken: "Sensorfehler" },
     ]);
   });
 
