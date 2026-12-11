@@ -127,6 +127,14 @@ describe("Settings' pages", () => {
   });
 
   it("opens a device row's main light on its Settings over Settings", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     const lamp = light("lamp", "Desk Lamp");
     homeData.devices = [
       {
