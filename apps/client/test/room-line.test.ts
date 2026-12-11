@@ -232,4 +232,32 @@ describe("a room's line with a sensor left out of its summaries", () => {
         ?.temperature?.text,
     ).toBe("18.5°");
   });
+
+  it("leaves out a combined sensor and thermostat's temperature, keeping its activity and controls", () => {
+    const combined = thermostat("t", "Wall Display", "living", heating);
+    combined.capabilities.push(reading("temperature", 18.5));
+    expect(lineOf([combined])?.temperature?.text).toBe("18.5°");
+
+    const line = lineOf([{ ...combined, inRoomSummaries: false }])!;
+    expect(line.temperature?.text).toBe("Heating to 22°");
+    expect(line.thermostat).toMatchObject({
+      action: "heating",
+      label: "Wall Display, Heating to 22°",
+      tile: {
+        deviceId: "t",
+        disabled: false,
+        temperature: "18.5°",
+        thermostat: { current: "18.5°" },
+      },
+    });
+    expect(
+      lineOf([
+        climate("desk", "living", 19.1, 55),
+        {
+          ...combined,
+          inRoomSummaries: false,
+        },
+      ])?.temperature?.text,
+    ).toBe("19.1°");
+  });
 });

@@ -255,6 +255,9 @@ export function thermostatTile(
     on: false,
     dims: false,
     disabled: false,
+    ...(device.inRoomSummaries === false && {
+      inRoomSummaries: false as const,
+    }),
   };
   if (device.availability === "offline") {
     return { ...tile, status: said.offline, disabled: true };
@@ -344,7 +347,7 @@ export function roomLineThermostat(
     tile,
     action: doing === "heating" || doing === "cooling" ? doing : null,
     doing: doingWords(language, doing, target, keeping),
-    ...(current !== undefined && { current }),
+    ...(tile.inRoomSummaries !== false && current !== undefined && { current }),
   };
 }
 

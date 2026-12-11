@@ -118,7 +118,7 @@ describe("Include in room summaries", () => {
     );
   const line = () => container.querySelector("li")!.textContent;
 
-  it("leaves a sensor out, saying what that does and that it's not counting", async () => {
+  it("leaves a sensor out and includes it again, saying whether it counts", async () => {
     devices = [flow()];
     await show();
     await openMenu("Heating Flow");
@@ -135,6 +135,19 @@ describe("Include in room summaries", () => {
     expect(item()?.getAttribute("aria-checked")).toBe("false");
     expect(item()?.textContent).toBe(
       "Include in room summariesLeft out of Office and Environment",
+    );
+
+    await act(async () => item()!.click());
+    expect(saved).toEqual([
+      { id: "flow", inRoomSummaries: false },
+      { id: "flow", inRoomSummaries: true },
+    ]);
+    expect(line()).not.toContain("Not counting for Office");
+
+    await openMenu("Heating Flow");
+    expect(item()?.getAttribute("aria-checked")).toBe("true");
+    expect(item()?.textContent).toBe(
+      "Include in room summariesCounts for Office and Environment",
     );
   });
 
