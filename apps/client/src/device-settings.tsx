@@ -90,7 +90,7 @@ import { ShowAsDialog, showsAsInDialog } from "./show-as-dialog";
 
 type CardId = "general" | "readings" | "firmware" | "history";
 type Failure = { card: CardId; title: string; reason: string };
-type Dialog = "showAs" | "motion" | "cycle" | "repair" | "update";
+type Dialog = "showAs" | "motion" | "cycle" | "update";
 
 export function DeviceSettings(props: {
   device: DeviceInfo;
@@ -118,7 +118,11 @@ export function DeviceSettings(props: {
   const [editing, setEditing] = useState<Editing>();
   const edit = (action: EditAction) => setEditing({ action, device });
   const [dialog, setDialog] = useState<Dialog>();
-  const close = () => setDialog(undefined);
+  const [repairing, setRepairing] = useState<DeviceInfo>();
+  const close = () => {
+    setDialog(undefined);
+    setRepairing(undefined);
+  };
 
   // Whether its history is kept, for a device that has one, once known.
   const hasHistory = device.capabilities.some(
@@ -144,8 +148,17 @@ export function DeviceSettings(props: {
   // a live message that came meanwhile is newer.
   const latest = useRef(device);
   latest.current = device;
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      latestSave.current.clear();
+      commandAttempts.current.clear();
+    };
+  }, []);
   const answered = (before: DeviceInfo, response: DeviceInfo) => {
-    if (latest.current === before) onChanged(response);
+    if (mounted.current && latest.current === before) onChanged(response);
   };
 
   const failed = (card: CardId, title: string, reason: string) => {
@@ -230,7 +243,7 @@ export function DeviceSettings(props: {
       method: "POST",
       json: { id: device.id },
     });
-    if (latest.current !== before) return latest.current;
+    if (!mounted.current || latest.current !== before) return latest.current;
     onChanged(response);
     return response;
   };
@@ -529,7 +542,7 @@ export function DeviceSettings(props: {
           <OpenRow
             icon={Wrench}
             label={words.repair}
-            onClick={() => setDialog("repair")}
+            onClick={() => setRepairing(device)}
           />
         )}
       </SettingsCard>
@@ -581,7 +594,7 @@ export function DeviceSettings(props: {
         onSave={(_, change) => saveCycle(change)}
       />
       <RepairDevice
-        device={dialog === "repair" ? device : undefined}
+        device={repairing}
         devices={props.devices}
         appName={props.appName}
         onClose={close}

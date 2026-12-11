@@ -67,7 +67,9 @@ function SettingsOf(props: {
       appName={zigbee.name}
       onChanged={(changed) =>
         setShown((current) =>
-          current.map((each) => (each.id === changed.id ? changed : each)),
+          current.some((each) => each.id === changed.id)
+            ? current.map((each) => (each.id === changed.id ? changed : each))
+            : [...current, changed],
         )
       }
       onRemoved={(gone) =>

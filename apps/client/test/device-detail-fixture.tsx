@@ -8,6 +8,7 @@ import type { HostedApp } from "../src/apps";
 import { useArtwork } from "../src/artwork";
 import { coreJson } from "../src/core-fetch";
 import { DeviceDetail } from "../src/device-detail";
+import type { OnHome } from "../src/dashboards";
 import { forgetPageTicket } from "../src/frames/page-ticket";
 import { useDevices } from "../src/use-devices";
 import { devicePageAnswer } from "./device-detail-app-fixtures";
@@ -32,6 +33,7 @@ type DetailOptions = {
   openFirstPage?: boolean;
   openPage?: "settings";
   apps?: readonly HostedApp[];
+  home?: OnHome;
 };
 
 export function deviceDetailFixture(
@@ -58,7 +60,7 @@ export function deviceDetailFixture(
         devices={shown}
         apps={props.apps ?? defaults.apps ?? []}
         live={live}
-        home={unknownHome}
+        home={props.home ?? unknownHome}
         onClose={() => {}}
         onCovering={() => {}}
         onShowActivity={() => {}}
@@ -95,6 +97,7 @@ export function deviceDetailFixture(
       "ResizeObserver",
       class {
         observe() {}
+        unobserve() {}
         disconnect() {}
       },
     );

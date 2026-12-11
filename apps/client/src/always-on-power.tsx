@@ -1,6 +1,7 @@
-import type { DeviceType } from "@meetsanctum/app-sdk";
+import { deviceTypeTraits, type DeviceType } from "@meetsanctum/app-sdk";
 import {
   Button,
+  PowerButton,
   SwipePages,
   useShowFailed,
   useWords,
@@ -26,7 +27,9 @@ import { deviceTypeIcon } from "./device-type-icons";
 // off does and that it stays off. Turn on, while it is off, asks nothing.
 // Pages of the shell's own, such as its History, follow, as a switch's do.
 
-export function AlwaysOnControls(props: {
+// Both kinds of switch keep the same pages mounted when Show as changes
+// whether it must stay on, including Settings and the dialog it opened.
+export function SwitchControls(props: {
   name: string;
   type: DeviceType;
   on: boolean;
@@ -44,8 +47,13 @@ export function AlwaysOnControls(props: {
   show?: { id: string };
 }) {
   const { language, words } = useWords(devicePageWords);
+  const alwaysOn = deviceTypeTraits(props.type).alwaysOn;
+  const { surface } = useShowFailed<HTMLDivElement>(props.failures);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      ref={alwaysOn ? undefined : surface}
+      className="flex min-h-0 flex-1 flex-col"
+    >
       <SwipePages
         label={props.name}
         pages={[
@@ -55,7 +63,17 @@ export function AlwaysOnControls(props: {
             labelLang: language,
             icon: Power,
             muted: props.disabled,
-            content: <AlwaysOnPower {...props} />,
+            content: alwaysOn ? (
+              <AlwaysOnPower {...props} />
+            ) : (
+              <PowerButton
+                name={props.name}
+                on={props.on}
+                disabled={props.disabled}
+                detail={props.detail}
+                onToggle={() => props.onSwitch(!props.on)}
+              />
+            ),
           },
           ...props.pages,
         ]}

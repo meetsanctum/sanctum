@@ -63,6 +63,9 @@ export const en = {
   addTo: (home: string) => `Add to ${home}`,
   /** What pressing it does while it is on, for a screen reader, after "On Home". */
   removeFrom: (home: string) => `, remove from ${home}`,
+  notAddedTo: (name: string, home: string) => `${name} wasn't added to ${home}`,
+  notTakenOff: (name: string, home: string) =>
+    `${name} wasn't taken off ${home}`,
   // Its Settings page, the detail's last: its cards' headings, in Title
   // Case as Settings' are, and their rows.
   settings: {

@@ -5,15 +5,12 @@ import type {
   MediaCommand,
   ThermostatCommand,
 } from "@meetsanctum/app-sdk";
-import {
-  deviceCategoryTitle,
-  deviceTypeTraits,
-  registerPermission,
-} from "@meetsanctum/app-sdk";
+import { deviceCategoryTitle, registerPermission } from "@meetsanctum/app-sdk";
 import {
   contactIcon,
   deviceKindsOf,
   LightControls,
+  Problem,
   SwipePages,
   type LiveFeed,
   useHomeClock,
@@ -57,12 +54,12 @@ import { DeviceSettings } from "./device-settings";
 import { primaryKindOf } from "./device-tile-sections";
 import { isSwitchable, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
-import { OnHomeButton } from "./on-home-button";
+import { OnHomeButton, type HomeFailure } from "./on-home-button";
 import { Overlay } from "./overlay";
 import { EnergyPart } from "./energy-history";
 import { meterOf, powerUseText } from "./power-use";
 import { SensorDetail } from "./sensor-detail";
-import { AlwaysOnControls } from "./always-on-power";
+import { SwitchControls } from "./always-on-power";
 import { doingOf, isThermostat } from "./thermostat";
 import { ThermostatPage } from "./thermostat-detail";
 import { thermostatWords } from "./thermostat-words";
@@ -586,6 +583,7 @@ export function DeviceDetail(props: {
   // player's; its History and Activity are on the plain veil.
   const tint = page === "playing" || page === "remote" ? playingTint : null;
   const onPageChange = (page: string) => setSelection({ detailKey, page });
+  const [homeFailure, setHomeFailure] = useState<HomeFailure>();
 
   return (
     <Overlay
@@ -617,17 +615,21 @@ export function DeviceDetail(props: {
             device={device}
             home={props.home}
             on={props.home.devices.includes(device.id)}
+            onFailure={setHomeFailure}
           />
+        )
+      }
+      footer={
+        homeFailure &&
+        homeFailure.device === device?.id && (
+          <Problem title={homeFailure.title}>{homeFailure.reason}</Problem>
         )
       }
     >
       {tile &&
         hasDetail &&
-        (device &&
-        control?.kind === "switch" &&
-        controlTile &&
-        deviceTypeTraits(device.type).alwaysOn ? (
-          <AlwaysOnControls
+        (device && control?.kind === "switch" && controlTile ? (
+          <SwitchControls
             key={detailKey}
             name={name}
             type={device.type}

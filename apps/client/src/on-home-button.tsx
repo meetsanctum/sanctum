@@ -5,6 +5,9 @@ import { useId } from "react";
 
 import type { OnHome } from "./dashboards";
 import { devicePageWords } from "./device-page-words";
+import { problemReason } from "./device-parts";
+
+export type HomeFailure = { device: string; title: string; reason: string };
 
 // Puts the device on Home or takes it off: Add to Home, White with a filled
 // house as On Home while it is. On a phone only its house shows, so the
@@ -14,6 +17,7 @@ export function OnHomeButton(props: {
   device: DeviceInfo;
   home: OnHome;
   on: boolean;
+  onFailure: (failure: HomeFailure | undefined) => void;
 }) {
   const { device, home, on } = props;
   const isPhone = usePhone();
@@ -24,11 +28,19 @@ export function OnHomeButton(props: {
       variant="outline"
       size={isPhone ? "bar" : "default"}
       data-on={on ? "" : undefined}
-      onClick={() =>
+      onClick={() => {
+        props.onFailure(undefined);
         void (on ? home.remove(device.id) : home.add(device.id)).catch(
-          () => undefined,
-        )
-      }
+          (error: unknown) =>
+            props.onFailure({
+              device: device.id,
+              title: on
+                ? words.notTakenOff(device.name, home.name)
+                : words.notAddedTo(device.name, home.name),
+              reason: problemReason(language, error),
+            }),
+        );
+      }}
       className="min-w-0"
     >
       {on ? <FilledHouse /> : <House aria-hidden="true" />}

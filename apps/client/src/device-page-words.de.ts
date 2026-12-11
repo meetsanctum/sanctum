@@ -46,6 +46,8 @@ export const de: Words<typeof en> = {
   onHome: (home) => `Auf ${home}`,
   addTo: (home) => `Zu ${home} hinzufügen`,
   removeFrom: (home) => `, von ${home} entfernen`,
+  notAddedTo: (name, home) => `${name} wurde nicht zu ${home} hinzugefügt`,
+  notTakenOff: (name, home) => `${name} wurde nicht von ${home} entfernt`,
   settings: {
     general: "Allgemein",
     name: "Name",
