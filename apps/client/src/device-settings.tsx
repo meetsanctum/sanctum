@@ -132,11 +132,6 @@ export function DeviceSettings(props: {
   const [kept, setKept] = useState<boolean>();
   // A choice made here or on another client, which its History follows.
   const historyKept = useHistoryKept();
-  const { heard } = historyKept;
-  const chosen = (choice: boolean) => {
-    setKept(choice);
-    heard(choice);
-  };
   useEffect(() => {
     if (historyKept.kept !== undefined) setKept(historyKept.kept);
   }, [historyKept.kept]);
@@ -228,8 +223,11 @@ export function DeviceSettings(props: {
 
   const keep = () => {
     trying();
+    const saved = historyKept.saving();
     keepHistory(device.id, true)
-      .then(() => chosen(true))
+      .then(() => {
+        if (saved(true)) setKept(true);
+      })
       .catch((error: unknown) =>
         failed(
           "history",
@@ -586,7 +584,7 @@ export function DeviceSettings(props: {
           if (editing) answered(editing.device, response);
         }}
         onRemoved={props.onRemoved}
-        onForgotten={() => chosen(false)}
+        onForgotten={() => setKept(false)}
       />
       <ShowAsDialog
         device={dialog === "showAs" ? device : undefined}

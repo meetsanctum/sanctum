@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -23,13 +24,13 @@ export type HistoryKeptChanges = {
   revision: number;
   /** The choice last heard, if any. */
   kept?: boolean;
-  /** Says what was chosen here, as the core answered. */
-  heard: (kept: boolean) => void;
+  /** Starts a save, whose answer applies only until a live choice arrives. */
+  saving: () => (kept: boolean) => boolean;
 };
 
 const HistoryKeptContext = createContext<HistoryKeptChanges>({
   revision: 0,
-  heard: () => undefined,
+  saving: () => () => true,
 });
 
 export const HistoryKeptProvider = HistoryKeptContext.Provider;
@@ -42,6 +43,7 @@ export function useFollowHistoryKept(
   device: string | undefined,
 ): HistoryKeptChanges {
   const [state, setState] = useState<Heard>({ device, revision: 0 });
+  const liveChoices = useRef(0);
   const heard = useCallback(
     (kept: boolean) =>
       setState((last) =>
@@ -51,6 +53,14 @@ export function useFollowHistoryKept(
       ),
     [device],
   );
+  const saving = useCallback(() => {
+    const before = liveChoices.current;
+    return (kept: boolean) => {
+      if (liveChoices.current !== before) return false;
+      heard(kept);
+      return true;
+    };
+  }, [heard]);
   useEffect(() => {
     setState((last) =>
       last.device === device ? last : { device, revision: 0 },
@@ -59,15 +69,24 @@ export function useFollowHistoryKept(
     return live.subscribe({
       message(message) {
         if (message.type === "history.kept" && message.device === device) {
+          liveChoices.current++;
           heard(message.kept);
         }
+      },
+      refresh() {
+        // A choice may have been missed. Forget it without rereading history.
+        setState((last) =>
+          last.device === device && last.kept !== undefined
+            ? { device, revision: last.revision }
+            : last,
+        );
       },
     });
   }, [live, device, heard]);
   const current = state.device === device ? state : { revision: 0 };
   return useMemo(
-    () => ({ revision: current.revision, kept: current.kept, heard }),
-    [current.revision, current.kept, heard],
+    () => ({ revision: current.revision, kept: current.kept, saving }),
+    [current.revision, current.kept, saving],
   );
 }
 

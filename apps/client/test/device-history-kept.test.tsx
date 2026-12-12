@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import type { DeviceInfo } from "@meetsanctum/app-sdk";
+import type { DeviceInfo, HistoryKept } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { deferred } from "./deferred";
 import { deviceDetailFixture } from "./device-detail-fixture";
 import { plugOn } from "./place-pages-fixtures";
 
@@ -68,6 +69,74 @@ const reads = () =>
 const shows = (text: string) => history().textContent?.includes(text);
 
 describe("a device's History", () => {
+  it("forgets a remembered choice on refresh without rereading history", async () => {
+    await view.open("plug/power", { openPage: "settings" });
+    await select("History");
+    kept = false;
+    await act(async () =>
+      view.live.publish({ type: "history.kept", device: plug.id, kept }),
+    );
+    expect(shows(notKept)).toBe(true);
+    const before = reads();
+
+    // Keeping it again was missed while the connection was away.
+    kept = true;
+    await act(async () => view.live.refresh());
+    expect(reads()).toBe(before);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(async () =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    await act(async () =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    expect(shows(notKept)).toBe(false);
+    const afterReading = reads();
+
+    kept = false;
+    await act(async () =>
+      view.live.publish({ type: "history.kept", device: plug.id, kept }),
+    );
+    expect(reads()).toBe(afterReading + 1);
+    expect(shows(notKept)).toBe(true);
+  });
+
+  it.each([true, false])(
+    "preserves newer live choices when saving kept=%s answers late",
+    async (choice) => {
+      kept = !choice;
+      const response = deferred<HistoryKept>();
+      const original = vi.mocked(coreJson).getMockImplementation()!;
+      vi.mocked(coreJson).mockImplementation((path, init) =>
+        path === "/api/history/keep" ? response.promise : original(path, init),
+      );
+      await view.open("plug/power", { openPage: "settings" });
+      await act(async () => keepSwitch().click());
+      if (!choice) await act(async () => button("Delete history").click());
+      expect(
+        vi
+          .mocked(coreJson)
+          .mock.calls.filter(([path]) => path === "/api/history/keep"),
+      ).toHaveLength(1);
+
+      for (const next of [choice, !choice]) {
+        kept = next;
+        await act(async () =>
+          view.live.publish({ type: "history.kept", device: plug.id, kept }),
+        );
+      }
+      const before = reads();
+      await act(async () =>
+        response.resolve({ device: plug.id, kept: choice }),
+      );
+      expect(keepSwitch().getAttribute("aria-checked")).toBe(String(!choice));
+      expect(reads()).toBe(before);
+      await select("History");
+      expect(shows(notKept)).toBe(choice);
+    },
+  );
+
   it("shows at once that its history is no longer kept, and is again", async () => {
     await view.open("plug/power", { openPage: "settings" });
     await select("History");
