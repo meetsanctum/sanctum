@@ -110,8 +110,8 @@ export const en = {
     noZigbeeAdapter: `No Zigbee adapter is plugged in. Plug it in, ${zigbeeStarts}`,
     zigbeeAdapterUnplugged: `The Zigbee adapter it uses isn't plugged in. Plug it in again, ${zigbeeStarts}`,
     severalZigbeeAdapters:
-      "Several Zigbee adapters are plugged in. Unplug the ones it shouldn't use",
-    zigbeeAdapterType: `${productName} doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”`,
+      "Several Zigbee adapters are plugged in. Open Zigbee and choose one under Zigbee adapter",
+    zigbeeAdapterType: `${productName} doesn't recognise this Zigbee adapter's type by itself. Open Zigbee and choose the adapter type under Zigbee adapter`,
     needsMemory:
       "It needs more memory and will keep trying to start. Turning off an app you don't use may help",
     startsAgain: `${productName} starts it again by itself`,

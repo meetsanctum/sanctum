@@ -163,8 +163,8 @@ export const de: Words<typeof en> = {
     adapterGone:
       "Der verwendete Zigbee-Adapter ist nicht eingesteckt. Steck ihn wieder ein, dann startet Zigbee von selbst.",
     severalAdapters:
-      "Mehrere Zigbee-Adapter sind eingesteckt. Zieh die heraus, die es nicht verwenden soll.",
-    chooseAdapterType: `${productName} erkennt den Typ dieses Zigbee-Adapters nicht von selbst. Wie du ihn wählst, steht in der Installationsanleitung unter „Zigbee does not start“.`,
+      "Mehrere Zigbee-Adapter sind eingesteckt. Öffne Zigbee und wähle unter „Zigbee-Adapter“ einen aus.",
+    chooseAdapterType: `${productName} erkennt den Typ dieses Zigbee-Adapters nicht von selbst. Öffne Zigbee und wähle unter „Zigbee-Adapter“ den Adaptertyp.`,
     memory: (wait) => `${wait}.`,
     triesAgain: "Es versucht es von selbst erneut.",
     updatedApp: (app, version) => `${app} auf ${version} aktualisiert`,

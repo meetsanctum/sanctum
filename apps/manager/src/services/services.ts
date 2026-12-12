@@ -34,10 +34,9 @@ import {
   type SpecContext,
 } from "./registry.js";
 import type { ServicesState, ServicesStateStore } from "./state.js";
-import {
-  chooseZigbeeCoordinator,
-  scanZigbeeCoordinators,
-} from "./zigbee-coordinator.js";
+import { scanZigbeeCoordinators } from "./zigbee-coordinator.js";
+import { adapterSettings, type AdapterChange } from "./adapter-settings.js";
+import { zigbee2mqttData, zigbee2mqttImage } from "./zigbee2mqtt.js";
 import type { ZigbeeAdapter } from "./zigbee-coordinator-profiles.js";
 
 // Runs the services apps ask for and keeps them healthy. The core asks on an
@@ -229,6 +228,41 @@ export function createServices(options: {
       observed.set(name, { state: "failed", problem }),
   });
 
+  const adapter = adapterSettings({
+    store,
+    hostDevDir,
+    log,
+    onCoordinator: options.onCoordinator,
+    running: () => status("zigbee2mqtt").state === "running",
+    backup: async () => {
+      const service = "zigbee2mqtt";
+      const state = store.current();
+      const change = state.imageChanges?.[service];
+      if (change && change.status !== "kept-back")
+        throw new ServiceBusyError("The bridge is updating");
+      await stopServiceContainer({ docker, service, log });
+      observed.clear(service);
+      // An unrecognised first stick can have a saved path before the
+      // bridge has ever started or created network data.
+      if (!change && !state.images?.[service]) {
+        try {
+          await docker.getVolume(zigbee2mqttData).inspect();
+        } catch (error) {
+          if (isNotFound(error)) return;
+          throw error;
+        }
+      }
+      await imageChanges.backupCoordinator(
+        state.images?.[service] ?? zigbee2mqttImage,
+        change?.volumes ?? [{ name: zigbee2mqttData, target: "/app/data" }],
+      );
+    },
+    changed: (choice) => {
+      observed.clear("zigbee2mqtt");
+      options.onCoordinator?.(choice.path, choice.adapter, "person");
+    },
+  });
+
   function forApps(name: string) {
     const definition = findService(name);
     if (!definition?.forApps) {
@@ -348,38 +382,6 @@ export function createServices(options: {
         : {}),
       ...definition.connection?.(Math.floor(totalMemory() / (1024 * 1024))),
     };
-  }
-
-  async function zigbeeCoordinator() {
-    const candidates = await scanZigbeeCoordinators(hostDevDir);
-    let result = chooseZigbeeCoordinator(
-      store.current().zigbeeCoordinator,
-      candidates,
-    );
-    if ("picked" in result && result.picked) {
-      // Keep the pick, so a second coordinator plugged in later changes
-      // nothing. Recheck inside the write queue: a person's choice may
-      // have been saved while the scan or this write was waiting.
-      result = await store.update((draft) => {
-        const latest = chooseZigbeeCoordinator(
-          draft.zigbeeCoordinator,
-          candidates,
-        );
-        if ("picked" in latest && latest.picked) {
-          draft.zigbeeCoordinator = latest.picked;
-        }
-        return latest;
-      });
-      if ("picked" in result && result.picked) {
-        log(`Using the Zigbee coordinator ${result.picked.path}`);
-        options.onCoordinator?.(
-          result.picked.path,
-          result.picked.adapter,
-          "manager",
-        );
-      }
-    }
-    return result;
   }
 
   async function reconcileOne(
@@ -678,6 +680,20 @@ export function createServices(options: {
       );
     },
 
+    adapterSettings: adapter.read,
+    async configureAdapter(change: AdapterChange) {
+      try {
+        await inServiceTurn("zigbee-adapter", () =>
+          options.operations.claim({ kind: "zigbee-adapter" }, () =>
+            adapter.save(change),
+          ),
+        );
+      } finally {
+        await options.onChange?.();
+      }
+      return adapter.read();
+    },
+
     async zigbeeCoordinators() {
       return {
         chosen: store.current().zigbeeCoordinator ?? null,
@@ -752,12 +768,16 @@ export function createServices(options: {
           const account = state.mqttAccounts[client.username];
           return account ? [{ ...client, hash: account.hash }] : [];
         }),
-        zigbeeCoordinator,
+        zigbeeCoordinator: adapter.coordinator,
       };
       for (const definition of serviceDefinitions) {
         if (!wanted.has(definition.name)) continue;
         try {
-          await reconcileOne(definition, context);
+          if (definition.name === "zigbee2mqtt")
+            await inServiceTurn("zigbee-adapter", () =>
+              reconcileOne(definition, context),
+            );
+          else await reconcileOne(definition, context);
           if (definition.name === "mosquitto") brokerState = state;
         } catch (error) {
           log(`${definition.name}: ${errorMessage(error)}`);

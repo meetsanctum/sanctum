@@ -83,8 +83,8 @@ export const de: Words<typeof en> = {
     noZigbeeAdapter: `Es ist kein Zigbee-Adapter angeschlossen. Schließ einen an, ${zigbeeStarts}`,
     zigbeeAdapterUnplugged: `Der Zigbee-Adapter, den es nutzt, ist nicht angeschlossen. Schließ ihn wieder an, ${zigbeeStarts}`,
     severalZigbeeAdapters:
-      "Mehrere Zigbee-Adapter sind angeschlossen. Zieh die ab, die es nicht nutzen soll",
-    zigbeeAdapterType: `${productName} erkennt den Typ dieses Zigbee-Adapters nicht von selbst. Die Installationsanleitung erklärt unter „Zigbee does not start“, wie du ihn auswählst`,
+      "Mehrere Zigbee-Adapter sind angeschlossen. Öffne Zigbee und wähle unter „Zigbee-Adapter“ einen aus",
+    zigbeeAdapterType: `${productName} erkennt den Typ dieses Zigbee-Adapters nicht von selbst. Öffne Zigbee und wähle unter „Zigbee-Adapter“ den Adaptertyp`,
     needsMemory:
       "Es braucht mehr Arbeitsspeicher und versucht weiter zu starten. Eine App auszuschalten, die du nicht verwendest, kann helfen",
     startsAgain: `${productName} startet es von selbst neu`,

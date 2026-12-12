@@ -166,8 +166,8 @@ export const en = {
     adapterGone:
       "The Zigbee adapter it uses isn't plugged in. Plug it in again, and Zigbee starts by itself.",
     severalAdapters:
-      "Several Zigbee adapters are plugged in. Unplug the ones it shouldn't use.",
-    chooseAdapterType: `${productName} doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”.`,
+      "Several Zigbee adapters are plugged in. Open Zigbee and choose one under Zigbee adapter.",
+    chooseAdapterType: `${productName} doesn't recognise this Zigbee adapter's type by itself. Open Zigbee and choose the adapter type under Zigbee adapter.`,
     /** What it waits for memory for, as a sentence. */
     memory: (wait: string) => `${wait}.`,
     triesAgain: "It will try again by itself.",

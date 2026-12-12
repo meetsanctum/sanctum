@@ -6,6 +6,11 @@ import {
   serviceStatus,
 } from "./manager-answers.js";
 
+import {
+  adapterSettings,
+  type AdapterChange,
+} from "./system/zigbee-adapter.js";
+
 function servicePath(service: string, app: string) {
   return `/api/services/${encodeURIComponent(service)}/apps/${encodeURIComponent(app)}`;
 }
@@ -34,6 +39,16 @@ export function createManagerServices(options: {
 }) {
   const { call, once, ask, expectGranted, parseBody } = options;
   return {
+    async zigbeeAdapter(change?: AdapterChange) {
+      const body = await once(
+        change ? "PUT" : "GET",
+        "/api/services/zigbee2mqtt/adapter",
+        change,
+        change ? 120000 : 5000,
+      );
+      return parseBody(adapterSettings, body);
+    },
+
     // Where a service answers over HTTP while it runs, as Ollama does, or
     // null while it doesn't.
     async serviceUrl(service: string) {

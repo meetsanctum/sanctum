@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import type { Gate } from "../app-host/gate.js";
 import { changedBy, parseRequest } from "../auth/callers.js";
+import { relay, SystemError } from "./errors.js";
+import { adapterChange, type AdapterManager } from "./zigbee-adapter.js";
 import type { Power } from "./power.js";
 import type { Restores } from "./restore.js";
 import type { Space } from "./space.js";
@@ -32,7 +34,7 @@ const start = z.object({ version: z.string().min(1).max(128).optional() });
 
 export function registerSystemRoutes(
   app: FastifyInstance,
-  options: {
+  options: AdapterManager & {
     updates: Updates;
     restores: Restores;
     status: Status;
@@ -47,6 +49,18 @@ export function registerSystemRoutes(
     gate.admit(request.principal!, { tier: "destructive" });
 
   app.get("/api/system/status", async () => status.status());
+
+  const adapter = options.zigbeeAdapter;
+  app.get("/api/system/zigbee-adapter", async () => {
+    if (!adapter) throw new SystemError("manager_unavailable");
+    return relay(() => adapter());
+  });
+  app.post("/api/system/zigbee-adapter", async (request) => {
+    destructive(request);
+    const change = parseRequest(adapterChange, request.body);
+    if (!adapter) throw new SystemError("manager_unavailable");
+    return relay(() => adapter(change));
+  });
 
   app.get("/api/system/history", async () => status.history());
 

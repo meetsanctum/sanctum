@@ -9,6 +9,7 @@ import {
   type Services,
 } from "./services.js";
 import { OperationConflictError } from "../operations.js";
+import { adapterChange, AdapterConflict } from "./adapter-settings.js";
 import { zigbeeAdapters } from "./zigbee-coordinator-profiles.js";
 
 // The services API on the manager's socket, which only the core reaches. The
@@ -131,6 +132,25 @@ export function registerServiceRoutes(
       }
     },
   );
+
+  app.get("/api/services/zigbee2mqtt/adapter", () =>
+    services.adapterSettings(),
+  );
+  app.put("/api/services/zigbee2mqtt/adapter", async (request, reply) => {
+    const choice = adapterChange.safeParse(request.body);
+    if (!choice.success)
+      return reply.code(400).send({ error: "Invalid adapter configuration" });
+    try {
+      return await services.configureAdapter(choice.data);
+    } catch (error) {
+      if (
+        error instanceof OperationConflictError ||
+        error instanceof AdapterConflict
+      )
+        return reply.code(409).send({ error: error.message });
+      return fail(reply, error);
+    }
+  });
 
   app.get("/api/services/zigbee2mqtt/coordinator", async () =>
     services.zigbeeCoordinators(),

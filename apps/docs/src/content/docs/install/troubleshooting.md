@@ -54,9 +54,21 @@ Sanctum itself is the last way back in.
 
 ## Zigbee does not start
 
-Settings → System says what is missing: no stick plugged in, or
-several. If it asks you to choose the stick's adapter type, Sanctum does not
-recognise that type by itself. On the machine, list the sticks it sees:
+Open **Apps → Zigbee → Zigbee adapter**. If the adapter is missing,
+plug it back in and choose **Scan again**. If several are plugged in,
+choose the one you want. Check the serial port to tell identical adapters
+apart. If the type is unknown, look up your model in the
+[Zigbee2MQTT adapter list](https://www.zigbee2mqtt.io/guide/adapters/).
+Leave the baud rate and hardware flow control on Automatic unless your
+adapter needs different settings. Saving interrupts Zigbee briefly.
+
+To change adapters, select the new one and choose **Replace adapter**.
+**Back up and replace** stops the bridge and copies its data before
+switching. Keep the old adapter. The copy alone cannot transfer every
+radio setting. Check [adapter migration support](https://www.zigbee2mqtt.io/guide/faq/#how-do-i-migrate-from-one-adapter-to-another)
+before switching. You may need to pair devices again.
+
+For initial setup from the command line, list the adapters on the machine:
 
 ```sh
 sudo docker exec sanctum-manager node dist/cli.js coordinator

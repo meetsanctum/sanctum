@@ -6,7 +6,10 @@ import { createSpace, type SpaceManager } from "./space.js";
 import { createStatus, type StatusManager } from "./status.js";
 import { createUpdates, type UpdateManager } from "./updates.js";
 
-export type SystemManager = PowerManager &
+import type { AdapterManager } from "./zigbee-adapter.js";
+
+export type SystemManager = AdapterManager &
+  PowerManager &
   SpaceManager &
   StatusManager &
   UpdateManager;
@@ -39,6 +42,7 @@ export function assembleSystem(
   restores.applyMarker();
   return {
     restores,
+    zigbeeAdapter: manager.zigbeeAdapter?.bind(manager),
     updates: createUpdates({
       manager,
       version,

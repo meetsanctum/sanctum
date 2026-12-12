@@ -396,6 +396,81 @@ describe("services", () => {
     ).toEqual([expect.objectContaining({ PathOnHost: conbee })]);
   });
 
+  it("saves serial overrides and backs up the stopped bridge before replacing its adapter", async () => {
+    const { docker, dev, services, dataDir } = await setup();
+    await dev.plug(zbt2, "ttyACM0");
+    await services.need("zigbee2mqtt", app);
+    await services.reconcile();
+    const current = await services.adapterSettings();
+    expect(current.active).toBe(true);
+    expect(current.candidates[0]).toMatchObject({
+      baudRate: 460800,
+      rtscts: true,
+    });
+    const change = {
+      revision: current.revision,
+      path: zbt2,
+      adapter: "ember" as const,
+      baudRate: 115200,
+      rtscts: false,
+      replace: false,
+    };
+    const saved = await services.configureAdapter(change);
+    await services.reconcile();
+    expect(env(docker, "sanctum-zigbee2mqtt")).toMatchObject({
+      ZIGBEE2MQTT_CONFIG_SERIAL_BAUDRATE: "115200",
+      ZIGBEE2MQTT_CONFIG_SERIAL_RTSCTS: "false",
+    });
+    await expect(services.configureAdapter(change)).rejects.toThrow("changed");
+    await dev.plug(conbee, "ttyACM1");
+    const replacement = {
+      revision: saved.revision,
+      path: conbee,
+      adapter: "deconz" as const,
+      replace: true,
+    };
+    await expect(
+      services.configureAdapter({ ...replacement, replace: false }),
+    ).rejects.toThrow("Confirm");
+    docker.getArchiveError = new Error("No space");
+    await expect(services.configureAdapter(replacement)).rejects.toThrow(
+      "No space",
+    );
+    expect((await services.adapterSettings()).chosen?.path).toBe(zbt2);
+    docker.getArchiveError = null;
+    await services.reconcile();
+    expect((await services.configureAdapter(replacement)).chosen?.path).toBe(
+      conbee,
+    );
+    const backups = join(dataDir, "backups");
+    const copy = (await readdir(backups)).find((name) =>
+      name.startsWith("zigbee2mqtt-"),
+    )!;
+    expect(await readdir(join(backups, copy))).toContain(
+      "sanctum-zigbee2mqtt-data.tar",
+    );
+    await services.reconcile();
+    expect(env(docker, "sanctum-zigbee2mqtt")).toMatchObject({
+      ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: "deconz",
+    });
+  });
+
+  it("refuses a USB adapter removed after the scan", async () => {
+    const { dev, services } = await setup();
+    await dev.plug(zbt2, "ttyACM0");
+    const { revision } = await services.adapterSettings();
+    await dev.unplug(zbt2, "ttyACM0");
+    await expect(
+      services.configureAdapter({
+        revision,
+        path: zbt2,
+        adapter: "ember",
+        replace: false,
+      }),
+    ).rejects.toThrow("unplugged");
+    expect((await services.adapterSettings()).chosen).toBeNull();
+  });
+
   it("respects a manual choice made while an automatic pick waits to save", async () => {
     const { docker, dev, services, store } = await setup();
     await services.need("zigbee2mqtt", app);

@@ -643,7 +643,7 @@ describe("the words", () => {
     expect(
       zigbee("Choose the adapter type of the Zigbee coordinator /dev/x")[1],
     ).toBe(
-      "Sanctum doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”",
+      "Sanctum doesn't recognise this Zigbee adapter's type by itself. Open Zigbee and choose the adapter type under Zigbee adapter",
     );
     expect(zigbee("It is exited", "failed")).toEqual([
       "Zigbee stopped",

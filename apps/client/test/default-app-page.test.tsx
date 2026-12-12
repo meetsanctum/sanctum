@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { light } from "./settings-devices-fixtures";
 import { listedApps } from "../src/apps-page";
 import { coreJson } from "../src/core-fetch";
 import { appBackdrop, DefaultAppPage } from "../src/default-app-page";
@@ -35,13 +36,14 @@ const manifest = (driver: boolean) =>
   ({
     id: example.id,
     summary: "Brings your example devices into your home.",
-    driver: driver ? { hooks: [] } : null,
+    driver: driver ? { hooks: ["add"] } : null,
   }) as unknown as ManifestInfo;
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -51,16 +53,21 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.mocked(coreJson).mockReset();
+  vi.unstubAllGlobals();
 });
 
-async function show(app: AppInfo, live = createLiveFeed()) {
+async function show(
+  app: AppInfo,
+  live = createLiveFeed(),
+  devices: ReturnType<typeof light>[] = [],
+) {
   const openDevices = vi.fn();
   await act(async () => {
     root.render(
       <DefaultAppPage
         app={app}
         live={live}
-        deviceCount={0}
+        home={{ devices, places: undefined, loaded: true, apply: vi.fn() }}
         openDevices={openDevices}
         openSettings={vi.fn()}
         openStatus={vi.fn()}
@@ -77,10 +84,22 @@ const button = (name: string) =>
 
 describe("an app's default page", () => {
   beforeEach(() => {
-    vi.mocked(coreJson).mockResolvedValue(manifest(true));
+    vi.mocked(coreJson).mockImplementation(async (path) =>
+      path.endsWith("/manifest")
+        ? manifest(true)
+        : {
+            drivers: [],
+            finders: [example.id],
+            found: [],
+            offers: [],
+            joined: [],
+            until: null,
+          },
+    );
   });
 
   it("names the app and its version, with Look for updates dimmed", async () => {
+    vi.mocked(coreJson).mockResolvedValueOnce(manifest(false));
     await show(example);
     expect(container.querySelector("h1")?.textContent).toBe("Example Devices");
     expect(container.textContent).toContain("Version 0.3.1");
@@ -96,7 +115,16 @@ describe("an app's default page", () => {
   });
 
   it("opens the home's devices from Show devices, for an app that brings them", async () => {
-    const { openDevices } = await show(example);
+    const { openDevices } = await show(example, createLiveFeed(), [
+      light("one", "One", { driver: example.id, roomId: "office" }),
+      light("other", "Other"),
+    ]);
+    expect(container.textContent).toContain("1 device in 1 room");
+    expect(container.textContent).not.toContain("Version");
+    expect(button("Add devices")?.disabled).toBe(false);
+    await act(async () => button("Lights1")!.click());
+    expect(openDevices).toHaveBeenCalledWith("light");
+    openDevices.mockClear();
     await act(async () => button("Show devices")?.click());
     expect(openDevices).toHaveBeenCalledOnce();
   });
@@ -123,7 +151,7 @@ describe("an app's default page", () => {
     await show(example);
     expect(container.textContent).toContain(example.name);
     expect(container.textContent).not.toContain("Description");
-    expect(button("Show devices")).toBeDefined();
+    expect(button("Add devices")).toBeDefined();
   });
 
   it("retries a failed manifest read on the shell's next refresh", async () => {
@@ -133,10 +161,14 @@ describe("an app's default page", () => {
 
     await act(async () => live.refresh());
     expect(container.textContent).toContain(manifest(true).summary);
-    expect(button("Show devices")).toBeDefined();
+    expect(button("Add devices")).toBeDefined();
 
     await act(async () => live.refresh());
-    expect(coreJson).toHaveBeenCalledTimes(2);
+    expect(
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) => path.endsWith("/manifest")),
+    ).toHaveLength(2);
   });
 
   it("reloads the summary for the app's new language and ignores the earlier read", async () => {
@@ -155,7 +187,11 @@ describe("an app's default page", () => {
     await act(async () => finishEnglish(manifest(true)));
 
     expect(container.textContent).toContain(summary);
-    expect(coreJson).toHaveBeenCalledTimes(2);
+    expect(
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) => path.endsWith("/manifest")),
+    ).toHaveLength(2);
   });
 });
 
