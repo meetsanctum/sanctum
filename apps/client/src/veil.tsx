@@ -38,16 +38,24 @@ export function VeilGlass({
   children,
   ...props
 }: ComponentProps<"div"> & { tint?: VeilTint | null }) {
+  const layers = useTintLayers(tint ?? null);
+  const current = layers.at(-1);
+  const solid =
+    tint?.kind === "solid" &&
+    current?.tint.kind === tint.kind &&
+    current.tint.value === tint.value &&
+    current.settled;
   return (
     <div
       data-mode="evening"
       {...props}
+      data-solid={solid || undefined}
       className={cn(
-        "veil-glass fixed inset-0 bg-(--carbon)/60 text-white frosted reduce-effects:bg-(--carbon)",
+        "veil-glass fixed inset-0 bg-(--carbon)/60 text-white frosted data-solid:[-webkit-backdrop-filter:none] data-solid:backdrop-filter-none reduce-effects:bg-(--carbon)",
         className,
       )}
     >
-      <VeilTint tint={tint ?? null} />
+      <VeilTint tint={tint ?? null} layers={layers} />
       {children}
     </div>
   );
@@ -68,34 +76,66 @@ export const solidCarbon: VeilTint = { kind: "solid", value: "var(--carbon)" };
 // How long a new tint takes to come in, as the old one goes, in ms.
 const tintFadeMs = 600;
 
+type TintLayer = {
+  id: number;
+  tint: VeilTint;
+  fadeIn: boolean;
+  settled: boolean;
+};
+
+function useTintLayers(tint: VeilTint | null) {
+  const [layers, setLayers] = useState<TintLayer[]>(() =>
+    tint ? [{ id: 0, tint, fadeIn: false, settled: true }] : [],
+  );
+  const counter = useRef(0);
+  const kind = tint?.kind;
+  const value = tint?.value;
+  const previous = useRef({ kind, value });
+  useEffect(() => {
+    if (previous.current.kind === kind && previous.current.value === value) {
+      return;
+    }
+    previous.current = { kind, value };
+    const id = ++counter.current;
+    setLayers((current) => {
+      const kept = current.slice(-1);
+      if (kind === undefined || value === undefined) {
+        return kept.map((layer) => ({ ...layer, settled: false }));
+      }
+      return [
+        ...kept,
+        { id, tint: { kind, value }, fadeIn: true, settled: false },
+      ];
+    });
+    const timer = setTimeout(
+      () =>
+        setLayers((current) =>
+          kind
+            ? current.slice(-1).map((layer) => ({ ...layer, settled: true }))
+            : [],
+        ),
+      tintFadeMs + 100,
+    );
+    return () => clearTimeout(timer);
+  }, [kind, value]);
+  return layers;
+}
+
 // The veil's tint over its Carbon, behind what it holds: a colour at 45%,
 // a field at 70%, which spreads its colours thinner and so may lie
 // stronger, or a solid colour whole. A new one fades in on a layer of its own as the last fades out,
 // by opacity alone, as the shell animates only transform and opacity. A
 // field is a still picture with no blur of its own, so it stays under
 // Reduce effects, on the solid Carbon.
-function VeilTint(props: { tint: VeilTint | null }) {
-  const [layers, setLayers] = useState<{ id: number; tint: VeilTint }[]>([]);
-  const counter = useRef(0);
-  const kind = props.tint?.kind;
-  const value = props.tint?.value;
-  useEffect(() => {
-    const id = ++counter.current;
-    setLayers((current) => {
-      const last = current.at(-1)?.tint;
-      if (last?.kind === kind && last?.value === value) return current;
-      const kept = current.slice(-1);
-      if (kind === undefined || value === undefined) return kept;
-      return [...kept, { id, tint: { kind, value } }];
-    });
-    const timer = setTimeout(
-      () => setLayers((current) => (kind ? current.slice(-1) : [])),
-      tintFadeMs + 100,
-    );
-    return () => clearTimeout(timer);
-  }, [kind, value]);
+function VeilTint({
+  tint,
+  layers,
+}: {
+  tint: VeilTint | null;
+  layers: TintLayer[];
+}) {
   return layers.map((layer, index) => {
-    const isCurrent = index === layers.length - 1 && kind !== undefined;
+    const isCurrent = index === layers.length - 1 && tint !== null;
     const isField = layer.tint.kind === "field";
     return (
       <span
@@ -106,7 +146,8 @@ function VeilTint(props: { tint: VeilTint | null }) {
           "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-600 reduce-effects:transition-none",
           isCurrent
             ? cn(
-                "animate-in fade-in-0 duration-600 reduce-effects:animate-none",
+                layer.fadeIn &&
+                  "animate-in fade-in-0 duration-600 reduce-effects:animate-none",
                 isField && "opacity-70",
               )
             : "opacity-0",
