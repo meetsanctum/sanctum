@@ -35,7 +35,11 @@ import {
 } from "./registry.js";
 import type { ServicesState, ServicesStateStore } from "./state.js";
 import { scanZigbeeCoordinators } from "./zigbee-coordinator.js";
-import { adapterSettings, type AdapterChange } from "./adapter-settings.js";
+import {
+  AdapterConflict,
+  adapterSettings,
+  type AdapterChange,
+} from "./adapter-settings.js";
 import { zigbee2mqttData, zigbee2mqttImage } from "./zigbee2mqtt.js";
 import type { ZigbeeAdapter } from "./zigbee-coordinator-profiles.js";
 
@@ -703,26 +707,20 @@ export function createServices(options: {
 
     // A person chose the coordinator, for example because several are
     // plugged in, or its adapter type is not known.
-    async chooseZigbeeCoordinator(path: string, adapter?: ZigbeeAdapter) {
-      const candidates = await scanZigbeeCoordinators(hostDevDir);
-      const candidate = candidates.find((each) => each.path === path);
-      if (!candidate) {
-        throw new ServiceRequestError(
-          `The Zigbee coordinator ${path} is not plugged in`,
+    async chooseZigbeeCoordinator(path: string, type?: ZigbeeAdapter) {
+      try {
+        return await inServiceTurn("zigbee-adapter", () =>
+          options.operations.claim({ kind: "zigbee-adapter" }, () =>
+            adapter.choose(path, type),
+          ),
         );
+      } catch (error) {
+        if (error instanceof AdapterConflict)
+          throw new ServiceRequestError(error.message);
+        throw error;
+      } finally {
+        await options.onChange?.();
       }
-      await store.update((draft) => {
-        const chosenAdapter = adapter ?? candidate.adapter;
-        draft.zigbeeCoordinator = {
-          path,
-          ...(chosenAdapter ? { adapter: chosenAdapter } : {}),
-          ...(candidate.profileId ? { profileId: candidate.profileId } : {}),
-        };
-      });
-      log(`Chose the Zigbee coordinator ${path}`);
-      options.onCoordinator?.(path, adapter ?? candidate.adapter, "person");
-      void options.onChange?.();
-      return { chosen: store.current().zigbeeCoordinator!, candidates };
     },
 
     // Converges every service on what is wanted: removes the unwanted ones

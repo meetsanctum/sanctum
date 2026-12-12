@@ -21,6 +21,7 @@ export const de: Words<typeof en> = {
   lowest: (n) => `Niedrigster gemeldeter Ladestand · ${n} %`,
   battery: "Batterien",
   updates: "Firmware-Updates",
+  updateNotice: "Firmware-Updates",
   found: (n) =>
     plural("de", n, {
       one: "# neues Gerät gefunden",

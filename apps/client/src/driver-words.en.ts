@@ -22,6 +22,7 @@ export const en = {
   lowest: (n: number) => `Lowest reported charge · ${n}%`,
   battery: "Batteries",
   updates: "Firmware Updates",
+  updateNotice: "Firmware updates",
   found: (n: number) =>
     plural("en", n, {
       one: "# new device found",

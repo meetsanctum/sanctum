@@ -383,6 +383,7 @@ export function createImageChanges(options: {
     // The bridge is stopped and the operation slot held by the caller.
     async backupCoordinator(image: string, volumes: Volume[]) {
       const name = "zigbee2mqtt";
+      await ensureImage(docker, image);
       await keepCopy(name, { image, volumes }, image);
       await pruneSnapshots(backupsDir, copyPrefix(name), keptCopies);
     },

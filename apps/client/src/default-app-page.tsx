@@ -67,9 +67,6 @@ export function DefaultAppPage(props: {
         {...props}
         icon={defaultPageIcon(app)}
         summary={summary}
-        bridgeStatus={manifest?.actions?.some(
-          (action) => action.id === "zigbee.status" && action.tier === "read",
-        )}
         join={
           !!app.adds?.joins || !!manifest?.driver?.hooks.includes("pairing")
         }

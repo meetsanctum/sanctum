@@ -304,7 +304,7 @@ describe("adding an app from Settings → Apps", () => {
     const main = container.querySelector("main");
     expect(main?.querySelector("h1")?.textContent).toBe(example.name);
     expect(main?.textContent).toContain("Add devices");
-    expect(main?.textContent).not.toContain("Look for updates");
+    expect(main?.textContent).toContain("Look for updates");
     expect(main?.querySelector('[role="status"]')?.textContent).toContain(
       "Adding Example",
     );

@@ -416,6 +416,13 @@ describe("services", () => {
       replace: false,
     };
     const saved = await services.configureAdapter(change);
+    const selected = await services.chooseZigbeeCoordinator(zbt2);
+    expect(selected.chosen).toMatchObject({
+      adapter: "ember",
+      baudRate: 115200,
+      rtscts: false,
+    });
+    expect((await services.adapterSettings()).revision).toBe(saved.revision);
     await services.reconcile();
     expect(env(docker, "sanctum-zigbee2mqtt")).toMatchObject({
       ZIGBEE2MQTT_CONFIG_SERIAL_BAUDRATE: "115200",
@@ -439,9 +446,14 @@ describe("services", () => {
     expect((await services.adapterSettings()).chosen?.path).toBe(zbt2);
     docker.getArchiveError = null;
     await services.reconcile();
+    docker.events = [];
     expect((await services.configureAdapter(replacement)).chosen?.path).toBe(
       conbee,
     );
+    const stopped = docker.events.indexOf("stop sanctum-zigbee2mqtt");
+    const read = docker.events.indexOf("read sanctum-zigbee2mqtt-data");
+    expect(stopped).toBeGreaterThanOrEqual(0);
+    expect(read).toBeGreaterThan(stopped);
     const backups = join(dataDir, "backups");
     const copy = (await readdir(backups)).find((name) =>
       name.startsWith("zigbee2mqtt-"),
@@ -453,6 +465,41 @@ describe("services", () => {
     expect(env(docker, "sanctum-zigbee2mqtt")).toMatchObject({
       ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: "deconz",
     });
+  });
+
+  it("downloads the saved image to back up a bridge that is turned off", async () => {
+    const { docker, dev, services, dataDir, onChange } = await setup();
+    await dev.plug(zbt2, "ttyACM0");
+    await services.need("zigbee2mqtt", app);
+    await services.reconcile();
+    docker.volumeData.set("sanctum-zigbee2mqtt-data", "network data");
+    onChange.mockImplementation(() => services.reconcile());
+    await services.release("zigbee2mqtt", app);
+    await services.reconcile();
+    expect(docker.images.size).toBe(0);
+    await dev.plug(conbee, "ttyACM1");
+    const { revision } = await services.adapterSettings();
+    docker.events = [];
+    const next = await services.configureAdapter({
+      revision,
+      path: conbee,
+      adapter: "deconz",
+      replace: true,
+    });
+    expect(next.chosen?.path).toBe(conbee);
+    const pulled = docker.events.indexOf(`pull ${zigbee2mqttImage}`);
+    expect(pulled).toBeGreaterThanOrEqual(0);
+    expect(
+      docker.events.indexOf("read sanctum-zigbee2mqtt-data"),
+    ).toBeGreaterThan(pulled);
+    const backups = join(dataDir, "backups");
+    const [copy] = await readdir(backups);
+    expect(
+      await readFile(
+        join(backups, copy!, "sanctum-zigbee2mqtt-data.tar"),
+        "utf8",
+      ),
+    ).toBe("network data");
   });
 
   it("refuses a USB adapter removed after the scan", async () => {
@@ -471,7 +518,7 @@ describe("services", () => {
     expect((await services.adapterSettings()).chosen).toBeNull();
   });
 
-  it("respects a manual choice made while an automatic pick waits to save", async () => {
+  it("serializes a manual choice with an automatic pick waiting to save", async () => {
     const { docker, dev, services, store } = await setup();
     await services.need("zigbee2mqtt", app);
     // The broker's first start has its own save, which the spy below must
@@ -479,19 +526,20 @@ describe("services", () => {
     await services.reconcile();
     await dev.plug(zbt2, "ttyACM0");
     const update = store.update.bind(store);
+    let manual: Promise<unknown> | undefined;
     vi.spyOn(store, "update").mockImplementationOnce(async (change) => {
       // The scan saw only the ZBT-2. Before its automatic pick is saved,
-      // a person plugs in and selects the ConBee.
+      // a person plugs in and selects the ConBee. Its turn follows the pick.
       await dev.plug(conbee, "ttyACM1");
-      await services.chooseZigbeeCoordinator(conbee);
+      manual = services.chooseZigbeeCoordinator(conbee);
       return update(change);
     });
 
     await services.reconcile();
+    await manual;
 
     expect(store.current().zigbeeCoordinator?.path).toBe(conbee);
-    expect(docker.container("sanctum-zigbee2mqtt")).toBeUndefined();
-    // The next scan sees the chosen device and can safely start it.
+    // The next reconcile uses the person's choice.
     await services.reconcile();
     expect(
       docker.container("sanctum-zigbee2mqtt")?.options.HostConfig?.Devices,

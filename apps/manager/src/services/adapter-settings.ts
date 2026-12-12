@@ -10,6 +10,7 @@ import {
   createZigbeeCoordinatorCandidate,
   zigbeeAdapters,
   zigbeeCoordinatorSerialDefaults,
+  type ZigbeeAdapter,
 } from "./zigbee-coordinator-profiles.js";
 
 export const adapterChange = z.strictObject({
@@ -104,7 +105,9 @@ export function adapterSettings(options: {
       }),
     };
   }
-  async function save(change: AdapterChange) {
+  async function save(
+    change: Omit<AdapterChange, "adapter"> & { adapter?: ZigbeeAdapter },
+  ) {
     const current = store.current().zigbeeCoordinator;
     const check = (choice?: ZigbeeCoordinatorChoice) => {
       if (revision(choice) !== change.revision)
@@ -140,5 +143,24 @@ export function adapterSettings(options: {
     });
     options.changed(next);
   }
-  return { read, save, coordinator: zigbeeCoordinator };
+  async function choose(path: string, adapter?: ZigbeeAdapter) {
+    const candidates = await scanZigbeeCoordinators(hostDevDir);
+    const candidate = candidates.find((each) => each.path === path);
+    if (!candidate)
+      throw new AdapterConflict(
+        `The Zigbee coordinator ${path} is not plugged in`,
+      );
+    const current = store.current().zigbeeCoordinator;
+    const previous = current?.path === path ? current : null;
+    await save({
+      revision: revision(current),
+      path,
+      adapter: adapter ?? previous?.adapter ?? candidate.adapter ?? undefined,
+      baudRate: previous?.baudRate,
+      rtscts: previous?.rtscts,
+      replace: !!current && !previous,
+    });
+    return { chosen: store.current().zigbeeCoordinator!, candidates };
+  }
+  return { read, save, choose, coordinator: zigbeeCoordinator };
 }

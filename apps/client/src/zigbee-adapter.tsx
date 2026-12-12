@@ -38,8 +38,6 @@ type Settings = {
   revision: string;
   chosen: Choice | null;
   active: boolean;
-  bridge?: "online" | "offline" | "unknown";
-  firmware?: string;
   candidates: Choice[];
 };
 
@@ -49,18 +47,15 @@ function status(data: Settings, words: typeof en) {
   if (!data.candidates.some((c) => c.path === chosen.path))
     return words.offline;
   if (!chosen.adapter) return words.chooseType;
-  if (data.bridge === "offline") return words.bridgeOffline;
-  return data.bridge === "online" ? words.connected : words.selected;
+  return words.selected;
 }
 
 export function ZigbeeAdapter({
   live,
   state,
-  statusApp,
 }: {
   live: LiveFeed;
   state: AppInfo["state"];
-  statusApp?: string;
 }) {
   const { language, words } = useWords(adapterWords);
   const shell = useWords(shellWords).words;
@@ -72,7 +67,6 @@ export function ZigbeeAdapter({
   const revision = useRef(0);
   // Keep a scan stable while the person is editing or the bridge restarts.
   const running = !open && state === "running";
-  const bridge = open || running ? statusApp : undefined;
   const read = useCallback(async () => {
     const request = ++revision.current;
     setFailed(false);
@@ -81,31 +75,6 @@ export function ZigbeeAdapter({
       if (request === revision.current) {
         setData(next);
         setScan((n) => n + 1);
-        if (bridge && next.active) {
-          const info = await coreJson<{
-            broker: string;
-            bridge: string;
-            firmware?: string | null;
-          }>(`/api/apps/${encodeURIComponent(bridge)}/actions/zigbee.status`, {
-            method: "POST",
-            json: {},
-          }).catch(() => null);
-          if (request !== revision.current || !info) return;
-          const online =
-            info.broker === "connected" && info.bridge === "online";
-          setData({
-            ...next,
-            bridge: online
-              ? "online"
-              : info.bridge === "offline" || info.broker === "disconnected"
-                ? "offline"
-                : "unknown",
-            firmware:
-              online && typeof info.firmware === "string"
-                ? info.firmware
-                : undefined,
-          });
-        }
       }
     } catch {
       if (request === revision.current) {
@@ -113,7 +82,7 @@ export function ZigbeeAdapter({
         setFailed(true);
       }
     }
-  }, [bridge]);
+  }, []);
   useEffect(() => {
     void read();
     if (open) return;
@@ -151,9 +120,6 @@ export function ZigbeeAdapter({
               {words.title}
               <span className="break-words font-normal text-muted-foreground">
                 {[chosen?.label, summary].filter(Boolean).join(" · ")}
-                {data?.firmware && (
-                  <span className="block">{words.firmware(data.firmware)}</span>
-                )}
               </span>
               <span>{chosen?.adapter ? words.configure : words.choose}</span>
             </span>

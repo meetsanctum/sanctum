@@ -2,7 +2,7 @@
 import { act, StrictMode } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { AddDevices } from "../src/add-devices";
-import { coreJson } from "../src/core-fetch";
+import { CoreError, coreJson } from "../src/core-fetch";
 import { ZigbeeAdapter } from "../src/zigbee-adapter";
 import { core, example, live, page, plug, root } from "./add-devices-support";
 import { zigbee } from "./settings-devices-fixtures";
@@ -81,7 +81,7 @@ describe("adding from a driver", () => {
 });
 
 describe("configuring the adapter", () => {
-  it("only shows radio firmware for an online bridge", async () => {
+  it("reads adapter settings from the system without probing an app", async () => {
     const chosen = { label: "ZBT-2", path: "/dev/ttyUSB0", adapter: "ember" };
     const settings = {
       chosen,
@@ -89,25 +89,72 @@ describe("configuring the adapter", () => {
       active: true,
       revision: "a".repeat(64),
     };
-    vi.mocked(coreJson).mockResolvedValueOnce(settings).mockResolvedValueOnce({
-      broker: "connected",
-      bridge: "online",
-      firmware: "8.0.2",
-    });
+    vi.mocked(coreJson).mockResolvedValue(settings);
     await act(async () =>
-      root.render(
-        <ZigbeeAdapter live={live} state="running" statusApp={zigbee.id} />,
-      ),
+      root.render(<ZigbeeAdapter live={live} state="running" />),
     );
-    expect(document.body.textContent).toContain("Firmware 8.0.2");
-    vi.mocked(coreJson).mockResolvedValueOnce(settings).mockResolvedValueOnce({
-      broker: "disconnected",
-      bridge: "online",
-      firmware: "8.0.2",
-    });
+    expect(document.body.textContent).toContain("Selected");
     await act(async () => button("Configure adapter").click());
-    expect(document.body.textContent).toContain("Bridge offline");
-    expect(document.body.textContent).not.toContain("Firmware 8.0.2");
+    expect(document.querySelector("[role=dialog]")?.textContent).toContain(
+      "Selected",
+    );
+    expect(vi.mocked(coreJson).mock.calls).toEqual([
+      ["/api/system/zigbee-adapter"],
+      ["/api/system/zigbee-adapter"],
+    ]);
+  });
+  it("keeps a conflicting save open and requires a new scan before saving", async () => {
+    const chosen = { label: "ZBT-2", path: "/dev/ttyUSB0", adapter: "ember" };
+    const settings = {
+      chosen,
+      candidates: [chosen],
+      active: true,
+      revision: "a".repeat(64),
+    };
+    const refreshed = { ...settings, revision: "b".repeat(64) };
+    vi.mocked(coreJson).mockResolvedValue(settings);
+    await act(async () =>
+      root.render(<ZigbeeAdapter live={live} state="running" />),
+    );
+    await act(async () => button("Configure adapter").click());
+    const changeType = async () =>
+      act(async () => {
+        const type = document.querySelectorAll("select")[1]!;
+        type.value = "zstack";
+        type.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    await changeType();
+    vi.mocked(coreJson)
+      .mockRejectedValueOnce(new CoreError(409, "adapter_conflict"))
+      .mockResolvedValue(refreshed);
+    await act(async () => button("Save").click());
+    expect(document.querySelector("[role=dialog]")).not.toBeNull();
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(
+      "Scan again before saving",
+    );
+    expect(button("Save").disabled).toBe(true);
+    await act(async () => button("Save").click());
+    const writes = () =>
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]?.[1]?.json).toMatchObject({
+      revision: settings.revision,
+    });
+    await act(async () => button("Scan again").click());
+    expect(document.querySelector("[role=alert]")).toBeNull();
+    await changeType();
+    expect(button("Save").disabled).toBe(false);
+    await act(async () => button("Save").click());
+    expect(writes()).toHaveLength(2);
+    expect(writes()[1]?.[1]?.json).toMatchObject({
+      revision: refreshed.revision,
+      path: chosen.path,
+      adapter: "zstack",
+      replace: false,
+    });
+    expect(document.querySelector("[role=dialog]")).toBeNull();
   });
   it("keeps the selected adapter until a replacement is explicitly confirmed", async () => {
     const first = {
