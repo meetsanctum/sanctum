@@ -21,7 +21,8 @@ import { restartPolicy, stack, stacked } from "../stack.js";
 // restarted by Docker, and labelled so the manager never takes over a
 // container a person made. Its definition is hashed into a label, so a new
 // image, a new client or another coordinator replaces the container, and an
-// unchanged one is left running.
+// unchanged one is left running. A locally networked service shares only
+// its filtered holder's network. The manager restarts the pair together.
 
 export type ServiceSpec = {
   image: string;
@@ -49,6 +50,7 @@ export function serviceContainerName(service: string) {
 export function serviceContainerOptions(
   service: string,
   spec: ServiceSpec,
+  holder?: string,
 ): ContainerCreateOptions {
   const options: ContainerCreateOptions = {
     name: serviceContainerName(service),
@@ -87,6 +89,15 @@ export function serviceContainerOptions(
     },
     NetworkingConfig: { EndpointsConfig: { [sanctumNetworkName]: {} } },
   };
+  if (holder) {
+    delete options.NetworkingConfig;
+    Object.assign(options.HostConfig!, {
+      NetworkMode: `container:${holder}`,
+      CapDrop: ["ALL"],
+      SecurityOpt: ["no-new-privileges"],
+      RestartPolicy: { Name: "no" },
+    });
+  }
   options.Labels![definitionLabel] = createHash("sha256")
     .update(JSON.stringify(options))
     .digest("hex")
@@ -138,11 +149,12 @@ export async function reconcileServiceContainer(options: {
   service: string;
   spec: ServiceSpec;
   log: Log;
+  holder?: string;
   removeReplacedImage?: boolean;
   onStarting?: () => void;
 }) {
   const { docker, service, spec, log } = options;
-  const desired = serviceContainerOptions(service, spec);
+  const desired = serviceContainerOptions(service, spec, options.holder);
   const name = desired.name;
   const existing = await inspectService(docker, service);
   if (!existing?.State.Running || existing.State.Restarting) {
@@ -153,6 +165,13 @@ export async function reconcileServiceContainer(options: {
       existing.Config.Labels?.[definitionLabel] ===
       desired.Labels?.[definitionLabel]
     ) {
+      if (options.holder) {
+        if (existing.HostConfig.NetworkMode !== `container:${options.holder}`)
+          throw new Error("Wrong service network holder");
+        if (!existing.State.Running)
+          await docker.getContainer(existing.Id).start();
+        return (await inspectContainer(docker, name))!;
+      }
       const started = await startExistingContainer({
         container: existing,
         docker,
@@ -171,7 +190,7 @@ export async function reconcileServiceContainer(options: {
     }
   }
 
-  await ensureNetwork(docker, sanctumNetworkName);
+  if (!options.holder) await ensureNetwork(docker, sanctumNetworkName);
   for (const volume of spec.volumes ?? []) {
     await ensureVolume(docker, volume.name);
   }

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { readJson, writeJson } from "../state.js";
+import type { ServiceScopes } from "./lan.js";
 import type { ServiceSpec } from "./containers.js";
 import type { ZigbeeCoordinatorChoice } from "./zigbee-coordinator.js";
 
@@ -33,6 +34,8 @@ export type ImageChange = {
 export type ServicesState = {
   // The apps that asked for each service, by service name.
   apps: Record<string, string[]>;
+  // Exact grants, so a changed service cannot gain scope after a restart.
+  serviceLan?: Record<string, ServiceScopes>;
   // The services the core asked for itself. Absent where it never has.
   core?: string[];
   // One broker account per MQTT client, by username: each service and each

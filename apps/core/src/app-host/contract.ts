@@ -4,6 +4,7 @@ import {
   aiAssistantPermission,
   assertDriverProblems,
   assertLanPermissions,
+  assertServiceLanPermissions,
   lanRanges,
   appManifestSchema,
   assistantAppId,
@@ -713,6 +714,7 @@ export function checkManifest(manifest: StaticManifest): StaticManifest {
     );
   }
   assertLanPermissions(lan, { limitCount: knowsRanges });
+  assertServiceLanPermissions(manifest.permissions);
   checkPieces(manifest);
   return manifest;
 }

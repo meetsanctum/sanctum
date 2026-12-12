@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 
+import { serviceScopes } from "./lan.js";
 import { AppRefusal } from "../apps/refusal.js";
 import {
   ServiceBusyError,
@@ -19,6 +20,7 @@ import { zigbeeAdapters } from "./zigbee-coordinator-profiles.js";
 //   GET    /api/services/:service                one service
 //   PUT    /api/services/:service/apps/:app      the app needs it; returns
 //                                                its connection details
+//   PUT    /api/services/:service/apps/:app/lan  confirm exact local network grants
 //   DELETE /api/services/:service/apps/:app      the app no longer needs it
 //   PUT    /api/services/:service/core           the core wants it for itself
 //   DELETE /api/services/:service/core           the core no longer does
@@ -79,6 +81,20 @@ export function registerServiceRoutes(
     const { service, app } = params.parse(request.params);
     try {
       return await services.need(service, app);
+    } catch (error) {
+      return fail(reply, error);
+    }
+  });
+
+  app.put("/api/services/:service/apps/:app/lan", async (request, reply) => {
+    const { service, app } = params.parse(request.params);
+    const body = z
+      .strictObject({ scopes: serviceScopes })
+      .safeParse(request.body);
+    if (!body.success)
+      return reply.code(400).send({ error: "Invalid service network grants" });
+    try {
+      return await services.need(service, app, body.data.scopes);
     } catch (error) {
       return fail(reply, error);
     }

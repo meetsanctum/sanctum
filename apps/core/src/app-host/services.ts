@@ -1,4 +1,10 @@
-import { permissionIds, type ServiceConnection } from "@meetsanctum/app-sdk";
+import {
+  permissionIds,
+  serviceLanGrant,
+  type ServiceConnection,
+  type ServiceLanScope,
+  type StaticManifest,
+} from "@meetsanctum/app-sdk";
 
 import type { ManagerClient } from "../manager.js";
 import { ActionCallError, TimedOut, withTimeout } from "./errors.js";
@@ -42,6 +48,39 @@ export function serviceOf(permission: string) {
 
 /** The permission for a service. */
 export const servicePermission = (name: string) => `${servicePrefix}${name}`;
+
+/** Network access is bound to the service named in each grant. A paused
+ * app cannot keep a network service alive. Ordinary services keep their
+ * existing independent grant and broker account. */
+export function serviceAccess(
+  manifest: Pick<StaticManifest, "permissions">,
+  granted: readonly string[],
+  name: string,
+  off = false,
+): ServiceLanScope[] | undefined {
+  if (!granted.includes(servicePermission(name))) return undefined;
+  const scopes = manifest.permissions.flatMap(({ id }) => {
+    const grant = serviceLanGrant(id);
+    return grant?.service === name ? [grant.scope] : [];
+  });
+  if (
+    scopes.length &&
+    (off ||
+      manifest.permissions.some((p) => p.needed && !granted.includes(p.id)))
+  )
+    return undefined;
+  return scopes;
+}
+
+export function networkServices(manifest: Pick<StaticManifest, "permissions">) {
+  return [
+    ...new Set(
+      manifest.permissions.flatMap(
+        ({ id }) => serviceLanGrant(id)?.service ?? [],
+      ),
+    ),
+  ];
+}
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -104,11 +143,13 @@ export function createAppServices(options: {
   return {
     // Asks the manager to run a service for the app; resolves with what
     // the app needs to use it, a new login when it had none.
-    request(appId: string, name: string) {
+    request(appId: string, name: string, scopes: ServiceLanScope[] = []) {
+      const ask = () =>
+        scopes.length
+          ? manager.needService(name, appId, scopes)
+          : manager.needService(name, appId);
       const release = releasing.get(`${appId}/${name}`);
-      const connection = release
-        ? release.then(() => manager.needService(name, appId))
-        : manager.needService(name, appId);
+      const connection = release ? release.then(ask) : ask();
       connection.then(
         () => log(`apps: ${name} runs for ${appId}`),
         (error) =>
@@ -122,8 +163,14 @@ export function createAppServices(options: {
     // A service whose permission is off has no account: the manager drops
     // what it kept for the app, as after a grant switched off while the
     // core was down.
-    releaseOff(appId: string, name: string) {
-      const release = manager.releaseService(name, appId);
+    releaseOff(
+      appId: string,
+      name: string,
+      pending?: Promise<ServiceConnection>,
+    ) {
+      const release = pending
+        ? settled(pending).then(() => manager.releaseService(name, appId))
+        : manager.releaseService(name, appId);
       track(`${appId}/${name}`, release);
       release.then(
         () =>

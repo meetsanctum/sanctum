@@ -5,6 +5,7 @@ import {
   historyReadPermission,
 } from "./ai-agents.js";
 import type { CapabilityKind } from "./devices.js";
+import { serviceLanGrant } from "./service-lan.js";
 import { lanRange } from "./lan.js";
 import type { Language } from "./languages.js";
 import { turnOnType } from "./lights.js";
@@ -162,6 +163,9 @@ export function permissionWords(
   if (kind === "discover" && rest.startsWith("mdns:")) {
     return shown(words.discover, "radar");
   }
+  const grant = serviceLanGrant(id);
+  if (grant)
+    return shown(words.serviceLan[grant.scope](grant.service), "network");
   const range = lanRange(id);
   if (range !== null) {
     const { from, to } = range;

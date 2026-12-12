@@ -9,6 +9,8 @@ import type { AppsOff } from "./off.js";
 import {
   mayRunServices,
   serviceOf,
+  serviceAccess,
+  networkServices,
   type createAppServices,
 } from "./services.js";
 import type { Supervisor } from "./supervisor.js";
@@ -24,7 +26,10 @@ export function createAppRunChoices(options: {
   off: Pick<AppsOff, "set">;
   waiting: Pick<WaitingUpdates, "forget">;
   presses: () => Pick<Presses, "endCaptures">;
-  appServices: Pick<ReturnType<typeof createAppServices>, "revoke" | "request">;
+  appServices: Pick<
+    ReturnType<typeof createAppServices>,
+    "revoke" | "request" | "releaseOff"
+  >;
   lan: Pick<LanPolicies, "switchingOff" | "sync" | "hasNetwork">;
   syncDiscovery: () => void;
   supervisor: Pick<Supervisor, "turnedOff" | "restart" | "renew">;
@@ -55,7 +60,36 @@ export function createAppRunChoices(options: {
     { count: number; following: number }
   >();
 
+  function requestGranted(entry: InstalledApp, service?: string) {
+    if (!mayRunServices.includes(entry.origin)) return;
+    for (const name of new Set([
+      ...networkServices(entry.manifest),
+      ...(service ? [service] : []),
+    ])) {
+      if (entry.services.has(name)) continue;
+      const scopes = serviceAccess(
+        entry.manifest,
+        entry.granted,
+        name,
+        entry.off,
+      );
+      if (scopes)
+        entry.services.set(
+          name,
+          appServices.request(entry.app.id, name, scopes),
+        );
+    }
+  }
+
   async function followOff(entry: InstalledApp) {
+    if (entry.off) {
+      // A manager outage must not prevent stopping the app itself. Service
+      // release retries until it succeeds, and a new grant waits for it.
+      for (const name of networkServices(entry.manifest)) {
+        appServices.releaseOff(entry.app.id, name, entry.services.get(name));
+        entry.services.delete(name);
+      }
+    } else requestGranted(entry);
     await reconcile(entry);
     if (installed.get(entry.app.id) !== entry) return;
     if (entry.off) {
@@ -113,12 +147,19 @@ export function createAppRunChoices(options: {
     // confirm the narrower policy, which cuts its connections first.
     beforeOff(entry: InstalledApp, permission: string) {
       const service = serviceOf(permission);
+      const revoke = new Set(service ? [service] : []);
+      if (
+        entry.manifest.permissions.some((p) => p.id === permission && p.needed)
+      ) {
+        for (const name of networkServices(entry.manifest)) revoke.add(name);
+      }
+      const taking = [...revoke].map((name) =>
+        appServices.revoke(entry.app.id, entry.services, name),
+      );
       return lan.switchingOff(
         entry,
         permission,
-        service
-          ? appServices.revoke(entry.app.id, entry.services, service)
-          : undefined,
+        taking.length ? Promise.all(taking).then(() => undefined) : undefined,
       );
     },
     // What it set going under a permission that is off ends, a service
@@ -134,9 +175,7 @@ export function createAppRunChoices(options: {
         delete entry.waiting;
       }
       const service = serviceOf(permission);
-      if (granted && service && mayRunServices.includes(entry.origin)) {
-        entry.services.set(service, appServices.request(entry.app.id, service));
-      }
+      if (granted) requestGranted(entry, service);
       if (!granted) {
         const isPaused = appStateOf(entry) === "paused";
         // Ending these cannot wait behind a start hook, which may itself

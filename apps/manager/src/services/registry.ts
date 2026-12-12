@@ -1,3 +1,4 @@
+import type { ServiceLan } from "./lan.js";
 import type { ServiceSpec } from "./containers.js";
 import { mosquittoSpec, type MqttClient } from "./mosquitto.js";
 import { ollamaData, ollamaMemoryMb, ollamaSpec, ollamaUrl } from "./ollama.js";
@@ -51,6 +52,9 @@ export type ServiceDefinition = {
   // Whether an app may ask for it. Apps reach the broker only through the
   // services that use it.
   forApps: boolean;
+  // An isolated service for one app. Its network never joins a broker or
+  // an app's HTTP network.
+  lan?: ServiceLan;
   // Whether the core may ask for it for itself, as for speech it makes.
   forCore?: true;
   // It takes a token only the core is given, beside its url, which the
