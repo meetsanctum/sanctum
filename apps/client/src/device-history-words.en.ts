@@ -43,7 +43,7 @@ export const en = {
   lastWeek: "Last 7 days",
   history: "History",
   /** A device whose history the household doesn't keep. */
-  notKept: `${productName} doesn't keep this device's history. You can change that on this device's ${titles.settings} tab.`,
+  notKept: `${productName} doesn't keep this device's history. You can change that in ${titles.settings}.`,
   cantRead: "Its history can't be read right now.",
   /** What a span is while offline, or while nothing is known of it. */
   offline: "Offline",
