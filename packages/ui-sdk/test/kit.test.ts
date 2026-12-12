@@ -123,6 +123,7 @@ describe("the kit", { timeout: 60_000 }, () => {
   it("exports each public chart from the built module an app imports", async () => {
     const charts = await import(pathToFileURL(join(dir, "charts.js")).href);
     expect(Object.keys(charts).sort()).toEqual([
+      "ComparisonChart",
       "DayBandChart",
       "DayBandMarks",
       "DayStripChart",
