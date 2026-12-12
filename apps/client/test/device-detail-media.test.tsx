@@ -77,7 +77,13 @@ it("shows the current picture only on Playing and tints Remote with it", async (
 
   await select("History");
   expect(tabs()).toContainEqual(["History", "true"]);
-  expect(tint()).toBeNull();
+  // Its History is read closely, on solid Carbon.
+  expect(tint()).toBe("var(--carbon)");
+  expect(
+    [...dialog().querySelectorAll<HTMLElement>("[data-tint]")]
+      .filter((layer) => !layer.classList.contains("opacity-0"))
+      .at(-1)?.style.background,
+  ).toBe("var(--carbon)");
   expect(backdropImage()).toBeNull();
   await select("Remote");
   expect(tint()).toBe(next);
