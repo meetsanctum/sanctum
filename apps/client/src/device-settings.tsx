@@ -57,6 +57,7 @@ import {
 } from "./device-firmware";
 import { width } from "./device-history";
 import { devicePageWords } from "./device-page-words";
+import { useHistoryKept } from "./history-kept";
 import {
   problemReason,
   roomName,
@@ -129,6 +130,11 @@ export function DeviceSettings(props: {
     (capability) => historyFields[capability.kind].length > 0,
   );
   const [kept, setKept] = useState<boolean>();
+  // A choice made here or on another client, which its History follows.
+  const historyKept = useHistoryKept();
+  useEffect(() => {
+    if (historyKept.kept !== undefined) setKept(historyKept.kept);
+  }, [historyKept.kept]);
   useEffect(() => {
     if (!hasHistory) return;
     let current = true;
@@ -217,8 +223,11 @@ export function DeviceSettings(props: {
 
   const keep = () => {
     trying();
+    const saved = historyKept.saving();
     keepHistory(device.id, true)
-      .then(() => setKept(true))
+      .then(() => {
+        if (saved(true)) setKept(true);
+      })
       .catch((error: unknown) =>
         failed(
           "history",

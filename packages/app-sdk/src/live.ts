@@ -92,6 +92,16 @@ export type LiveDashboards = {
   dashboards: DashboardInfo[];
 };
 
+/**
+ * Someone chose to keep a device's history or not, which deleted it: every
+ * page that shows its history reads it again. Only the shell gets it.
+ */
+export type LiveHistoryKept = {
+  type: "history.kept";
+  device: string;
+  kept: boolean;
+};
+
 /** The household's pinned apps changed: all of them, in their order. Only the shell gets it. */
 export type LivePins = { type: "pins"; apps: string[] };
 
@@ -165,6 +175,7 @@ export type LiveMessage =
   | LiveNotificationBar
   | LiveDashboards
   | LivePins
+  | LiveHistoryKept
   | LiveActivity
   | LiveOffer
   | LiveSystem

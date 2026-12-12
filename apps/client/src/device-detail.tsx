@@ -45,6 +45,7 @@ import { ContactPage } from "./contact-detail";
 import type { OnHome } from "./dashboards";
 import { useMinuteClock } from "./device-firmware";
 import { historyPage, partsHistoryPage } from "./device-history";
+import { HistoryKeptProvider, useFollowHistoryKept } from "./history-kept";
 import {
   devicePageWords,
   finishedText,
@@ -258,6 +259,8 @@ export function DeviceDetail(props: {
     (each) => each.kind === "sensor" || each.kind === "thermostat",
   );
   const pages = device && hasDetail ? devicePages(props.apps, device) : [];
+  // Whether its history is kept, which its pages that show it follow.
+  const historyKept = useFollowHistoryKept(props.live, device?.id);
   const buttonPage =
     !props.openFirstPage && capability?.kind === "button"
       ? (pages.find((page) => page.kinds.includes("button")) ??
@@ -644,55 +647,59 @@ export function DeviceDetail(props: {
         )
       }
     >
-      {tile &&
-        hasDetail &&
-        (device && control?.kind === "switch" && controlTile ? (
-          <SwitchControls
-            key={detailKey}
-            name={name}
-            type={device.type}
-            on={control.state?.on ?? false}
-            detail={powerUse}
-            disabled={controlTile.disabled}
-            failures={controlTile.failures}
-            onSwitch={(on) =>
-              void devices.command(controlTile, { on }).catch(() => undefined)
-            }
-            pages={after}
-            initial={initial}
-            onPageChange={onPageChange}
-            show={show}
-          />
-        ) : control && controlTile ? (
-          <LightControls
-            // Each tile's detail opens afresh, on its own page.
-            key={detailKey}
-            name={name}
-            features={
-              control.kind === "light" ? control.features : switchFeatures
-            }
-            state={control.state ?? { on: false }}
-            detail={powerUse}
-            disabled={controlTile.disabled}
-            failures={controlTile.failures}
-            onCommand={(command) =>
-              void devices.command(controlTile, command).catch(() => undefined)
-            }
-            pages={after}
-            initial={initial}
-            onPageChange={onPageChange}
-            show={show}
-          />
-        ) : (
-          <SwipePages
-            key={detailKey}
-            label={name}
-            pages={after}
-            initial={initial}
-            onPageChange={onPageChange}
-            show={show}
-          />
-        ))}
+      {tile && hasDetail && (
+        <HistoryKeptProvider value={historyKept}>
+          {device && control?.kind === "switch" && controlTile ? (
+            <SwitchControls
+              key={detailKey}
+              name={name}
+              type={device.type}
+              on={control.state?.on ?? false}
+              detail={powerUse}
+              disabled={controlTile.disabled}
+              failures={controlTile.failures}
+              onSwitch={(on) =>
+                void devices.command(controlTile, { on }).catch(() => undefined)
+              }
+              pages={after}
+              initial={initial}
+              onPageChange={onPageChange}
+              show={show}
+            />
+          ) : control && controlTile ? (
+            <LightControls
+              // Each tile's detail opens afresh, on its own page.
+              key={detailKey}
+              name={name}
+              features={
+                control.kind === "light" ? control.features : switchFeatures
+              }
+              state={control.state ?? { on: false }}
+              detail={powerUse}
+              disabled={controlTile.disabled}
+              failures={controlTile.failures}
+              onCommand={(command) =>
+                void devices
+                  .command(controlTile, command)
+                  .catch(() => undefined)
+              }
+              pages={after}
+              initial={initial}
+              onPageChange={onPageChange}
+              show={show}
+            />
+          ) : (
+            <SwipePages
+              key={detailKey}
+              label={name}
+              pages={after}
+              initial={initial}
+              onPageChange={onPageChange}
+              show={show}
+            />
+          )}
+        </HistoryKeptProvider>
+      )}
     </Overlay>
   );
 }

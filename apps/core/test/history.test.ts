@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   command,
   lampsCore,
+  openLive,
   personWithClient,
   radio,
   settled,
@@ -420,6 +421,7 @@ describe("history", () => {
     const { core, maya, lamp, plug } = await lampsCore();
     const ben = personWithClient(core);
     const kitchen = sharedClient(core);
+    const live = await openLive(core, ben.token);
     await later(core, minute);
     await command(core, maya.token, lamp, "light", { on: true });
     await settled();
@@ -467,6 +469,17 @@ describe("history", () => {
       ["history.keep", maya.person.id, lamp],
       ["history.forget", null, lamp],
     ]);
+    // Every client hears each choice, so what shows its history reads it
+    // again.
+    await vi.waitFor(() =>
+      expect(
+        live.messages.filter((message) => message.type === "history.kept"),
+      ).toEqual([
+        { type: "history.kept", device: lamp, kept: false },
+        { type: "history.kept", device: lamp, kept: true },
+      ]),
+    );
+    live.socket.terminate();
   });
 
   it("goes with its device", async () => {

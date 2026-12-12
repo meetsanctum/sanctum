@@ -330,6 +330,40 @@ it("says a meter alone's History isn't kept where the household keeps none", asy
   expect(dialog().textContent).toContain(historyWords.en.notKept);
 });
 
+it("refreshes a meter alone's mounted History when history is disabled and kept again", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T12:30:00Z"));
+  const device = meterAlone({ power: 230, energy: 10.5 });
+  view.devices = [device];
+  const options = { kept: true };
+  keepHistory(Date.parse("2026-12-08T11:00:00Z"), options);
+  await open("plug/");
+  await showHistory();
+  const history = dialog().querySelector('[role=tabpanel][id$="-history"]')!;
+  expect(energyPart().querySelector("p")?.textContent).toBe("0.8 kWh today");
+  const requests = (kind: string) =>
+    vi
+      .mocked(coreJson)
+      .mock.calls.filter(([path]) => path.startsWith(`/api/history/${kind}?`));
+
+  for (const kept of [false, true]) {
+    const states = requests("states").length;
+    const statistics = requests("statistics").length;
+    options.kept = kept;
+    await act(async () =>
+      view.live.publish({ type: "history.kept", device: device.id, kept }),
+    );
+    expect(requests("states")).toHaveLength(states + 1);
+    expect(requests("statistics")).toHaveLength(statistics + 1);
+    expect(history.isConnected).toBe(true);
+    expect(history.textContent?.includes(historyWords.en.notKept)).toBe(!kept);
+    if (kept)
+      expect(energyPart().querySelector("p")?.textContent).toBe(
+        "0.8 kWh today",
+      );
+  }
+});
+
 it("gives a meter alone that doesn't count no History", async () => {
   view.devices = [meterAlone({ power: 0.4 }, false)];
   await open("plug/");

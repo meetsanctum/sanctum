@@ -59,6 +59,7 @@ function Harness(props: { page: "room" | "category"; id: string }) {
     />
   ) : (
     <CategoryPage
+      live={live}
       id={props.id}
       devices={shown}
       openDevice={openDevice}

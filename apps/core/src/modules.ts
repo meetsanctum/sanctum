@@ -359,6 +359,7 @@ export async function createModules(
   const history = createHistory(db, {
     devices,
     record: activity.for("history"),
+    onKept: live.historyKept,
     log,
     now,
   });

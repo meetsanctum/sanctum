@@ -8,6 +8,7 @@ import { act } from "react";
 import { assert, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { historyWords } from "../src/device-history-words";
 import { deferred } from "./deferred";
 import { deviceDetailFixture } from "./device-detail-fixture";
 import {
@@ -196,6 +197,56 @@ function answerStatistics(
       : original(path, init),
   );
 }
+
+it("refreshes mounted Readings when history is disabled and kept again", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  let kept = true;
+  answerStatistics((query) => ({
+    ...statistics(query, "thermostat", {
+      temperature: kept
+        ? [
+            {
+              start: "2026-10-31T10:55:00.000Z",
+              mean: 19,
+              min: 19,
+              max: 19,
+              seconds: 300,
+            },
+          ]
+        : [],
+    }),
+    kept,
+  }));
+  await view.open("radiator/thermostat");
+  await press("Readings");
+  const chart = () =>
+    view
+      .dialog()
+      .querySelector('[aria-label="Temperature over the last 24 hours"]');
+  const readings = chart()!.closest("section")!;
+  expect(readings.querySelector("ul")?.textContent).toContain("19°");
+  const requests = () =>
+    vi
+      .mocked(coreJson)
+      .mock.calls.filter(([path]) =>
+        path.startsWith("/api/history/statistics?"),
+      );
+
+  for (const choice of [false, true]) {
+    const before = requests().length;
+    kept = choice;
+    await act(async () =>
+      view.live.publish({ type: "history.kept", device: "radiator", kept }),
+    );
+    expect(requests()).toHaveLength(before + 2);
+    expect(readings.isConnected).toBe(true);
+    expect(readings.textContent?.includes(historyWords.en.notKept)).toBe(!kept);
+    expect(Boolean(chart())).toBe(kept);
+    if (kept)
+      expect(readings.querySelector("ul")?.textContent).toContain("19°");
+  }
+});
 
 it("charts the selected thermostat's recorded temperatures when there is no separate sensor", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

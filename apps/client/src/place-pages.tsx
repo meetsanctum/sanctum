@@ -10,6 +10,7 @@ import {
   DeviceSections,
   icons,
   PageBar,
+  type LiveFeed,
   type LucideIcon,
   type PageParams,
   type Tile,
@@ -384,6 +385,7 @@ function switchCards(
 export function CategoryPage(props: {
   id: string;
   devices: Devices;
+  live: LiveFeed;
   openDevice: (tile: Tile) => void;
   /** Opens a room's page over this one, from Security's overview of motion. */
   openRoom: (roomId: string) => void;
@@ -421,7 +423,11 @@ export function CategoryPage(props: {
             colour={categoryLooks.security.colour}
             cards={securityCards(language, own)}
           />
-          <MotionOverview devices={devices} openRoom={props.openRoom} />
+          <MotionOverview
+            devices={devices}
+            live={props.live}
+            openRoom={props.openRoom}
+          />
         </>
       )}
       {category.id === "switches" && (

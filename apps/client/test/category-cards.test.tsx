@@ -37,6 +37,7 @@ function Page(props: { id: string }) {
   const shown = useDevices(live);
   return (
     <CategoryPage
+      live={live}
       id={props.id}
       devices={shown}
       openDevice={() => undefined}
