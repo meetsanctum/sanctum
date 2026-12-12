@@ -80,18 +80,10 @@ export function ConnectionVeil(props: {
 
   // Every state is the same veil, so it does not fade in again in between.
   if (state === "updating") {
-    return (
-      <Veil busy lang={language} title={words.updating}>
-        {words.updatingLine}
-      </Veil>
-    );
+    return <Veil busy lang={language} title={words.updating} />;
   }
   if (state === "shuttingDown") {
-    return (
-      <Veil busy lang={language} title={words.shuttingDown}>
-        {words.shuttingDownLine}
-      </Veil>
-    );
+    return <Veil busy lang={language} title={words.shuttingDown} />;
   }
   if (state === "off") {
     return (
@@ -101,17 +93,11 @@ export function ConnectionVeil(props: {
         action={
           <ChooseAnotherHome host={host} onForgotten={props.onForgotten} />
         }
-      >
-        {words.offLine}
-      </Veil>
+      />
     );
   }
   if (state === "restarting" && !waited) {
-    return (
-      <Veil busy lang={language} title={words.restarting}>
-        {words.restartingLine}
-      </Veil>
-    );
+    return <Veil busy lang={language} title={words.restarting} />;
   }
   if (props.certificateNotValid) {
     return (
@@ -121,7 +107,6 @@ export function ConnectionVeil(props: {
     );
   }
   if (waited) {
-    const [before, wifi, after] = words.stillLooking(host.name);
     return (
       <Veil
         busy
@@ -130,19 +115,15 @@ export function ConnectionVeil(props: {
         action={
           <ChooseAnotherHome host={host} onForgotten={props.onForgotten} />
         }
-      >
-        {before}
-        <span className="whitespace-nowrap">{wifi}</span>
-        {after}
-      </Veil>
+      />
     );
   }
-  return state === "away" ? (
-    <Veil busy lang={language} title={words.reconnecting} />
-  ) : (
-    <Veil busy lang={language} title={words.connecting}>
-      {words.connectingLine}
-    </Veil>
+  return (
+    <Veil
+      busy
+      lang={language}
+      title={state === "away" ? words.reconnecting : words.connecting}
+    />
   );
 }
 
