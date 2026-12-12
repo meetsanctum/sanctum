@@ -1,6 +1,7 @@
 import { drizzle, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { z } from "zod";
 
+import type { DeviceStatistics, StatisticsQuery } from "./history.js";
 import { picked } from "./localized.js";
 import {
   fitsPictureBudget,
@@ -121,6 +122,7 @@ export interface CoreCalls extends ListenCalls {
   location(): Promise<HomeLocation | null>;
   /** The home's time zone and how it writes times. */
   homeClock(): Promise<{ timeZone: string; hourCycle: HourCycle }>;
+  historyStatistics(query: StatisticsQuery): Promise<DeviceStatistics>;
   devices(): Promise<DeviceInfo[]>;
   device(id: string): Promise<DeviceInfo>;
   command(command: DeviceCommand): Promise<CapabilityInfo>;
@@ -246,6 +248,10 @@ export interface AppContext {
    * setting reaches the app. The time itself is the app's own.
    */
   clock(): Promise<HomeClock>;
+  readonly history: {
+    /** Sensor roll-ups, with both devices.read:sensor and history.read:sensor. */
+    statistics(query: StatisticsQuery): Promise<DeviceStatistics>;
+  };
   readonly devices: {
     /** The devices with capabilities the app may read (`devices.read:<kind>`), showing only those. */
     list(): Promise<DeviceInfo[]>;
@@ -578,6 +584,7 @@ export function createRequestContext(options: ContextOptions): RequestContext {
     people: { list: () => core.people() },
     places: { list: () => core.places(), location: () => core.location() },
     clock: async () => homeClock(await core.homeClock()),
+    history: { statistics: (query) => core.historyStatistics(query) },
     devices: {
       list: () => core.devices(),
       state: (deviceId) => core.device(deviceId),

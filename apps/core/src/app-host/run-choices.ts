@@ -2,7 +2,7 @@ import { lanRange } from "@meetsanctum/app-sdk";
 
 import type { Presses } from "../devices/presses.js";
 import { appStateOf } from "./app-info.js";
-import { deviceKinds } from "./calls.js";
+import { deviceKinds } from "./app-access.js";
 import type { InstalledApp } from "./installed.js";
 import type { LanPolicies } from "./lan.js";
 import type { AppsOff } from "./off.js";

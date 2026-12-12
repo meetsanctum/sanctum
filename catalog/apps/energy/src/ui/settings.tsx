@@ -9,14 +9,16 @@ export const key = (part: Binding) =>
 export function Settings({
   data,
   save,
+  editDistribution,
 }: {
+  editDistribution?: boolean;
   data: Snapshot;
   save: (settings: Setup) => void;
 }) {
   const { words: w } = useWords(energyWords);
   const [s, set] = useState(data.settings);
   const patch = (changes: Partial<Setup>) => set({ ...s, ...changes });
-  const [expanded, expand] = useState("");
+  const [expanded, expand] = useState(editDistribution ? "distribution" : "");
   const edit = (id: string) => ({
     label: expanded === id ? w.done : w.edit,
     expanded: expanded === id,
@@ -93,7 +95,7 @@ export function Settings({
   const duplicate = s.flow && s.back && key(s.flow) === key(s.back);
   return (
     <form
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-6 [--edit-width:4.5rem] in-[[lang=de]]:[--edit-width:7.5rem]"
       id="energy-edit"
       onSubmit={(e) => {
         e.preventDefault();
@@ -274,6 +276,9 @@ export function Settings({
       <PageSection id="access" title={w.permissions}>
         <p className={note}>
           {w.sensors} · {data.canReadSensors ? w.on : w.off}
+        </p>
+        <p className={note}>
+          {w.sensorHistory} · {data.canReadHistory ? w.on : w.off}
         </p>
         {s.outside === "weather" && (
           <p className={note}>

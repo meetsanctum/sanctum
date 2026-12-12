@@ -6,7 +6,7 @@
   },
   "version": "0.1.0",
   "core": "^2.3.0",
-  "protocol": 52,
+  "protocol": 53,
   "summary": {
     "en": "Track heating temperatures, oil levels, costs and when to order.",
     "de": "Heiztemperaturen, Ölstand, Kosten und Bestellzeitpunkt im Blick."
@@ -23,6 +23,16 @@
       "reason": {
         "en": "Show flow, return and outdoor temperatures from your sensors.",
         "de": "Um Vorlauf, Rücklauf und Aussentemperatur von deinen Sensoren anzuzeigen."
+      },
+      "needed": false,
+      "asked": null,
+      "startsOn": true
+    },
+    {
+      "id": "history.read:sensor",
+      "reason": {
+        "en": "Compare past flow, return and outside temperatures.",
+        "de": "Um frühere Vorlauf-, Rücklauf- und Aussentemperaturen zu vergleichen."
       },
       "needed": false,
       "asked": null,
@@ -58,7 +68,11 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "weatherHistory": {
+            "type": "boolean"
+          }
+        }
       },
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -548,6 +562,9 @@
               }
             ]
           },
+          "canReadHistory": {
+            "type": "boolean"
+          },
           "canReadSensors": {
             "type": "boolean"
           },
@@ -563,6 +580,7 @@
           "sensors",
           "weatherHistory",
           "weather",
+          "canReadHistory",
           "canReadSensors",
           "canReadWeather"
         ],
@@ -1016,6 +1034,89 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "energy.history",
+      "title": {
+        "en": "Temperature history",
+        "de": "Temperaturverlauf"
+      },
+      "tier": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ]
+          }
+        },
+        "required": [
+          "period"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "flow": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "back": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "outside": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "disabled": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "flow",
+                "back",
+                "outside"
+              ]
+            }
+          }
+        },
+        "required": [
+          "times",
+          "flow",
+          "back",
+          "outside",
+          "disabled"
+        ],
         "additionalProperties": false
       },
       "assistant": null

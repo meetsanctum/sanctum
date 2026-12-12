@@ -744,3 +744,19 @@ describe("the shell's live feed", () => {
     ]);
   });
 });
+
+it("refreshes readers of sensor history without handing out a device id", () => {
+  for (const permissions of [
+    [],
+    ["devices.read:sensor"],
+    ["devices.read:sensor", "history.read:sensor"],
+  ]) {
+    const { live, client } = setup(permissions);
+    const refresh = vi.fn(),
+      message = vi.fn();
+    client.subscribe({ refresh, message });
+    live.publish({ type: "history.kept", device: "lamp", kept: false });
+    expect(refresh).toHaveBeenCalledTimes(permissions.length === 2 ? 1 : 0);
+    expect(message).not.toHaveBeenCalled();
+  }
+});

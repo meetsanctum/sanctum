@@ -1,5 +1,6 @@
 import {
   Button,
+  icons,
   type LucideIcon,
   Input,
   NativeSelect,
@@ -15,7 +16,7 @@ export function Row({
   children: ReactNode;
 }) {
   return (
-    <label className="flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-1 px-2.5 py-2">
+    <label className="flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-1 px-2.5 py-2 sm:in-[#energy-edit]:grid sm:in-[#energy-edit]:grid-cols-[minmax(0,1fr)_minmax(10rem,13.5rem)_var(--edit-width)] sm:in-[#energy-edit]:gap-x-3">
       <span className="min-w-0 grow basis-40 text-[15px]">{label}</span>
       <span className="min-w-0 grow basis-52 sm:max-w-64">{children}</span>
     </label>
@@ -89,7 +90,7 @@ export function Equipment({
   edit?: { label: string; toggle: () => void; expanded: boolean };
 }) {
   return (
-    <div className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,13.5rem)_4rem]">
+    <div className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,13.5rem)_var(--edit-width)]">
       <span className="flex min-w-0 items-center gap-2">
         <span className="flex size-8 shrink-0 items-center justify-center">
           <Icon aria-hidden className="size-5" />
@@ -123,13 +124,14 @@ export function Equipment({
       {edit && value && (
         <Button
           type="button"
-          variant="link"
-          size="label"
+          className="justify-self-end"
+          variant="outline"
+          size="sm"
           aria-label={edit.label + " " + label}
           aria-expanded={edit.expanded}
           onClick={edit.toggle}
         >
-          {edit.label}
+          {!edit.expanded && <icons.Pencil aria-hidden />} {edit.label}
         </Button>
       )}
     </div>

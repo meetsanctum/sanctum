@@ -219,10 +219,22 @@ it("keeps only current hourly observations, honours permissions and never uses f
     expect((await read()).weatherHistory).toEqual([
       { at: current.updatedAt, value: 3.2 },
     ]);
+    const outside = async (period: "day" | "week") =>
+      (
+        (await call("energy.history", { period })) as {
+          outside: (number | null)[];
+        }
+      ).outside;
+    const day = await outside("day");
+    expect(day.slice(-7)).toEqual([null, 3.2, 3.2, 3.2, 3.2, 3.2, 3.2]);
+    expect((await outside("week")).at(-1)).toBe(3.2);
+    vi.setSystemTime(new Date("2026-12-12T14:00:00Z"));
+    expect((await outside("day")).slice(-12)).toEqual(Array(12).fill(null));
     current.updatedAt = "2026-12-12T10:30:00Z";
     await call("energy.observe");
     expect((await read()).weatherHistory).toHaveLength(1);
     granted = false;
+    expect(await outside("day")).toEqual([]);
     expect(await read()).toMatchObject({ weather: null, weatherHistory: [] });
     granted = true;
     await call("energy.update", {

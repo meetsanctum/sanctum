@@ -20,6 +20,8 @@ function Main() {
   const [page, open] = useState<"name" | "settings" | "reading" | "delivery">(
     "name",
   );
+  const [editDistribution, showDistribution] = useState(false);
+  const [refresh, refreshChart] = useState(0);
   const [data, set] = useState<Snapshot>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
@@ -28,7 +30,9 @@ function Main() {
   const load = useCallback(async () => {
     const id = ++revision.current;
     try {
-      const next = (await client.call("energy.overview", {})) as Snapshot;
+      const next = (await client.call("energy.overview", {
+        weatherHistory: false,
+      })) as Snapshot;
       if (id === revision.current) {
         shown.current = next;
         set(next);
@@ -42,7 +46,10 @@ function Main() {
     if (page !== "name") return;
     void load();
     const stop = client.subscribe({
-      refresh: load,
+      refresh: () => {
+        refreshChart((n) => n + 1);
+        void load();
+      },
       message: (m) => {
         const settings = shown.current?.settings;
         if (!settings) return;
@@ -126,7 +133,10 @@ function Main() {
                   {
                     id: "settings",
                     label: w.settings,
-                    onPress: () => open("settings"),
+                    onPress: () => {
+                      showDistribution(false);
+                      open("settings");
+                    },
                   },
                   ...(canDeliver
                     ? [
@@ -156,9 +166,18 @@ function Main() {
       {data && (
         <div className="flex min-w-0 flex-col gap-6" lang={language}>
           {page === "name" ? (
-            <Overview data={data} open={open} />
+            <Overview
+              refresh={refresh}
+              data={data}
+              open={open}
+              editSensors={() => {
+                showDistribution(true);
+                open("settings");
+              }}
+            />
           ) : page === "settings" ? (
             <Settings
+              editDistribution={editDistribution}
               data={data}
               save={(settings) => void save({ type: "setup", settings })}
             />

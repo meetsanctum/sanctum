@@ -7,6 +7,7 @@ import type { Words } from "./words.js";
 const lanDetail = "Nur mit den Geräten, die sie gefunden hat";
 
 export const de: Words<typeof en> = {
+  sensorHistory: "Bisherige Sensorwerte lesen",
   reads: {
     light: { title: "Deine Lichter sehen" },
     switch: { title: "Deine Schalter sehen" },

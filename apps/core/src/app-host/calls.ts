@@ -1,3 +1,4 @@
+import { deviceViewOf, deviceKinds, followRefusal } from "./app-access.js";
 import {
   aiAssistantPermission,
   aiToolCallSchema,
@@ -8,7 +9,7 @@ import {
   blobOf,
   ActionError,
   actionErrorCodes,
-  capabilityKinds,
+  sensorHistoryPermission,
   controlPermission,
   coreEventNames,
   entityReadPermission,
@@ -43,6 +44,7 @@ import type { AgentsCanUse } from "../agents/can-use.js";
 import type { Claims } from "./commits.js";
 import type { DeclaredEntityType } from "./contract.js";
 import { issuesText } from "./validation-issues.js";
+import { statisticsQuery, type History } from "../history/history.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Pairing } from "../devices/pairing.js";
@@ -85,75 +87,6 @@ const isTurnOpener = (
 // lets AI agents use, and can't register devices, let them join, or leave
 // jobs and workflows behind that outlive the call.
 
-/**
- * What an app sees of the home's devices: the kinds it may read, and, for a
- * driver, the devices it brings, whole.
- */
-export function deviceViewOf(appId: string, permissions: readonly string[]) {
-  return {
-    kinds: deviceKinds(permissions).reads,
-    ...(permissions.includes(registerPermission) ? { own: appId } : {}),
-  };
-}
-
-/** The capability kinds an app may read and control. Controlling a kind includes reading it. */
-export function deviceKinds(permissions: readonly string[]) {
-  const controls = new Set(
-    capabilityKinds.filter((kind) =>
-      permissions.includes(controlPermission(kind)),
-    ),
-  );
-  const reads = new Set(
-    capabilityKinds.filter(
-      (kind) =>
-        controls.has(kind) || permissions.includes(readPermission(kind)),
-    ),
-  );
-  return { reads, controls };
-}
-
-/** The standard entity types an app may read. */
-export function entityTypes(permissions: readonly string[]) {
-  return standardEntityTypes
-    .map((type) => type.id)
-    .filter((type) => permissions.includes(entityReadPermission(type)));
-}
-
-// Why an app may not follow one of the core's events (events-for-apps.ts), or
-// null when it may read what the event is about: a driver hears of its own
-// devices.
-function followRefusal(name: CoreEventName, permissions: readonly string[]) {
-  const [noun] = name.split(".");
-  const { reads } = deviceKinds(permissions);
-  if (name === "device.pressed" && !reads.has("button")) {
-    return `does not hold ${readPermission("button")}`;
-  }
-  if (
-    noun === "device" &&
-    reads.size === 0 &&
-    !permissions.includes(registerPermission)
-  ) {
-    return "holds no devices.read: permission";
-  }
-  if (noun === "place" && !permissions.includes(placesReadPermission)) {
-    return `does not hold ${placesReadPermission}`;
-  }
-  if (noun === "location" && !permissions.includes(placesLocationPermission)) {
-    return `does not hold ${placesLocationPermission}`;
-  }
-  if (noun === "person" && !permissions.includes(peopleReadPermission)) {
-    return `does not hold ${peopleReadPermission}`;
-  }
-  // About the app itself, its permissions or its settings.
-  if (noun === "permissions" || noun === "settings") {
-    return null;
-  }
-  if (noun === "entity" && entityTypes(permissions).length === 0) {
-    return "holds no entities.read: permission for a standard type";
-  }
-  return null;
-}
-
 const publication = z.object({
   type: z.string().min(1).max(128),
   key: z.string().min(1).max(128),
@@ -188,6 +121,7 @@ export function createCoreCalls(options: {
   people: Pick<People, "list">;
   places: Pick<PlacesModule, "list" | "location" | "clock">;
   devices: Devices;
+  deviceHistory?: Pick<History, "statistics">;
   presses: Pick<Presses, "press" | "released">;
   firmware: Pick<Firmware, "report">;
   // What's wrong with the driver's devices, in the words of the problems its
@@ -383,6 +317,23 @@ export function createCoreCalls(options: {
     async location() {
       need(placesLocationPermission);
       return options.places.location();
+    },
+
+    async historyStatistics(input) {
+      notForAgents();
+      need(readPermission("sensor"));
+      need(sensorHistoryPermission);
+      const query = statisticsQuery.required().safeParse(input);
+      if (!query.success) throw new Error("Invalid sensor history query");
+      if (!options.deviceHistory) throw new ActionError("forbidden");
+      try {
+        return options.deviceHistory.statistics(
+          { kinds: new Set(["sensor"]) },
+          query.data,
+        );
+      } catch (error) {
+        throw forApp(error);
+      }
     },
 
     async devices() {

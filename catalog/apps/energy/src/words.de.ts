@@ -6,6 +6,15 @@ export const de: Words<typeof en> = {
   forecast: "Prognose",
   summary: "Heiztemperaturen, Ölstand, Kosten und Bestellzeitpunkt im Blick.",
   observe: "Aktuelle Aussentemperatur erfassen",
+  historyReason:
+    "Um frühere Vorlauf-, Rücklauf- und Aussentemperaturen zu vergleichen.",
+  sensorHistory: "Sensorverlauf",
+  temperatureHistory: "Temperaturverlauf",
+  day: "24 Stunden",
+  dailyMeans: "Tagesmittelwerte",
+  noHistory: "Keine Temperaturen in diesem Zeitraum aufgezeichnet.",
+  historyOff: "Der Sensorverlauf ist ausgeschaltet.",
+  historyFailed: "Temperaturverlauf konnte nicht geladen werden.",
   sensorReason:
     "Um Vorlauf, Rücklauf und Aussentemperatur von deinen Sensoren anzuzeigen.",
   weatherReason: "Um die Aussentemperatur für dein Zuhause anzuzeigen.",

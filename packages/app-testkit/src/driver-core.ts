@@ -234,6 +234,9 @@ export function createDriverCore(
     replyRequest: absent,
     progressRequest: absent,
     ...listening.calls,
+    async historyStatistics() {
+      throw new Error("No sensor history");
+    },
     async devices() {
       // The list as it stands when asked, answered once any hold is let go.
       const listed = [...registered.values()].map(infoOf);

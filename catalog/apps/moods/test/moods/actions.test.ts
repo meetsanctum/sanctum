@@ -88,6 +88,9 @@ function home(
     fetch: unused,
     people: unused,
     places: async () => places,
+    async historyStatistics() {
+      throw new Error("No sensor history");
+    },
     devices: async () => options.devices ?? homeDevices,
     async command(command) {
       commands.push(command);

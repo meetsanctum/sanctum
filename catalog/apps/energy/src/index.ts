@@ -4,6 +4,7 @@ import {
   defineApp,
   forecastType,
   readPermission,
+  sensorHistoryPermission,
   type AppContext,
 } from "@meetsanctum/app-sdk";
 import { eq } from "drizzle-orm";
@@ -21,6 +22,7 @@ import {
   weatherHistory,
   weatherPermission,
 } from "./weather.js";
+import { historyResult, temperatureHistory } from "./history.js";
 import { oil } from "./oil.js";
 import { installation, ledger } from "./schema.js";
 import { energyWords, translated } from "./words.js";
@@ -102,10 +104,7 @@ async function temperatures(ctx: AppContext, settings: Setup) {
   return {
     sensors,
     weather,
-    weatherHistory:
-      weather && settings.distribution
-        ? await weatherHistory(ctx, weather.source)
-        : [],
+    canReadHistory: allowed.includes(sensorHistoryPermission),
     canReadWeather,
     canReadSensors,
   };
@@ -115,16 +114,43 @@ const read = defineAction({
   id: "energy.overview",
   title: translated((w) => w.read),
   tier: "read",
-  input: z.object({}),
+  input: z.object({ weatherHistory: z.boolean().optional() }),
   output: snapshot,
-  async run(ctx) {
+  async run(ctx, input) {
     const clock = await ctx.clock();
     const state = await load(ctx.storage.db, clock.language);
+    const current = await temperatures(ctx, state.settings);
     return {
       ...state,
       today: clock.date(),
-      ...(await temperatures(ctx, state.settings)),
+      ...current,
+      weatherHistory:
+        current.weather &&
+        state.settings.distribution &&
+        input.weatherHistory !== false
+          ? await weatherHistory(ctx, current.weather.source)
+          : [],
     };
+  },
+});
+
+const history = defineAction({
+  id: "energy.history",
+  title: translated((w) => w.temperatureHistory),
+  tier: "read",
+  input: z.object({ period: z.enum(["day", "week"]) }),
+  output: historyResult,
+  async run(ctx, input) {
+    const row = await ctx.storage.db.select().from(installation).get();
+    if (!row?.settings.distribution)
+      return { times: [], flow: [], back: [], outside: [], disabled: [] };
+    const current = await temperatures(ctx, row.settings);
+    return temperatureHistory(
+      ctx,
+      row.settings,
+      current,
+      input.period === "week",
+    );
   },
 });
 
@@ -224,7 +250,7 @@ export default defineApp({
   icon: { glyph: "zap", color: "sun" },
   pages: ["main"],
   migrations: "migrations",
-  actions: [read, write, collect],
+  actions: [read, write, collect, history],
   events: [],
   async start(ctx) {
     await ctx.jobs.schedule({
@@ -239,6 +265,11 @@ export default defineApp({
     {
       id: sensorsPermission,
       reason: translated((w) => w.sensorReason),
+      startsOn: true,
+    },
+    {
+      id: sensorHistoryPermission,
+      reason: translated((w) => w.historyReason),
       startsOn: true,
     },
     {

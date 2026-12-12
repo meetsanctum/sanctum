@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { LanguageProvider, TemperatureUnitProvider } from "@meetsanctum/ui-sdk";
+import {
+  AppScope,
+  LanguageProvider,
+  TemperatureUnitProvider,
+} from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -18,6 +22,7 @@ it("withholds a stale difference and removes outside weather when none is select
     revision: 1,
     entries: [],
     canReadWeather: true,
+    canReadHistory: true,
     canReadSensors: true,
     settings: {
       source: "oil",
@@ -63,7 +68,21 @@ it("withholds a stale difference and removes outside weather when none is select
       root.render(
         <LanguageProvider language="en">
           <TemperatureUnitProvider unit="celsius">
-            <Overview data={data} open={() => {}} />
+            <AppScope
+              client={
+                {
+                  call: async () => ({
+                    times: [],
+                    flow: [],
+                    back: [],
+                    outside: [],
+                    disabled: [],
+                  }),
+                } as unknown as Parameters<typeof AppScope>[0]["client"]
+              }
+            >
+              <Overview data={data} open={() => {}} />
+            </AppScope>
           </TemperatureUnitProvider>
         </LanguageProvider>,
       ),

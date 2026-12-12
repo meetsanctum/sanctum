@@ -25,7 +25,7 @@ import {
 import type { CoreNounsFollower } from "../event-bus.js";
 import { viewOf } from "../devices/views.js";
 import { personForApps } from "../people/people.js";
-import { deviceKinds, deviceViewOf, entityTypes } from "./calls.js";
+import { deviceKinds, deviceViewOf, entityTypes } from "./app-access.js";
 import { TimedOut, withTimeout } from "./errors.js";
 
 // The core's events for apps: what happens to devices, places, people and

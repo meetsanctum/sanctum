@@ -45,8 +45,12 @@ export async function sampleWeather(ctx: AppContext) {
     .onConflictDoUpdate({ target: outdoor.id, set: values });
 }
 
-export async function weatherHistory(ctx: AppContext, source: string) {
-  const since = new Date(Date.now() - 24 * hour).toISOString();
+export async function weatherHistory(
+  ctx: AppContext,
+  source: string,
+  start = Date.now() - 24 * hour,
+) {
+  const since = new Date(start).toISOString();
   const rows = await ctx.storage.db
     .select()
     .from(outdoor)

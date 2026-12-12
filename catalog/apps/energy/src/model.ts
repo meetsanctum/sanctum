@@ -73,6 +73,7 @@ export const snapshot = z.object({
   sensors: z.array(sensor),
   weatherHistory: z.array(point),
   weather: point.nullable(),
+  canReadHistory: z.boolean(),
   canReadSensors: z.boolean(),
   canReadWeather: z.boolean(),
 });

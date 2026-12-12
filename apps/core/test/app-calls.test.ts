@@ -19,6 +19,7 @@ async function callsFor(
     people: core.people,
     places: core.places,
     devices: core.devices,
+    deviceHistory: core.history,
     presses: core.presses,
     firmware: core.firmware,
     problems: { report() {} },
@@ -52,6 +53,50 @@ async function callsFor(
     ...overrides,
   });
 }
+
+describe("sensor history", () => {
+  const query = {
+    device: "test",
+    capability: "temperature",
+    period: "5m" as const,
+    from: "2026-10-26T00:00:00Z",
+    to: "2026-10-26T01:00:00Z",
+  };
+  it("checks both grants on every call and validates socket input", async () => {
+    let granted = ["devices.read:sensor"];
+    const calls = await callsFor({ permissions: () => granted });
+    await expect(calls.historyStatistics(query)).rejects.toThrow(
+      "history.read:sensor",
+    );
+    granted = ["history.read:sensor"];
+    await expect(calls.historyStatistics(query)).rejects.toThrow(
+      "devices.read:sensor",
+    );
+    granted.push("devices.read:sensor");
+    await expect(
+      calls.historyStatistics({ ...query, from: "bad" }),
+    ).rejects.toThrow("Invalid sensor history query");
+    await expect(calls.historyStatistics(query)).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+  it("restricts the view to sensors even for an app that can read lights", async () => {
+    const statistics = vi.fn().mockReturnValue({ kept: true, fields: {} });
+    const calls = await callsFor({
+      permissions: () => [
+        "devices.read:sensor",
+        "history.read:sensor",
+        "devices.read:light",
+      ],
+      deviceHistory: { statistics },
+    });
+    await calls.historyStatistics(query);
+    expect(statistics).toHaveBeenCalledWith(
+      { kinds: new Set(["sensor"]) },
+      { ...query, from: new Date(query.from), to: new Date(query.to) },
+    );
+  });
+});
 
 describe("service connections from ended contexts", () => {
   it.each([true, false])(

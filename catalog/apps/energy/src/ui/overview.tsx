@@ -1,6 +1,7 @@
 import { Level } from "./level";
 import {
   Button,
+  icons,
   useHomeClock,
   PageSection,
   SegmentedControl,
@@ -16,7 +17,7 @@ import { oil, consumption, litres } from "../oil";
 import { energyWords } from "../words";
 import { key } from "./settings";
 import { note } from "./fields";
-import { Outside, DailyUse } from "./charts";
+import { TemperatureChart, DailyUse } from "./charts";
 import { Tank } from "./tank";
 
 function Detail({ label, value }: { label: string; value: ReactNode }) {
@@ -38,7 +39,15 @@ export function measured(data: Snapshot, binding: Binding | null, now: number) {
       (!sensor.at || now - Date.parse(sensor.at) >= interval * 180000));
   return { ...sensor, stale };
 }
-function Temperatures({ data, edit }: { data: Snapshot; edit: () => void }) {
+function Temperatures({
+  data,
+  edit,
+  refresh,
+}: {
+  refresh?: number;
+  data: Snapshot;
+  edit: () => void;
+}) {
   const { words: w, language } = useWords(energyWords);
   const unit = useTemperatureUnit();
   const clock = useHomeClock();
@@ -70,30 +79,33 @@ function Temperatures({ data, edit }: { data: Snapshot; edit: () => void }) {
         s.distributionName === w.distribution ? undefined : s.distributionName
       }
       action={
-        <Button variant="link" size="label" onClick={edit}>
+        <Button variant="outline" size="sm" onClick={edit}>
+          <icons.Pencil aria-hidden />
           {w.edit}
         </Button>
       }
     >
-      <div className="grid grid-cols-3 gap-1 px-2.5 py-3">
-        {[
-          [w.flow, temp(flow?.stale ? null : (flow?.value ?? null))],
-          [w.back, temp(back?.stale ? null : (back?.value ?? null))],
-          [
-            w.difference,
-            diff === null || !unit
-              ? "–"
-              : number(language, diff * (unit === "fahrenheit" ? 1.8 : 1), {
-                  maximumFractionDigits: 1,
-                }) + "°",
-          ],
-        ].map(([label, value]) => (
-          <div className="min-w-0" key={label}>
-            <div className="text-sm text-muted-foreground">{label}</div>
-            <div className="text-xl tabular-nums sm:text-3xl">{value}</div>
-          </div>
-        ))}
-      </div>
+      <TemperatureChart refresh={refresh} data={data}>
+        <div className="grid min-w-0 flex-1 basis-80 grid-cols-3 gap-1 py-1">
+          {[
+            [w.flow, temp(flow?.stale ? null : (flow?.value ?? null))],
+            [w.back, temp(back?.stale ? null : (back?.value ?? null))],
+            [
+              w.difference,
+              diff === null || !unit
+                ? "–"
+                : number(language, diff * (unit === "fahrenheit" ? 1.8 : 1), {
+                    maximumFractionDigits: 1,
+                  }) + "°",
+            ],
+          ].map(([label, value]) => (
+            <div className="min-w-0" key={label}>
+              <div className="text-sm text-muted-foreground">{label}</div>
+              <div className="text-xl tabular-nums sm:text-3xl">{value}</div>
+            </div>
+          ))}
+        </div>
+      </TemperatureChart>
       {(
         [
           ["flow", flow],
@@ -129,7 +141,6 @@ function Temperatures({ data, edit }: { data: Snapshot; edit: () => void }) {
           />
         ),
       )}
-      <Outside data={data} />
     </PageSection>
   );
 }
@@ -137,7 +148,11 @@ function Temperatures({ data, edit }: { data: Snapshot; edit: () => void }) {
 export function Overview({
   data,
   open,
+  editSensors,
+  refresh,
 }: {
+  refresh?: number;
+  editSensors?: () => void;
   data: Snapshot;
   open: (page: "settings" | "reading" | "delivery") => void;
 }) {
@@ -169,7 +184,11 @@ export function Overview({
         </PageSection>
       )}
       {s.distribution && (
-        <Temperatures data={data} edit={() => open("settings")} />
+        <Temperatures
+          refresh={refresh}
+          data={data}
+          edit={editSensors ?? (() => open("settings"))}
+        />
       )}
       {s.storage === "battery" && (
         <PageSection id="battery" title={w.storage} hint={w.battery}>

@@ -49,6 +49,86 @@ describe("the catalog's apps, from their packages", () => {
     }
   });
 
+  it("reads only configured temperature history and leaves live readings available without history", async () => {
+    const started = await testCore({
+      apps: packages.filter(({ app }) => app.id === "sanctum.energy"),
+      startsAt: new Date(Date.now() - 3600000).toISOString(),
+    });
+    const { token } = await claimed(started);
+    const call = async (action: string, input: object = {}) => {
+      const result = await post(
+        started,
+        `/api/apps/sanctum.energy/actions/energy.${action}`,
+        input,
+        { token },
+      );
+      expect(result.statusCode).toBe(200);
+      return result.json();
+    };
+    const { id } = started.devices.register("sanctum.example", {
+      key: "flow",
+      name: "Flow",
+      type: "sensor",
+      capabilities: [
+        {
+          id: "temperature",
+          kind: "sensor",
+          features: { measures: "temperature" },
+        },
+      ],
+    });
+    started.devices.report("sanctum.example", {
+      key: "flow",
+      availability: "online",
+      states: { temperature: { value: 31 } },
+    });
+    started.advance(3600000);
+    const { settings, revision } = await call("overview");
+    await call("update", {
+      revision,
+      change: {
+        type: "setup",
+        settings: {
+          ...settings,
+          distribution: "floor",
+          outside: "none",
+          flow: {
+            device: id,
+            capability: "temperature",
+            intervalMinutes: null,
+          },
+        },
+      },
+    });
+    const read = () => call("history", { period: "day" });
+    expect((await read()).flow).toContain(31);
+    const permit = (granted: boolean) =>
+      started.apps.setPermission({
+        principal: started.auth.clients.authenticate(token)!,
+        appId: "sanctum.energy",
+        permission: "history.read:sensor",
+        granted,
+      });
+    await permit(false);
+    expect(await read()).toMatchObject({ flow: [] });
+    expect(await call("overview")).toMatchObject({
+      canReadHistory: false,
+      sensors: [{ value: 31 }],
+    });
+    await permit(true);
+    expect(
+      (
+        await post(
+          started,
+          "/api/history/keep",
+          { device: id, kept: false },
+          { token },
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(await read()).toMatchObject({ flow: [], disabled: ["flow"] });
+  });
+
   it("start and do their work against the core", async () => {
     const started = await testCore({
       apps: packages,

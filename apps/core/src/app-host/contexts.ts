@@ -17,6 +17,7 @@ import {
 import type { AppStorage } from "@meetsanctum/app-sdk/storage";
 import { randomUUID } from "node:crypto";
 
+import type { History } from "../history/history.js";
 import type { Devices } from "../devices/devices.js";
 import type { Firmware } from "../devices/firmware.js";
 import type { Found } from "../devices/found.js";
@@ -82,6 +83,7 @@ export function createAppContexts(options: {
   people: Pick<People, "list">;
   places: Pick<PlacesModule, "list" | "location" | "clock" | "setLanguage">;
   devices: Devices;
+  deviceHistory?: Pick<History, "statistics">;
   entities: Entities;
   presses: () => Pick<Presses, "press" | "released">;
   firmware: () => Pick<Firmware, "report">;
@@ -223,6 +225,7 @@ export function createAppContexts(options: {
       people: snapshot?.people ?? options.people,
       places: snapshot?.places ?? options.places,
       devices: snapshot?.devices ?? options.devices,
+      deviceHistory: snapshot ? undefined : options.deviceHistory,
       presses: {
         press: (driver, press) => options.presses().press(driver, press),
         released: (driver, release) =>

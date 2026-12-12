@@ -19,6 +19,7 @@ import {
   type ActionOutput,
   type CoreCalls,
 } from "../src/index.js";
+import { noCore } from "./no-core.js";
 
 const addItem = defineAction({
   id: "example.addItem",
@@ -655,65 +656,6 @@ describe("actors", () => {
     });
   });
 });
-
-// A core that answers nothing but what a test gives it.
-const unused = async (): Promise<never> => {
-  throw new Error("not in this test");
-};
-const noCore: CoreCalls = {
-  query: unused,
-  serviceConnection: unused,
-  settings: unused,
-  permissions: unused,
-  permissionsRevision: unused,
-  people: unused,
-  places: unused,
-  devices: unused,
-  device: unused,
-  command: unused,
-  register: unused,
-  report: unused,
-  present: unused,
-  press: unused,
-  release: unused,
-  emit: unused,
-  follow: unused,
-  scheduleJob: unused,
-  cancelJob: unused,
-  jobs: unused,
-  putWorkflow: unused,
-  removeWorkflow: unused,
-  workflows: unused,
-  location: unused,
-  publish: unused,
-  unpublish: unused,
-  entities: unused,
-  ownEntities: unused,
-  fetch: unused,
-  firmware: unused,
-  joining: unused,
-  problem: unused,
-  found: unused,
-  secret: unused,
-  putSecret: unused,
-  removeSecret: unused,
-  putBlob: unused,
-  modelSource: unused,
-  openModel: unused,
-  readModel: unused,
-  cancelModel: unused,
-  hostResources: unused,
-  homeClock: unused,
-  aiTools: unused,
-  callAiTool: unused,
-  replyRequest: unused,
-  progressRequest: unused,
-  openListen: unused,
-  sendListen: unused,
-  readListen: unused,
-  closeListen: unused,
-  log() {},
-};
 
 describe("createAppContext", () => {
   it("sends the app's Drizzle queries to the core as messages", async () => {

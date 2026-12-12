@@ -116,6 +116,7 @@
 // (`events`), each still handled in turn.
 // 52 lets a driver have its devices that stay on start on after a power cut
 // (driver.staysOn).
-export const protocolVersion = 52;
+// 53 lets an app read sensor roll-ups (ctx.history.statistics).
+export const protocolVersion = 53;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
