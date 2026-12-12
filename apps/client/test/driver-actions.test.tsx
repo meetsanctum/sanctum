@@ -87,17 +87,26 @@ describe("configuring the adapter", () => {
       chosen,
       candidates: [chosen],
       active: true,
+      connection: "online",
+      firmware: "8.0.2",
       revision: "a".repeat(64),
     };
     vi.mocked(coreJson).mockResolvedValue(settings);
     await act(async () =>
       root.render(<ZigbeeAdapter live={live} state="running" />),
     );
-    expect(document.body.textContent).toContain("Selected");
+    expect(document.body.textContent).toContain("Connected");
+    expect(document.body.textContent).toContain("Firmware 8.0.2");
+    vi.mocked(coreJson).mockResolvedValueOnce({
+      ...settings,
+      connection: "offline",
+      firmware: undefined,
+    });
     await act(async () => button("Configure adapter").click());
     expect(document.querySelector("[role=dialog]")?.textContent).toContain(
-      "Selected",
+      "Bridge offline",
     );
+    expect(document.body.textContent).not.toContain("Firmware 8.0.2");
     expect(vi.mocked(coreJson).mock.calls).toEqual([
       ["/api/system/zigbee-adapter"],
       ["/api/system/zigbee-adapter"],

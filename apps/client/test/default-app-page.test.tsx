@@ -120,8 +120,7 @@ describe("an app's default page", () => {
       light("other", "Other"),
     ]);
     expect(container.textContent).toContain("1 device in 1 room");
-    expect(container.textContent).toContain("Version 0.3.1");
-    expect(button("Look for updates")?.disabled).toBe(true);
+    expect(container.textContent).not.toContain("Version");
     expect(button("Add devices")?.disabled).toBe(false);
     await act(async () => button("Lights1")!.click());
     expect(openDevices).toHaveBeenCalledWith("light");

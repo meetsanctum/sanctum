@@ -37,7 +37,8 @@ type Choice = {
 type Settings = {
   revision: string;
   chosen: Choice | null;
-  active: boolean;
+  connection?: "online" | "offline";
+  firmware?: string;
   candidates: Choice[];
 };
 
@@ -47,7 +48,8 @@ function status(data: Settings, words: typeof en) {
   if (!data.candidates.some((c) => c.path === chosen.path))
     return words.offline;
   if (!chosen.adapter) return words.chooseType;
-  return words.selected;
+  if (data.connection === "offline") return words.bridgeOffline;
+  return data.connection === "online" ? words.connected : words.selected;
 }
 
 export function ZigbeeAdapter({
@@ -120,6 +122,9 @@ export function ZigbeeAdapter({
               {words.title}
               <span className="break-words font-normal text-muted-foreground">
                 {[chosen?.label, summary].filter(Boolean).join(" · ")}
+                {data?.firmware && (
+                  <span className="block">{words.firmware(data.firmware)}</span>
+                )}
               </span>
               <span>{chosen?.adapter ? words.configure : words.choose}</span>
             </span>

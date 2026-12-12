@@ -4,7 +4,12 @@ import { z } from "zod";
 import type { Gate } from "../app-host/gate.js";
 import { changedBy, parseRequest } from "../auth/callers.js";
 import { relay, SystemError } from "./errors.js";
-import { adapterChange, type AdapterManager } from "./zigbee-adapter.js";
+import {
+  adapterChange,
+  withBridgeStatus,
+  type BridgeApps,
+  type AdapterManager,
+} from "./zigbee-adapter.js";
 import type { Power } from "./power.js";
 import type { Restores } from "./restore.js";
 import type { Space } from "./space.js";
@@ -41,6 +46,7 @@ export function registerSystemRoutes(
     power: Power;
     space: Space;
     gate: Gate;
+    apps: BridgeApps;
   },
 ) {
   const { updates, restores, status, power, space, gate } = options;
@@ -51,9 +57,10 @@ export function registerSystemRoutes(
   app.get("/api/system/status", async () => status.status());
 
   const adapter = options.zigbeeAdapter;
-  app.get("/api/system/zigbee-adapter", async () => {
+  app.get("/api/system/zigbee-adapter", async (request) => {
     if (!adapter) throw new SystemError("manager_unavailable");
-    return relay(() => adapter());
+    const settings = await relay(() => adapter());
+    return withBridgeStatus(settings, options.apps, request.principal!);
   });
   app.post("/api/system/zigbee-adapter", async (request) => {
     destructive(request);

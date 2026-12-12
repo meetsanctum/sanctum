@@ -19,7 +19,6 @@ import { useState } from "react";
 import { lazyPage } from "./lazy-page";
 import { AppIcon } from "./app-icon";
 import { AppNotice } from "./app-state";
-import { appStateWords } from "./app-state-words";
 import { appsWords } from "./apps-words";
 import { useMinuteClock } from "./device-firmware";
 import { DeviceIcon } from "./device-parts";
@@ -75,8 +74,7 @@ export function DriverHome(props: {
   const { app, home, live, openDevices } = props;
   const { language, words } = useWords(driverWords);
   const labels = useWords(devicesSettingsWords).words;
-  const apps = useWords(appsWords).words;
-  const version = useWords(appStateWords).words.version;
+  const show = useWords(appsWords).words.showDevices;
   const devices = home.devices.filter((d) => d.driver === app.id);
   const now = useMinuteClock(
     devices.some((d) => onBattery(d) && d.availability === "unknown"),
@@ -140,7 +138,6 @@ export function DriverHome(props: {
         <h1 className="m-0 text-[34px] leading-10 font-medium tracking-[-0.01em] sm:text-[44px] sm:leading-[52px]">
           {app.name}
         </h1>
-        <p className="m-0 text-[15px] leading-5">{version(app.version)}</p>
         {home.loaded && (
           <p className="m-0 text-[17px] leading-6">
             {count
@@ -151,9 +148,6 @@ export function DriverHome(props: {
           </p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="outline" disabled>
-            {apps.lookForUpdates}
-          </Button>
           {(join || props.find) && (
             <Button disabled={!canStart} onClick={start}>
               <Plus aria-hidden="true" />
@@ -162,7 +156,7 @@ export function DriverHome(props: {
           )}
           {!!count && (
             <Button variant="outline" onClick={() => openDevices()}>
-              {apps.showDevices}
+              {show}
             </Button>
           )}
         </div>

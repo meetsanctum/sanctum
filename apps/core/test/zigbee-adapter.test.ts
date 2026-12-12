@@ -1,3 +1,5 @@
+import { defineAction, defineApp } from "@meetsanctum/app-sdk";
+import { z } from "zod";
 import { describe, it, expect, vi } from "vitest";
 import { ManagerRefusal } from "../src/manager.js";
 import { fakeManager } from "./manager-support.js";
@@ -35,5 +37,72 @@ describe("Zigbee adapter settings", () => {
     expect(zigbeeAdapter).toHaveBeenLastCalledWith(choice);
     zigbeeAdapter.mockRejectedValueOnce(new ManagerRefusal("changed", 409));
     expect((await post(core, url, choice, person)).statusCode).toBe(409);
+  });
+});
+
+const chosen = {
+  path: choice.path,
+  label: "USB radio",
+  adapter: choice.adapter,
+};
+const active = { ...info, active: true, chosen };
+async function radio(tier: "read" | "write") {
+  const run = vi.fn(async () => ({
+    bridge: "online",
+    broker: "connected",
+    firmware: "8.0.2",
+  }));
+  const app = defineApp({
+    id: "sanctum.example",
+    name: "Example",
+    version: "0.1.0",
+    core: "^2.0.0",
+    permissions: [{ id: "services:zigbee2mqtt", reason: "For the radio." }],
+    events: [],
+    actions: [
+      defineAction({
+        id: "zigbee.status",
+        title: "Bridge status",
+        tier,
+        input: z.object({}),
+        output: z.object({
+          bridge: z.string(),
+          broker: z.string(),
+          firmware: z.string(),
+        }),
+        run,
+      }),
+    ],
+  });
+  const manager = {
+    ...fakeManager().manager,
+    zigbeeAdapter: vi.fn().mockResolvedValue(active),
+  };
+  const core = await testCore({ apps: [{ origin: "official", app }], manager });
+  const client = await claimed(core);
+  return { run, read: async () => (await get(core, url, client)).json() };
+}
+
+describe("the selected radio's status", () => {
+  it("includes firmware only while the radio is connected, and keeps controls available after a failed read", async () => {
+    const { run, read } = await radio("read");
+    expect(await read()).toEqual({
+      ...active,
+      connection: "online",
+      firmware: "8.0.2",
+    });
+    run.mockResolvedValueOnce({
+      bridge: "online",
+      broker: "disconnected",
+      firmware: "8.0.2",
+    });
+    expect(await read()).toEqual({ ...active, connection: "offline" });
+    run.mockRejectedValueOnce(new Error("No answer"));
+    expect(await read()).toEqual(active);
+  });
+  it("never invokes a write action when reading adapter settings", async () => {
+    const { run, read } = await radio("write");
+    expect(await read()).toEqual(active);
+    expect(run).not.toHaveBeenCalled();
   });
 });
