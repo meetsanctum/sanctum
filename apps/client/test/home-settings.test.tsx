@@ -126,7 +126,15 @@ describe("Settings' pages", () => {
     expect(pageTitle()).toBe("Settings");
   });
 
-  it("opens a device row's main light on its first page over Settings", async () => {
+  it("opens a device row's main light on its Settings over Settings", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     const lamp = light("lamp", "Desk Lamp");
     homeData.devices = [
       {
@@ -161,11 +169,12 @@ describe("Settings' pages", () => {
       dialog
         ?.querySelector('[role="tab"][aria-selected="true"]')
         ?.getAttribute("aria-label"),
-    ).toBe("Brightness");
+    ).toBe("Settings");
+    expect(dialog?.textContent).toContain("Remove device");
     expect(pageTitle()).toBe("Lights");
   });
 
-  it("keeps one Environment page when a device row's detail opens Change in Settings", async () => {
+  it("returns from a device row's Settings to its list, with its row focused", async () => {
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -189,25 +198,27 @@ describe("Settings' pages", () => {
         )!
         .click(),
     );
-    await act(async () =>
-      [...container.querySelectorAll<HTMLButtonElement>("main button")]
-        .find((button) => button.textContent?.startsWith(sensor.name))!
-        .click(),
-    );
+    const row = [
+      ...container.querySelectorAll<HTMLButtonElement>("main button"),
+    ].find((button) => button.textContent?.startsWith(sensor.name))!;
+    await act(async () => {
+      row.focus();
+      row.click();
+    });
 
     const dialog = container.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     await act(async () =>
       [...dialog!.querySelectorAll<HTMLButtonElement>("button")]
-        .find((button) => button.textContent === "Change in Settings")!
+        .find((button) => button.textContent === "Done")!
         .click(),
     );
 
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(pageTitle()).toBe("Environment");
-    expect(backTo("Devices")).not.toBeNull();
-    await act(async () => backTo("Devices")!.click());
-    expect(pageTitle()).toBe("Devices");
+    // Radix gives focus back a task after the overlay goes.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(document.activeElement).toBe(row);
   });
 
   it("focuses Add devices when the last category disappears and keeps focus there on a live addition", async () => {

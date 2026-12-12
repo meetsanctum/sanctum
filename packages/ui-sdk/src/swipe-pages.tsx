@@ -90,6 +90,11 @@ export function SwipePages(props: {
   initial?: string;
   /** The page on show, including when it first opens, told in a transition once the pages start to slide. */
   onPageChange?: (id: string) => void;
+  /**
+   * A page to show as its tab's press would, each time a new one is given,
+   * as a link on another page asks: focus goes to its tab.
+   */
+  show?: { id: string };
 }) {
   const { pages } = props;
   const parentPageSelected = useSwipePageSelected();
@@ -178,6 +183,15 @@ export function SwipePages(props: {
     if (glide.current !== undefined) endGlide();
     setPage(index);
   };
+  const showAsked = useEffectEvent((id: string) => {
+    const index = pages.findIndex((each) => each.id === id);
+    if (index < 0) return;
+    selectTab(index);
+    tabs.current[index]?.focus();
+  });
+  useEffect(() => {
+    if (props.show) showAsked(props.show.id);
+  }, [props.show]);
   useEffect(() => {
     if (drawsAll) return;
     let later: ReturnType<typeof setTimeout> | undefined;

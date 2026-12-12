@@ -6,7 +6,6 @@ import { expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
-import { unknownHome } from "./home-fixtures";
 import { assistant, canUseWith, example } from "./settings-agents-fixtures";
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
@@ -53,7 +52,6 @@ it("opens assistant settings and lets an assistant-only home change an app's off
         core={{ state: "online", version: "1.2.3" }}
         live={live}
         devices={{ devices: [], places: undefined }}
-        home={unknownHome}
         onUpdating={() => undefined}
       />
     );

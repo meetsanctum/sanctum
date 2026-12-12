@@ -74,9 +74,8 @@ model called "Smart plug". When it can't tell, the device is a switch.
 
 ## A plug or switch shown as a light
 
-A plug or switch that powers a lamp can be shown as the light it is. In
-**Settings → Devices**, open **Switches**, then the device's menu, and
-choose **Show as**. The options are **Plug** (or **Switch**) and **Light**.
+A plug or switch that powers a lamp can be shown as the light it is. On
+the device's **Settings** tab, choose **Show as**. The options are **Plug** (or **Switch**) and **Light**.
 Shown as a light, it is an on/off light everywhere: it is named "Office
 Light", shows under Lights, and turns on and off with the room's lights,
 its moods and the apps that use lights. Commands that set a brightness or a
@@ -85,7 +84,7 @@ of 0 turns it off.
 
 Its driver still sees the switch it registered and switches it as before,
 and its history carries on through the change. The choice can be changed
-back at any time, from its menu under **Lights**.
+back at any time, on the same tab.
 
 ## A plug or switch shown as an appliance
 
@@ -156,12 +155,12 @@ finishes a little above that: its finished line is 3 W over what it drew
 while idle over the last hour, where that is above its type's 5 W, and
 always under its running line.
 
-Where the type's rule doesn't fit a machine, open **Settings → Devices**,
-then the device's menu, and choose **Running and finished…**. It says what
+Where the type's rule doesn't fit a machine, open the device's **Settings**
+tab and choose **Running and finished**. It says what
 the plug draws now, and offers **Running above**, **Finished below** and
 **Finished after**, each a short list: 2 to 100 W, and 1 to 60 minutes. A
 change applies at once, and **Use defaults** puts back the type's values.
-A finished line of your own takes the place of the learnt one. The item is
+A finished line of your own takes the place of the learnt one. The row is
 dimmed, with why, for a plug that doesn't measure power. Activity says who
 changed them.
 
@@ -171,8 +170,8 @@ plug that doesn't measure has none of this: its tile says On or Off.
 
 ## Door and window
 
-A contact sensor can be shown as a door or window. In **Settings → Devices**,
-open **Security**, then the device's menu, and choose **Show as**. The options are **Contact
+A contact sensor can be shown as a door or window. On the device's
+**Settings** tab, choose **Show as**. The options are **Contact
 sensor**, **Door** and **Window**. A door in the Office is automatically
 named "Office Door" and shows as open or closed like any contact sensor.
 
@@ -183,8 +182,7 @@ sensor underneath.
 ## TV and speaker
 
 A media player can be shown as a TV or a speaker, as a contact sensor can
-be shown as a door: in **Settings → Devices**, open **Media**, then the
-device's menu, and choose **Show as**. A TV box in the Living Room shown as a TV is the
+be shown as a door: on the device's **Settings** tab, choose **Show as**. A TV box in the Living Room shown as a TV is the
 "Living Room TV"; a speaker shown as a speaker is the "Living Room
 Speaker".
 

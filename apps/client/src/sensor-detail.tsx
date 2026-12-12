@@ -154,7 +154,7 @@ export function SensorDetail(props: {
   battery?: boolean;
   /**
    * For a sensor left out of its room's summaries: its room's name, or
-   * the category's in none, and what opens its page in Settings → Devices.
+   * the category's in none, and what shows its Settings.
    */
   leftOut?: { place: string; onChange?: () => void };
 }) {

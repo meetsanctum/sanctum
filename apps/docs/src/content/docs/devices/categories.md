@@ -52,10 +52,11 @@ such as "16.8–20.1°".
 
 A sensor that doesn't measure a room's air, such as one on a heating pipe
 or in a fridge, can stay out of those summaries. Turn off **Include in room
-summaries** in its menu in **Settings → Devices**: its readings then count
-neither for its room's temperature nor for Environment's ranges, and AI
-agents don't give them as the room's. It keeps its tile, its readings and
-its history, and its Readings page says "Not counting for" its room.
+summaries** on its **Settings** tab: its readings then count neither for its
+room's temperature nor for Environment's ranges, and AI agents don't give
+them as the room's. It keeps its tile, its readings and its history, and
+its Readings tab says "Not counting for" its room, with **Change in
+Settings**, which opens its Settings tab.
 
 Home also shows the parts of any device you add to it. The status at the
 top of Home summarises temperature or humidity, contacts, lights,
@@ -67,9 +68,29 @@ devices you haven't added to Home.
 **Settings → Devices** lists categories with added devices or devices found
 on your network, in the same order, with **Unknown Devices** last. Each row
 counts its devices, after how many need attention, how many have an update
-and how many were found that can be added. Choosing one opens a page with only its devices,
-where you rename them, move them to another room, update and remove them.
+and how many were found that can be added. Choosing one opens a page with
+only its devices, each with **Update** beside it when one is ready.
+Choosing a device opens its detail on its **Settings** tab, over the list.
 **Add devices** is on both pages.
+
+## A device's Settings
+
+Every device's detail ends with a **Settings** tab, whether it is opened
+from its tile or from its row in **Settings → Devices**. Its cards are:
+
+- **General:** its name, its room, and **Show as** where it can be shown as
+  another type. The detail's **Add to Home** button, at the top, puts it on
+  Home or takes it off.
+- **Readings**, **Motion** or **Running and Finished**, for a device with
+  settings of that kind.
+- **Firmware and Connection:** its firmware's version and how an update or
+  a check goes, **Update** when one is ready, **Check for update**,
+  **Check connection**, and **Repair** where the device needs it. A check
+  the device can't have is dimmed, with why.
+- **History:** **Keep history**. Turning it off deletes what was kept, so
+  Sanctum asks first.
+
+**Remove device** is last, and asks first.
 
 Under a category's devices, **Found on Your Network** lists the devices of
 that kind your apps found and you haven't added. Press **Add** beside one:

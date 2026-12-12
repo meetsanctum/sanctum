@@ -1,11 +1,12 @@
 import type { AppInfo, DeviceInfo, PairingInfo } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { DeviceSettings } from "../src/device-settings";
 import { SettingsPage } from "../src/settings";
 import type { OnHome } from "../src/dashboards";
 import { unknownHome } from "./home-fixtures";
@@ -128,7 +129,6 @@ export async function show(
         core={{ state: "online", version: "1.2.3" } as never}
         live={live}
         devices={{ devices: [], places: undefined }}
-        home={home}
         onUpdating={() => undefined}
         {...options}
       />,
@@ -185,4 +185,93 @@ export function setPairing(next: PairingInfo) {
 
 export function onRemove(remove: (json: { force: boolean }) => void) {
   removal = remove;
+}
+
+// A device's Settings, the last page of its detail, as its row in Settings →
+// Devices opens it: with the devices the detail has, which take a change's
+// answer and the live feed's messages as the shell's do.
+export async function showSettings(id = "desk") {
+  await act(async () => root.render(<SettingsOf id={id} />));
+}
+
+function SettingsOf(props: { id: string }) {
+  const [shown, setShown] = useState(devices);
+  useEffect(
+    () =>
+      live.subscribe({
+        message(message) {
+          if (message.type !== "device") return;
+          const { id, device } = message;
+          setShown((current) =>
+            device
+              ? current.some((each) => each.id === id)
+                ? current.map((each) => (each.id === id ? device : each))
+                : [...current, device]
+              : current.filter((each) => each.id !== id),
+          );
+        },
+      }),
+    [],
+  );
+  const device = shown.find((each) => each.id === props.id);
+  if (!device) return <p>Gone</p>;
+  return (
+    <DeviceSettings
+      device={device}
+      devices={shown}
+      rooms={places.rooms}
+      appName={zigbee.name}
+      onChanged={(changed) =>
+        setShown((current) =>
+          current.map((each) => (each.id === changed.id ? changed : each)),
+        )
+      }
+      onRemoved={(gone) =>
+        setShown((current) => current.filter((each) => each.id !== gone))
+      }
+    />
+  );
+}
+
+// A row of a device's Settings, by the name it starts with.
+export function settingRow(name: string) {
+  return [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (each) => each.textContent?.startsWith(name),
+  );
+}
+
+// Presses a row of a device's Settings, as a click does.
+export async function press(name: string) {
+  const found = settingRow(name);
+  if (!found) throw new Error(`No row ${name}`);
+  await act(async () => found.click());
+}
+
+// Picks a value from a row's menu, as its room.
+export async function pick(name: string, item: string) {
+  const trigger = settingRow(name)!;
+  await act(async () =>
+    trigger.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    ),
+  );
+  const found = [
+    ...document.querySelectorAll<HTMLElement>("[role=menuitemradio]"),
+  ].find((candidate) => candidate.textContent === item)!;
+  await act(async () => found.click());
+}
+
+// A setting's switch, by its label.
+export function settingSwitch(name: string) {
+  const label = [...document.querySelectorAll("label")].find(
+    (each) => each.textContent === name,
+  );
+  return label ? document.getElementById(label.htmlFor) : null;
+}
+
+// Turns a setting's switch over, as a click does.
+export async function flip(name: string) {
+  const found = settingSwitch(name);
+  if (!found) throw new Error(`No switch ${name}`);
+  await act(async () => found.click());
 }

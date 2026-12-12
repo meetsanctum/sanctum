@@ -7,14 +7,14 @@ import type {
 } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
 import { firmwareStatus, updateButton, whyNot } from "../src/device-firmware";
+import { DeviceSettings } from "../src/device-settings";
 import { SettingsPage } from "../src/settings";
-import { unknownHome } from "./home-fixtures";
 import { problemLines } from "./problem-lines";
 
 // A device's line in English.
@@ -24,9 +24,9 @@ const status = (
     : never
 ) => firmwareStatus("en", ...args);
 
-// Firmware updates and Check connection in Settings → Devices: what a
-// device's line says, the dialog that asks before an update, and the checks in
-// its menu.
+// Firmware updates and Check connection: what a device's line in Settings →
+// Devices says, the dialog that asks before an update, and the checks in the
+// Firmware and Connection card of a device's Settings.
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core-fetch")>()),
@@ -435,7 +435,6 @@ describe("Settings → Devices' firmware", () => {
           core={{ state: "online", version: "1.2.3" } as never}
           live={live}
           devices={{ devices: [], places: undefined }}
-          home={unknownHome}
           onUpdating={() => undefined}
         />,
       ),
@@ -449,24 +448,70 @@ describe("Settings → Devices' firmware", () => {
     )!;
   }
 
-  async function openMenu(menu: string) {
-    const trigger = document.querySelector<HTMLButtonElement>(
-      `button[aria-label="${menu}"]`,
-    )!;
-    await act(async () =>
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-      ),
+  // A device's Settings, the last page of its detail, with the devices the
+  // detail has, which take a change's answer and the live feed's messages.
+  function SettingsOf(props: { id: string }) {
+    const [shown, setShown] = useState(devices);
+    useEffect(
+      () =>
+        live.subscribe({
+          message(message) {
+            if (message.type !== "device") return;
+            const { id, device } = message;
+            setShown((current) =>
+              device
+                ? current.map((each) => (each.id === id ? device : each))
+                : current.filter((each) => each.id !== id),
+            );
+          },
+        }),
+      [],
     );
-    return [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    const device = shown.find((each) => each.id === props.id);
+    if (!device) return null;
+    return (
+      <DeviceSettings
+        device={device}
+        devices={shown}
+        rooms={places.rooms}
+        appName={zigbee.name}
+        onChanged={(changed) =>
+          setShown((current) =>
+            current.map((each) => (each.id === changed.id ? changed : each)),
+          )
+        }
+        onRemoved={(gone) =>
+          setShown((current) => current.filter((each) => each.id !== gone))
+        }
+      />
+    );
   }
 
-  async function choose(menu: string, item: string) {
-    const found = (await openMenu(menu)).find((candidate) =>
-      candidate.textContent?.startsWith(item),
-    )!;
-    await act(async () => found.click());
+  async function showSettings(id = "office") {
+    await act(async () => root.render(<SettingsOf id={id} />));
   }
+
+  // A row of the Settings page, by the name it starts with.
+  const row = (name: string) =>
+    [...container.querySelectorAll("button")].find((each) =>
+      each.textContent?.startsWith(name),
+    );
+
+  async function press(name: string) {
+    await act(async () => row(name)!.click());
+  }
+
+  // The Firmware and Connection card, its heading, rows and what failed.
+  const firmwareCard = () =>
+    [...container.querySelectorAll("section")].find(
+      (each) =>
+        each.querySelector("h3")?.textContent === "Firmware and Connection",
+    )!;
+  // The Firmware row's line: how a check or an update goes.
+  const firmwareLine = () =>
+    [...firmwareCard().querySelectorAll("span")].find(
+      (each) => each.textContent === "Firmware",
+    )?.nextElementSibling?.textContent ?? "";
 
   // The last request to a path: other parts of Settings ask too.
   const lastRequest = (path: string) =>
@@ -544,16 +589,8 @@ describe("Settings → Devices' firmware", () => {
     expect(lineOf("Office light")).toContain(
       "Updating · 34% · about 50 minutes left",
     );
-    // Stopping is in its menu, not where Update was.
+    // Stopping is in its Settings, not where Update was.
     expect(buttonNamed("Stop update")).toBeUndefined();
-    expect(
-      (await openMenu("Office light: more")).map((item) => item.textContent),
-    ).toContain("Stop update");
-    await act(async () =>
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      ),
-    );
 
     await act(async () =>
       live.publish({
@@ -575,8 +612,37 @@ describe("Settings → Devices' firmware", () => {
     );
   });
 
+  it.each([
+    ["updating", "Stop update"],
+    ["waiting", "Cancel update"],
+  ] as const)(
+    "offers to end a %s update in a device's Settings, as %s",
+    async (state, label) => {
+      answers["/api/devices/firmware/stop"] = () =>
+        light("office", "Office light", { firmware: firmware() });
+      devices[1] = light("office", "Office light", {
+        firmware: firmware({
+          state,
+          progress: state === "updating" ? 50 : null,
+        }),
+      });
+      await showSettings();
+      // While it runs, it is stopped rather than checked.
+      expect(row("Check for update")).toBeUndefined();
+      await press(label);
+
+      expect(lastRequest("/api/devices/firmware/stop")).toEqual({
+        path: "/api/devices/firmware/stop",
+        json: { id: "office" },
+      });
+      expect(container.querySelector("[role=status]")!.textContent).toBe(
+        "Office light's update is stopped.",
+      );
+    },
+  );
+
   it.each(["updating", "waiting"] as const)(
-    "puts how a %s update ended in place of an earlier check",
+    "puts how a %s update ended in place of an earlier check, in a device's Settings",
     async (state) => {
       answers["/api/devices/probe"] = () => ({ answeredInMs: 200 });
       devices[1] = light("office", "Office light", {
@@ -585,9 +651,9 @@ describe("Settings → Devices' firmware", () => {
           progress: state === "updating" ? 50 : null,
         }),
       });
-      await show();
-      await choose("Office light: more", "Check connection");
-      expect(lineOf("Office light")).toContain(
+      await showSettings();
+      await press("Check connection");
+      expect(firmwareLine()).toContain(
         `Connected, answered in 0.2 seconds · ${state === "updating" ? "Updating · 50%" : "Updates when it wakes"}`,
       );
 
@@ -604,26 +670,27 @@ describe("Settings → Devices' firmware", () => {
         }),
       );
 
-      expect(lineOf("Office light")).toContain(
+      expect(firmwareLine()).toContain(
         "The update didn't finish. It stopped answering.",
       );
       expect(buttonNamed("Try again")).toBeDefined();
     },
   );
 
-  it("clears an earlier check once an update starts", async () => {
+  it("clears an earlier check once an update starts from a device's Settings", async () => {
     answers["/api/devices/probe"] = () => ({ answeredInMs: 200 });
     answers["/api/devices/firmware/update"] = () =>
       light("office", "Office light", {
         firmware: firmware({ state: "updating", progress: 0 }),
       });
-    await show();
-    await choose("Office light: more", "Check connection");
+    await showSettings();
+    await press("Check connection");
+    expect(firmwareLine()).toContain("Connected");
     await act(async () => buttonNamed("Update").click());
     await act(async () => buttonNamed("Update").click());
 
-    expect(lineOf("Office light")).toContain("Updating · starting · Office");
-    expect(lineOf("Office light")).not.toContain("Connected");
+    expect(firmwareLine()).toContain("Updating · starting");
+    expect(firmwareLine()).not.toContain("Connected");
   });
 
   it("keeps newer live firmware when the start response arrives late", async () => {
@@ -661,20 +728,24 @@ describe("Settings → Devices' firmware", () => {
     expect(buttonNamed("Try again")).toBeDefined();
   });
 
-  it("does not announce a failed update as up to date after checking again", async () => {
-    devices[1] = light("office", "Office light", {
-      firmware: firmware({ state: "failed", problem: "It stopped answering." }),
-    });
-    answers["/api/devices/firmware/check"] = () => devices[1];
-    await show();
-    await choose("Office light: more", "Check for update");
+  it("does not announce a failed update as up to date after checking from a device's Settings", async () => {
+    devices[1] = light("office", "Office light");
+    answers["/api/devices/firmware/check"] = () =>
+      light("office", "Office light", {
+        firmware: firmware({
+          state: "failed",
+          problem: "It stopped answering.",
+        }),
+      });
+    await showSettings();
+    await press("Check for update");
 
     expect(container.querySelector("[role=status]")!.textContent).toBe(
       "An update is available for Office light.",
     );
   });
 
-  it("checks for an update and the connection from a device's menu", async () => {
+  it("checks for an update and the connection from a device's Settings", async () => {
     devices[1] = light("office", "Office light");
     answers["/api/devices/firmware/check"] = () =>
       light("office", "Office light", {
@@ -684,44 +755,42 @@ describe("Settings → Devices' firmware", () => {
         }),
       });
     answers["/api/devices/probe"] = () => ({ answeredInMs: 210 });
-    await show();
+    await showSettings();
 
-    await choose("Office light: more", "Check for update");
+    await press("Check for update");
     expect(lastRequest("/api/devices/firmware/check")).toEqual({
       path: "/api/devices/firmware/check",
       json: { id: "office" },
     });
-    expect(lineOf("Office light")).toContain("Up to date, checked just now");
+    expect(firmwareLine()).toContain("Up to date, checked just now");
 
-    await choose("Office light: more", "Check connection");
+    await press("Check connection");
     expect(lastRequest("/api/devices/probe")).toEqual({
       path: "/api/devices/probe",
       json: { id: "office" },
     });
-    expect(lineOf("Office light")).toContain(
-      "Connected, answered in 0.2 seconds",
-    );
+    expect(firmwareLine()).toContain("Connected, answered in 0.2 seconds");
   });
 
-  it("says when a check fails, next to the device", async () => {
+  it("says when a check fails, under the Firmware and Connection card", async () => {
+    devices[1] = light("office", "Office light");
     answers["/api/devices/probe"] = () => ({ answeredInMs: null });
     answers["/api/devices/firmware/check"] = () => {
       throw new CoreError(500, "app_failed");
     };
-    await show();
+    await showSettings();
 
-    await choose("Office light: more", "Check connection");
-    expect(lineOf("Office light")).toContain(
+    await press("Check connection");
+    expect(firmwareLine()).toContain(
       "No connection: it didn't answer. Check it's switched on and in range.",
     );
-    await choose("Office light: more", "Check for update");
-    // What the press couldn't do is a notice under the row; the row's own
-    // line goes back to what it says of the device.
-    expect(lineOf("Office light")).toContain("Update available");
-    const row = [...container.querySelectorAll("li")].find((li) =>
-      li.textContent?.startsWith("Office light"),
-    );
-    expect(problemLines(row?.querySelector("[data-slot=alert]"))).toEqual([
+    await press("Check for update");
+    // What the press couldn't do is a notice under the card; the Firmware
+    // row's line goes back to what it says of the device.
+    expect(firmwareLine()).not.toContain("No connection");
+    expect(
+      problemLines(firmwareCard().querySelector("[data-slot=alert]")),
+    ).toEqual([
       "Office light wasn't checked for an update",
       "Zigbee ran into a problem. Try again in a moment.",
     ]);
@@ -731,17 +800,15 @@ describe("Settings → Devices' firmware", () => {
     answers["/api/devices/probe"] = () => {
       throw new CoreError(504, "timeout");
     };
-    await show();
-    await choose("Office light: more", "Check connection");
+    await showSettings();
+    await press("Check connection");
 
-    const row = [...container.querySelectorAll("li")].find((li) =>
-      li.textContent?.startsWith("Office light"),
-    )!;
-    expect(problemLines(row.querySelector("[data-slot=alert]"))).toEqual([
+    const card = firmwareCard();
+    expect(problemLines(card.querySelector("[data-slot=alert]"))).toEqual([
       "Office light's connection wasn't checked",
       "Zigbee didn't answer in time. Try again in a moment.",
     ]);
-    expect(row.querySelector('[role="alert"]')).toBeNull();
+    expect(card.querySelector('[role="alert"]')).toBeNull();
     const status = container.querySelector("[role=status]")!;
     const announcement =
       "Office light's connection wasn't checked. Zigbee didn't answer in time. Try again in a moment.";
@@ -752,39 +819,38 @@ describe("Settings → Devices' firmware", () => {
       new Promise((_, reject) => {
         refuse = reject;
       });
-    await choose("Office light: more", "Check connection");
+    await press("Check connection");
     expect(status.textContent).toBe("");
     await act(async () => refuse(new CoreError(504, "timeout")));
     expect(status.textContent).toBe(announcement);
   });
 
-  it("dims the checks a device cannot have, with why", async () => {
-    await show("buttons");
+  it("dims the checks a device cannot have, with why, in its Settings", async () => {
+    await showSettings("button");
 
-    const items = await openMenu("Office button: more");
-    const named = (label: string) =>
-      items.find((item) => item.textContent?.startsWith(label))!;
-
-    expect(named("Check for update").getAttribute("aria-disabled")).toBe(
-      "true",
-    );
-    expect(named("Check for update").textContent).toContain(
+    expect(row("Check for update")!.disabled).toBe(true);
+    expect(row("Check for update")!.textContent).toContain(
       "No updates are offered for it",
     );
-    expect(named("Check connection").getAttribute("aria-disabled")).toBe(
-      "true",
-    );
-    expect(named("Check connection").textContent).toContain(
+    expect(row("Check connection")!.disabled).toBe(true);
+    expect(row("Check connection")!.textContent).toContain(
       "It sleeps between presses",
     );
-    expect(document.body.textContent).not.toContain("Firmware ");
+    // With no version, there is no Firmware row.
+    expect(firmwareLine()).toBe("");
+    expect(
+      [...firmwareCard().querySelectorAll("span")].some(
+        (each) => each.textContent === "Firmware",
+      ),
+    ).toBe(false);
   });
 
-  it("shows the firmware a device runs in its menu", async () => {
-    await show();
+  it("shows the firmware a device runs in its Settings", async () => {
+    await showSettings();
 
-    await openMenu("Office light: more");
-
-    expect(document.body.textContent).toContain("Firmware 1.126.9");
+    const firmwareRow = [...firmwareCard().querySelectorAll("span")]
+      .find((each) => each.textContent === "Firmware")!
+      .closest("div")!;
+    expect(firmwareRow.textContent).toContain("1.126.9");
   });
 });

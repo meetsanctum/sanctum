@@ -1,30 +1,28 @@
 // @vitest-environment jsdom
 import type {
-  AppInfo,
   CapabilityInfo,
   DeviceInfo,
   MotionFeatures,
   MotionState,
   Places,
 } from "@meetsanctum/app-sdk";
-import type { Me } from "@meetsanctum/auth-protocol";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
 import { whyNot } from "../src/device-firmware";
+import { DeviceSettings } from "../src/device-settings";
 import {
   clearAfterOptions,
   clearAfterWords,
   hasMotionSettings,
 } from "../src/motion-settings";
-import { SettingsPage } from "../src/settings";
-import { unknownHome } from "./home-fixtures";
 
-// A motion sensor's settings in Settings → Devices: its place in the device's
-// menu, and the dialog that sends each change at once and says how it went.
+// A motion sensor's settings: their row on the Motion card of a device's
+// Settings, and the dialog that sends each change at once and says how it
+// went.
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core-fetch")>()),
@@ -179,38 +177,13 @@ describe("a motion sensor's settings' words", () => {
   });
 });
 
-describe("Settings → Devices' motion settings", () => {
+describe("a device's motion settings", () => {
   let root: Root;
   let container: HTMLDivElement;
   let devices: DeviceInfo[];
   let requests: { path: string; json?: unknown }[];
   let answers: Record<string, () => unknown>;
   const live = createLiveFeed();
-  const zigbee: AppInfo = {
-    id: "sanctum.zigbee",
-    name: "Zigbee",
-    version: "0.3.0",
-    icon: { glyph: "radio-tower", color: "graphite" },
-    pages: ["main"],
-    permissions: ["devices.register"],
-    requests: [],
-    state: "running",
-    settings: null,
-    provides: { entities: [], widgets: [], roomSections: [], devicePages: [] },
-  };
-  const me = {
-    client: {
-      id: "macbook",
-      name: "Maya's MacBook",
-      kind: "personal",
-      platform: "macos",
-      personId: "maya",
-      createdAt: "2026-10-26T12:00:00Z",
-      lastSeenAt: "2026-10-28T11:59:30Z",
-      current: true,
-    },
-    person: { id: "maya", name: "Maya", avatar: null, colour: "#c5cdac" },
-  } as Me;
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -251,48 +224,56 @@ describe("Settings → Devices' motion settings", () => {
     vi.unstubAllGlobals();
   });
 
-  // A category's page of Settings → Devices.
-  async function show(group = "security") {
-    await act(async () =>
-      root.render(
-        <SettingsPage
-          page="device-group"
-          params={{ id: group }}
-          open={() => undefined}
-          back={() => undefined}
-          apps={[zigbee]}
-          me={me}
-          core={{ state: "online", version: "1.2.3" } as never}
-          live={live}
-          devices={{ devices: [], places: undefined }}
-          home={unknownHome}
-          onUpdating={() => undefined}
-        />,
-      ),
+  // A device's Settings, the last page of its detail, with the devices the
+  // detail has, which take a change's answer and the live feed's messages.
+  function Host(props: { id: string }) {
+    const [shown, setShown] = useState(devices);
+    useEffect(
+      () =>
+        live.subscribe({
+          message(message) {
+            if (message.type !== "device") return;
+            const { id, device } = message;
+            setShown((current) =>
+              device
+                ? current.map((each) => (each.id === id ? device : each))
+                : current.filter((each) => each.id !== id),
+            );
+          },
+        }),
+      [],
+    );
+    const device = shown.find((each) => each.id === props.id);
+    if (!device) return null;
+    return (
+      <DeviceSettings
+        device={device}
+        devices={shown}
+        rooms={places.rooms}
+        appName="Zigbee"
+        onChanged={(changed) =>
+          setShown((current) =>
+            current.map((each) => (each.id === changed.id ? changed : each)),
+          )
+        }
+        onRemoved={() => undefined}
+      />
     );
   }
 
-  async function openMenu(menu: string) {
-    const trigger = document.querySelector<HTMLButtonElement>(
-      `button[aria-label="${menu}"]`,
-    )!;
-    await act(async () =>
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-      ),
-    );
-    return [
-      ...document.querySelectorAll<HTMLElement>(
-        "[role=menuitem], [role=menuitemcheckbox]",
-      ),
-    ];
+  async function show(id = "motion") {
+    await act(async () => root.render(<Host id={id} />));
   }
+
+  const row = (name: string) =>
+    [...container.querySelectorAll<HTMLButtonElement>("button")].find((each) =>
+      each.textContent?.startsWith(name),
+    );
+  const headings = () =>
+    [...container.querySelectorAll("h3")].map((each) => each.textContent);
 
   async function openSettings() {
-    const item = (await openMenu("Office motion sensor: more")).find((each) =>
-      each.textContent?.startsWith("Motion settings"),
-    )!;
-    await act(async () => item.click());
+    await act(async () => row("Motion settings")!.click());
     return document.querySelector<HTMLElement>("[role=dialog]")!;
   }
 
@@ -323,31 +304,19 @@ describe("Settings → Devices' motion settings", () => {
       sync: "pending",
     });
 
-  it("is in a motion sensor's menu after Keep history, and in no one else's", async () => {
+  it("is on a motion sensor's Motion card, after General, and on no one else's", async () => {
     await show();
-    expect(container.querySelector("li svg.lucide-footprints")).not.toBeNull();
+    expect(headings()).toEqual([
+      "General",
+      "Motion",
+      "Firmware and Connection",
+      "History",
+    ]);
+    expect(row("Motion settings")).toBeDefined();
 
-    const items = (await openMenu("Office motion sensor: more")).map(
-      (each) => each.textContent,
-    );
-    expect(items.indexOf("Motion settings")).toBe(
-      items.indexOf("Keep history") + 1,
-    );
-    expect(items[items.indexOf("Motion settings") + 1]).toBe(
-      "Check for update",
-    );
-    await act(async () =>
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      ),
-    );
-
-    await show("lights");
-    expect(
-      (await openMenu("Office light: more")).some((each) =>
-        each.textContent?.startsWith("Motion settings"),
-      ),
-    ).toBe(false);
+    await show("lamp");
+    expect(headings()).not.toContain("Motion");
+    expect(row("Motion settings")).toBeUndefined();
   });
 
   it("dims it, with why, for a sensor with none to change", async () => {
@@ -366,10 +335,8 @@ describe("Settings → Devices' motion settings", () => {
       ),
     ];
     await show();
-    const item = (await openMenu("Office motion sensor: more")).find((each) =>
-      each.textContent?.startsWith("Motion settings"),
-    )!;
-    expect(item.getAttribute("aria-disabled")).toBe("true");
+    const item = row("Motion settings")!;
+    expect(item.disabled).toBe(true);
     expect(item.textContent).toContain("It has none to change");
   });
 

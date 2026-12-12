@@ -261,6 +261,7 @@ describe("a motion sensor's detail", () => {
       ["Motion", "true"],
       ["Readings", "false"],
       ["Activity", "false"],
+      ["Settings", "false"],
     ]);
   });
 
@@ -325,6 +326,7 @@ describe("a motion sensor's detail", () => {
       ["Motion", "false"],
       ["Readings", "true"],
       ["Activity", "false"],
+      ["Settings", "false"],
     ]);
     const columns = [...panel("readings").querySelectorAll("section h3")]
       .filter((each) => each.textContent !== "Last 7 days")
@@ -378,9 +380,13 @@ describe("a motion sensor's detail", () => {
     );
   });
 
-  it("has Motion and Activity only when it reads nothing else", async () => {
+  it("has Motion, Activity and Settings only when it reads nothing else", async () => {
     devices = [motionSensor({})];
     await open("Office motion sensor, Quiet for 12 min");
-    expect(tabs().map(([label]) => label)).toEqual(["Motion", "Activity"]);
+    expect(tabs().map(([label]) => label)).toEqual([
+      "Motion",
+      "Activity",
+      "Settings",
+    ]);
   });
 });

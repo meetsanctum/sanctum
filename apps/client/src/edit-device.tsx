@@ -12,12 +12,14 @@ import {
 } from "./components/ui/dialog";
 
 import { CoreError, coreJson } from "./core-fetch";
-import type { EditAction } from "./device-menu";
 import { devicePageWords } from "./device-page-words";
 import { problemReason, updateDevice } from "./device-parts";
 
 // Renaming a device, no longer keeping its history and removing it, from
-// Settings → Devices and Needs attention.
+// a device's Settings and Needs attention.
+
+/** What a device's Settings asks of a dialog. */
+export type EditAction = "rename" | "forget" | "remove";
 
 export type Editing = {
   action: EditAction;

@@ -167,7 +167,7 @@ describe("a device's detail", () => {
         [...container.querySelectorAll('[role="tab"]')].map((tab) =>
           tab.getAttribute("aria-label"),
         ),
-      ).toEqual(["Status, from Example", "Activity"]);
+      ).toEqual(["Status, from Example", "Activity", "Settings"]);
     } finally {
       await act(async () => root.unmount());
       container.remove();

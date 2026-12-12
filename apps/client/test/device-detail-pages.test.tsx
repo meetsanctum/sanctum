@@ -170,6 +170,7 @@ describe("a light with a button and a temperature sensor", () => {
           "Presses, from Presses",
           "History",
           "Activity",
+          "Settings",
         ].map((each) => [each, each === page ? "true" : "false"]),
       );
     },
@@ -272,6 +273,7 @@ describe("a device with two switches", () => {
       ["Power", "true"],
       ["History", "false"],
       ["Activity", "false"],
+      ["Settings", "false"],
     ]);
     await act(async () =>
       dialog()

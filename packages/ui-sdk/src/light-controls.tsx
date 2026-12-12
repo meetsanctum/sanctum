@@ -45,6 +45,8 @@ export function LightControls(props: {
   initial?: string;
   /** The page on show, including when it first opens, told in a transition once the pages start to slide. */
   onPageChange?: (id: string) => void;
+  /** A page to show, as a link on another page asks (SwipePages). */
+  show?: { id: string };
 }) {
   const { name, features, state, failures } = props;
   const { language, words } = useWords(lightWords);
@@ -123,6 +125,7 @@ export function LightControls(props: {
         pages={pages}
         initial={props.initial}
         onPageChange={props.onPageChange}
+        show={props.show}
       />
     </div>
   );

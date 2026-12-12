@@ -9,7 +9,6 @@ import { coreJson } from "../src/core-fetch";
 import { tilesOf } from "../src/device-tiles";
 import { useOpenDevice, type OpenDevice } from "../src/open-device";
 import { DevicesSection } from "../src/settings-devices";
-import { unknownHome } from "./home-fixtures";
 import { kettle } from "./device-detail-fixtures";
 import { light, places, zigbee } from "./settings-devices-fixtures";
 
@@ -19,9 +18,22 @@ vi.mock("../src/core-fetch", async (original) => ({
 }));
 
 // A device's row in Settings → Devices opens its detail, the overlay its
-// tiles open, on its first page; its Update and its menu stay apart.
+// tiles open, on its Settings; its Update stays apart.
 
-const lamp: DeviceInfo = light("lamp", "Desk Lamp");
+const lamp: DeviceInfo = light("lamp", "Desk Lamp", {
+  firmware: {
+    version: "1.0",
+    updatable: true,
+    sleeps: false,
+    state: "available",
+    progress: null,
+    remainingSeconds: null,
+    problem: null,
+    checkedAt: null,
+    startedAt: null,
+    endedAt: null,
+  },
+});
 
 describe("a device's row in Settings → Devices", () => {
   let root: Root;
@@ -61,7 +73,6 @@ describe("a device's row in Settings → Devices", () => {
         <DevicesSection
           apps={[zigbee]}
           live={createLiveFeed()}
-          home={unknownHome}
           group="lights"
           onOpenDevice={onOpenDevice}
         />,
@@ -81,12 +92,16 @@ describe("a device's row in Settings → Devices", () => {
     expect(opened).toHaveBeenCalledWith("lamp");
   });
 
-  it("keeps its menu a button of its own, outside the row's", async () => {
+  it("keeps its Update a button of its own, outside the row's, and has no menu", async () => {
     await show(vi.fn());
-    const menu = container.querySelector(
-      `button[aria-label="${lamp.name}: more"]`,
+    const update = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Update",
     )!;
-    expect(row()!.contains(menu)).toBe(false);
+    expect(update).toBeDefined();
+    expect(row()!.contains(update)).toBe(false);
+    expect(
+      container.querySelector(`button[aria-label="${lamp.name}: more"]`),
+    ).toBeNull();
   });
 
   it("is no button where nothing opens a detail", async () => {
@@ -96,7 +111,7 @@ describe("a device's row in Settings → Devices", () => {
   });
 });
 
-describe("opening a device's detail by its id", () => {
+describe("opening a device's Settings by its id", () => {
   beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
   afterEach(() => vi.unstubAllGlobals());
 
@@ -111,20 +126,24 @@ describe("opening a device's detail by its id", () => {
     return opened!;
   }
 
-  it("opens the tile its room's page shows, on its first page", () => {
+  it("opens the tile its room's page shows, on its Settings", () => {
     const opened = store();
     const devices = [light("desk", "Desk"), lamp];
-    opened.openById({ tiles: tilesOf("en", devices, places), devices }, "lamp");
+    opened.openSettings(
+      { tiles: tilesOf("en", devices, places), devices },
+      "lamp",
+    );
     expect(opened.read()).toEqual({
       key: "lamp/light",
       open: true,
       openFirstPage: true,
+      openPage: "settings",
     });
   });
 
   it("opens nothing for a device it has no tile of", () => {
     const opened = store();
-    opened.openById(
+    opened.openSettings(
       { tiles: tilesOf("en", [lamp], places), devices: [lamp] },
       "gone",
     );
@@ -140,7 +159,7 @@ describe("opening a device's detail by its id", () => {
       ],
     };
     const opened = store();
-    opened.openById(
+    opened.openSettings(
       { tiles: tilesOf("en", [device], places), devices: [device] },
       device.id,
     );
@@ -148,6 +167,7 @@ describe("opening a device's detail by its id", () => {
       key: "lamp/light",
       open: true,
       openFirstPage: true,
+      openPage: "settings",
     });
   });
 });

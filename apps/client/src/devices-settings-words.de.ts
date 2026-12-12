@@ -52,29 +52,9 @@ export const de: Words<typeof en> = {
   deviceCount: (count) =>
     plural("de", count, { one: "# Gerät", other: "# Geräte" }),
 
-  notMoved: (name) => `${name} wurde nicht verschoben`,
-  notShownAs: (name, type) =>
-    `${name} konnte nicht als ${type} angezeigt werden`,
-  notIncluded: (name) => `${name} wurde nicht in Raumübersichten einbezogen`,
-  notLeftOut: (name) => `${name} wurde nicht aus Raumübersichten genommen`,
-  notAddedTo: (name, dashboard) =>
-    `${name} wurde nicht zu ${dashboard} hinzugefügt`,
-  notTakenOff: (name, dashboard) =>
-    `${name} wurde nicht von ${dashboard} entfernt`,
-  historyNotKept: (name) =>
-    `Der Verlauf von ${name} wird weiterhin nicht gespeichert`,
-  connectionNotChecked: (name) =>
-    `Die Verbindung von ${name} wurde nicht geprüft`,
-
   updated: (name) => `${name} ist aktualisiert.`,
   updateUnfinished: (name) =>
     `Das Update von ${name} wurde nicht abgeschlossen.`,
-  updateAvailable: (name) => `Für ${name} ist ein Update verfügbar.`,
-  upToDate: (name) => `${name} ist auf dem neuesten Stand.`,
-  didntAnswer: (name) => `${name} hat nicht geantwortet.`,
-  connected: (name) => `${name} ist verbunden.`,
-  updateStopped: (name) => `Das Update von ${name} ist gestoppt.`,
-  repaired: (name) => `${name} ist repariert.`,
 
   foundOnNetwork: "In deinem Netzwerk gefunden",
   add: "Hinzufügen",

@@ -86,8 +86,12 @@ it("shows the current picture only on Playing and tints Remote with it", async (
 });
 
 it.each([
-  ["a TV with power", true, ["Playing", "Remote", "History", "Activity"]],
-  ["a speaker without", false, ["Playing", "History", "Activity"]],
+  [
+    "a TV with power",
+    true,
+    ["Playing", "Remote", "History", "Activity", "Settings"],
+  ],
+  ["a speaker without", false, ["Playing", "History", "Activity", "Settings"]],
 ])("gives %s its pages", async (_, power, pages) => {
   view.devices = [
     mediaPlayer(

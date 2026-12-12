@@ -1,9 +1,4 @@
-import {
-  historyFields,
-  type DeviceInfo,
-  type HistoryKept,
-  type Places,
-} from "@meetsanctum/app-sdk";
+import type { DeviceInfo, Places } from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +7,7 @@ import { coreDevices } from "./core-devices";
 import { coreJson } from "./core-fetch";
 import { pressShownMs } from "./device-line";
 
-// Settings → Devices' devices, rooms and history choices, read from the
+// Settings → Devices' devices and rooms, read from the
 // core and kept live: what changes while a read is on its way applies on top
 // of its answer, and a remote's press shows on its line for a few seconds.
 
@@ -29,9 +24,6 @@ export function useSettingsDevices(
     known?.length ? [...known].sort(byName) : undefined,
   );
   const [rooms, setRooms] = useState<Places["rooms"]>(() => knownRooms ?? []);
-  // Whether each device with a history keeps it.
-  const [kept, setKept] = useState<Record<string, boolean>>({});
-  const [initialReadDone, setInitialReadDone] = useState(false);
   // Live device messages received during a request take precedence over its response.
   const liveDevices = useRef(new Map<string, DeviceInfo | null>());
   // Each device's latest settings save, until it answers or a live message
@@ -47,40 +39,24 @@ export function useSettingsDevices(
   type Pending = {
     updates: Update[];
     rooms?: Places["rooms"];
-    kept: Record<string, boolean>;
   };
   const pending = useRef<Pending>(undefined);
   const update = useCallback((change: Update) => {
     pending.current?.updates.push(change);
     setDevices((current) => change(current ?? []));
   }, []);
-  const keepChanged = useCallback((device: string, value: boolean) => {
-    if (pending.current) pending.current.kept[device] = value;
-    setKept((current) => ({ ...current, [device]: value }));
-  }, []);
 
   const refresh = useCallback(async () => {
-    const request: Pending = { updates: [], kept: {} };
+    const request: Pending = { updates: [] };
     pending.current = request;
     const devicesRead = coreDevices();
     const placesRead = coreJson<Places>("/api/places");
-    // Without them, the menus leave the choice out.
-    const historiesRead = coreJson<HistoryKept[]>("/api/history/devices").catch(
-      () => [],
-    );
     try {
-      const [nextDevices, places, histories] = await Promise.all([
+      const [nextDevices, places] = await Promise.all([
         devicesRead,
         placesRead,
-        historiesRead,
       ]);
       if (pending.current !== request) return;
-      setKept({
-        ...Object.fromEntries(
-          histories.map((each) => [each.device, each.kept]),
-        ),
-        ...request.kept,
-      });
       setDevices(
         request.updates.reduce(
           (current, change) => change(current),
@@ -89,52 +65,9 @@ export function useSettingsDevices(
       );
       setRooms(request.rooms ?? places.rooms);
     } finally {
-      // If another read failed first, let this one finish before retrying it.
-      await historiesRead;
-      if (pending.current === request) {
-        pending.current = undefined;
-        setInitialReadDone(true);
-      }
+      if (pending.current === request) pending.current = undefined;
     }
   }, []);
-
-  // A device can arrive over the live feed after the initial read. Fetch
-  // its recording choice before offering it in the menu.
-  useEffect(() => {
-    if (
-      !initialReadDone ||
-      !devices?.some(
-        (device) =>
-          kept[device.id] === undefined &&
-          device.capabilities.some(
-            (capability) => historyFields[capability.kind].length > 0,
-          ),
-      )
-    )
-      return;
-    let current = true;
-    void coreJson<HistoryKept[]>("/api/history/devices")
-      .then((histories) => {
-        if (!current) return;
-        // A choice already made here is newer than this read.
-        setKept((known) => {
-          const added = histories.filter(
-            (each) => known[each.device] === undefined,
-          );
-          if (added.length === 0) return known;
-          return {
-            ...known,
-            ...Object.fromEntries(
-              added.map((each) => [each.device, each.kept]),
-            ),
-          };
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [devices, kept, initialReadDone]);
 
   const changed = useCallback(
     (device: DeviceInfo) =>
@@ -190,8 +123,6 @@ export function useSettingsDevices(
   return {
     devices,
     rooms,
-    kept,
-    keepChanged,
     update,
     changed,
     pressed,

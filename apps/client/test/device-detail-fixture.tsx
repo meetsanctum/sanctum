@@ -8,6 +8,7 @@ import type { HostedApp } from "../src/apps";
 import { useArtwork } from "../src/artwork";
 import { coreJson } from "../src/core-fetch";
 import { DeviceDetail } from "../src/device-detail";
+import type { OnHome } from "../src/dashboards";
 import { forgetPageTicket } from "../src/frames/page-ticket";
 import { useDevices } from "../src/use-devices";
 import { devicePageAnswer } from "./device-detail-app-fixtures";
@@ -30,7 +31,9 @@ export const button: CapabilityInfo = {
 type DetailOptions = {
   open?: boolean;
   openFirstPage?: boolean;
+  openPage?: "settings";
   apps?: readonly HostedApp[];
+  home?: OnHome;
 };
 
 export function deviceDetailFixture(
@@ -38,7 +41,6 @@ export function deviceDetailFixture(
     devices?: DeviceInfo[];
     apps?: readonly HostedApp[];
     pageApps?: readonly HostedApp[];
-    onOpenDeviceSettings?: (device: DeviceInfo) => void;
   } = {},
 ) {
   let root: Root;
@@ -52,18 +54,18 @@ export function deviceDetailFixture(
         container={container}
         tileKey={props.tileKey}
         openFirstPage={props.openFirstPage}
+        openPage={props.openPage}
         open={props.open ?? true}
         isCovering={false}
         devices={shown}
         apps={props.apps ?? defaults.apps ?? []}
         live={live}
-        home={unknownHome}
+        home={props.home ?? unknownHome}
         onClose={() => {}}
         onCovering={() => {}}
         onShowActivity={() => {}}
         onOpenAppSettings={() => {}}
         onOpenStatus={() => {}}
-        onOpenDeviceSettings={defaults.onOpenDeviceSettings}
       />
     );
   }
@@ -95,6 +97,7 @@ export function deviceDetailFixture(
       "ResizeObserver",
       class {
         observe() {}
+        unobserve() {}
         disconnect() {}
       },
     );

@@ -5,18 +5,13 @@ import type {
   MediaCommand,
   ThermostatCommand,
 } from "@meetsanctum/app-sdk";
+import { deviceCategoryTitle, registerPermission } from "@meetsanctum/app-sdk";
 import {
-  deviceCategoryTitle,
-  deviceTypeTraits,
-  registerPermission,
-} from "@meetsanctum/app-sdk";
-import {
-  Button,
   contactIcon,
   deviceKindsOf,
   LightControls,
+  Problem,
   SwipePages,
-  usePhone,
   type LiveFeed,
   useHomeClock,
   useWords,
@@ -25,12 +20,12 @@ import {
   Blocks,
   Flame,
   Footprints,
-  House,
   Play,
+  Settings as Gear,
   Sun,
   Thermometer,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { activityPage } from "./activity/device-page";
 import { AppNotice, isShown, WhileNotRunning } from "./app-state";
@@ -55,14 +50,16 @@ import {
   finishedText,
   updatedText,
 } from "./device-page-words";
+import { DeviceSettings } from "./device-settings";
 import { primaryKindOf } from "./device-tile-sections";
 import { isSwitchable, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
+import { OnHomeButton, type HomeFailure } from "./on-home-button";
 import { Overlay } from "./overlay";
 import { EnergyPart } from "./energy-history";
 import { meterOf, powerUseText } from "./power-use";
 import { SensorDetail } from "./sensor-detail";
-import { AlwaysOnControls } from "./always-on-power";
+import { SwitchControls } from "./always-on-power";
 import { doingOf, isThermostat } from "./thermostat";
 import { ThermostatPage } from "./thermostat-detail";
 import { thermostatWords } from "./thermostat-words";
@@ -83,10 +80,12 @@ import type { VeilTint } from "./veil";
 // their history, with a thermostat's heating (sensor-detail.tsx), the pages apps add for its kinds, each
 // drawn by its app in the app's scope, such as Moods' Presses, its light's
 // or switch's History (device-history.tsx) or a media player's
-// (media-history.tsx), and last its Activity: who did what to it
-// (activity/device-page.tsx). It opens on the page of the tile it was
-// opened from, so a room's tile for the whole device opens it on the first,
-// and its readings' tile under Environment on Readings. A device's further
+// (media-history.tsx), its Activity: who did what to it
+// (activity/device-page.tsx), and last its Settings (device-settings.tsx).
+// It opens on the page of the tile it was opened from, so a room's tile for
+// the whole device opens it on the first, and its readings' tile under
+// Environment on Readings; its row in Settings → Devices opens it on
+// Settings, and so does Change in Settings on Readings, in place. A device's further
 // light or switch has a tile of its own, whose detail has that one's
 // controls and History in place of the first's. Commands go through core
 // Devices as the tiles' do, so a failure shows here and on its tile. Done,
@@ -150,6 +149,8 @@ export function DeviceDetail(props: {
   tileKey: string | null;
   /** A room's tile opens on the device's first page. */
   openFirstPage?: boolean;
+  /** A row in Settings → Devices opens it on its Settings. */
+  openPage?: "settings";
   open: boolean;
   /** Whether the overlay is still over the window, including its exit fade. */
   isCovering: boolean;
@@ -169,11 +170,6 @@ export function DeviceDetail(props: {
   /** Opens an app's settings, for an app's page while the app isn't running. */
   onOpenAppSettings: (app: string) => void;
   onOpenStatus: () => void;
-  /**
-   * Opens the device's page in Settings → Devices, where a sensor left out
-   * of its room's summaries is changed back.
-   */
-  onOpenDeviceSettings?: (device: DeviceInfo) => void;
 }) {
   const clock = useHomeClock();
   const { language, words } = useWords(devicePageWords);
@@ -284,6 +280,38 @@ export function DeviceDetail(props: {
           onShowAll: props.onShowActivity,
         })
       : null;
+  // Its Settings, last, for every device.
+  const settings =
+    device && hasDetail
+      ? {
+          id: "settings",
+          label: words.pages.settings,
+          labelLang: language,
+          icon: Gear,
+          content: (
+            <DeviceSettings
+              key={device.id}
+              device={device}
+              devices={devices.devices}
+              rooms={devices.places?.rooms ?? []}
+              appName={
+                props.apps.find((app) => app.info.id === device.driver)?.info
+                  .name ?? null
+              }
+              onChanged={(changed) =>
+                devices.apply({
+                  type: "device",
+                  id: changed.id,
+                  device: changed,
+                })
+              }
+              onRemoved={(id) =>
+                devices.apply({ type: "device", id, device: null })
+              }
+            />
+          ),
+        }
+      : null;
   // A device removed meanwhile closes its detail.
   const gone = props.open && devices.places !== undefined && !hasDetail;
   useEffect(() => {
@@ -384,6 +412,14 @@ export function DeviceDetail(props: {
     : isArtworkMissing
       ? { kind: "colour", value: missingArtworkTint }
       : null;
+  const detailKey = `${props.openPage ?? (props.openFirstPage ? "room" : "part")}/${tile?.key}`;
+  // A page a link on another asks to show, as Readings' Change in
+  // Settings shows Settings, for the detail it was asked in.
+  const [showing, setShowing] = useState<{
+    detailKey: string;
+    show: { id: string };
+  } | null>(null);
+  const show = showing?.detailKey === detailKey ? showing.show : undefined;
   // Every page after its controls'.
   const after = device
     ? [
@@ -510,9 +546,11 @@ export function DeviceDetail(props: {
                             place:
                               room?.name ??
                               deviceCategoryTitle(language, "environment"),
-                            onChange:
-                              props.onOpenDeviceSettings &&
-                              (() => props.onOpenDeviceSettings!(device)),
+                            onChange: () =>
+                              setShowing({
+                                detailKey,
+                                show: { id: "settings" },
+                              }),
                           }
                         : undefined
                     }
@@ -522,18 +560,18 @@ export function DeviceDetail(props: {
             ]
           : []),
         ...fromApps,
-        ...[history, activity].flatMap((page) => page ?? []),
+        ...[history, activity, settings].flatMap((page) => page ?? []),
       ]
     : [];
   const initial =
-    props.openFirstPage || !capability
+    props.openPage ??
+    (props.openFirstPage || !capability
       ? undefined
       : capability.kind === "button"
         ? buttonPage
           ? "apps"
           : "activity"
-        : pageOf[capability.kind];
-  const detailKey = `${props.openFirstPage ? "room" : "part"}/${tile?.key}`;
+        : pageOf[capability.kind]);
   const [selection, setSelection] = useState<{
     detailKey: string;
     page: string;
@@ -545,6 +583,7 @@ export function DeviceDetail(props: {
   // player's; its History and Activity are on the plain veil.
   const tint = page === "playing" || page === "remote" ? playingTint : null;
   const onPageChange = (page: string) => setSelection({ detailKey, page });
+  const [homeFailure, setHomeFailure] = useState<HomeFailure>();
 
   return (
     <Overlay
@@ -576,17 +615,21 @@ export function DeviceDetail(props: {
             device={device}
             home={props.home}
             on={props.home.devices.includes(device.id)}
+            onFailure={setHomeFailure}
           />
+        )
+      }
+      footer={
+        homeFailure &&
+        homeFailure.device === device?.id && (
+          <Problem title={homeFailure.title}>{homeFailure.reason}</Problem>
         )
       }
     >
       {tile &&
         hasDetail &&
-        (device &&
-        control?.kind === "switch" &&
-        controlTile &&
-        deviceTypeTraits(device.type).alwaysOn ? (
-          <AlwaysOnControls
+        (device && control?.kind === "switch" && controlTile ? (
+          <SwitchControls
             key={detailKey}
             name={name}
             type={device.type}
@@ -600,6 +643,7 @@ export function DeviceDetail(props: {
             pages={after}
             initial={initial}
             onPageChange={onPageChange}
+            show={show}
           />
         ) : control && controlTile ? (
           <LightControls
@@ -619,6 +663,7 @@ export function DeviceDetail(props: {
             pages={after}
             initial={initial}
             onPageChange={onPageChange}
+            show={show}
           />
         ) : (
           <SwipePages
@@ -627,6 +672,7 @@ export function DeviceDetail(props: {
             pages={after}
             initial={initial}
             onPageChange={onPageChange}
+            show={show}
           />
         ))}
     </Overlay>
@@ -703,60 +749,5 @@ function AppPages(props: {
         </div>
       ))}
     </div>
-  );
-}
-
-// Puts the device on Home or takes it off: Add to Home, White with a filled
-// house as On Home while it is. On a phone only its house shows, so the
-// title keeps its room; its words stay for screen readers, with what
-// pressing it then does.
-function OnHomeButton(props: {
-  device: DeviceInfo;
-  home: OnHome;
-  on: boolean;
-}) {
-  const { device, home, on } = props;
-  const isPhone = usePhone();
-  const { language, words } = useWords(devicePageWords);
-  return (
-    <Button
-      lang={language}
-      variant="outline"
-      size={isPhone ? "bar" : "default"}
-      data-on={on ? "" : undefined}
-      onClick={() =>
-        void (on ? home.remove(device.id) : home.add(device.id)).catch(
-          () => undefined,
-        )
-      }
-      className="min-w-0"
-    >
-      {on ? <FilledHouse /> : <House aria-hidden="true" />}
-      <span className={isPhone ? "sr-only" : "truncate"}>
-        {on ? words.onHome(home.name) : words.addTo(home.name)}
-      </span>
-      {on && <span className="sr-only">{words.removeFrom(home.name)}</span>}
-    </Button>
-  );
-}
-
-// Lucide's house filled, with its door cut out, as On Home shows it.
-function FilledHouse() {
-  const door = useId();
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <mask id={door}>
-        <rect width="24" height="24" fill="white" />
-        <rect x="9.75" y="12.5" width="4.5" height="10" rx="1" fill="black" />
-      </mask>
-      <path
-        d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        mask={`url(#${door})`}
-      />
-    </svg>
   );
 }

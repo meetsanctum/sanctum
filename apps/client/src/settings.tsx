@@ -15,7 +15,7 @@ import { AppPage } from "./app-settings";
 import { ModelsPage } from "./models/models-page";
 import { BackButton } from "./components";
 import type { CoreStatus } from "./core-status";
-import { dashboardBackground, type OnHome } from "./dashboards";
+import { dashboardBackground } from "./dashboards";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { AddAppsSection, AppsSection } from "./settings-apps";
 import { ClientsSection } from "./settings-clients";
@@ -105,8 +105,6 @@ export function SettingsPage(props: {
   // The shell's devices and places, for what needs attention, Maintenance
   // and what the first page's rows say.
   devices: Pick<Devices, "devices" | "places">;
-  // What is on Home, which a device's menu changes.
-  home: OnHome;
   // Whether an update is running, for the connection veil's words.
   onUpdating: (updating: boolean) => void;
   onPowerAccepted?: (action: PowerAction) => void;
@@ -226,7 +224,6 @@ export function SettingsPage(props: {
           apps={props.apps}
           appsStatus={props.appsStatus}
           live={props.live}
-          home={props.home}
           // The setup guide's step, or a page that opened Add devices.
           adding={start === "add-devices" || props.params.add === "true"}
           notSetUp={props.status?.notSetUp}
@@ -245,7 +242,6 @@ export function SettingsPage(props: {
           apps={props.apps}
           appsStatus={props.appsStatus}
           live={props.live}
-          home={props.home}
           notSetUp={props.status?.notSetUp}
           onOpenApps={() => props.open(appsSettingsPage)}
           group={group}

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.100",
+  "version": "0.1.101",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3047,6 +3047,9 @@
       "    pages?: readonly SwipePage[];",
       "    initial?: string;",
       "    onPageChange?: (id: string) => void;",
+      "    show?: {",
+      "        id: string;",
+      "    };",
       "}): import(\"react\").JSX.Element;",
       "export declare function PowerButton(props: {",
       "    name: string;",
@@ -3407,6 +3410,9 @@
       "    pages: SwipePage[];",
       "    initial?: string;",
       "    onPageChange?: (id: string) => void;",
+      "    show?: {",
+      "        id: string;",
+      "    };",
       "}): import(\"react\").JSX.Element;"
     ],
     "temperature-unit.d.ts": [

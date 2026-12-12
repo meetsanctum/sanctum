@@ -3,7 +3,7 @@ import { number, plural } from "@meetsanctum/app-sdk/words";
 import { productName } from "./brand";
 
 // What a device's pages say in English: its detail's header and pages, its
-// menu in Settings → Devices, renaming and removing it, its line, choosing
+// Settings page, renaming and removing it, its line, choosing
 // its room, an app's page in its detail, and why something done to it
 // didn't go through. A name in them is a device's, a room's, a dashboard's
 // or an app's, as the household or the app has it.
@@ -56,22 +56,24 @@ export const en = {
     fromApps: "From apps",
     /** One app's page, by its title and the app's name: "Presses, from Moods". */
     fromApp: (title: string, app: string) => `${title}, from ${app}`,
+    settings: "Settings",
   },
   // Its button for Home, by the dashboard's name.
   onHome: (home: string) => `On ${home}`,
   addTo: (home: string) => `Add to ${home}`,
   /** What pressing it does while it is on, for a screen reader, after "On Home". */
   removeFrom: (home: string) => `, remove from ${home}`,
-  // Its menu in Settings → Devices.
-  menu: {
-    moreOf: (name: string) => `${name}: more`,
-    firmware: (version: string) => `Firmware ${version}`,
-    rename: "Rename",
+  notAddedTo: (name: string, home: string) => `${name} wasn't added to ${home}`,
+  notTakenOff: (name: string, home: string) =>
+    `${name} wasn't taken off ${home}`,
+  // Its Settings page, the detail's last: its cards' headings, in Title
+  // Case as Settings' are, and their rows.
+  settings: {
+    general: "General",
+    name: "Name",
     room: "Room",
     showAs: "Show as",
-    // Where its choices are too many for a submenu, and open a dialog.
-    showAsMore: "Show as…",
-    showOn: (home: string) => `Show on ${home}`,
+    readings: "Readings",
     // Whether a sensor's readings count for its room's and the home's
     // summaries, with what that does under it, by the places it names:
     // "Counts for Laundry and Environment".
@@ -79,20 +81,42 @@ export const en = {
     countsFor: (places: string) => `Counts for ${places}`,
     leftOutOf: (places: string) => `Left out of ${places}`,
     and: (room: string, category: string) => `${room} and ${category}`,
-    keepHistory: "Keep history",
+    motion: "Motion",
     motionSettings: "Motion settings",
     noMotionSettings: "It has none to change",
     // A washing machine's, a dryer's or a dishwasher's, dimmed with why
     // where its plug can't tell.
-    runningAndFinished: "Running and finished…",
+    runningAndFinishedTitle: "Running and Finished",
+    runningAndFinished: "Running and finished",
     noPower: "It doesn't measure power",
     measuresTogether: "It measures its switches together",
+    firmwareAndConnection: "Firmware and Connection",
+    firmware: "Firmware",
     checkForUpdate: "Check for update",
     checkConnection: "Check connection",
     cancelUpdate: "Cancel update",
     stopUpdate: "Stop update",
     repair: "Repair",
-    remove: "Remove",
+    history: "History",
+    keepHistory: "Keep history",
+    removeDevice: "Remove device",
+    // What a row couldn't do, under its card.
+    notMoved: (name: string) => `${name} wasn't moved`,
+    /** A type it was to be shown as, by its title: "Desk wasn't shown as Light". */
+    notShownAs: (name: string, type: string) =>
+      `${name} wasn't shown as ${type}`,
+    notIncluded: (name: string) => `${name} wasn't included in room summaries`,
+    notLeftOut: (name: string) => `${name} wasn't left out of room summaries`,
+    historyNotKept: (name: string) => `${name}'s history still isn't kept`,
+    connectionNotChecked: (name: string) =>
+      `${name}'s connection wasn't checked`,
+    // What a screen reader hears once a check, a stop or a repair ends.
+    updateAvailable: (name: string) => `An update is available for ${name}.`,
+    upToDate: (name: string) => `${name} is up to date.`,
+    didntAnswer: (name: string) => `${name} didn't answer.`,
+    connected: (name: string) => `${name} is connected.`,
+    updateStopped: (name: string) => `${name}'s update is stopped.`,
+    repaired: (name: string) => `${name} is repaired.`,
   },
   // What a plug or a switch is shown as, picked from a dialog: what it
   // powers, grouped by what the choice does, its own type first.

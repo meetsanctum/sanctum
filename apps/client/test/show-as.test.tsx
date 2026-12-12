@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import type { DeviceInfo, DeviceType } from "@meetsanctum/app-sdk";
+import type { DeviceInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DeviceMenu } from "../src/device-menu";
+import { coreJson } from "../src/core-fetch";
 import { showAsOf } from "../src/device-parts";
+import { DeviceSettings } from "../src/device-settings";
 import {
   ShowAsDialog,
   showAsGroups,
@@ -13,8 +14,13 @@ import {
 } from "../src/show-as-dialog";
 import { light, office } from "./settings-devices-fixtures";
 
-// Show as: what the household may show a device as, in its menu in
-// Settings → Devices and beside its room in Add devices.
+vi.mock("../src/core-fetch", async (original) => ({
+  ...(await original<typeof import("../src/core-fetch")>()),
+  coreJson: vi.fn(),
+}));
+
+// Show as: what the household may show a device as, in the General card of
+// its Settings and beside its room in Add devices.
 
 const lamp = light("desk", "Light");
 const sensor: DeviceInfo = {
@@ -149,48 +155,47 @@ describe("Show as, where it is chosen", () => {
     ...document.querySelectorAll<HTMLElement>(`[role=${role}]`),
   ];
 
-  const trigger = (label: string) =>
-    document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  // A row of the device's Settings, by the name it starts with.
+  const row = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find((each) =>
+      each.textContent?.startsWith(name),
+    );
 
-  async function showMenu(device: DeviceInfo) {
-    const onShowAs = vi.fn<(shownAs: DeviceType | null) => void>();
-    const onShowAsDialog = vi.fn<() => void>();
+  async function showSettings(device: DeviceInfo) {
+    vi.mocked(coreJson).mockReset();
+    vi.mocked(coreJson).mockImplementation(async (path, init = {}) =>
+      path === "/api/devices/update"
+        ? { ...device, ...(init.json as object) }
+        : [],
+    );
     const nothing = () => undefined;
     await act(async () =>
       root.render(
-        <DeviceMenu
+        <DeviceSettings
           device={device}
+          devices={[device]}
           rooms={[office]}
-          onKeep={nothing}
-          onHome={nothing}
-          onRoomSummaries={nothing}
-          onEdit={nothing}
-          onRoom={nothing}
-          onShowAs={onShowAs}
-          onShowAsDialog={onShowAsDialog}
-          onMotion={nothing}
-          onCycle={nothing}
-          onCheck={nothing}
-          onProbe={nothing}
-          onStop={nothing}
+          appName={null}
+          onChanged={nothing}
+          onRemoved={nothing}
         />,
       ),
     );
-    return Object.assign(onShowAs, { dialog: onShowAsDialog });
   }
 
-  it("is one level down in a contact sensor's menu, with a mark on the one in effect", async () => {
-    const onShowAs = await showMenu(door);
-    await enter(trigger("Hall door: more"));
-    const sub = items("menuitem").find(
-      (each) => each.textContent === "Show as",
-    )!;
-    expect(sub.getAttribute("aria-haspopup")).toBe("menu");
+  const saved = () =>
+    vi
+      .mocked(coreJson)
+      .mock.calls.filter(([path]) => path === "/api/devices/update");
 
-    await enter(sub);
-    const options = items("menuitemradio").filter((each) =>
-      ["Contact sensor", "Door", "Window"].includes(each.textContent ?? ""),
-    );
+  it("is picked from a menu in a contact sensor's General card, with a mark on the one in effect", async () => {
+    await showSettings(door);
+    const trigger = row("Show as")!;
+    expect(trigger.textContent).toContain("Door");
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+
+    await enter(trigger);
+    const options = items("menuitemradio");
     expect(options.map((each) => each.textContent)).toEqual([
       "Contact sensor",
       "Door",
@@ -202,28 +207,38 @@ describe("Show as, where it is chosen", () => {
       "false",
     ]);
     await act(async () => options[2]!.click());
-    expect(onShowAs).toHaveBeenCalledExactlyOnceWith("window");
+    expect(saved()).toEqual([
+      [
+        "/api/devices/update",
+        { method: "POST", json: { id: door.id, shownAs: "window" } },
+      ],
+    ]);
   });
 
-  it("is not in the menu of a device that can only be shown as what it is", async () => {
-    await showMenu(lamp);
-    await enter(trigger("Light: more"));
-    expect(items("menuitem").map((each) => each.textContent)).not.toContain(
-      "Show as",
+  it("is not in the Settings of a device that can only be shown as what it is", async () => {
+    await showSettings(lamp);
+    expect(row("Show as")).toBeUndefined();
+    expect(row("Room")).toBeDefined();
+  });
+
+  it("opens a dialog from a plug's General card, where the choices are too many for a menu", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
     );
-    expect(items("menuitem").map((each) => each.textContent)).toContain("Room");
-  });
-
-  it("opens a dialog from a plug's menu, where the choices are too many for a submenu", async () => {
-    const onShowAs = await showMenu(plugLight);
-    await enter(trigger("Floor lamp: more"));
-    const item = items("menuitem").find(
-      (each) => each.textContent === "Show as…",
-    )!;
-    expect(item.getAttribute("aria-haspopup")).toBeNull();
-    await act(async () => item.click());
-    expect(onShowAs.dialog).toHaveBeenCalledOnce();
-    expect(onShowAs).not.toHaveBeenCalled();
+    await showSettings(plugLight);
+    const trigger = row("Show as")!;
+    expect(trigger.textContent).toContain("Light");
+    expect(trigger.getAttribute("aria-haspopup")).toBeNull();
+    await act(async () => trigger.click());
+    expect(document.querySelector("[role=dialog]")?.textContent).toContain(
+      "Show Floor lamp as",
+    );
+    expect(saved()).toEqual([]);
   });
 
   describe("the dialog", () => {

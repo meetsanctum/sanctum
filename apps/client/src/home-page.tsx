@@ -116,8 +116,8 @@ type HomePageProps = {
   setEditingHome: (editing: boolean) => void;
   openDevice: (tile: Tile) => void;
   openRoomDevice: (tile: Tile) => void;
-  /** A device's detail by its id, as from Settings → Devices. */
-  openDeviceById: OpenDevice["openById"];
+  /** A device's detail on its Settings, from Settings → Devices. */
+  openDeviceSettings: OpenDevice["openSettings"];
   /** A room's line as a list, from its page's top bar. */
   openRoomStatus: (roomId: string) => void;
   openAppDevice: (tile: Tile) => void;
@@ -202,7 +202,7 @@ function HomePageWithDevices({
   setEditingHome,
   openDevice,
   openRoomDevice,
-  openDeviceById,
+  openDeviceSettings,
   openRoomStatus,
   sectionEntities,
   widgetCards,
@@ -257,7 +257,7 @@ function HomePageWithDevices({
                   : current,
               )
             }
-            onOpenDevice={(deviceId) => openDeviceById(devices, deviceId)}
+            onOpenDevice={(deviceId) => openDeviceSettings(devices, deviceId)}
             homeBackground={
               dashboardBackground[
                 dashboards?.find((each) => each.kind === "home")?.background ??
@@ -268,7 +268,6 @@ function HomePageWithDevices({
             core={core}
             live={live}
             devices={devices}
-            home={home}
             onUpdating={setUpdateRunning}
             status={shownStatus}
             statusFailed={statusFailed}

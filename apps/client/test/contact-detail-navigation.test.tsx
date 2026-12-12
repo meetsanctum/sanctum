@@ -107,14 +107,15 @@ describe("a contact sensor's detail navigation", () => {
           label,
           "Readings",
           "Activity",
+          "Settings",
         ]);
         expect(
           tabs[0]!.querySelector("svg")?.classList.contains(`lucide-${glyph}`),
         ).toBe(true);
         expect(tabs.map((each) => each.getAttribute("aria-selected"))).toEqual(
           capability === "contact"
-            ? ["true", "false", "false"]
-            : ["false", "true", "false"],
+            ? ["true", "false", "false", "false"]
+            : ["false", "true", "false", "false"],
         );
       }
     },
