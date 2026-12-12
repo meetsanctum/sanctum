@@ -187,8 +187,15 @@ export function DailyUse({
   const { language, words: w } = useWords(energyWords);
   const days = Array.from({ length: 7 }, (_, i) => {
     const end = after(today, i - 6);
-    const row = usage.find((u) => u.end === end && u.start === after(end, -1));
-    return { start: clock.at(end, 0, 0).getTime(), value: row?.used ?? null };
+    const rows = usage.filter(
+      (u) => u.end === end && (u.start === after(end, -1) || u.start === end),
+    );
+    return {
+      start: clock.at(end, 0, 0).getTime(),
+      value: rows.some((u) => u.start === after(end, -1))
+        ? rows.reduce((sum, u) => sum + u.used, 0)
+        : null,
+    };
   });
   if (!days.some((d) => d.value !== null)) return null;
   const text = (d: (typeof days)[number]) =>

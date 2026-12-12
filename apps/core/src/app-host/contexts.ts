@@ -225,7 +225,9 @@ export function createAppContexts(options: {
       people: snapshot?.people ?? options.people,
       places: snapshot?.places ?? options.places,
       devices: snapshot?.devices ?? options.devices,
-      deviceHistory: snapshot ? undefined : options.deviceHistory,
+      get deviceHistory() {
+        return snapshot?.active ? undefined : options.deviceHistory;
+      },
       presses: {
         press: (driver, press) => options.presses().press(driver, press),
         released: (driver, release) =>

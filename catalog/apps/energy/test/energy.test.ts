@@ -277,6 +277,13 @@ it("persists the home's setup and ledger across calls, refusing conflicts and ov
     });
     await expect(record(3, start)).rejects.toMatchObject({ code: "conflict" });
     await record(3, delivery);
+    const locked = await load();
+    for (const change of [{ capacity: 5000 }, { currency: "EUR" }] as const) {
+      await expect(save(4, { ...settings, ...change })).rejects.toMatchObject({
+        code: "conflict",
+      });
+      expect(await load()).toEqual(locked);
+    }
     await save(4, { ...settings, storage: "battery", charge: 65 });
     await save(5, settings);
     const result = await load();

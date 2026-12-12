@@ -53,6 +53,9 @@ export function createReadSnapshot({
   };
 
   return {
+    get active() {
+      return held !== undefined;
+    },
     people: { list: () => held?.people ?? people.list() },
     places: {
       list: () => held?.places ?? places.list(),
