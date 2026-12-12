@@ -1,0 +1,236 @@
+import { fileURLToPath } from "node:url";
+import {
+  createAppContext,
+  type CoreCalls,
+  type ActionDefinition,
+} from "@meetsanctum/app-sdk";
+import { createTestStorage } from "@meetsanctum/app-testkit";
+import { it, expect, vi, afterEach } from "vitest";
+import app from "../src/index.js";
+import { type Entry, type Snapshot, type Setup, volume } from "../src/model.js";
+import { oil, consumption } from "../src/oil.js";
+
+const settings: Setup = {
+  source: "oil",
+  sourceName: "Boiler",
+  distribution: "floor",
+  distributionName: "Ground floor",
+  outside: "weather",
+  flow: null,
+  back: null,
+  storage: "tank",
+  capacity: 4000,
+  reserve: 300,
+  lead: 14,
+  currency: "CHF",
+  tankName: "Cellar",
+  batteryName: "Home",
+  batteryCapacity: 13.5,
+  charge: null,
+};
+const reading = (
+  date: string,
+  value: number,
+  unitCost: number | null = null,
+): Entry => ({
+  kind: "reading",
+  level: { unit: "litres", value },
+  date,
+  resolution: 1,
+  unitCost,
+  correction: false,
+});
+const start = reading("2026-12-05", 1926.8, 1.15);
+const end = reading("2026-12-12", 1840);
+const delivery: Entry = {
+  kind: "delivery",
+  date: end.date,
+  litres: 1000,
+  invoiceCents: 123000,
+};
+it("values consumption before a refill and carries the blended rate forward", () => {
+  const info = oil(settings, [start, end], end.date);
+  expect(info.daily).toBeCloseTo(12.4);
+  expect(info.order).toBe("2027-04-01");
+  expect(info.reserveDate).toBe("2027-04-15");
+  const next = oil(settings, [start, end, delivery], end.date);
+  expect(next.amount).toBe(2840);
+  expect(next.rate).toBeCloseTo(3346 / 2840, 8);
+  expect(next.paid).toBe(1230);
+  expect(consumption(next.usage, 7, end.date)?.cost).toBeCloseTo(99.82);
+  expect(oil(settings, [start, end, delivery], "2027-01-01").paid).toBe(0);
+});
+it("anchors dates to readings and withholds estimates over gaps and small changes", () => {
+  const check = (rows: Entry[], today = end.date) => oil(settings, rows, today);
+  expect(check([start, end], "2026-12-18").order).toBe(
+    check([start, end]).order,
+  );
+  expect(check([start, end], "2027-01-11")).toMatchObject({
+    order: null,
+    daily: null,
+    stale: true,
+  });
+  for (const rows of [
+    [end],
+    [start, reading("2026-12-11", 1800)],
+    [start, reading(end.date, 1926)],
+    [start, reading(end.date, 2100)],
+    [reading("2026-10-01", 2000), end],
+    [start, { ...end, correction: true } as Entry],
+  ]) {
+    expect(check(rows).order).toBeNull();
+  }
+  expect(check([reading(end.date, 300)], "2027-03-01")).toMatchObject({
+    due: true,
+    reserveReached: true,
+    stale: true,
+  });
+});
+it("does not invent a price or spread a multi-week reading across days", () => {
+  const info = oil(settings, [reading("2026-11-14", 2000), end], end.date);
+  expect(consumption(info.usage, 7, end.date)).toBeNull();
+  expect(consumption(info.usage, 30, end.date)).toMatchObject({
+    used: 160,
+    cost: null,
+  });
+  expect(info.period).toBe(28);
+});
+it("only accepts litres or volume percentages", () => {
+  for (const unit of ["height", "distance", "cm"])
+    expect(volume.safeParse({ unit, value: 50 }).success).toBe(false);
+  expect(volume.safeParse({ unit: "percent", value: 100.1 }).success).toBe(
+    false,
+  );
+});
+
+afterEach(() => vi.useRealTimers());
+it("persists the home's setup and ledger across calls, refusing conflicts and overfills", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-11T23:30:00Z"));
+  const storage = createTestStorage({
+    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+  });
+  const core = {
+    query: storage.query,
+    permissions: async () => [],
+    homeClock: async () => ({ timeZone: "Europe/Zurich", hourCycle: "24h" }),
+  } as unknown as CoreCalls;
+  const call = async (id: string, input: object) => {
+    const action = app.actions.find((a) => a.id === id) as ActionDefinition;
+    const ctx = createAppContext({
+      core,
+      appId: app.id,
+      actor: { kind: "user", id: "person" },
+    });
+    return action.output.parse(
+      await action.run(ctx, action.input.parse(input)),
+    );
+  };
+  const load = async () => (await call("energy.overview", {})) as Snapshot;
+  const save = (revision: number, settings: Setup) =>
+    call("energy.update", { revision, change: { type: "setup", settings } });
+  const record = (revision: number, entry: Entry) =>
+    call("energy.update", { revision, change: { type: "record", entry } });
+  try {
+    expect(await load()).toMatchObject({
+      revision: 0,
+      today: end.date,
+      entries: [],
+      canReadWeather: false,
+      sensors: [],
+    });
+    const probe = {
+      device: "device",
+      capability: "probe",
+      intervalMinutes: null,
+    };
+    await expect(
+      save(0, { ...settings, flow: probe, back: probe }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await save(0, settings);
+    await expect(save(0, settings)).rejects.toMatchObject({ code: "conflict" });
+    await record(1, start);
+    await record(2, { ...end, level: { unit: "percent", value: 46 } } as Entry);
+    await expect(
+      record(3, { ...delivery, litres: 2200 }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(record(3, reading("2026-12-13", 1800))).rejects.toMatchObject({
+      code: "conflict",
+    });
+    await expect(record(3, start)).rejects.toMatchObject({ code: "conflict" });
+    await record(3, delivery);
+    await save(4, { ...settings, storage: "battery", charge: 65 });
+    await save(5, settings);
+    const result = await load();
+    expect(result.revision).toBe(6);
+    expect(result.entries).toHaveLength(3);
+    expect(oil(settings, result.entries, end.date).amount).toBe(2840);
+  } finally {
+    storage.close();
+  }
+});
+
+it("keeps only current hourly observations, honours permissions and never uses forecast hours", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-12T12:30:00Z"));
+  const storage = createTestStorage({
+    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+  });
+  let granted = true;
+  const current = {
+    updatedAt: "2026-12-12T12:00:00Z",
+    timeZone: "Europe/Zurich",
+    days: [],
+    current: { temperatureC: 3.2, weatherCode: null, isDay: true },
+  };
+  const core = {
+    query: storage.query,
+    permissions: async () =>
+      granted ? ["entities.read:weather.forecast"] : [],
+    homeClock: async () => ({ timeZone: "Europe/Zurich", hourCycle: "24h" }),
+    entities: async () => [
+      {
+        app: "example",
+        key: "outside",
+        type: "weather.forecast",
+        state: current,
+      },
+    ],
+  } as unknown as CoreCalls;
+  const ctx = createAppContext({
+    core,
+    appId: app.id,
+    actor: { kind: "app", id: app.id },
+  });
+  const call = async (id: string, input: object = {}) => {
+    const action = app.actions.find((a) => a.id === id) as ActionDefinition;
+    return action.output.parse(
+      await action.run(ctx, action.input.parse(input)),
+    );
+  };
+  const read = async () => (await call("energy.overview")) as Snapshot;
+  try {
+    await call("energy.update", {
+      revision: 0,
+      change: { type: "setup", settings },
+    });
+    await call("energy.observe");
+    await call("energy.observe");
+    expect((await read()).weatherHistory).toEqual([
+      { at: current.updatedAt, value: 3.2 },
+    ]);
+    current.updatedAt = "2026-12-12T10:30:00Z";
+    await call("energy.observe");
+    expect((await read()).weatherHistory).toHaveLength(1);
+    granted = false;
+    expect(await read()).toMatchObject({ weather: null, weatherHistory: [] });
+    granted = true;
+    await call("energy.update", {
+      revision: 1,
+      change: { type: "setup", settings: { ...settings, outside: "none" } },
+    });
+    expect(await read()).toMatchObject({ weather: null, weatherHistory: [] });
+  } finally {
+    storage.close();
+  }
+});
