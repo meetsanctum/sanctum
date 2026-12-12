@@ -1,29 +1,26 @@
 // @vitest-environment jsdom
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import type { DeviceInfo } from "@meetsanctum/app-sdk";
-import { createLiveFeed, DeviceSections, type Tile } from "@meetsanctum/ui-sdk";
-import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { describe, expect, it, vi } from "vitest";
 
-import type { HostedApp } from "../src/apps";
-import { alex, entry } from "./activity-fixtures";
-import { devicePageAnswer, pressesApp } from "./device-detail-app-fixtures";
-import { layOutOverlay } from "./overlay-layout";
 import { coreJson } from "../src/core-fetch";
-import { useDashboards } from "../src/dashboards";
-import { DeviceDetail } from "../src/device-detail";
-import { sectionsByRoom } from "../src/device-tile-sections";
-import { forgetPageTicket } from "../src/frames/page-ticket";
-import { useDevices } from "../src/use-devices";
+import { pressesApp } from "./device-detail-app-fixtures";
+import { lamp, lampState, remote } from "./device-detail-fixtures";
 import {
-  places,
-  lampState,
-  lamp,
-  kettle,
-  remote,
-  climateSensor,
-} from "./device-detail-fixtures";
+  button,
+  click,
+  view,
+  dialog,
+  glass,
+  live,
+  onHome,
+  pagesDrawn,
+  posted,
+  press,
+  show,
+  showActivity,
+} from "./device-detail-tile-support";
 
 // The device's own zone, which the expectations here are worked out in.
 const clock = homeClock();
@@ -32,257 +29,6 @@ vi.mock("../src/core-fetch", () => ({
   coreJson: vi.fn(),
   currentCredential: () => ({ token: "client" }),
 }));
-
-// A device's detail: opened from its tile's body, its controls send through
-// core Devices as the tiles do.
-
-let apps: HostedApp[] = [];
-
-// Core History's answers: the lamp came on at 40% three hours ago, and
-// whether it is kept.
-let kept = true;
-function historyAnswer(path: string) {
-  const query = new URL(path, "http://core").searchParams;
-  const common = {
-    device: query.get("device"),
-    capability: query.get("capability"),
-    kind: "light",
-    from: query.get("from"),
-    to: query.get("to"),
-    kept,
-  };
-  if (path.startsWith("/api/history/states")) {
-    return {
-      ...common,
-      states: kept
-        ? [
-            {
-              at: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
-              availability: "online",
-              state: lampState,
-            },
-          ]
-        : [],
-    };
-  }
-  return { ...common, period: "hour", fields: { on: [], brightness: [] } };
-}
-
-// The lamp turned on by Alex; the remote pressed once, which Moods
-// answered.
-function activityAnswer(path: string) {
-  const device = new URL(path, "http://core").searchParams.get("device");
-  const entries =
-    device === "remote"
-      ? [
-          entry({
-            id: "press",
-            action: "device.press",
-            subject: {
-              type: "device",
-              id: "remote",
-              name: "Office button",
-              gone: false,
-            },
-            detail: { capability: "button", action: "double", captured: false },
-            who: {
-              kind: "press",
-              device: "remote",
-              name: "Office button",
-              action: "double",
-            },
-            caused: {
-              runs: [],
-              apps: [{ id: "sanctum.moods", name: "Moods" }],
-              devices: [
-                { type: "device", id: "lamp", name: "Lamp", gone: false },
-              ],
-              failed: 0,
-            },
-          }),
-        ]
-      : [entry({ at: new Date().toISOString(), who: alex })];
-  return { entries, more: false };
-}
-
-let root: Root;
-let container: HTMLDivElement;
-let live: ReturnType<typeof createLiveFeed>;
-let devices: DeviceInfo[];
-// Home's devices, as the core keeps them.
-let onHome: string[];
-let showActivity: (device: string) => void;
-let layout: ReturnType<typeof layOutOverlay>;
-
-function Harness() {
-  const shown = useDevices(live);
-  const { home } = useDashboards(live);
-  const [detail, setDetail] = useState<{ key: string | null; open: boolean }>({
-    key: null,
-    open: false,
-  });
-  return (
-    <>
-      <DeviceSections
-        sections={sectionsByRoom("en", shown.tiles, shown.places)}
-        onToggle={(tile) => void shown.toggle(tile).catch(() => undefined)}
-        onDim={(tile, brightness) =>
-          void shown.dim(tile, brightness).catch(() => undefined)
-        }
-        onOpen={(tile: Tile) => setDetail({ key: tile.key, open: true })}
-      />
-      <DeviceDetail
-        container={container}
-        tileKey={detail.key}
-        open={detail.open}
-        isCovering={false}
-        devices={shown}
-        apps={apps}
-        live={live}
-        home={home}
-        onClose={() => setDetail((current) => ({ ...current, open: false }))}
-        onCovering={() => {}}
-        onShowActivity={showActivity}
-        onOpenAppSettings={() => {}}
-        onOpenStatus={() => {}}
-      />
-    </>
-  );
-}
-
-const dialog = () => container.querySelector('[role="dialog"]');
-const button = (label: string, within: ParentNode = container) => {
-  const found = [...within.querySelectorAll("button")].find(
-    (each) =>
-      each.getAttribute("aria-label") === label || each.textContent === label,
-  );
-  if (!found) throw new Error(`No button ${label}`);
-  return found;
-};
-const posted = () =>
-  vi
-    .mocked(coreJson)
-    .mock.calls.filter(([path]) => path === "/api/devices/command")
-    .map(([, init]) => init?.json);
-
-async function click(element: HTMLElement) {
-  await act(async () => {
-    element.click();
-  });
-}
-
-// The glass under an overlay's header (src/overlay.tsx).
-const glass = () =>
-  dialog()!.querySelector<HTMLElement>("[data-slot=overlay-glass]")!;
-
-// A press with a mouse: down on `from`, up on `to`, then the click, which
-// goes to `on`; at the window's left, well to the side of the page.
-async function press(
-  on: Element,
-  where: { from?: Element; to?: Element } = {},
-) {
-  const at = { bubbles: true, clientX: 8 };
-  await act(async () => {
-    (where.from ?? on).dispatchEvent(new MouseEvent("pointerdown", at));
-    (where.to ?? on).dispatchEvent(new MouseEvent("pointerup", at));
-    on.dispatchEvent(new MouseEvent("click", at));
-  });
-}
-
-// The pages not on show draw once the first has painted (SwipePages).
-async function pagesDrawn() {
-  await act(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => setTimeout(resolve)),
-      ),
-  );
-}
-
-async function show() {
-  await act(async () => {
-    root.render(<Harness />);
-  });
-  await act(async () => {
-    live.refresh();
-  });
-}
-
-beforeEach(() => {
-  forgetPageTicket();
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  apps = [];
-  kept = true;
-  live = createLiveFeed();
-  devices = [lamp, kettle];
-  onHome = ["lamp"];
-  showActivity = vi.fn();
-  vi.mocked(coreJson).mockReset();
-  vi.mocked(coreJson).mockImplementation(async (path, init) => {
-    const page = devicePageAnswer(path, "test.presses");
-    if (page) return page;
-    if (path === "/api/devices") return devices;
-    if (path === "/api/places") return places;
-    if (path === "/api/devices/command") {
-      const asked = init?.json as { device: string };
-      return devices.find((each) => each.id === asked.device)!.capabilities[0];
-    }
-    if (path === "/api/dashboards") {
-      return [
-        {
-          id: "home",
-          name: "Home",
-          background: "mocha",
-          kind: "home",
-          devices: onHome,
-        },
-      ];
-    }
-    if (path === "/api/dashboards/home/add") {
-      onHome = [...onHome, (init?.json as { device: string }).device];
-      return {
-        id: "home",
-        name: "Home",
-        background: "mocha",
-        kind: "home",
-        devices: onHome,
-      };
-    }
-    if (path === "/api/dashboards/home/remove") {
-      const { device } = init?.json as { device: string };
-      onHome = onHome.filter((each) => each !== device);
-      return {
-        id: "home",
-        name: "Home",
-        background: "mocha",
-        kind: "home",
-        devices: onHome,
-      };
-    }
-    if (path.startsWith("/api/history/")) return historyAnswer(path);
-    if (path.startsWith("/api/activity?")) return activityAnswer(path);
-    throw new Error(`Unexpected ${path}`);
-  });
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  layout = layOutOverlay();
-});
-afterEach(async () => {
-  await act(async () => {
-    root.unmount();
-  });
-  container.remove();
-  layout.mockRestore();
-  vi.unstubAllGlobals();
-});
 
 describe("a device's detail", () => {
   it("opens from a tile's body with the light's name, room and status", async () => {
@@ -303,10 +49,9 @@ describe("a device's detail", () => {
     await click(button("Lamp, 40%"));
     // The veil's current layer, not one fading out as another comes in.
     const solid = () =>
-      [...document.querySelectorAll(".veil-glass [data-tint]")]
+      [...document.querySelectorAll<HTMLElement>(".veil-glass [data-tint]")]
         .filter((layer) => !layer.classList.contains("opacity-0"))
-        .at(-1)
-        ?.getAttribute("data-tint") === "var(--carbon)";
+        .at(-1)?.style.background === "var(--carbon)";
     const onPage = async (label: string) => {
       await click(
         dialog()!.querySelector<HTMLElement>(
@@ -367,7 +112,7 @@ describe("a device's detail", () => {
   });
 
   it("says when the household doesn't keep a device's history", async () => {
-    kept = false;
+    view.kept = false;
     await show();
     await click(button("Kettle, On"));
     await pagesDrawn();
@@ -441,7 +186,7 @@ describe("a device's detail", () => {
     async (kind, tileLabel, name) => {
       const app = pressesApp([`devices.read:${kind}`]);
       app.info.provides.devicePages[0]!.kinds = [kind];
-      apps = [app];
+      view.apps = [app];
       await show();
       await click(button(tileLabel));
       await pagesDrawn();
@@ -469,10 +214,9 @@ describe("a device's detail", () => {
         )!,
       );
       expect(
-        [...document.querySelectorAll(".veil-glass [data-tint]")]
+        [...document.querySelectorAll<HTMLElement>(".veil-glass [data-tint]")]
           .filter((layer) => !layer.classList.contains("opacity-0"))
-          .at(-1)
-          ?.getAttribute("data-tint"),
+          .at(-1)?.style.background,
       ).toBe("var(--carbon)");
     },
   );
@@ -559,7 +303,7 @@ describe("a device's detail", () => {
   });
 
   it("says when an offline device was last seen", async () => {
-    devices = [
+    view.devices = [
       {
         ...lamp,
         availability: "offline",
@@ -604,8 +348,8 @@ describe("a device's detail", () => {
 
 describe("a remote's detail", () => {
   it("opens from anywhere on its tile and shows the pages apps add for remotes", async () => {
-    devices = [lamp, remote];
-    apps = [pressesApp(["devices.read:button"])];
+    view.devices = [lamp, remote];
+    view.apps = [pressesApp(["devices.read:button"])];
     await show();
 
     await click(button("Office button, Idle"));
@@ -627,7 +371,7 @@ describe("a remote's detail", () => {
   it("shows its press on its tile for a few seconds", async () => {
     vi.useFakeTimers();
     try {
-      devices = [remote];
+      view.devices = [remote];
       await show();
       await act(async () => {
         live.publish({
@@ -651,7 +395,7 @@ describe("a remote's detail", () => {
   });
 
   it("opens a remote no app adds a page for on its Activity, with its Settings after", async () => {
-    devices = [remote];
+    view.devices = [remote];
     await show();
 
     await click(button("Office button, Idle"));
@@ -678,7 +422,7 @@ describe("the detail of a device Sanctum cannot use", () => {
   };
 
   it("opens from its tile with its name, its place and what its driver calls it, on its Activity, then its Settings", async () => {
-    devices = [purifier];
+    view.devices = [purifier];
     await show();
 
     await click(button("Unknown device, STARKVIND air purifier"));
@@ -697,7 +441,7 @@ describe("the detail of a device Sanctum cannot use", () => {
   });
 
   it("goes on Home from its header, and closes when it is removed", async () => {
-    devices = [purifier];
+    view.devices = [purifier];
     await show();
     await click(button("Unknown device, STARKVIND air purifier"));
 
@@ -708,144 +452,5 @@ describe("the detail of a device Sanctum cannot use", () => {
       live.publish({ type: "device", id: "purifier", device: null });
     });
     expect(dialog()).toBeNull();
-  });
-});
-
-describe("a sensor's detail", () => {
-  it("keeps the age of its last report current while open", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    try {
-      vi.setSystemTime(new Date("2026-10-31T12:00:00Z"));
-      devices = [climateSensor(87)];
-      await show();
-      await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
-      expect(dialog()?.textContent).toContain("Updated 3 minutes ago");
-
-      await act(async () => vi.advanceTimersByTime(2 * 60_000));
-
-      expect(dialog()?.textContent).toContain("Updated 5 minutes ago");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("includes the first partial five-minute period in its day request", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(new Date("2026-10-31T12:02:00Z"));
-      devices = [climateSensor(87)];
-      await show();
-      await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
-      const queries = vi
-        .mocked(coreJson)
-        .mock.calls.filter(([path]) => path.includes("period=5m"))
-        .map(([path]) => new URL(path, "http://core").searchParams);
-      expect(queries).toHaveLength(2);
-      expect(queries.map((query) => query.get("from"))).toEqual([
-        "2026-10-30T12:00:00.000Z",
-        "2026-10-30T12:00:00.000Z",
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("says Not known when its chart cursor is in a missing period", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(new Date("2026-10-31T12:00:00Z"));
-      devices = [climateSensor(87)];
-      const original = vi.mocked(coreJson).getMockImplementation()!;
-      vi.mocked(coreJson).mockImplementation(async (path, init) => {
-        if (path.includes("period=5m")) {
-          return {
-            ...historyAnswer(path),
-            fields: {
-              value: [
-                {
-                  start: "2026-10-31T11:45:00.000Z",
-                  mean: 20,
-                  min: 20,
-                  max: 20,
-                  seconds: 300,
-                },
-              ],
-            },
-          };
-        }
-        return original(path, init);
-      });
-      await show();
-      await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
-      const chart = dialog()!.querySelector<HTMLElement>(
-        '[aria-label="Temperature over the last 24 hours"]',
-      )!;
-      await act(async () => {
-        chart.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
-        );
-      });
-      // 11:52:30 is the missing 11:50–11:55 period, not the 11:45 mean.
-      expect(chart.textContent).toContain("Not known");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("opens from anywhere on its tile with what it reads, when it last said so, and its battery", async () => {
-    devices = [climateSensor(87)];
-    await show();
-
-    await click(button("Office sensor, Temperature 21.5°, Humidity 48%"));
-
-    expect(dialog()?.querySelector("h2")?.textContent).toBe("Office sensor");
-    expect(dialog()?.textContent).toContain("Office · Updated 3 minutes ago");
-    // Its readings first, then its Activity and Settings.
-    expect(
-      [...dialog()!.querySelectorAll('[role="tab"]')].map((each) =>
-        each.getAttribute("aria-label"),
-      ),
-    ).toEqual(["Readings", "Activity", "Settings"]);
-    // Each reading's section on Readings, each with its week inside.
-    const page = dialog()!.querySelector('[role="tabpanel"][id$="-readings"]')!;
-    const readings = [...page.querySelectorAll("section h3")]
-      .filter((each) => each.textContent !== "Last 7 days")
-      .map((each) => each.parentElement!);
-    expect(
-      readings.map((each) => each.querySelector("h3")?.textContent),
-    ).toEqual(["Temperature", "Humidity"]);
-    expect(readings[0]?.textContent).toContain("21.5°");
-    expect(readings[1]?.textContent).toContain("48%");
-    expect(dialog()?.textContent).toContain("Battery 87%");
-    // Its day from the 5-minute roll-ups and its week from the hourly ones,
-    // for each reading.
-    const asked = vi
-      .mocked(coreJson)
-      .mock.calls.map(([path]) => path)
-      .filter((path) => path.startsWith("/api/history/statistics"));
-    expect(asked).toHaveLength(4);
-    expect(asked.filter((path) => path.includes("period=5m"))).toHaveLength(2);
-    expect(asked.some((path) => path.includes("capability=humidity"))).toBe(
-      true,
-    );
-  });
-
-  it("says a low battery in red with a sign, and shows the home's unit", async () => {
-    devices = [climateSensor(8)];
-    await show();
-    await act(async () =>
-      live.publish({
-        type: "places",
-        places: {
-          ...places,
-          home: { ...places.home, temperatureUnit: "fahrenheit" },
-        },
-      }),
-    );
-
-    await click(button("Office sensor, Temperature 70.7°, Humidity 48%"));
-
-    expect(dialog()?.textContent).toContain("Battery low, 8%: replace it soon");
-    expect(dialog()?.textContent).toContain("70.7°");
   });
 });
