@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type { AppInfo } from "@meetsanctum/app-sdk";
+import { deferred } from "./deferred";
+import type { AppInfo, AvailableApp } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -10,6 +11,7 @@ import {
   homeData,
   mockCoreJson,
   openFromOverview,
+  openArea,
   pageTitle,
   pushLive,
   refresh,
@@ -97,38 +99,23 @@ describe("the default app page", () => {
   it("opens the device list and goes back to the app that opened it", async () => {
     homeData.installed = [driver];
     homeData.manifests.set(driver.id, { summary, driver: { hooks: [] } });
-    homeData.devices = [light("hall-light", "Hall Light"), remote];
+    homeData.devices = [
+      light("hall-light", "Hall Light"),
+      remote,
+      { ...light("other", "Other Light"), driver: "sanctum.example" },
+    ];
     await refresh();
     await openFromOverview("Zigbee");
 
     await act(async () => showDevices()!.click());
-    expect(pageTitle()).toBe("Devices");
-    const lights = () =>
-      container.querySelector<HTMLButtonElement>(
-        'main button[aria-label="Lights: 1 device"]',
-      );
-    expect(lights()).not.toBeNull();
-
-    // A category's page has its devices, and Back to Devices puts focus
-    // on the category's row again.
-    await act(async () => lights()!.click());
-    expect(pageTitle()).toBe("Lights");
+    expect(pageTitle()).toBe("Zigbee · Devices");
     expect(container.querySelector("main")?.textContent).toContain(
       "Hall Light",
     );
+    expect(container.querySelector("main")?.textContent).toContain(remote.name);
     expect(container.querySelector("main")?.textContent).not.toContain(
-      remote.name,
+      "Other Light",
     );
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '.top-bar button[aria-label="Back to Devices"]',
-        )!
-        .click(),
-    );
-    expect(pageTitle()).toBe("Devices");
-    expect(document.activeElement).toBe(lights());
-
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>(
@@ -152,7 +139,7 @@ describe("the default app page", () => {
     await refresh();
     await openFromOverview("Zigbee");
     expect(container.querySelector("main")?.textContent).toContain(summary);
-    expect(showDevices()).toBeDefined();
+    expect(showDevices()).toBeUndefined();
 
     await act(async () =>
       container
@@ -257,5 +244,93 @@ describe("the pinned apps", () => {
 
     await act(async () => pushLive({ type: "pins", apps: [] }));
     expect(tiles()).toEqual(["Pin apps", "Apps"]);
+  });
+});
+describe("adding an app from Settings → Apps", () => {
+  const example: AppInfo = {
+    ...moods,
+    id: "sanctum.example",
+    name: "Example",
+    pages: [],
+  };
+  const available: AvailableApp = {
+    id: example.id,
+    name: example.name,
+    version: example.version,
+    icon: example.icon,
+    summary: null,
+    requests: [],
+    memory: 128,
+    data: 256,
+    adds: { devices: true },
+    shortfalls: [],
+  };
+  const sheet = () => document.querySelector('[role="dialog"]');
+
+  async function add(response: AppInfo | Promise<AppInfo>) {
+    homeData.manifests.set(example.id, { driver: { hooks: ["add"] } });
+    const read = mockCoreJson.getMockImplementation()!;
+    mockCoreJson.mockImplementation(async (path, init) => {
+      if (path === "/api/apps/available") return [available];
+      if (path === "/api/apps/add") return response;
+      return read(path, init);
+    });
+    await openFromOverview("Settings");
+    await openArea("Apps");
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Add Example"]')!
+        .click(),
+    );
+    expect(sheet()?.textContent).toContain("Add Example?");
+    await act(async () =>
+      [...sheet()!.querySelectorAll("button")]
+        .find((button) => button.textContent === "Add")!
+        .click(),
+    );
+  }
+
+  it("opens the driver's default page from the Add response and follows its first start", async () => {
+    await add({
+      ...example,
+      state: "starting",
+      run: {
+        since: "2026-01-01T00:00:00.000Z",
+        isFirstStart: true,
+        isAdding: true,
+      },
+    });
+
+    const main = container.querySelector("main");
+    expect(main?.querySelector("h1")?.textContent).toBe(example.name);
+    expect(main?.textContent).toContain("Add devices");
+    expect(main?.textContent).not.toContain("Look for updates");
+    expect(main?.querySelector('[role="status"]')?.textContent).toContain(
+      "Adding Example",
+    );
+
+    await act(async () => pushLive({ type: "app", app: example }));
+    expect(main?.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("keeps the room opened after a live update closes the Add sheet", async () => {
+    const response = deferred<AppInfo>();
+    await add(response.promise);
+    expect(sheet()?.textContent).toContain("Adding…");
+
+    await act(async () => pushLive({ type: "app", app: example }));
+    expect(sheet()).toBeNull();
+    await act(async () =>
+      [
+        ...container.querySelectorAll<HTMLButtonElement>(
+          "aside.sidebar-column nav > button",
+        ),
+      ]
+        .find((button) => button.textContent === "Kitchen")!
+        .click(),
+    );
+
+    await act(async () => response.resolve(example));
+    expect(pageTitle()).toBe("Kitchen");
   });
 });

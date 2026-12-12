@@ -104,6 +104,7 @@ describe("letting devices join", () => {
     expect(await action("zigbee.status", {})).toEqual({
       broker: "connected",
       bridge: "online",
+      firmware: "20261030",
       joinUntil: expect.any(String),
     });
     expect(core.registered.get(key)).toMatchObject({

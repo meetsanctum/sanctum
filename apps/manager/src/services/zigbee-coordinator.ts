@@ -20,6 +20,8 @@ export type ZigbeeCoordinatorChoice = {
   path: string;
   adapter?: ZigbeeAdapter;
   profileId?: string;
+  baudRate?: number;
+  rtscts?: boolean;
 };
 
 export type ZigbeeCoordinator = ZigbeeCoordinatorChoice & {
@@ -148,6 +150,8 @@ export function chooseZigbeeCoordinator(
     choice.adapter,
     choice.profileId,
   );
+  if (choice.baudRate !== undefined) serial.baudRate = choice.baudRate;
+  if (choice.rtscts !== undefined) serial.rtscts = choice.rtscts;
   if (!serial.adapter) {
     return {
       problem: `Choose the adapter type of the Zigbee coordinator ${choice.path}`,

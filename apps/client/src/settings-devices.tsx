@@ -36,6 +36,7 @@ import {
 } from "./device-groups";
 import { deviceDetail, DeviceLine, deviceStatus } from "./device-line";
 import { devicesSettingsWords } from "./devices-settings-words";
+import { driverFilterTitle, matchesDriverFilter } from "./driver-devices";
 import { useAdding } from "./found-devices";
 import { DeviceIcon, updateDevice } from "./device-parts";
 import type { InstalledAppsStatus } from "./installed-apps";
@@ -73,6 +74,8 @@ export function DevicesSection(props: {
   // The group whose page this is, a category's id or the unknown one;
   // without one, the list of groups.
   group?: string;
+  driver?: string;
+  driverFilter?: string;
   // Opens a group's page from the list.
   onOpenGroup?: (group: string) => void;
   // Opens Apps, which Add devices sends to when no app adds devices.
@@ -165,17 +168,27 @@ export function DevicesSection(props: {
 
   // A category's page, or the list of categories without one.
   const groupTitle = deviceGroupTitle(language, props.group);
-  const listed =
-    devices && groupTitle
+  const driver = props.driver;
+  const listed = driver
+    ? devices?.filter(
+        (device) =>
+          device.driver === driver &&
+          matchesDriverFilter(device, props.driverFilter, now, {
+            homeHasRooms: rooms.length > 0,
+            app: props.apps.find((app) => app.id === device.driver),
+          }),
+      )
+    : devices && groupTitle
       ? devices.filter((device) => deviceGroupOf(device) === props.group)
       : devices;
-  const isList = !groupTitle;
+  const isList = !groupTitle && !driver;
   // What was found on the network of this page's kind, to add right here.
-  const groupFound = isList
-    ? []
-    : (addable?.found ?? []).filter(
-        (each) => foundGroupOf(each) === props.group,
-      );
+  const groupFound =
+    isList || driver
+      ? []
+      : (addable?.found ?? []).filter(
+          (each) => foundGroupOf(each) === props.group,
+        );
   // A page with only devices found shows their card alone.
   const onlyFound = !isList && listed?.length === 0 && groupFound.length > 0;
   const appOf = (driver: string) => props.apps.find((app) => app.id === driver);
@@ -204,20 +217,31 @@ export function DevicesSection(props: {
   };
 
   // Its last device gone, what its page says until someone goes back.
-  const noneLeft = isList
-    ? undefined
-    : words.noneLeft[props.group as DeviceGroup];
+  const noneLeft =
+    isList || driver ? undefined : words.noneLeft[props.group as DeviceGroup];
 
   return (
     <div lang={language} className="contents">
       <Section
         id="settings-devices"
-        title={groupTitle ?? words.devices}
+        title={
+          driver
+            ? [
+                appNameOf(driver),
+                driverFilterTitle(language, props.driverFilter) ??
+                  words.devices,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : (groupTitle ?? words.devices)
+        }
         titleLang={language}
         action={
-          <Button ref={addButton} onClick={() => setAdding(true)}>
-            {words.addDevices}
-          </Button>
+          !driver && (
+            <Button ref={addButton} onClick={() => setAdding(true)}>
+              {words.addDevices}
+            </Button>
+          )
         }
         page={props.page ?? null}
         hideBody={!listed}
@@ -233,7 +257,9 @@ export function DevicesSection(props: {
               onOpen={(group) => props.onOpenGroup?.(group)}
               focusFallback={addButton}
             />
-          ) : onlyFound ? null : listed.length === 0 ? (
+          ) : onlyFound ? null : driver && listed.length === 0 ? (
+            <p>{words.noDevices}</p>
+          ) : listed.length === 0 ? (
             // Its last device went while its page was open: the page stays
             // until someone goes back.
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -263,12 +289,19 @@ export function DevicesSection(props: {
                         ),
                         now,
                       )}
-                      detail={deviceDetail(
-                        language,
-                        device,
-                        rooms,
-                        pressed[device.id],
-                      )}
+                      detail={[
+                        props.driverFilter === "firmware"
+                          ? device.firmware?.version
+                          : null,
+                        deviceDetail(
+                          language,
+                          device,
+                          rooms,
+                          pressed[device.id],
+                        ),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     />
                   </>
                 );

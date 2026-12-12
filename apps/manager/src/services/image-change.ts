@@ -380,6 +380,13 @@ export function createImageChanges(options: {
   return {
     // Before its data is erased: a copy a crash left still has its volume.
     removeCopyContainer,
+    // The bridge is stopped and the operation slot held by the caller.
+    async backupCoordinator(image: string, volumes: Volume[]) {
+      const name = "zigbee2mqtt";
+      await ensureImage(docker, image);
+      await keepCopy(name, { image, volumes }, image);
+      await pruneSnapshots(backupsDir, copyPrefix(name), keptCopies);
+    },
 
     // A restore must finish even if nothing needs the service or its hardware
     // is absent. Before removing an unwanted container, also judge the trial

@@ -1,0 +1,38 @@
+export const en = {
+  title: "Zigbee adapter",
+  configure: "Configure adapter",
+  choose: "Choose adapter",
+  missing: "Plug in a Zigbee adapter to get started.",
+  offline: "Disconnected",
+  connected: "Connected",
+  bridgeOffline: "Bridge offline",
+  firmware: (revision: string) => `Firmware ${revision}`,
+  selected: "Selected",
+  unavailable: "Couldn’t check the adapter.",
+  checking: "Checking adapters…",
+  refresh: "Scan again",
+  select: "Select a USB adapter",
+  type: "Adapter type",
+  chooseType: "Choose the adapter type",
+  automatic: "Automatic",
+  advanced: "Advanced",
+  baud: "Baud rate",
+  flow: "Hardware flow control",
+  yes: "On",
+  no: "Off",
+  replace: "Replace adapter",
+  confirm: "Back up and replace",
+  warning:
+    "This stops Zigbee and saves a copy of the bridge data before switching adapters. The copy does not include every adapter’s radio settings. You may need to pair your devices again.",
+  change: (before: string, after: string) => `Replace ${before} with ${after}?`,
+  restart:
+    "Saving restarts the Zigbee bridge and briefly interrupts your devices.",
+  conflict:
+    "The adapter selection changed or the system is busy. Scan again before saving.",
+  failed: "Couldn’t confirm the change. Check the adapter and scan again.",
+  saving: "Saving…",
+  port: "Serial port",
+  unplugged: "Reconnect this adapter or choose its replacement.",
+  notRecognised:
+    "Choose the adapter type only if you know which one this USB device uses.",
+};

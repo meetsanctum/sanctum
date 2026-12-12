@@ -323,12 +323,13 @@ function HomePageWithDevices({
           key={`${routeApp.info.id}@${routeApp.info.version}:${routeApp.info.build ?? ""}`}
           app={routeApp.info}
           live={live}
-          deviceCount={
-            devices.devices.filter(
-              (device) => device.driver === routeApp.info.id,
-            ).length
+          home={devices}
+          openDevices={(filter) =>
+            opener(settingsApp.id)(devicesSettingsPage, {
+              driver: routeApp.info.id,
+              ...(filter ? { filter } : {}),
+            })
           }
-          openDevices={() => opener(settingsApp.id)(devicesSettingsPage)}
           openSettings={settingsOf(route.app)}
           openStatus={() => opener(settingsApp.id)(systemSettingsPage)}
         />

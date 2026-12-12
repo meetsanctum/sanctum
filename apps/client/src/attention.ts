@@ -60,6 +60,27 @@ export const rankOf = (reason: AttentionReason) => rank[reason];
 // one that doesn't is news: a network's devices come back over some seconds.
 export const answerWithinMs = 60_000;
 
+/** When a running driver's devices have had time to answer. */
+export const driverAnswersBy = (app: AppInfo | undefined) =>
+  app?.state === "running" && app.run
+    ? Date.parse(app.run.since) + answerWithinMs
+    : 0;
+
+/** A device's reasons, excluding an expected interruption by its driver. */
+export function deviceAttentionReasons(
+  device: DeviceInfo,
+  homeHasRooms: boolean,
+  app: AppInfo | undefined,
+  now: number,
+) {
+  const interrupted =
+    app &&
+    (app.state === "off" || isInUpdate(app) || now < driverAnswersBy(app));
+  return attentionOf(device, homeHasRooms).filter(
+    (reason) => reason !== "offline" || !interrupted,
+  );
+}
+
 /**
  * The devices that need attention, the most pressing first, then by name. Being
  * offline isn't news while someone has turned off the app that drives a device,
@@ -73,23 +94,16 @@ export function needingAttention(
   apps: readonly AppInfo[],
   now = Date.now(),
 ): Attention[] {
-  const justStarted = (app: AppInfo) =>
-    app.state === "running" &&
-    app.run !== undefined &&
-    now - Date.parse(app.run.since) < answerWithinMs;
   const compareNames = compare(language);
-  const off = new Set(
-    apps
-      .filter(
-        (app) => app.state === "off" || isInUpdate(app) || justStarted(app),
-      )
-      .map((app) => app.id),
-  );
+  const drivers = new Map(apps.map((app) => [app.id, app]));
   return devices
     .map((device) => ({
       device,
-      reasons: attentionOf(device, rooms.length > 0).filter(
-        (reason) => reason !== "offline" || !off.has(device.driver),
+      reasons: deviceAttentionReasons(
+        device,
+        rooms.length > 0,
+        drivers.get(device.driver),
+        now,
       ),
     }))
     .filter((each) => each.reasons.length > 0)

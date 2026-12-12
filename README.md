@@ -129,7 +129,8 @@ Open [install.md](apps/website/public/install.md) to read it yourself first.
    ```
 
 4. **Plug in the Zigbee stick.** Plug one stick into the Pi. Once your home
-   is set up, Sanctum offers to add Zigbee for it.
+   is set up, Sanctum offers to add Zigbee for it. To choose or configure
+   an adapter, open **Apps → Zigbee → Zigbee adapter**.
 5. **Build the Mac app.** There's no download of the app, so your Mac builds
    it. It needs Git, Node.js 24 and pnpm 10. In a new Terminal window on the
    Mac:

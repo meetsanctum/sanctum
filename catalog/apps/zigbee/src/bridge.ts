@@ -72,6 +72,7 @@ export type BridgeOptions = {
 export type BridgeStatus = {
   broker: "connecting" | "connected" | "disconnected";
   bridge: "online" | "offline" | "unknown";
+  firmware: string | null;
   /** Until when new devices may join, while they may. */
   joinUntil: string | null;
 };
@@ -87,6 +88,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
   const updateMs = options.updateMs ?? 4 * 60 * 60_000;
   const status: Omit<BridgeStatus, "broker"> = {
     bridge: "unknown",
+    firmware: null,
     joinUntil: null,
   };
   const firstList = createFirstList(options.listWithinMs ?? 20_000);
@@ -257,6 +259,12 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     if (!isRecord(info)) {
       return;
     }
+    const meta = isRecord(info.coordinator) ? info.coordinator.meta : null;
+    const revision = isRecord(meta) ? meta.revision : null;
+    status.firmware =
+      typeof revision === "number" || typeof revision === "string"
+        ? String(revision).trim().slice(0, 128) || null
+        : null;
     const end = numericValue(info.permit_join_end);
     status.joinUntil =
       info.permit_join === true && end !== null

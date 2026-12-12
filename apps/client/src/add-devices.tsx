@@ -19,6 +19,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -94,6 +95,9 @@ export function AddDevices(props: {
   // Adding devices as the core last said it: what drivers found, and which
   // let devices join or find them.
   adding?: PairingInfo;
+  // A driver home opens its own way directly. Only an explicit press
+  // there may start joining, never a route parameter.
+  direct?: { kind: "found" | "join"; driver: string; name: string };
   // The services the home never set up, to say what to plug in.
   notSetUp?: readonly ServiceNotSetUp[];
   live: LiveFeed;
@@ -337,13 +341,27 @@ export function AddDevices(props: {
     if (await dismiss()) props.onOpenApps?.();
   };
 
-  // Each opening starts on the choice; closing stops devices joining.
+  const direct = props.direct;
+  // Closing stops devices joining, including when opened from the driver.
   useEffect(() => {
     if (!props.open) return;
     session.current += 1;
     isDismissing.current = false;
     needsClose.current = false;
-    setPage({ kind: "choose" });
+    setPage(
+      direct?.kind === "join"
+        ? { ...direct, kind: "join" }
+        : direct
+          ? { kind: "found" }
+          : { kind: "choose" },
+    );
+    if (direct?.kind === "join") {
+      const current = session.current;
+      // An opening already cleaned up must never start the radio.
+      queueMicrotask(() => {
+        if (current === session.current) void open(direct.driver);
+      });
+    }
     setOffered(undefined);
     setStopFailed(false);
     setStopped(false);
@@ -358,7 +376,7 @@ export function AddDevices(props: {
       session.current += 1;
       if (needsClose.current) void close().catch(() => undefined);
     };
-  }, [props.open, close]);
+  }, [props.open, close, direct, open]);
 
   // Start the new page at its top without remounting pending device cards.
   useLayoutEffect(() => {
@@ -403,7 +421,14 @@ export function AddDevices(props: {
 
   // Found devices keep their place, including a device whose driver stopped
   // while adding it. Its failure stays on this page even if discovery drops it.
-  const found = pairing?.found ?? props.adding?.found;
+  const discoveries = pairing?.found ?? props.adding?.found;
+  const found = useMemo(
+    () =>
+      direct
+        ? discoveries?.filter((each) => each.driver === direct.driver)
+        : discoveries,
+    [discoveries, direct],
+  );
   const previouslyFound = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!props.open) return;
@@ -615,7 +640,7 @@ export function AddDevices(props: {
         )
       }
       back={
-        page.kind !== "choose"
+        !direct && page.kind !== "choose"
           ? {
               to: words.addDevices,
               onBack: () => void back(),

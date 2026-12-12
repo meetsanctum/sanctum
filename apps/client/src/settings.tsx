@@ -221,6 +221,10 @@ export function SettingsPage(props: {
       return (
         <DevicesSection
           key="groups"
+          driver={props.params.driver}
+          driverFilter={props.params.filter}
+          onOpenDevice={props.onOpenDevice}
+          onOpenApp={openApp}
           apps={props.apps}
           appsStatus={props.appsStatus}
           live={props.live}

@@ -6,11 +6,8 @@ import { useAppManifest } from "./app-manifest";
 import { AppNotice } from "./app-state";
 import { appStateWords } from "./app-state-words";
 import { appsWords } from "./apps-words";
-
-// The page the shell draws for an app that brings no page of its own, such
-// as a driver: full bleed in the app's colours, its name at the bottom left
-// with its version, and on the right what it does, with Show devices for
-// one that brings devices. The devices themselves stay in Settings → Devices.
+import { DriverHome } from "./driver-home";
+import type { Devices } from "./use-devices";
 
 // A faint shade along the top keeps the top bar's white buttons readable
 // over light colours.
@@ -53,8 +50,8 @@ export function appBackdrop(app: AppInfo) {
 export function DefaultAppPage(props: {
   app: AppInfo;
   live: LiveFeed;
-  deviceCount: number;
-  openDevices: () => void;
+  home: Pick<Devices, "devices" | "places" | "loaded" | "apply">;
+  openDevices: (filter?: string) => void;
   openSettings: () => void;
   openStatus: () => void;
 }) {
@@ -64,7 +61,18 @@ export function DefaultAppPage(props: {
   const manifest = useAppManifest(app, props.live);
   const summary =
     typeof manifest?.summary === "string" ? manifest.summary.trim() : "";
-  const isDriver = !!manifest?.driver;
+  if (manifest?.driver || app.adds)
+    return (
+      <DriverHome
+        {...props}
+        icon={defaultPageIcon(app)}
+        summary={summary}
+        join={
+          !!app.adds?.joins || !!manifest?.driver?.hooks.includes("pairing")
+        }
+        find={!!app.adds?.finds || !!manifest?.driver?.hooks.includes("add")}
+      />
+    );
   return (
     <div
       lang={language}
@@ -85,11 +93,14 @@ export function DefaultAppPage(props: {
         <AppNotice
           app={app}
           permissionsAre="settings"
-          deviceCount={props.deviceCount}
+          deviceCount={
+            props.home.devices.filter((device) => device.driver === app.id)
+              .length
+          }
           openSettings={props.openSettings}
           openStatus={props.openStatus}
         />
-        {(summary || isDriver) && (
+        {summary && (
           <section className="flex flex-col gap-4 rounded-lg bg-card/80 p-6">
             <div className="flex items-center gap-3">
               <AppIcon
@@ -102,11 +113,6 @@ export function DefaultAppPage(props: {
               </h2>
             </div>
             {summary && <p className="m-0 text-[17px] leading-6">{summary}</p>}
-            {isDriver && (
-              <Button className="self-start" onClick={props.openDevices}>
-                {words.showDevices}
-              </Button>
-            )}
           </section>
         )}
       </div>

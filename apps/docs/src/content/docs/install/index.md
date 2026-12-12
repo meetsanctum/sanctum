@@ -91,8 +91,9 @@ it touches.
 ## 3. Plug in the Zigbee stick
 
 Plug the stick into the machine. You can also do this after setting up
-your home. Plug in one stick only. With several, Sanctum waits for you to
-unplug the ones it shouldn't use.
+your home. With a single recognised adapter, Zigbee starts
+automatically once the app is installed. If you have several, open
+**Apps → Zigbee → Zigbee adapter** to choose one.
 
 ## 4. Build the Mac app
 

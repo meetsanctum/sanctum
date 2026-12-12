@@ -213,7 +213,11 @@ export function createServer(
       });
       registerPageRequests(core, { host: options.apps });
       registerPeopleRoutes(core, { people });
-      registerSystemRoutes(core, { ...options.system, gate });
+      registerSystemRoutes(core, {
+        ...options.system,
+        gate,
+        apps: options.apps,
+      });
       registerDisplayRoutes(core, { displays: options.displays, gate });
       registerPlacesRoutes(core, {
         places,
