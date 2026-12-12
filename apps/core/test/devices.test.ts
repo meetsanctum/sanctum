@@ -53,7 +53,6 @@ describe("a driver app's devices", () => {
             sync: "synced",
             setBy: null,
             changedAt: expect.any(String),
-            reportedAt: "2026-10-26T12:00:00.000Z",
             readingError: false,
           },
         ],

@@ -25,13 +25,13 @@ export function oil(settings: Setup, entries: Entry[], today: string) {
     paid = 0;
   let samples: Sample[] = [];
   const usage: Usage[] = [];
-  let uncertainCost = false;
   for (const event of entries) {
     if (event.kind === "delivery") {
       if (amount === null || amount + event.litres > settings.capacity)
         throw new Error("capacity");
       if (event.date.slice(0, 4) === today.slice(0, 4))
         paid += event.invoiceCents;
+      // Without a reading at the refill, the remaining stock and its blend are unknown.
       rate =
         samples.at(-1)?.date === event.date && (amount === 0 || rate !== null)
           ? ((rate ?? 0) * amount + event.invoiceCents / 100) /
@@ -39,8 +39,6 @@ export function oil(settings: Setup, entries: Entry[], today: string) {
           : null;
       amount += event.litres;
       delivered += event.litres;
-      // Without a reading at the refill, usage either side can't be priced separately.
-      uncertainCost ||= samples.at(-1)?.date !== event.date;
       continue;
     }
     const level = litres(event.level, settings.capacity);
@@ -57,12 +55,11 @@ export function oil(settings: Setup, entries: Entry[], today: string) {
           start: prev.date,
           end: event.date,
           used,
-          cost: rate === null || uncertainCost ? null : used * rate,
+          cost: rate === null ? null : used * rate,
         });
     }
     if (event.unitCost !== null) rate = event.unitCost;
     amount = level;
-    uncertainCost = false;
     samples.push({
       date: event.date,
       level,

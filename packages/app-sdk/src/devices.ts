@@ -459,7 +459,7 @@ type CapabilityInfoOf<K extends CapabilityKind> = {
    * before its first report: "No motion for 12 min".
    */
   changedAt: string | null;
-  /** When this capability last reported, even if its value stayed the same. */
+  /** When this sensor last reported, even if its value stayed the same. */
   reportedAt?: string | null;
   /**
    * Whether its last report held a reading it can't have, such as a
