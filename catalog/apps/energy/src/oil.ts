@@ -33,7 +33,7 @@ export function oil(settings: Setup, entries: Entry[], today: string) {
       if (event.date.slice(0, 4) === today.slice(0, 4))
         paid += event.invoiceCents;
       rate =
-        amount === 0 || rate !== null
+        samples.at(-1)?.date === event.date && (amount === 0 || rate !== null)
           ? ((rate ?? 0) * amount + event.invoiceCents / 100) /
             (amount + event.litres)
           : null;

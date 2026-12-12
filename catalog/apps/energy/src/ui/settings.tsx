@@ -111,7 +111,6 @@ export function Settings({
           label={s.source ? s.sourceName : w.source}
           value={s.source ?? ""}
           options={[nothing, ["oil", w.oil], ["pump", w.pump]]}
-          disabled={[w.gas, w.pellet, w.district]}
           onChange={(v) => selectType("source", v)}
         />
         {s.source && expanded === "source" && (
@@ -143,7 +142,6 @@ export function Settings({
           label={s.distribution ? s.distributionName : w.distribution}
           value={s.distribution ?? ""}
           options={[nothing, ["floor", w.floor], ["radiators", w.radiators]]}
-          disabled={[w.fan, w.air, w.wall]}
           onChange={(v) => selectType("distribution", v)}
         />
         {s.distribution && expanded === "distribution" && (
@@ -178,7 +176,6 @@ export function Settings({
           }
           value={s.storage ?? ""}
           options={[nothing, ["tank", w.tank], ["battery", w.battery]]}
-          disabled={[w.pellets, w.gasTank]}
           onChange={(v) => selectType("storage", v)}
         />
         {s.storage === "tank" && expanded === "storage" && (
@@ -265,13 +262,6 @@ export function Settings({
             />
           </>
         )}
-      </PageSection>
-      <PageSection id="other" title={w.other} hint={w.soon}>
-        {[w.electricity, w.solar, w.ev].map((label) => (
-          <p key={label} aria-disabled className={note}>
-            {label}
-          </p>
-        ))}
       </PageSection>
       <PageSection id="access" title={w.permissions}>
         <p className={note}>

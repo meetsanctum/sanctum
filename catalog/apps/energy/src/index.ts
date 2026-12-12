@@ -91,7 +91,7 @@ async function temperatures(ctx: AppContext, settings: Setup) {
           intervalMinutes: null,
           name: probes.length > 1 ? device.name + " · " + part.id : device.name,
           value: part.readingError ? null : (part.state?.value ?? null),
-          at: device.lastSeenAt,
+          at: part.reportedAt ?? null,
           available: device.availability === "online",
         });
       }
@@ -259,7 +259,12 @@ export default defineApp({
       input: {},
       when: { every: 3600 },
     });
-    await sampleWeather(ctx);
+    await ctx.jobs.schedule({
+      key: "weather-start",
+      action: collect,
+      input: {},
+      when: { at: new Date().toISOString() },
+    });
   },
   permissions: [
     {

@@ -157,6 +157,8 @@ export const deviceCapabilities = sqliteTable(
     // When the device last reported a change in a tracked field, such as
     // whether a sensor sees motion or a thermostat is heating.
     changedAt: integer("changed_at", { mode: "timestamp_ms" }),
+    // When this capability last reported, independent of its other parts.
+    reportedAt: integer("reported_at", { mode: "timestamp_ms" }),
     // Whether its last report held a reading it can't have, which the core
     // left out of observed (readings.ts in the app SDK).
     readingError: integer("reading_error", { mode: "boolean" })

@@ -88,3 +88,80 @@ it("uses the home's calendar days through a clock change and isolates disabled s
     vi.useRealTimers();
   }
 });
+
+it.each(["Asia/Kolkata", "Asia/Kathmandu"])(
+  "splits UTC hours at local midnight in %s without losing the first day's coverage",
+  async (timeZone) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const now = Date.parse("2026-12-12T12:00:00Z");
+      vi.setSystemTime(now);
+      const clock = homeClock({ language: "en", timeZone, hourCycle: "24h" });
+      const start = clock.startOfDay(now, 6);
+      const midnight = clock.startOfDay(now, 5);
+      const hour = 3600000;
+      const step = 300000;
+      const point = (at: number, mean: number, seconds: number) => ({
+        start: new Date(at).toISOString(),
+        mean,
+        seconds,
+      });
+      const hourly = [
+        point(Math.floor(start / hour) * hour, 10, 3600),
+        point(Math.floor(midnight / hour) * hour, 50, 3600),
+      ];
+      const fine = [
+        point(start, 10, 300),
+        point(midnight - step, 20, 300),
+        point(midnight, 80, 300),
+      ];
+      const statistics = vi.fn(
+        async (query: { period: string; from: string; to: string }) => {
+          const from = Date.parse(query.from),
+            to = Date.parse(query.to);
+          expect(to - from).toBeLessThanOrEqual(
+            (query.period === "5m" ? 48 : 31 * 24) * hour,
+          );
+          return {
+            kept: true,
+            fields: {
+              value: (query.period === "5m" ? fine : hourly).filter(
+                (r) => Date.parse(r.start) >= from && Date.parse(r.start) < to,
+              ),
+            },
+          };
+        },
+      );
+      const flow = {
+        device: "pipes",
+        capability: "flow",
+        intervalMinutes: null,
+      };
+      const result = await temperatureHistory(
+        {
+          clock: async () => clock,
+          history: { statistics },
+        } as unknown as AppContext,
+        { distribution: "floor", flow, back: null, outside: "none" } as Setup,
+        {
+          canReadSensors: true,
+          canReadHistory: true,
+          weather: null,
+          sensors: [
+            { ...flow, name: "Flow", value: 80, available: true, at: null },
+          ],
+        },
+        true,
+      );
+      expect(result.flow).toEqual([15, 80, null, null, null, null, null]);
+      expect(statistics).toHaveBeenCalledWith(
+        expect.objectContaining({
+          period: "5m",
+          from: new Date(Math.floor(start / hour) * hour).toISOString(),
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

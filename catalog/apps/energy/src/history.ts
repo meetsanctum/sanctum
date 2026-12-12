@@ -70,18 +70,35 @@ export async function temperatureHistory(
       )
     )
       return [];
-    const stats = await ctx.history.statistics({
-      device: part.device,
-      capability: part.capability,
-      period: week ? "hour" : "5m",
-      from: new Date(start).toISOString(),
-      to: new Date(end).toISOString(),
-    });
+    const query = (from: number, to: number, period: "hour" | "5m") =>
+      ctx.history.statistics({
+        device: part.device,
+        capability: part.capability,
+        period,
+        from: new Date(from).toISOString(),
+        to: new Date(to).toISOString(),
+      });
+    const stats = await query(start, end, week ? "hour" : "5m");
     if (!stats.kept) {
       disabled.push(key);
       return [];
     }
-    return averages(times, stats.fields.value ?? [], end);
+    let readings = stats.fields.value ?? [];
+    if (week) {
+      // UTC hours crossing local midnight need their five-minute parts.
+      const boundaries = new Set(
+        times
+          .filter((at) => at % hour !== 0)
+          .map((at) => Math.floor(at / hour) * hour),
+      );
+      readings = readings.filter((r) => !boundaries.has(Date.parse(r.start)));
+      for (const at of boundaries) {
+        const finer = await query(at, Math.min(at + hour, end), "5m");
+        readings.push(...(finer.fields.value ?? []));
+      }
+      readings.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    }
+    return averages(times, readings, end);
   }
   async function outside() {
     if (typeof settings.outside !== "string")

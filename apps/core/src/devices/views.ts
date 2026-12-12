@@ -268,6 +268,7 @@ function deviceInfo(
             sync: capability.sync,
             setBy: capability.setBy,
             changedAt: capability.changedAt?.toISOString() ?? null,
+            reportedAt: capability.reportedAt?.toISOString() ?? null,
             readingError: capability.readingError,
           }) as CapabilityInfo,
       ),
