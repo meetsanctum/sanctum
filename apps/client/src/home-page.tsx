@@ -312,6 +312,7 @@ function HomePageWithDevices({
             key={routeKey}
             id={route.params.id ?? ""}
             devices={devices}
+            live={live}
             openDevice={openDevice}
             openRoom={(id) => opener(placePages)("room", { id })}
             back={back}

@@ -94,6 +94,7 @@ function Harness(props: {
   ) : (
     <>
       <CategoryPage
+        live={live}
         id={props.id}
         devices={shown}
         openDevice={openDevice}

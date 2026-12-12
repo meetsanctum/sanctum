@@ -115,6 +115,7 @@ function Pages(props: { page: "room" | "lights" }) {
     />
   ) : (
     <CategoryPage
+      live={live}
       id="lights"
       devices={shown}
       openDevice={() => undefined}

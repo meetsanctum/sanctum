@@ -9,6 +9,7 @@ import {
   icons,
   SectionHeading,
   useHomeClock,
+  type LiveFeed,
   useWords,
   type Tile,
 } from "@meetsanctum/ui-sdk";
@@ -48,19 +49,23 @@ const isMotion = (capability: CapabilityInfo): capability is Motion =>
 
 /**
  * The last 24 hours of each sensor, by its tile's key: read when shown,
- * again for a sensor when it changes or goes offline or back, and for all
- * of them every 5 minutes, with the end moving on each minute.
+ * again for a sensor when it changes or goes offline or back, or when
+ * someone chooses to keep its history or not, and for all of them every 5
+ * minutes, with the end moving on each minute.
  */
-function useLastDay(sensors: readonly Sensor[]) {
+function useLastDay(sensors: readonly Sensor[], live: LiveFeed) {
   const hasSensors = sensors.length > 0;
   const [histories, setHistories] = useState<
     ReadonlyMap<string, DeviceHistory>
   >(new Map());
   const [now, setNow] = useState(() => Date.now());
-  const [live, setLive] = useState<ReadonlyMap<string, LiveChanges>>(new Map());
+  const [changes, setChanges] = useState<ReadonlyMap<string, LiveChanges>>(
+    new Map(),
+  );
   // What each sensor was when its history was last read.
   const read = useRef(new Map<string, string>());
   const refresh = useRef(() => {});
+  const reread = useRef((_device: string) => {});
   const wanted = JSON.stringify(
     sensors.map(({ device, capability }) => [
       device.id,
@@ -89,7 +94,7 @@ function useLastDay(sensors: readonly Sensor[]) {
     );
     // Preserve changes until History includes them, including availability
     // changes, whose times are not in the capability's changedAt.
-    setLive((previous) => {
+    setChanges((previous) => {
       const next = new Map<string, LiveChanges>();
       for (const [device, capability, version] of each) {
         const key = tileKey(device, capability);
@@ -121,11 +126,15 @@ function useLastDay(sensors: readonly Sensor[]) {
       return next;
     });
     setNow(at);
-    const load = async (all: boolean) => {
+    // Every sensor, one device's, or those changed since they were read.
+    const load = async (which: "all" | "changed" | { device: string }) => {
       const to = Date.now();
-      const stale = each.filter(
-        ([device, capability, version]) =>
-          all || read.current.get(tileKey(device, capability)) !== version,
+      const stale = each.filter(([device, capability, version]) =>
+        which === "all"
+          ? true
+          : which === "changed"
+            ? read.current.get(tileKey(device, capability)) !== version
+            : device === which.device,
       );
       if (stale.length === 0) return;
       await Promise.allSettled(
@@ -148,8 +157,9 @@ function useLastDay(sensors: readonly Sensor[]) {
         }),
       );
     };
-    void load(false);
-    refresh.current = () => void load(true);
+    void load("changed");
+    refresh.current = () => void load("all");
+    reread.current = (device) => void load({ device });
     return () => {
       current = false;
     };
@@ -165,7 +175,19 @@ function useLastDay(sensors: readonly Sensor[]) {
     };
   }, [hasSensors]);
 
-  return { histories, now, live };
+  // Turning Keep history off deletes a sensor's history and turning it on
+  // starts it afresh: the core says so live, for any client's choice.
+  useEffect(
+    () =>
+      live.subscribe({
+        message(message) {
+          if (message.type === "history.kept") reread.current(message.device);
+        },
+      }),
+    [live],
+  );
+
+  return { histories, now, changes };
 }
 
 /**
@@ -188,6 +210,7 @@ function roomStatus(
 
 export function MotionOverview(props: {
   devices: Devices;
+  live: LiveFeed;
   openRoom: (roomId: string) => void;
 }) {
   const { devices } = props;
@@ -203,7 +226,7 @@ export function MotionOverview(props: {
           .map((capability) => ({ device, capability }))
       : [],
   );
-  const { histories, now, live } = useLastDay(sensors);
+  const { histories, now, changes } = useLastDay(sensors, props.live);
   const from = now - dayMs;
   const shown = rooms.flatMap((room) => {
     const own = sensors.filter((sensor) => sensor.device.roomId === room.id);
@@ -217,7 +240,7 @@ export function MotionOverview(props: {
         const key = tileKey(sensor.device.id, sensor.capability.id);
         const history = histories.get(key);
         return history?.kept
-          ? spansOf(history, from, now, live.get(key)?.changes)
+          ? spansOf(history, from, now, changes.get(key)?.changes)
           : [];
       }),
       from,

@@ -50,6 +50,8 @@ let live: ReturnType<typeof createLiveFeed>;
 let devices: DeviceInfo[];
 // Each sensor's recorded changes, by its device: when, and whether it saw motion.
 let recorded: Record<string, [number, boolean][]>;
+// Devices whose history isn't kept.
+let forgotten: Set<string>;
 const openCategory = vi.fn();
 const openRoom = vi.fn();
 
@@ -62,12 +64,14 @@ function historyOf(path: string): DeviceHistory {
     kind: "motion",
     from: query.get("from")!,
     to: query.get("to")!,
-    kept: true,
-    states: (recorded[device] ?? []).map(([at, motion]) => ({
-      at: new Date(at).toISOString(),
-      availability: "online",
-      state: { motion },
-    })),
+    kept: !forgotten.has(device),
+    states: (forgotten.has(device) ? [] : (recorded[device] ?? [])).map(
+      ([at, motion]) => ({
+        at: new Date(at).toISOString(),
+        availability: "online",
+        state: { motion },
+      }),
+    ),
   };
 }
 
@@ -115,6 +119,7 @@ function Harness(props: {
   ) : (
     <>
       <CategoryPage
+        live={live}
         id={props.id}
         devices={shown}
         openDevice={() => {}}
@@ -175,6 +180,7 @@ beforeEach(() => {
   live = createLiveFeed();
   devices = [];
   recorded = {};
+  forgotten = new Set();
   openCategory.mockReset();
   openRoom.mockReset();
   vi.mocked(coreJson).mockReset();
@@ -599,6 +605,51 @@ describe("Security's overview of motion", () => {
           path.startsWith("/api/history/states?device=hall&"),
         ),
     ).toBe(true);
+  });
+
+  it("reads a sensor's history again as someone chooses to keep it or not", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(2026, 9, 31, 12));
+    recorded = {
+      hall: [
+        [Date.now() - 60 * minute, true],
+        [Date.now() - 30 * minute, false],
+      ],
+    };
+    devices = [
+      motionSensor("office", "office", { motion: false, minutesAgo: 60 }),
+      motionSensor("hall", "hall", { motion: false, minutesAgo: 30 }),
+    ];
+    await show("category", "security");
+    const hall = () =>
+      container.querySelectorAll("li > button")[1]?.getAttribute("aria-label");
+    const reads = (device: string) =>
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) =>
+          path.startsWith(`/api/history/states?device=${device}&`),
+        ).length;
+    expect(hall()).toContain("30 min of motion");
+    vi.mocked(coreJson).mockClear();
+
+    forgotten.add("hall");
+    await act(async () => {
+      live.publish({ type: "history.kept", device: "hall", kept: false });
+    });
+    expect(hall()).not.toContain("30 min of motion");
+    expect([reads("hall"), reads("office")]).toEqual([1, 0]);
+
+    forgotten.delete("hall");
+    await act(async () => {
+      live.publish({ type: "history.kept", device: "hall", kept: true });
+    });
+    expect(hall()).toContain("30 min of motion");
+    expect([reads("hall"), reads("office")]).toEqual([2, 0]);
+
+    await act(async () => {
+      live.publish({ type: "history.kept", device: "elsewhere", kept: false });
+    });
+    expect(vi.mocked(coreJson)).toHaveBeenCalledTimes(2);
   });
 
   it("draws a room's day from all its sensors, and a row opens its room", async () => {

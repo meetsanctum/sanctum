@@ -194,6 +194,10 @@ describe("a device's History", () => {
         path === "/api/history/keep" ? response.promise : original(path, init),
       );
       await view.open("plug/power", { openPage: "settings" });
+      // History is drawn a moment after the detail opens: draw it now, so
+      // its first read isn't counted as one the late answer made.
+      await select("History");
+      await select("Settings");
       await act(async () => keepSwitch().click());
       if (!choice) await act(async () => button("Delete history").click());
       expect(

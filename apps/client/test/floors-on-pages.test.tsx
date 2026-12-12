@@ -163,6 +163,7 @@ function LightsHarness() {
   return (
     <>
       <CategoryPage
+        live={live}
         id="lights"
         devices={shown}
         openDevice={(tile) => setOpened(tile.key)}
