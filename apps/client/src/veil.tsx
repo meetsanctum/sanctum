@@ -30,7 +30,8 @@ import { WindowDragArea } from "./components";
 // is solid Carbon. The page behind stays drawn so its sidebar and buttons
 // appear as soon as an overlay closes. The glass may take a colour (`tint`),
 // such as what a media player plays, laid over its Carbon so the glass turns
-// towards it without ceasing to be the veil.
+// towards it without ceasing to be the veil, or be solid, as a device's
+// pages to read closely are, a page rather than something over the page.
 export function VeilGlass({
   className,
   tint,
@@ -56,16 +57,20 @@ export function VeilGlass({
  * What the veil's glass turns towards: one colour, or a field, a small
  * picture of colours (a data: URL) stretched over the whole glass, such as
  * the colours of what a media player plays where they sit in its picture.
- * Either is held dark enough for White text on the glass.
+ * Either is held dark enough for White text on the glass. Solid covers the
+ * glass with one colour whole, such as Carbon.
  */
-export type VeilTint = { kind: "colour" | "field"; value: string };
+export type VeilTint = { kind: "colour" | "field" | "solid"; value: string };
+
+/** The veil as a solid Carbon page, as Reduce effects draws it. */
+export const solidCarbon: VeilTint = { kind: "solid", value: "var(--carbon)" };
 
 // How long a new tint takes to come in, as the old one goes, in ms.
 const tintFadeMs = 600;
 
 // The veil's tint over its Carbon, behind what it holds: a colour at 45%,
-// or a field at 70%, which spreads its colours thinner and so may lie
-// stronger. A new one fades in on a layer of its own as the last fades out,
+// a field at 70%, which spreads its colours thinner and so may lie
+// stronger, or a solid colour whole. A new one fades in on a layer of its own as the last fades out,
 // by opacity alone, as the shell animates only transform and opacity. A
 // field is a still picture with no blur of its own, so it stays under
 // Reduce effects, on the solid Carbon.
@@ -113,9 +118,11 @@ function VeilTint(props: { tint: VeilTint | null }) {
                 backgroundPosition: "center",
                 backgroundSize: "100% 100%",
               }
-            : {
-                background: `color-mix(in oklab, ${layer.tint.value} 45%, transparent)`,
-              }
+            : layer.tint.kind === "solid"
+              ? { background: layer.tint.value }
+              : {
+                  background: `color-mix(in oklab, ${layer.tint.value} 45%, transparent)`,
+                }
         }
       />
     );

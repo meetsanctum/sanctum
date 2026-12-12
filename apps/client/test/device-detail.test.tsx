@@ -298,6 +298,31 @@ describe("a device's detail", () => {
     ).toEqual(["Colour", "Brightness", "History", "Activity", "Settings"]);
   });
 
+  it("keeps its controls on the glass and puts what is read on solid Carbon", async () => {
+    await show();
+    await click(button("Lamp, 40%"));
+    // The veil's current layer, not one fading out as another comes in.
+    const solid = () =>
+      [...document.querySelectorAll(".veil-glass [data-tint]")]
+        .filter((layer) => !layer.classList.contains("opacity-0"))
+        .at(-1)
+        ?.getAttribute("data-tint") === "var(--carbon)";
+    const onPage = async (label: string) => {
+      await click(
+        dialog()!.querySelector<HTMLElement>(
+          `[role="tab"][aria-label="${label}"]`,
+        )!,
+      );
+      return solid();
+    };
+    expect(solid()).toBe(false);
+    expect(await onPage("Brightness")).toBe(false);
+    expect(await onPage("History")).toBe(true);
+    expect(await onPage("Activity")).toBe(true);
+    expect(await onPage("Settings")).toBe(true);
+    expect(await onPage("Colour")).toBe(false);
+  });
+
   it("says who did what to it on its Activity page, and opens the home's Activity", async () => {
     await show();
     await click(button("Lamp, 40%"));
@@ -437,6 +462,18 @@ describe("a device's detail", () => {
         "Activity",
         "Settings",
       ]);
+      // An app's page is read as the shell's data is, on solid Carbon.
+      await click(
+        dialog()!.querySelector<HTMLElement>(
+          '[role="tab"][aria-label="Presses, from Presses"]',
+        )!,
+      );
+      expect(
+        [...document.querySelectorAll(".veil-glass [data-tint]")]
+          .filter((layer) => !layer.classList.contains("opacity-0"))
+          .at(-1)
+          ?.getAttribute("data-tint"),
+      ).toBe("var(--carbon)");
     },
   );
 

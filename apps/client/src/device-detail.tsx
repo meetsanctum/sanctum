@@ -65,7 +65,7 @@ import { ThermostatPage } from "./thermostat-detail";
 import { thermostatWords } from "./thermostat-words";
 import { seenText } from "./linked-devices-words";
 import type { Devices } from "./use-devices";
-import type { VeilTint } from "./veil";
+import { solidCarbon, type VeilTint } from "./veil";
 
 // A device's detail, opened from any of its tiles: an overlay, with the
 // controls straight on its glass and no card. Its name, room and status sit
@@ -142,6 +142,18 @@ export function devicePages(apps: readonly HostedApp[], device: DeviceInfo) {
       .map((page) => ({ ...page, app, device: seen }));
   });
 }
+
+// The detail's pages that are read rather than pressed: what a device
+// reads and has done, the pages apps add, and its Settings.
+const readOnSolid = new Set([
+  "apps",
+  "readings",
+  "motion",
+  "contact",
+  "history",
+  "activity",
+  "settings",
+]);
 
 export function DeviceDetail(props: {
   container: HTMLElement | null;
@@ -580,8 +592,14 @@ export function DeviceDetail(props: {
   const openingPage = initial ?? (controlTile ? undefined : after[0]?.id);
   const page = selected?.page ?? openingPage;
   // A player's Remote keeps Playing's colour, so the two read as one
-  // player's; its History and Activity are on the plain veil.
-  const tint = page === "playing" || page === "remote" ? playingTint : null;
+  // player's. Pages to read closely, its data and its Settings, are on solid
+  // Carbon; its controls stay on the glass.
+  const tint =
+    page !== undefined && readOnSolid.has(page)
+      ? solidCarbon
+      : page === "playing" || page === "remote"
+        ? playingTint
+        : null;
   const onPageChange = (page: string) => setSelection({ detailKey, page });
   const [homeFailure, setHomeFailure] = useState<HomeFailure>();
 
