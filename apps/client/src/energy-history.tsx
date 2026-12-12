@@ -7,7 +7,7 @@ import type {
 import { startOfDay } from "@meetsanctum/app-sdk/clock";
 import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { WeekColumnsChart } from "@meetsanctum/ui-sdk/charts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { coreJson } from "./core-fetch";
 import { hourMs } from "./device-history-data";
@@ -54,8 +54,14 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
   const { timeZone } = clock;
   // Keeping its history or not reads it again.
   const { revision } = useHistoryKept();
+  const lastRevision = useRef(revision);
 
   useEffect(() => {
+    if (lastRevision.current !== revision) {
+      lastRevision.current = revision;
+      setLoaded(null);
+      setFailed(false);
+    }
     let current = true;
     const load = async () => {
       const to = Date.now();

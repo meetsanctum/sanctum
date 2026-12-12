@@ -287,9 +287,15 @@ function useStatistics(
   const { timeZone } = useHomeClock();
   // Keeping its history or not reads it again.
   const { revision } = useHistoryKept();
+  const lastRevision = useRef(revision);
   const loadedNow = useRef(onLoaded);
   loadedNow.current = onLoaded;
   useEffect(() => {
+    if (lastRevision.current !== revision) {
+      lastRevision.current = revision;
+      setLoaded(null);
+      setFailed(false);
+    }
     if (!enabled || capability === null) return;
     let current = true;
     const load = async () => {

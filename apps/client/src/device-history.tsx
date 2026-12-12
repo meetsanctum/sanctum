@@ -13,7 +13,7 @@ import {
   type WeekColumnsChartProps,
 } from "@meetsanctum/ui-sdk/charts";
 import { History } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { coreJson } from "./core-fetch";
 import {
@@ -128,8 +128,14 @@ export function useDayAndWeek(
   const { timeZone } = useHomeClock();
   // Keeping its history or not reads it again.
   const { revision } = useHistoryKept();
+  const lastRevision = useRef(revision);
 
   useEffect(() => {
+    if (lastRevision.current !== revision) {
+      lastRevision.current = revision;
+      setLoaded(null);
+      setFailed(false);
+    }
     let current = true;
     const load = async () => {
       const to = Date.now();

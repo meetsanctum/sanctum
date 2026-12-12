@@ -4,9 +4,10 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { historyWords } from "../src/device-history-words";
 import { deferred } from "./deferred";
 import { deviceDetailFixture } from "./device-detail-fixture";
-import { plugOn } from "./place-pages-fixtures";
+import { plugOn, sensor } from "./place-pages-fixtures";
 
 vi.mock("../src/core-fetch", async (original) => ({
   ...(await original<typeof import("../src/core-fetch")>()),
@@ -21,6 +22,24 @@ vi.mock("../src/artwork", () => ({ useArtwork: vi.fn(() => null) }));
 
 const view = deviceDetailFixture();
 const plug: DeviceInfo = { ...plugOn(true), type: "plug", ownType: "plug" };
+const meter: DeviceInfo = {
+  ...plug,
+  type: "unknown",
+  capabilities: [
+    {
+      id: "meter",
+      kind: "power",
+      features: { energy: true },
+      state: { power: 230, energy: 10.5 },
+      observed: { power: 230, energy: 10.5 },
+      desired: null,
+      sync: "synced",
+      setBy: null,
+      changedAt: null,
+      readingError: false,
+    },
+  ],
+};
 const notKept = "doesn't keep this device's history";
 let kept: boolean;
 
@@ -69,6 +88,69 @@ const reads = () =>
 const shows = (text: string) => history().textContent?.includes(text);
 
 describe("a device's History", () => {
+  it.each([
+    { reader: "states", device: plug, tile: "plug/power", page: "History" },
+    { reader: "energy", device: meter, tile: "plug/", page: "History" },
+    {
+      reader: "statistics",
+      device: sensor("sensor", "office", 22, null),
+      tile: "sensor/temperature",
+      page: "Readings",
+    },
+  ])(
+    "discards $reader history after a choice even if its next read fails",
+    async ({ device, tile, page }) => {
+      view.devices = [device];
+      await view.open(tile, { openPage: "settings" });
+      await select(page);
+      const content = view
+        .dialog()
+        .querySelector(`[role=tabpanel][id$="-${page.toLowerCase()}"]`)!;
+      expect(content.querySelector("svg")).not.toBeNull();
+      const original = vi.mocked(coreJson).getMockImplementation()!;
+      vi.mocked(coreJson).mockImplementation((path, init) => {
+        if (
+          path.startsWith("/api/history/states?") ||
+          path.startsWith("/api/history/statistics?")
+        )
+          return Promise.reject(new Error("History unavailable"));
+        return original(path, init);
+      });
+      const refresh = async () => {
+        for (const state of ["hidden", "visible"] as const) {
+          vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+          await act(async () =>
+            document.dispatchEvent(new Event("visibilitychange")),
+          );
+        }
+      };
+
+      // An ordinary refresh keeps the last successful read on failure.
+      await refresh();
+      expect(content.textContent).not.toContain(historyWords.en.cantRead);
+      expect(content.querySelector("svg")).not.toBeNull();
+
+      kept = false;
+      await act(async () =>
+        view.live.publish({ type: "history.kept", device: device.id, kept }),
+      );
+      expect(content.isConnected).toBe(true);
+      expect(content.textContent).toContain(historyWords.en.cantRead);
+      expect(content.querySelector("ul")).toBeNull();
+
+      vi.mocked(coreJson).mockImplementation(original);
+      await refresh();
+      expect(content.textContent).toContain(historyWords.en.notKept);
+      expect(content.textContent).not.toContain(historyWords.en.cantRead);
+      kept = true;
+      await act(async () =>
+        view.live.publish({ type: "history.kept", device: device.id, kept }),
+      );
+      expect(content.textContent).not.toContain(historyWords.en.notKept);
+      expect(content.querySelector("svg")).not.toBeNull();
+    },
+  );
+
   it("forgets a remembered choice on refresh without rereading history", async () => {
     await view.open("plug/power", { openPage: "settings" });
     await select("History");
