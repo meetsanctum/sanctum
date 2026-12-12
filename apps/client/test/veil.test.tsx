@@ -109,13 +109,13 @@ describe("the veil's title", () => {
   it("is read before the line that says more", async () => {
     await act(async () =>
       root.render(
-        <Veil busy title="Updating">
-          This screen comes back by itself.
+        <Veil busy title="Certificate not valid">
+          This usually sorts itself out in a few minutes.
         </Veil>,
       ),
     );
     expect(read(container.querySelector("[role=status]")!)).toBe(
-      "UpdatingThis screen comes back by itself.",
+      "Certificate not validThis usually sorts itself out in a few minutes.",
     );
   });
 

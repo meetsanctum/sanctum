@@ -8,13 +8,9 @@ import { en as titles } from "./settings-title-words.en";
 
 export const en = {
   updating: "Updating",
-  updatingLine: "This screen comes back by itself.",
   shuttingDown: "Shutting down",
-  shuttingDownLine: "To start it again, unplug it and plug it back in.",
   off: `${productName} is off`,
-  offLine: "To start it again, unplug it and plug it back in.",
   restarting: "Restarting",
-  restartingLine: "Back in about 2 minutes.",
   /**
    * The home answered with its own certificate, but its dates don't fit the
    * clock: usually the host's, wrong after a power cut, which it sets again
@@ -23,11 +19,8 @@ export const en = {
   certificate: "Certificate not valid",
   certificateLine: "This usually sorts itself out in a few minutes.",
   notAnswering: "Not answering",
-  stillLooking: (home: string) =>
-    [`Still looking for ${home}. Check this device's `, "Wi-Fi", "."] as const,
   reconnecting: "Reconnecting",
   connecting: "Connecting",
-  connectingLine: "Looking for your home.",
   chooseAnother: "Choose another home",
   forgetTitle: "Forget this home?",
   forgetLine: (home: string) =>

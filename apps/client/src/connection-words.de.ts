@@ -8,26 +8,14 @@ import { de as titles } from "./settings-title-words.de";
 
 export const de: Words<typeof en> = {
   updating: "Wird aktualisiert",
-  updatingLine: "Dieser Bildschirm kommt von selbst zurück.",
   shuttingDown: "Wird ausgeschaltet",
-  shuttingDownLine:
-    "Um es wieder zu starten, zieh den Stecker und steck ihn wieder ein.",
   off: `${productName} ist aus`,
-  offLine:
-    "Um es wieder zu starten, zieh den Stecker und steck ihn wieder ein.",
   restarting: "Wird neu gestartet",
-  restartingLine: "In etwa 2 Minuten wieder da.",
   certificate: "Zertifikat ungültig",
   certificateLine: "Das erledigt sich meist in wenigen Minuten von selbst.",
   notAnswering: "Keine Antwort",
-  stillLooking: (home) => [
-    `${home} wird weiter gesucht. Prüf das `,
-    "WLAN",
-    " dieses Geräts.",
-  ],
   reconnecting: "Wird neu verbunden",
   connecting: "Wird verbunden",
-  connectingLine: "Dein Zuhause wird gesucht.",
   chooseAnother: "Anderes Zuhause wählen",
   forgetTitle: "Dieses Zuhause vergessen?",
   forgetLine: (home) => [

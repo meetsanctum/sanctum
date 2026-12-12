@@ -66,9 +66,6 @@ describe("the shell in German", () => {
     const veil = document.querySelector(".veil");
     expect(veil?.getAttribute("lang")).toBe("de");
     expect(veil?.textContent).toContain("Sanctum ist aus");
-    expect(veil?.textContent).toContain(
-      "Um es wieder zu starten, zieh den Stecker und steck ihn wieder ein.",
-    );
     expect(veil?.querySelector("button")?.textContent).toBe(
       "Anderes Zuhause wählen",
     );

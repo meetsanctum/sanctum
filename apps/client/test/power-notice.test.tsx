@@ -94,24 +94,18 @@ describe("the veil", () => {
 
   it("says it is restarting, and only after a long while that it isn't answering", async () => {
     await veil("restarting");
-    expect(words()).toEqual(["Restarting", "Back in about 2 minutes."]);
+    expect(words()).toEqual(["Restarting"]);
     await act(async () =>
       vi.advanceTimersByTimeAsync(notAnsweringAfterMs.restarting),
     );
     expect(words()[0]).toBe("Not answering");
   });
 
-  it("says how to start it again while it shuts down and once it is off", async () => {
+  it("says it is shutting down, and once it is off offers another home", async () => {
     await veil("shuttingDown");
-    expect(words()).toEqual([
-      "Shutting down",
-      "To start it again, unplug it and plug it back in.",
-    ]);
+    expect(words()).toEqual(["Shutting down"]);
     await veil("off");
-    expect(words()).toEqual([
-      "Sanctum is off",
-      "To start it again, unplug it and plug it back in.",
-    ]);
+    expect(words()).toEqual(["Sanctum is off"]);
     expect(container.querySelector("button")?.textContent).toBe(
       "Choose another home",
     );

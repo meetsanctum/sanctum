@@ -214,16 +214,15 @@ describe("a stored home that does not answer", () => {
   });
 
   it("covers the page while connecting, and says it is not answering only after a while", async () => {
-    expect(said(veil())).toBe("ConnectingLooking for your home.");
+    expect(said(veil())).toBe("Connecting");
     expect(isInert()).toBe(true);
 
     await wait(notAnsweringAfterMs.connecting - 1);
-    expect(said(veil())).toBe("ConnectingLooking for your home.");
+    expect(said(veil())).toBe("Connecting");
     expect(button("Choose another home")).toBeUndefined();
 
     await wait(1);
     expect(veil()?.textContent).toContain("Not answering");
-    expect(veil()?.textContent).toContain("Still looking for Maya's home.");
     expect(button("Choose another home")).toBeDefined();
     expect(isInert()).toBe(true);
     // It goes on looking.
@@ -320,7 +319,7 @@ describe("a stored home that does not answer", () => {
 
     // The host answered, but its core's health check not yet.
     await act(async () => answer(host.url));
-    expect(said(veil())).toBe("ConnectingLooking for your home.");
+    expect(said(veil())).toBe("Connecting");
     await wait(notAnsweringAfterMs.away);
     expect(button("Choose another home")).toBeUndefined();
 
