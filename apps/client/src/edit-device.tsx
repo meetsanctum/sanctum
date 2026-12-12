@@ -14,6 +14,7 @@ import {
 import { CoreError, coreJson } from "./core-fetch";
 import { devicePageWords } from "./device-page-words";
 import { problemReason, updateDevice } from "./device-parts";
+import { useHistoryKept } from "./history-kept";
 
 // Renaming a device, no longer keeping its history and removing it, from
 // a device's Settings and Needs attention.
@@ -65,6 +66,7 @@ export function EditDevice(props: {
   const [working, setWorking] = useState(false);
   const { language, words: allWords } = useWords(devicePageWords);
   const words = allWords.edit;
+  const historyKept = useHistoryKept();
 
   useEffect(() => {
     setName(props.editing?.device.name ?? "");
@@ -87,8 +89,9 @@ export function EditDevice(props: {
           await updateDevice(device.id, { name: name.trim() || null }),
         );
       } else if (editing.action === "forget") {
+        const saved = historyKept.saving();
         await keepHistory(device.id, false);
-        props.onForgotten(device.id);
+        if (saved(false)) props.onForgotten(device.id);
       } else {
         await coreJson("/api/devices/remove", {
           method: "POST",

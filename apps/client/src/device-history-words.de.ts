@@ -38,7 +38,7 @@ export const de: Words<typeof en> = {
   lastDay: "Letzte 24 Stunden",
   lastWeek: "Letzte 7 Tage",
   history: "Verlauf",
-  notKept: `${productName} speichert den Verlauf dieses Geräts nicht. Du kannst das unter ${titles.settings} → ${titles.devices} ändern.`,
+  notKept: `${productName} speichert den Verlauf dieses Geräts nicht. Du kannst das unter ${titles.settings} ändern.`,
   cantRead: "Der Verlauf kann gerade nicht gelesen werden.",
   offline: "Offline",
   notKnown: "Unbekannt",

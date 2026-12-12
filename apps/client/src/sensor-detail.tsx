@@ -33,6 +33,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { coreJson } from "./core-fetch";
 import { Notice, Part } from "./device-history";
+import { useHistoryKept } from "./history-kept";
 import { dayMs } from "./device-history-data";
 import { historyWords } from "./device-history-words";
 import { tileWords } from "./tile-words";
@@ -63,8 +64,9 @@ import { everyWhileShown } from "./while-shown";
 // behind its device's temperature, in Ember and Sky, and its targets over
 // it, with a legend saying how long it heated and cooled; a valve that measures nothing else charts the
 // temperature it goes by. Its battery is at the foot, unless its Motion
-// page has it (motion-detail.tsx). It reads the history when it opens and
-// every 5 minutes; what it reads now comes live.
+// page has it (motion-detail.tsx). It reads the history when it opens,
+// every 5 minutes and as someone chooses to keep it or not
+// (history-kept.tsx); what it reads now comes live.
 
 const minute = 60_000;
 const refreshMs = 5 * minute;
@@ -283,9 +285,17 @@ function useStatistics(
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const { timeZone } = useHomeClock();
+  // Keeping its history or not reads it again.
+  const { revision } = useHistoryKept();
+  const lastRevision = useRef(revision);
   const loadedNow = useRef(onLoaded);
   loadedNow.current = onLoaded;
   useEffect(() => {
+    if (lastRevision.current !== revision) {
+      lastRevision.current = revision;
+      setLoaded(null);
+      setFailed(false);
+    }
     if (!enabled || capability === null) return;
     let current = true;
     const load = async () => {
@@ -333,7 +343,7 @@ function useStatistics(
       current = false;
       stopReloads();
     };
-  }, [device, capability, week, timeZone, enabled]);
+  }, [device, capability, week, timeZone, enabled, revision]);
   return { loaded, failed };
 }
 

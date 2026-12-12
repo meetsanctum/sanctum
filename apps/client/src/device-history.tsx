@@ -13,7 +13,7 @@ import {
   type WeekColumnsChartProps,
 } from "@meetsanctum/ui-sdk/charts";
 import { History } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { coreJson } from "./core-fetch";
 import {
@@ -30,6 +30,7 @@ import {
   type Live,
 } from "./device-history-data";
 import { historyWords } from "./device-history-words";
+import { useHistoryKept } from "./history-kept";
 import { useChartClock } from "./use-chart-clock";
 import { everyWhileShown } from "./while-shown";
 
@@ -39,8 +40,9 @@ import { everyWhileShown } from "./while-shown";
 // long it was on, then, for a plug that counts its energy, what it used
 // (energy-history.tsx). Each shows its value under the pointer or, with the
 // arrow keys, under a cursor, and lists its values for screen readers. It
-// reads the history when it opens and every 5 minutes, and carries what
-// the device is now to the end of the strip meanwhile.
+// reads the history when it opens, every 5 minutes and as someone chooses
+// to keep it or not (history-kept.tsx), and carries what the device is now
+// to the end of the strip meanwhile.
 
 const minute = 60_000;
 const refreshMs = 5 * minute;
@@ -124,8 +126,16 @@ export function useDayAndWeek(
   const [now, setNow] = useState(() => Date.now());
   useChartClock(setNow);
   const { timeZone } = useHomeClock();
+  // Keeping its history or not reads it again.
+  const { revision } = useHistoryKept();
+  const lastRevision = useRef(revision);
 
   useEffect(() => {
+    if (lastRevision.current !== revision) {
+      lastRevision.current = revision;
+      setLoaded(null);
+      setFailed(false);
+    }
     let current = true;
     const load = async () => {
       const to = Date.now();
@@ -173,7 +183,7 @@ export function useDayAndWeek(
       current = false;
       stopReloads();
     };
-  }, [device.id, capability.id, weekOfChanges, timeZone]);
+  }, [device.id, capability.id, weekOfChanges, timeZone, revision]);
 
   // Keep every change seen since the last history read. The next read
   // replaces these with the core's recorded times.
