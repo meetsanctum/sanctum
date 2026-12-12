@@ -1,126 +1,60 @@
-import { useId } from "react";
 import { number, useWords } from "@meetsanctum/ui-sdk";
+import type { ReactNode } from "react";
 import { energyWords } from "../words";
 
 export function Tank({
   amount,
   capacity,
   reserve,
+  children,
 }: {
   amount: number;
   capacity: number;
   reserve: number;
+  children: ReactNode;
 }) {
   const { words: w, language } = useWords(energyWords);
-  const id = useId();
-  const f = amount / capacity,
-    level = 134 - 116 * f,
-    mark = 134 - (116 * reserve) / capacity;
-  const wave = Math.min(3.6, (level - 18) * 0.6, (134 - level) * 0.6);
-  const surface =
-    "M4 " +
-    level +
-    " C36 " +
-    (level - wave * 2) +
-    " 64 " +
-    (level + wave * 2) +
-    " 96 " +
-    level;
-  const inset =
-    mark < 55
-      ? (Math.sqrt(37) - Math.sqrt(mark - 18)) ** 2
-      : mark > 107
-        ? (Math.sqrt(27) - Math.sqrt(134 - mark)) ** 2
-        : 0;
+  const level = (amount / capacity) * 100;
   const percent =
-    f > 0 && f < 0.005
+    level > 0 && level < 0.5
       ? "<1"
-      : f < 1 && f >= 0.995
+      : level < 100 && level >= 99.5
         ? ">99"
-        : number(language, Math.round(f * 100));
+        : number(language, Math.round(level));
   return (
-    <svg
-      className="h-36 w-20 shrink-0 sm:w-24"
-      viewBox="0 0 100 148"
-      role="img"
-      aria-label={
-        w.tank +
-        " " +
-        percent +
-        "%, " +
-        w.reserve +
-        " " +
-        number(language, reserve)
-      }
-    >
-      <defs>
-        <clipPath id={id + "-cavity"}>
-          <path d="M6 55 Q6 18 43 18 H57 Q94 18 94 55 V107 Q94 134 67 134 H33 Q6 134 6 107Z" />
-        </clipPath>
-        <linearGradient id={id + "-wall"} x2="0" y2="1">
-          <stop stopColor="var(--ink)" stopOpacity=".18" />
-          <stop offset="1" stopColor="var(--ink)" stopOpacity=".09" />
-        </linearGradient>
-        <linearGradient id={id + "-oil"} x2="0" y2="1">
-          <stop stopColor="var(--sun)" />
-          <stop offset="1" stopColor="var(--ember)" />
-        </linearGradient>
-      </defs>
-      <g fill="currentColor" opacity=".4">
-        <rect x="23" y="10" width="18" height="16" rx="3" />
-        <rect x="19" y="126" width="15" height="14" rx="4" />
-        <rect x="66" y="126" width="15" height="14" rx="4" />
-        <rect x="63" y="13" width="13" height="11" rx="3" />
-      </g>
-      <rect
-        x="19"
-        y="6"
-        width="26"
-        height="8"
-        rx="3.5"
-        fill="currentColor"
-        opacity=".65"
-      />
-      <g clipPath={"url(#" + id + "-cavity)"}>
-        <rect x="6" y="18" width="88" height="116" fill="var(--card)" />
-        <rect
-          x="6"
-          y="18"
-          width="88"
-          height="116"
-          fill={"url(#" + id + "-wall)"}
+    <div className="flex items-center gap-4 px-2.5 py-3">
+      <div
+        role="meter"
+        aria-label={w.level}
+        aria-valuemin={0}
+        aria-valuemax={capacity}
+        aria-valuenow={amount}
+        aria-valuetext={`${percent}%, ${number(language, amount)} L, ${w.reserve} ${number(language, reserve)}`}
+        className="relative w-4 shrink-0 self-stretch overflow-hidden rounded-xs bg-foreground/12 forced-colors:outline"
+      >
+        <div
+          className="absolute inset-x-0 bottom-0 bg-(--ember) forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none"
+          style={{ height: `${level}%` }}
         />
-        {f > 0 && (
-          <path d={surface + " V134 H4Z"} fill={"url(#" + id + "-oil)"} />
-        )}
-        {wave > 0 && (
-          <path
-            d={surface}
-            fill="none"
-            stroke="white"
-            strokeOpacity=".45"
-            strokeWidth="2.25"
-          />
-        )}
         {reserve > 0 && (
-          <path
-            d={"M" + (82 - inset) + " " + mark + "h12"}
-            stroke={amount > reserve ? "var(--carbon)" : "currentColor"}
-            strokeWidth="3.25"
-            strokeLinecap="round"
+          <div
+            className={`absolute right-0 h-0.5 w-2 translate-y-1/2 ${amount > reserve ? "bg-(--carbon)" : "bg-foreground"}`}
+            style={{ bottom: `${(reserve / capacity) * 100}%` }}
           />
         )}
-        <text
-          x="50"
-          y={f > 0.57 ? 98 : 56}
-          fontSize="21"
-          fontWeight="500"
-          textAnchor="middle"
-          fill={f > 0.57 ? "var(--carbon)" : "currentColor"}
-        >
-          {percent}%
-        </text>
-      </g>
-    </svg>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
+          <span className="text-3xl">
+            {number(language, amount)} <span className="text-xl">L</span>
+          </span>
+          <span className="text-xl text-muted-foreground">{percent}%</span>
+        </div>
+        <div className="text-sm text-muted-foreground">
+          {w.capacity} · {number(language, capacity)}
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }

@@ -228,38 +228,28 @@ export function Overview({
                 <p className={note}>{w.noData}</p>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-center gap-4 px-2.5 py-3">
-                    <Tank
-                      amount={amount}
-                      capacity={s.capacity}
-                      reserve={s.reserve}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-3xl tabular-nums">
-                        {number(language, amount)}{" "}
-                        <span className="text-xl">L</span>
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {w.capacity} · {number(language, s.capacity)}
-                      </div>
-                      <div className="mt-4 text-base">
-                        {info.due
-                          ? w.now
-                          : info.order
-                            ? w.order + " " + on(info.order)
-                            : info.stale
-                              ? w.stale
-                              : w.noData}
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {info.reserveReached
-                          ? w.reached
-                          : info.reserveDate
-                            ? w.atReserve + " " + on(info.reserveDate)
-                            : ""}
-                      </div>
+                  <Tank
+                    amount={amount}
+                    capacity={s.capacity}
+                    reserve={s.reserve}
+                  >
+                    <div className="mt-4 text-base">
+                      {info.due
+                        ? w.now
+                        : info.order
+                          ? w.order + " " + on(info.order)
+                          : info.stale
+                            ? w.stale
+                            : w.noData}
                     </div>
-                  </div>
+                    <div className="text-sm text-muted-foreground">
+                      {info.reserveReached
+                        ? w.reached
+                        : info.reserveDate
+                          ? w.atReserve + " " + on(info.reserveDate)
+                          : ""}
+                    </div>
+                  </Tank>
                   {info.lastReading && (
                     <Detail label={w.reading} value={on(info.lastReading)} />
                   )}
