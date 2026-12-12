@@ -7,7 +7,13 @@ import {
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { ChevronRight, Usb } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { de } from "./adapter-words.de";
 import { en } from "./adapter-words.en";
 import {
@@ -202,6 +208,14 @@ function AdapterForm({
   const [baud, setBaud] = useState(chosen?.baudRate?.toString() ?? "");
   const [flow, setFlow] = useState(chosen?.rtscts?.toString() ?? "");
   const [confirm, setConfirm] = useState(false);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const applyButton = useRef<HTMLButtonElement>(null);
+  const wasConfirm = useRef(false);
+  useLayoutEffect(() => {
+    if (confirm) backButton.current?.focus();
+    else if (wasConfirm.current) applyButton.current?.focus();
+    wasConfirm.current = confirm;
+  }, [confirm]);
   const [error, setError] = useState("");
   const selected = candidates.find((c) => c.path === port);
   const replace = !!chosen && !!selected && port !== chosen.path;
@@ -382,10 +396,10 @@ function AdapterForm({
       )}
       <DialogFooter>
         <Button
+          ref={backButton}
           variant="outline"
           disabled={busy}
           onClick={confirm ? () => setConfirm(false) : close}
-          autoFocus={confirm}
         >
           {confirm ? shell.back : shell.cancel}
         </Button>
@@ -396,6 +410,7 @@ function AdapterForm({
         )}
         {selected && (
           <Button
+            ref={applyButton}
             key={confirm ? "confirm" : "apply"}
             variant={confirm ? "destructive" : "default"}
             disabled={!type || busy || !changed || !!error}

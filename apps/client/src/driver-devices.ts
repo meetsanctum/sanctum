@@ -1,11 +1,12 @@
 import {
-  attentionOf,
   deviceTypes,
   maintenanceOf,
   onBattery,
+  type AppInfo,
   type DeviceInfo,
   type Language,
 } from "@meetsanctum/app-sdk";
+import { deviceAttentionReasons } from "./attention";
 import { en } from "./driver-words.en";
 import { de } from "./driver-words.de";
 
@@ -17,6 +18,7 @@ export function matchesDriverFilter(
   device: DeviceInfo,
   filter: string | undefined,
   now: number,
+  context: { homeHasRooms: boolean; app: AppInfo | undefined },
 ) {
   switch (filter) {
     case undefined:
@@ -24,7 +26,8 @@ export function matchesDriverFilter(
     case "attention": {
       const need = maintenanceOf(device, now);
       return (
-        attentionOf(device, false).length > 0 ||
+        deviceAttentionReasons(device, context.homeHasRooms, context.app, now)
+          .length > 0 ||
         need === "quiet" ||
         need === "battery"
       );

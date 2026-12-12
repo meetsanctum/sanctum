@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import type { AppInfo, ManifestInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, ManifestInfo, Places } from "@meetsanctum/app-sdk";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { light } from "./settings-devices-fixtures";
+import { light, places } from "./settings-devices-fixtures";
 import { listedApps } from "../src/apps-page";
 import { coreJson } from "../src/core-fetch";
 import { appBackdrop, DefaultAppPage } from "../src/default-app-page";
@@ -53,6 +53,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.mocked(coreJson).mockReset();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -60,6 +61,7 @@ async function show(
   app: AppInfo,
   live = createLiveFeed(),
   devices: ReturnType<typeof light>[] = [],
+  homePlaces?: Places,
 ) {
   const openDevices = vi.fn();
   await act(async () => {
@@ -67,7 +69,7 @@ async function show(
       <DefaultAppPage
         app={app}
         live={live}
-        home={{ devices, places: undefined, loaded: true, apply: vi.fn() }}
+        home={{ devices, places: homePlaces, loaded: true, apply: vi.fn() }}
         openDevices={openDevices}
         openSettings={vi.fn()}
         openStatus={vi.fn()}
@@ -133,6 +135,55 @@ describe("an app's default page", () => {
     vi.mocked(coreJson).mockResolvedValue(manifest(false));
     await show(example);
     expect(button("Show devices")).toBeUndefined();
+  });
+
+  it("asks for a device's room only once the home has rooms", async () => {
+    const devices = [light("one", "One", { driver: example.id })];
+    const live = createLiveFeed();
+    await show(example, live, devices, places);
+    expect(container.textContent).toContain("1 needs attention");
+    await show(example, live, devices, { ...places, rooms: [] });
+    expect(container.textContent).not.toContain("needs attention");
+  });
+
+  it("shows an offline device when the startup minute ends and stops its clock", async () => {
+    vi.useFakeTimers();
+    const now = Date.parse("2026-12-01T12:00:00Z");
+    vi.setSystemTime(now);
+    await show(
+      { ...example, run: { since: new Date(now - 59_000).toISOString() } },
+      createLiveFeed(),
+      [
+        light("one", "One", {
+          driver: example.id,
+          roomId: "office",
+          availability: "offline",
+        }),
+      ],
+      places,
+    );
+    expect(container.textContent).not.toContain("needs attention");
+    await act(async () => vi.advanceTimersByTime(999));
+    expect(container.textContent).not.toContain("needs attention");
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(container.textContent).toContain("1 needs attention");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cancels the startup clock when the offline device answers", async () => {
+    vi.useFakeTimers();
+    const app = { ...example, run: { since: new Date().toISOString() } };
+    const device = light("one", "One", {
+      driver: example.id,
+      roomId: "office",
+      availability: "offline",
+    });
+    const live = createLiveFeed();
+    await show(app, live, [device], places);
+    expect(vi.getTimerCount()).toBe(1);
+    await show(app, live, [{ ...device, availability: "online" }], places);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(container.textContent).not.toContain("needs attention");
   });
 
   it("says so while the app isn't running", async () => {

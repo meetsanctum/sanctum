@@ -194,8 +194,13 @@ describe("configuring the adapter", () => {
       select.value = second.path;
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await act(async () => button("Replace adapter").click());
+    const replace = button("Replace adapter");
+    await act(async () => {
+      replace.focus();
+      replace.click();
+    });
     expect(document.body.textContent).toContain("pair your devices again");
+    expect(document.activeElement).toBe(button("Back"));
     expect(document.body.textContent).toContain(first.path);
     expect(document.body.textContent).toContain(second.path);
     const writes = () =>
@@ -203,6 +208,11 @@ describe("configuring the adapter", () => {
         .mocked(coreJson)
         .mock.calls.filter(([, options]) => options?.method === "POST");
     expect(writes()).toHaveLength(0);
+    await act(async () => button("Back").click());
+    expect(document.activeElement).toBe(button("Replace adapter"));
+    expect(writes()).toHaveLength(0);
+    await act(async () => button("Replace adapter").click());
+    expect(document.activeElement).toBe(button("Back"));
     await act(async () => button("Back up and replace").click());
     expect(writes()).toEqual([
       [

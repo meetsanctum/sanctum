@@ -2,6 +2,7 @@ import {
   deviceTypes,
   onBattery,
   type AppInfo,
+  type DeviceInfo,
   type DeviceType,
 } from "@meetsanctum/app-sdk";
 import { Button, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
@@ -15,11 +16,12 @@ import {
   Radio,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { lazyPage } from "./lazy-page";
 import { AppIcon } from "./app-icon";
 import { AppNotice } from "./app-state";
 import { appsWords } from "./apps-words";
+import { driverAnswersBy } from "./attention";
 import { useMinuteClock } from "./device-firmware";
 import { DeviceIcon } from "./device-parts";
 import { devicesSettingsWords } from "./devices-settings-words";
@@ -76,9 +78,11 @@ export function DriverHome(props: {
   const labels = useWords(devicesSettingsWords).words;
   const show = useWords(appsWords).words.showDevices;
   const devices = home.devices.filter((d) => d.driver === app.id);
-  const now = useMinuteClock(
-    devices.some((d) => onBattery(d) && d.availability === "unknown"),
-  );
+  const now = useDriverAttentionClock(app, devices);
+  const context = {
+    homeHasRooms: (home.places?.rooms.length ?? 0) > 0,
+    app,
+  };
   const count = devices.length;
   const rooms = new Set(devices.flatMap((d) => (d.roomId ? [d.roomId] : [])))
     .size;
@@ -103,10 +107,10 @@ export function DriverHome(props: {
     });
   const online = devices.filter((d) => d.availability === "online").length;
   const attention = devices.filter((d) =>
-    matchesDriverFilter(d, "attention", now),
+    matchesDriverFilter(d, "attention", now, context),
   );
   const updates = devices.filter((d) =>
-    matchesDriverFilter(d, "updates", now),
+    matchesDriverFilter(d, "updates", now, context),
   ).length;
   const batteries = devices.filter(onBattery);
   const charge = batteries.flatMap((d) =>
@@ -259,23 +263,42 @@ export function DriverHome(props: {
         )}
       </div>
       {direct && (
-        <AddDevices
-          open
-          direct={direct}
-          adding={adding}
-          apps={[app]}
-          devices={home.devices}
-          rooms={home.places?.rooms ?? []}
-          live={live}
-          onOpenChange={(value) => {
-            if (!value) setDirect(undefined);
-          }}
-          onChanged={(device) =>
-            home.apply({ type: "device", id: device.id, device })
-          }
-          onRemoved={(id) => home.apply({ type: "device", id, device: null })}
-        />
+        <Suspense fallback={null}>
+          <AddDevices
+            open
+            direct={direct}
+            adding={adding}
+            apps={[app]}
+            devices={home.devices}
+            rooms={home.places?.rooms ?? []}
+            live={live}
+            onOpenChange={(value) => {
+              if (!value) setDirect(undefined);
+            }}
+            onChanged={(device) =>
+              home.apply({ type: "device", id: device.id, device })
+            }
+            onRemoved={(id) => home.apply({ type: "device", id, device: null })}
+          />
+        </Suspense>
       )}
     </div>
   );
+}
+
+function useDriverAttentionClock(app: AppInfo, devices: readonly DeviceInfo[]) {
+  useMinuteClock(
+    devices.some((d) => onBattery(d) && d.availability === "unknown"),
+  );
+  const [, refresh] = useState(0);
+  const answerBy = devices.some((d) => d.availability === "offline")
+    ? driverAnswersBy(app)
+    : 0;
+  useEffect(() => {
+    const remaining = answerBy - Date.now();
+    if (remaining <= 0) return;
+    const timer = setTimeout(() => refresh((n) => n + 1), remaining);
+    return () => clearTimeout(timer);
+  }, [answerBy]);
+  return Date.now();
 }

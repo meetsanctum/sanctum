@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { FirmwareInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, DeviceInfo, FirmwareInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -55,7 +55,7 @@ const devices = [
   light("battery", "Charged Light", { batteryLow: false }),
   light("sleeping", "Sleeping Light", { firmware: firmware({ sleeps: true }) }),
   light("version", "Version Light", { firmware: firmware() }),
-].map((device) => ({ ...device, driver: driver.id }));
+].map((device) => ({ ...device, driver: driver.id, roomId: "kitchen" }));
 
 const other = devices.map((device) => ({
   ...device,
@@ -64,10 +64,14 @@ const other = devices.map((device) => ({
   driver: zigbee.id,
 }));
 
-async function openNotice(notice: string) {
-  homeData.installed = [driver];
+async function openNotice(
+  notice: string,
+  app: AppInfo = driver,
+  listed: DeviceInfo[] = devices,
+) {
+  homeData.installed = [app];
   homeData.manifests.set(driver.id, { driver: { hooks: [] } });
-  homeData.devices = [...devices, ...other];
+  homeData.devices = [...listed, ...other];
   await refresh();
   await openFromOverview(driver.name);
   const button = [
@@ -78,6 +82,48 @@ async function openNotice(notice: string) {
 }
 
 describe("device lists opened from driver notices", () => {
+  it.each(["off", "updating", "just started"])(
+    "keeps independent attention reasons while the driver is %s",
+    async (state) => {
+      const since = new Date().toISOString();
+      const app: AppInfo =
+        state === "off"
+          ? { ...driver, state: "off" }
+          : state === "updating"
+            ? {
+                ...driver,
+                state: "waiting",
+                run: {
+                  since,
+                  update: { stage: "updating", from: "0.2.0", to: "0.3.0" },
+                },
+              }
+            : { ...driver, run: { since } };
+      const listed = [
+        ...devices,
+        light("roomless", "No Room Light", { driver: driver.id }),
+        light("problem", "Broken Light", {
+          driver: driver.id,
+          roomId: "kitchen",
+          availability: "offline",
+          problem: { id: "broken", words: "Needs repair", repair: null },
+        }),
+      ];
+      await openNotice("4 need attention", app, listed);
+      const text = container.querySelector("main")!.textContent;
+      for (const name of [
+        "Low Battery Light",
+        "Quiet Light",
+        "No Room Light",
+        "Broken Light",
+      ])
+        expect(text).toContain(name);
+      expect(text).not.toContain("Offline Light");
+      expect(text).not.toContain("Healthy Light");
+      for (const device of other) expect(text).not.toContain(device.name);
+    },
+  );
+
   it.each([
     {
       notice: "3 need attention",

@@ -173,7 +173,10 @@ export function DevicesSection(props: {
     ? devices?.filter(
         (device) =>
           device.driver === driver &&
-          matchesDriverFilter(device, props.driverFilter, now),
+          matchesDriverFilter(device, props.driverFilter, now, {
+            homeHasRooms: rooms.length > 0,
+            app: props.apps.find((app) => app.id === device.driver),
+          }),
       )
     : devices && groupTitle
       ? devices.filter((device) => deviceGroupOf(device) === props.group)
