@@ -13,6 +13,7 @@ import { coreJson } from "./core-fetch";
 import { hourMs } from "./device-history-data";
 import { historyWords } from "./device-history-words";
 import { Notice, Part } from "./device-history";
+import { useHistoryKept } from "./history-kept";
 import {
   energyDays,
   risesSince,
@@ -26,7 +27,8 @@ import { everyWhileShown } from "./while-shown";
 
 // The Energy part of a plug's History, where it counts its energy: what it
 // used today, and the last 7 days as a column a day of its kWh. It reads
-// the hourly roll-ups when it is shown and every 5 minutes, then only the
+// the hourly roll-ups when it is shown, every 5 minutes and as someone
+// chooses to keep its history or not (history-kept.tsx), then only the
 // readings since the last of them, which a plug reporting every few seconds
 // keeps short, and counts on with what the plug says meanwhile.
 
@@ -50,6 +52,8 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
   const [seen, setSeen] = useState<EnergyReading[]>([]);
   useChartClock(setNow);
   const { timeZone } = clock;
+  // Keeping its history or not reads it again.
+  const { revision } = useHistoryKept();
 
   useEffect(() => {
     let current = true;
@@ -104,7 +108,7 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
       current = false;
       stopReloads();
     };
-  }, [device.id, meter.id, timeZone]);
+  }, [device.id, meter.id, timeZone, revision]);
 
   // Keep live readings until the fetched history includes them, even if the
   // plug goes offline before History is refreshed. Keep the first and

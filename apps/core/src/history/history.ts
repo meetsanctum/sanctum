@@ -102,6 +102,8 @@ export function createHistory(
       get(id: string, view: View): DeviceInfo | null;
     };
     record: RecordActivity;
+    /** Someone chose to keep a device's history or not. */
+    onKept?: (kept: HistoryKept) => void;
     log: (message: string) => void;
     now?: () => Date;
   },
@@ -636,7 +638,9 @@ export function createHistory(
         clientId: by.clientId,
         subjectId: device.id,
       });
-      return { device: device.id, kept: input.kept };
+      const kept = { device: device.id, kept: input.kept };
+      options.onKept?.(kept);
+      return kept;
     },
 
     /** Records every capability as unknown, since the core is stopping, and writes what waits. */

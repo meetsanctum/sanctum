@@ -22,8 +22,10 @@ import type {
   AttemptEnd,
   HardwareOffer,
   Hearing,
+  HistoryKept,
   Language,
   LiveHearing,
+  LiveHistoryKept,
   LiveLanguage,
   LiveModelSourceChanged,
   LiveNotificationBar,
@@ -194,6 +196,13 @@ export function createLiveUpdates(
     pins(apps: string[]) {
       connections.publish((principal): LivePins | undefined =>
         admitted(principal, pinRules.read) ? { type: "pins", apps } : undefined,
+      );
+    },
+
+    // A device's history kept or not, as its routes are, for every client.
+    historyKept({ device, kept }: HistoryKept) {
+      connections.publish((principal): LiveHistoryKept | undefined =>
+        reads(principal) ? { type: "history.kept", device, kept } : undefined,
       );
     },
 
