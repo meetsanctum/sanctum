@@ -658,6 +658,7 @@ export class FakeBridge {
     await this.publish(
       "bridge/info",
       {
+        coordinator: { meta: { revision: 20261030 } },
         permit_join: this.joinEnd !== null && this.joinEnd > Date.now(),
         permit_join_end: this.joinEnd,
         config: { devices },

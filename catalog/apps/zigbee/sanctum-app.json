@@ -4,7 +4,7 @@
     "en": "Zigbee",
     "de": "Zigbee"
   },
-  "version": "0.12.1",
+  "version": "0.12.2",
   "core": "^2.1.0",
   "protocol": 52,
   "summary": {
@@ -93,6 +93,12 @@
               "unknown"
             ]
           },
+          "firmware": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "joinUntil": {
             "type": [
               "string",
@@ -103,6 +109,7 @@
         "required": [
           "broker",
           "bridge",
+          "firmware",
           "joinUntil"
         ],
         "additionalProperties": false
