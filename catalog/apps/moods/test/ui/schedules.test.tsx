@@ -437,6 +437,70 @@ describe("a scheduled mood's editor", () => {
 });
 
 describe("Moods' main page", () => {
+  async function askToDeleteFocus() {
+    const menu = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Options for Focus in Office"]',
+    )!;
+    await act(async () => {
+      menu.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
+    await press(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (item) => item.textContent === "Delete",
+      ),
+    );
+  }
+
+  it("finishes deletion while the schedule refresh is pending and stays successful if it fails", async () => {
+    await show(MainPage, {});
+    let rejectRefresh!: (error: Error) => void;
+    const refresh = new Promise<never>((_, reject) => {
+      rejectRefresh = reject;
+    });
+    client.call.mockImplementation((action, input) =>
+      action === "moods.schedules" ? refresh : answer(action, input),
+    );
+    await askToDeleteFocus();
+    await press(row("Delete"));
+
+    expect(calls("moods.deleteMood")).toEqual([{ id: "focus" }]);
+    expect(calls("moods.schedules")).toHaveLength(2);
+    expect(
+      container.querySelector('[aria-label="Run Focus in Office"]'),
+    ).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    const morning = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Run Morning in Office"]',
+    )!;
+    expect(morning.disabled).toBe(false);
+
+    await act(async () => rejectRefresh(new Error("schedule unavailable")));
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    await press(morning);
+    expect(calls("moods.runMood")).toEqual([{ id: "morning" }]);
+  });
+
+  it("reports a failed deletion and keeps the mood available", async () => {
+    await show(MainPage, {});
+    await askToDeleteFocus();
+    client.call.mockRejectedValueOnce(new Error("delete unavailable"));
+    await press(row("Delete"));
+
+    expect(container.textContent).toContain(
+      "Couldn't confirm that Focus was deleted",
+    );
+    expect(
+      container.querySelector<HTMLButtonElement>(
+        '[aria-label="Run Focus in Office"]',
+      )?.disabled,
+    ).toBe(false);
+    expect(row("Delete")?.disabled).toBe(false);
+    expect(calls("moods.schedules")).toHaveLength(1);
+  });
+
   it("lists every room with lights, what holds it now, and opens it", async () => {
     await show(MainPage, {});
 

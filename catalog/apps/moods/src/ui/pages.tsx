@@ -159,7 +159,7 @@ function RoomGallery({
     try {
       await moods.remove(id);
       setDeleting(undefined);
-      await schedules.load();
+      void schedules.load().catch(() => undefined);
     } catch {
       setProblem({ title: words.deleteFailed(name), reason: words.checkMoods });
     } finally {
