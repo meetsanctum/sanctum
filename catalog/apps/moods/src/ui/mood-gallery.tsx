@@ -33,6 +33,7 @@ export function MoodGallery({
   onChoose,
   onCancel,
   onUse,
+  returnFocus,
 }: {
   room: Room;
   selected?: CatalogMood;
@@ -42,6 +43,7 @@ export function MoodGallery({
   onChoose: (definition: CatalogMood) => void;
   onCancel: () => void;
   onUse: () => void;
+  returnFocus: () => void;
 }) {
   const { language, words } = useWords(moodsWords);
   const [search, setSearch] = useState("");
@@ -77,6 +79,10 @@ export function MoodGallery({
       <DialogContent
         aria-describedby={undefined}
         lang={language}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocus();
+        }}
         // Start on the chosen mood, or on the gallery itself: focusing the
         // search would bring up a touch screen's keyboard.
         onOpenAutoFocus={(event) => {

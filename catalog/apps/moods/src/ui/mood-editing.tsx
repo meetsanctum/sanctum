@@ -359,7 +359,10 @@ export function useMoodEditing(options: {
   const remove = async () => {
     if (!mood) return;
     setError(undefined);
-    if (!(await putBack("leave"))) return;
+    if (!(await putBack("leave"))) {
+      setConfirming(false);
+      return;
+    }
     try {
       await moods.remove(mood.id);
       // It is off its room's schedule now.

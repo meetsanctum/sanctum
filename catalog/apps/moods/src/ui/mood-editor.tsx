@@ -209,6 +209,7 @@ function MoodEditor(props: {
   const [include, setInclude] = useState(initialInclude);
   const [includeChanged, setIncludeChanged] = useState(false);
   const [browsing, setBrowsing] = useState<{ selection?: CatalogMood }>();
+  const galleryButton = useRef<HTMLButtonElement>(null);
   // Keep the original ratios across successive drags, even after dimming to 1%.
   const [balance, setBalance] = useState<Draft>();
   const [sliding, setSliding] = useState<number>();
@@ -381,6 +382,7 @@ function MoodEditor(props: {
             disabled={editing.busy}
             aria-haspopup="dialog"
             aria-label={words.moodGallery}
+            ref={galleryButton}
             aria-describedby={presetName ? "preset-name" : undefined}
             onClick={() => {
               setBrowsing({ selection: based ? undefined : definition });
@@ -490,6 +492,7 @@ function MoodEditor(props: {
       </div>
       {browsing && (
         <MoodGallery
+          returnFocus={() => galleryButton.current?.focus()}
           room={room}
           selected={selected}
           canUse={staged !== draft}

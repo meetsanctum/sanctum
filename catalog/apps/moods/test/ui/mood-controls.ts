@@ -17,7 +17,11 @@ export async function press(text: string) {
 // A button in the open dialog, such as the Mood gallery's Cancel, which
 // the page's own Cancel would otherwise shadow.
 export const inDialog = (text: string) =>
-  [...document.querySelectorAll('[role="dialog"] button')].find(
+  [
+    ...document.querySelectorAll(
+      '[role="dialog"] button, [role="alertdialog"] button',
+    ),
+  ].find(
     (each) =>
       each.textContent === text || each.getAttribute("aria-label") === text,
   ) as HTMLButtonElement | undefined;
