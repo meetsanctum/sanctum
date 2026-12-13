@@ -330,6 +330,7 @@ export async function createModules(
     record: activity.for("places"),
     onChange: (change) =>
       eventBus.publish({ name: "outside.changed", ...change }),
+    onSettingsChange: live.outside,
     log,
     now,
   });

@@ -172,6 +172,8 @@ export function createOutside(
     record: RecordActivity;
     /** The reading changed: its value, its source or its going out of date. */
     onChange?: (change: OutsideReadingChange) => void;
+    /** Settings changed without a reading change; clients reload their choices. */
+    onSettingsChange?: (reading: OutsideTemperature | null) => void;
     log: (message: string) => void;
     now?: () => Date;
   },
@@ -290,6 +292,8 @@ export function createOutside(
     }
     if (!found.observedAt || !weatherHistoryKept()) return;
     const at = new Date(found.observedAt);
+    const from = choiceRow()?.weatherHistoryFrom;
+    if (from && at < from) return;
     const last = db
       .select({ at: outsideWeather.at })
       .from(outsideWeather)
@@ -335,7 +339,10 @@ export function createOutside(
     if (after?.outOfDateAt && !after.outOfDate) {
       outOfDateTimer = setTimeout(
         () => refresh(),
-        Math.max(0, Date.parse(after.outOfDateAt) - now().getTime()),
+        Math.min(
+          outsideFreshMs,
+          Math.max(0, Date.parse(after.outOfDateAt) - now().getTime()),
+        ),
       );
       outOfDateTimer.unref?.();
     }
@@ -444,7 +451,15 @@ export function createOutside(
           to: new Date(to),
         },
       );
-      return { kept: read.kept, statistics: read.fields.value ?? [] };
+      const ms = periodMs[period];
+      const end = Math.min(to, now().getTime());
+      return {
+        kept: read.kept,
+        statistics: (read.fields.value ?? []).filter((statistic) => {
+          const start = Date.parse(statistic.start);
+          return start >= from && start + ms <= end;
+        }),
+      };
     } catch (error) {
       // A sensor that has since gone has no history left.
       if (error instanceof ActionCallError) {
@@ -511,6 +526,9 @@ export function createOutside(
             ? {}
             : { ...columnsOf(picked), removedName: null }),
           ...(kept === undefined ? {} : { weatherHistoryKept: kept }),
+          ...(kept === true && was?.weatherHistoryKept === false
+            ? { weatherHistoryFrom: now() }
+            : {}),
           updatedAt: now(),
         };
         db.insert(outsideChoice)
@@ -543,7 +561,9 @@ export function createOutside(
         }
       });
       choice = readChoice();
+      const before = reading;
       refresh();
+      if (!differs(before, reading)) options.onSettingsChange?.(reading);
       return module.settings();
     },
 

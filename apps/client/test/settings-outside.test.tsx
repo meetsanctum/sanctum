@@ -5,6 +5,7 @@ import type {
   OutsideSettings,
   Places,
 } from "@meetsanctum/app-sdk";
+import type { LiveFeed, LiveListener } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,6 +73,15 @@ let container: HTMLDivElement;
 let outside: OutsideSettings;
 let changes: OutsideChange[];
 let located: boolean;
+let listener: LiveListener | undefined;
+const live: LiveFeed = {
+  subscribe(next) {
+    listener = next;
+    return () => {
+      listener = undefined;
+    };
+  },
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -151,7 +161,9 @@ afterEach(async () => {
 
 async function render(devices: DeviceInfo[] = []) {
   await act(async () =>
-    root.render(<HouseholdSection devices={devices} places={places} />),
+    root.render(
+      <HouseholdSection devices={devices} places={places} live={live} />,
+    ),
   );
 }
 
@@ -234,19 +246,120 @@ describe("the outside temperature in Settings → Household", () => {
       "Out of date. Garden Sensor last reported 3 days ago. Until it reports again, apps treat 2.6°C as out of date.",
     );
 
-    await act(async () => root.unmount());
-    root = createRoot(container);
     outside = {
       ...outside,
       chosen: { kind: "none" },
       removed: "Garden Sensor",
       reading: null,
     };
-    await render();
+    await act(async () =>
+      listener?.message?.({ type: "outside", temperature: null }),
+    );
     expect(container.textContent).toContain(
       "Garden Sensor was removed, so the home has no outside temperature. Choose another source.",
     );
   });
+
+  it("saves an explicit None before Weather has a forecast", async () => {
+    outside = { ...outside, weather: [], reading: null };
+    await render();
+    expect(button("Save").disabled).toBe(true);
+    await press(picker());
+    await press(option("None"));
+    expect(button("Save").disabled).toBe(false);
+    await act(async () => button("Save").click());
+    expect(changes).toEqual([{ chosen: { kind: "none" } }]);
+    expect(button("Save").disabled).toBe(true);
+  });
+
+  it("keeps a source picked while an earlier choice is saving", async () => {
+    await render([
+      sensor("garden", "Garden Sensor", 2.6, minutesAgo(3)),
+      sensor("terrace", "Terrace Sensor", 3, minutesAgo(3)),
+    ]);
+    await press(picker());
+    await press(option("Garden Sensor"));
+    const handle = vi.mocked(coreJson).getMockImplementation()!;
+    let finish!: (answer: OutsideSettings) => void;
+    vi.mocked(coreJson).mockImplementation((path, init) =>
+      path === "/api/outside/update"
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : handle(path, init),
+    );
+    await act(async () => button("Save").click());
+    await press(picker());
+    await press(option("Terrace Sensor"));
+    await act(async () =>
+      finish({
+        ...outside,
+        chosen: { kind: "device", device: "garden", capability: "temperature" },
+      }),
+    );
+    expect(picker().textContent).toContain("Terrace Sensor");
+    expect(button("Save").disabled).toBe(false);
+    vi.mocked(coreJson).mockImplementation(handle);
+    await act(async () => button("Save").click());
+    expect(changes).toEqual([
+      {
+        chosen: {
+          kind: "device",
+          device: "terrace",
+          capability: "temperature",
+        },
+      },
+    ]);
+  });
+
+  it("reloads history settings when the live connection refreshes", async () => {
+    await render();
+    outside = { ...outside, weatherHistoryKept: false };
+    await act(async () => listener?.refresh?.());
+    expect(keepHistory()?.getAttribute("aria-checked")).toBe("false");
+    expect(button("Save").disabled).toBe(true);
+  });
+
+  it("shows the active reading's expiry after a live update", async () => {
+    outside = {
+      ...outside,
+      reading: { ...outside.reading!, observedAt: minutesAgo(23 * 60) },
+      weather: [{ ...outside.weather[0]!, observedAt: minutesAgo(23 * 60) }],
+    };
+    await render();
+    expect(container.textContent).not.toContain("Out of date.");
+    vi.setSystemTime(now + 60 * 60_000);
+    outside = { ...outside, reading: { ...outside.reading!, outOfDate: true } };
+    await act(async () =>
+      listener?.message?.({ type: "outside", temperature: outside.reading }),
+    );
+    expect(container.textContent).toContain(
+      "Out of date. Weather last reported a day ago.",
+    );
+  });
+
+  it.each([false, true])(
+    "recovers from an outside settings load failure after loading: %s",
+    async (loaded) => {
+      const handle = vi.mocked(coreJson).getMockImplementation()!;
+      if (loaded) await render();
+      vi.mocked(coreJson).mockImplementation((path, init) =>
+        path === "/api/outside"
+          ? Promise.reject(new Error("offline"))
+          : handle(path, init),
+      );
+      if (loaded) await act(async () => listener?.refresh?.());
+      else await render();
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "Outside temperature settings couldn’t be loaded",
+      );
+      expect(button("Try again").disabled).toBe(false);
+      vi.mocked(coreJson).mockImplementation(handle);
+      await act(async () => button("Try again").click());
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(picker().textContent).toContain("Weather");
+    },
+  );
 
   it("offers Weather only once the home knows where it is", async () => {
     outside = { ...outside, weather: [], reading: null };

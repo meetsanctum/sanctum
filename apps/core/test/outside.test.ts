@@ -91,7 +91,7 @@ async function outsideFor(
     kept: true,
     fields: { value: [] },
   });
-  const outside = createOutside(database.db, {
+  const outsideOptions: Parameters<typeof createOutside>[1] = {
     devices: {
       list: () => home.devices,
       get: (id) => home.devices.find((device) => device.id === id) ?? null,
@@ -109,7 +109,8 @@ async function outsideFor(
     onChange: (change) => changes.push(change),
     log() {},
     now,
-  });
+  };
+  let outside = createOutside(database.db, outsideOptions);
   closing.push(() => outside.close());
   outside.start({ ticking: options.ticking ?? false });
   const tablet = { clientId: "tablet" };
@@ -123,6 +124,12 @@ async function outsideFor(
       });
   return {
     outside,
+    restart() {
+      outside.close();
+      outside = createOutside(database.db, outsideOptions);
+      outside.start({ ticking: false });
+      return outside;
+    },
     clock,
     home,
     changes,
@@ -238,6 +245,23 @@ describe("the outside temperature", () => {
     clock.now += hour;
     vi.advanceTimersByTime(hour);
     expect(changes).toHaveLength(2);
+  });
+
+  it("checks a future forecast's expiry at most once a day", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const timeout = vi.spyOn(globalThis, "setTimeout");
+    const { outside, clock, changes } = await outsideFor({
+      entities: [forecast(4, start + 30 * 24 * hour)],
+    });
+    expect(timeout.mock.calls.at(-1)?.[1]).toBe(24 * hour);
+    for (let day = 1; day <= 31; day++) {
+      clock.now = start + day * 24 * hour;
+      vi.advanceTimersByTime(24 * hour);
+      expect(outside.temperature()?.outOfDate).toBe(day === 31);
+    }
+    expect(changes).toHaveLength(1);
+    expect(timeout.mock.calls).toHaveLength(31);
+    timeout.mockRestore();
   });
 
   it("tells of a change in value, not of a report that says the same", async () => {
@@ -425,6 +449,44 @@ describe("the outside temperature's history", () => {
         to: new Date(start),
       }),
     ).toThrow("invalid_request");
+  });
+
+  it("keeps cached forecasts out of a disabled history interval after restarting", async () => {
+    const { outside, restart, clock, tablet, home, db } = await outsideFor({
+      entities: [forecast(4, start)],
+    });
+    clock.now = start + 10 * 60_000;
+    outside.change(tablet, { weatherHistoryKept: false });
+    clock.now = start + 50 * 60_000;
+    outside.change(tablet, { weatherHistoryKept: true });
+    const restarted = restart();
+    expect(db.$client.prepare("select * from outside_weather").all()).toEqual(
+      [],
+    );
+    clock.now = start + hour;
+    home.entities = [forecast(5, clock.now)];
+    restarted.entityChanged({
+      app: "sanctum.weather",
+      key: "forecast",
+      before: null,
+      after: home.entities[0]!,
+    });
+    clock.now = start + 2 * hour;
+    expect(
+      restarted.history({
+        period: "5m",
+        from: new Date(start),
+        to: new Date(clock.now),
+      }).parts[0]?.statistics,
+    ).toEqual(
+      Array.from({ length: 12 }, (_, index) => ({
+        start: new Date(start + hour + index * 5 * 60_000).toISOString(),
+        mean: 5,
+        min: 5,
+        max: 5,
+        seconds: 300,
+      })),
+    );
   });
 
   it("deletes Weather's history when the household stops keeping it", async () => {

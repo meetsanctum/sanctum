@@ -215,7 +215,13 @@ function HomeForm(props: {
     };
   }, []);
   // After the home's details, which the form waits for.
-  const [outside, setOutside] = useOutsideSettings(props.live);
+  const {
+    settings: outside,
+    setSettings: setOutside,
+    loadError: outsideLoadError,
+    loading: outsideLoading,
+    reload: reloadOutside,
+  } = useOutsideSettings(props.live);
   // Undefined until someone changes it here, so the core's changes show.
   const [outsideEdit, setOutsideEdit] = useState<OutsideDraft>();
   const [isAsking, setIsAsking] = useState(false);
@@ -323,13 +329,25 @@ function HomeForm(props: {
       if (Object.keys(changes).length > 0) await saveHome();
       if (outsideChange) {
         try {
-          setOutside(
-            await coreJson<OutsideSettings>("/api/outside/update", {
-              method: "POST",
-              json: outsideChange,
-            }),
-          );
-          setOutsideEdit(undefined);
+          const saved = await coreJson<OutsideSettings>("/api/outside/update", {
+            method: "POST",
+            json: outsideChange,
+          });
+          setOutside(saved);
+          setOutsideEdit((current) => {
+            if (!current || current === outsideEdit) return undefined;
+            return {
+              ...outsideDraftOf(saved),
+              ...(current.source !== outsideDraft?.source ||
+              current.sourceChosen !== outsideDraft?.sourceChosen
+                ? { source: current.source, sourceChosen: current.sourceChosen }
+                : {}),
+              ...(current.weatherHistoryKept !==
+              outsideDraft?.weatherHistoryKept
+                ? { weatherHistoryKept: current.weatherHistoryKept }
+                : {}),
+            };
+          });
         } catch (error) {
           setProblem({
             title: outsideSaid.notSaved,
@@ -470,6 +488,21 @@ function HomeForm(props: {
           {words.temperatureUnitHint}
         </span>
       </div>
+      {outsideLoadError && (
+        <div className="flex flex-col items-start gap-2">
+          <Problem title={outsideSaid.notLoaded}>
+            {outsideSaid.loadAgain}
+          </Problem>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={outsideLoading}
+            onClick={reloadOutside}
+          >
+            {outsideSaid.retry}
+          </Button>
+        </div>
+      )}
       {outside && outsideDraft && (
         <OutsideField
           settings={outside}

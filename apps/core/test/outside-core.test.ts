@@ -119,6 +119,21 @@ describe("the outside temperature in the core", () => {
           ),
       )
       .toEqual([4.5, -1.5]);
+    await post(
+      core,
+      "/api/outside/update",
+      { weatherHistoryKept: false },
+      maya,
+    );
+    await expect
+      .poll(
+        () =>
+          live.messages.filter((message) => message.type === "outside").length,
+      )
+      .toBe(3);
+    expect(
+      (await get(core, "/api/outside", maya)).json().weatherHistoryKept,
+    ).toBe(false);
     live.socket.terminate();
 
     const missing = await post(
@@ -142,12 +157,51 @@ describe("the outside temperature in the core", () => {
     expect(history.json()).toMatchObject({ period: "hour", from, to });
   });
 
+  it("excludes sensor periods that extend past the source's selection", async () => {
+    const core = await testCore();
+    const maya = await claimed(core);
+    const start = core.now().getTime();
+    const hour = 60 * 60_000;
+    const device = terrace(core, 2);
+    await settled();
+    await post(
+      core,
+      "/api/outside/update",
+      {
+        chosen: { kind: "device", device, capability: "temperature" },
+      },
+      maya,
+    );
+    core.advance(hour + 30 * 60_000);
+    await post(core, "/api/outside/update", { chosen: { kind: "none" } }, maya);
+    core.devices.report("sanctum.example", {
+      key: "terrace",
+      availability: "online",
+      states: { temperature: { value: 20 } },
+    });
+    await settled();
+    core.advance(30 * 60_000);
+    const query = {
+      device,
+      capability: "temperature",
+      period: "hour" as const,
+      from: new Date(start),
+      to: core.now(),
+    };
+    const statistics = core.history.statistics({}, query).fields.value!;
+    expect(statistics).toHaveLength(2);
+    expect(statistics[1]?.max).toBe(20);
+    const parts = core.outside.history(query).parts;
+    expect(parts).toHaveLength(1);
+    expect(parts[0]?.statistics).toEqual([statistics[0]]);
+  });
+
   it("is read by apps that hold outside.read, and followed by them", async () => {
     const heard: CoreEvent[] = [];
     const core = await testCore({
       apps: [
-        app("test.outside", ["outside.read"], heard),
-        app("test.rooms", []),
+        app("sanctum.example.outside", ["outside.read"], heard),
+        app("sanctum.example.rooms", []),
       ],
     });
     const maya = await claimed(core);
@@ -155,12 +209,14 @@ describe("the outside temperature in the core", () => {
     const ask = (appId: string) =>
       post(core, `/api/apps/${appId}/actions/outside.now`, {}, maya);
 
-    expect((await ask("test.outside")).json()).toEqual({ temperature: null });
+    expect((await ask("sanctum.example.outside")).json()).toEqual({
+      temperature: null,
+    });
     forecastAt(core, 7);
-    expect((await ask("test.outside")).json()).toMatchObject({
+    expect((await ask("sanctum.example.outside")).json()).toMatchObject({
       temperature: { temperatureC: 7, outOfDate: false },
     });
-    const refused = await ask("test.rooms");
+    const refused = await ask("sanctum.example.rooms");
     expect(refused.statusCode).toBeGreaterThanOrEqual(400);
     expect(refused.body).not.toContain("temperatureC");
 

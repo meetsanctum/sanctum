@@ -32,5 +32,9 @@ export const de: Words<typeof en> = {
     "Das löscht die gespeicherten Außentemperaturen von Wetter. Diagramme in Apps beginnen wieder ab jetzt, wenn du es wieder einschaltest.",
   cancel: "Abbrechen",
   deleteHistory: "Verlauf löschen",
+  notLoaded:
+    "Die Einstellungen der Außentemperatur konnten nicht geladen werden",
+  loadAgain: "Versuche es erneut, um die aktuellen Einstellungen zu laden.",
+  retry: "Erneut versuchen",
   notSaved: "Die Außentemperatur wurde nicht gesichert",
 };

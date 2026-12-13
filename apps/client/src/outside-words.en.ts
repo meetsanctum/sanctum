@@ -31,5 +31,8 @@ export const en = {
     "This deletes the outside temperatures kept from Weather. Charts in apps start again from now if you turn it back on.",
   cancel: "Cancel",
   deleteHistory: "Delete history",
+  notLoaded: "Outside temperature settings couldn’t be loaded",
+  loadAgain: "Try again to get the latest settings.",
+  retry: "Try again",
   notSaved: "The outside temperature wasn't saved",
 };

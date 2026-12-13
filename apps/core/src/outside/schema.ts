@@ -29,6 +29,8 @@ export const outsideChoice = sqliteTable("outside_choice", {
   weatherHistoryKept: integer("weather_history_kept", { mode: "boolean" })
     .notNull()
     .default(true),
+  // Cached forecasts before history was enabled cannot fill earlier gaps.
+  weatherHistoryFrom: integer("weather_history_from", { mode: "timestamp_ms" }),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 

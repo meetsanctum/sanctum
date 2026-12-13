@@ -69,7 +69,8 @@ export function outsideChangeOf(
   draft: OutsideDraft,
 ): OutsideChange | null {
   const chosen =
-    draft.source === shownChoice(settings)
+    draft.source === shownChoice(settings) &&
+    !(draft.sourceChosen && settings.chosen === null)
       ? undefined
       : draft.source === null
         ? ({ kind: "none" } as const)
@@ -87,21 +88,30 @@ export function outsideChangeOf(
 
 export type OutsideDraft = {
   source: string | null;
+  sourceChosen: boolean;
   weatherHistoryKept: boolean;
 };
 
 export const outsideDraftOf = (settings: OutsideSettings): OutsideDraft => ({
   source: shownChoice(settings),
+  sourceChosen: false,
   weatherHistoryKept: settings.weatherHistoryKept,
 });
 
 /** The household's outside temperature settings, kept current. */
 export function useOutsideSettings(live: LiveFeed | undefined) {
   const [settings, setSettings] = useState<OutsideSettings>();
+  const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(false);
   const load = useCallback(() => {
+    setLoading(true);
     coreJson<OutsideSettings>("/api/outside")
-      .then(setSettings)
-      .catch(() => undefined);
+      .then((answer) => {
+        setSettings(answer);
+        setLoadError(false);
+      })
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
   }, []);
   useEffect(() => {
     load();
@@ -120,7 +130,7 @@ export function useOutsideSettings(live: LiveFeed | undefined) {
       refresh: load,
     });
   }, [live, load]);
-  return [settings, setSettings] as const;
+  return { settings, setSettings, loadError, loading, reload: load };
 }
 
 type TemperaturePart = Extract<
@@ -151,7 +161,10 @@ export function OutsideField(props: {
   const { language, words } = useWords(outsideWords);
   const ids = useId();
   const { settings, draft, unit } = props;
-  const [now] = useState(() => Date.now());
+  const now = Date.now();
+  const activeId = settings.reading && optionIdOf(settings.reading.source);
+  const stale = (id: string, at: string | null | undefined) =>
+    id === activeId ? settings.reading!.outOfDate : isStale(at, now);
   const shown = (value: number | null) =>
     value === null ? undefined : formatTemperature(value, unit, { language });
 
@@ -177,7 +190,7 @@ export function OutsideField(props: {
           : words.forecast,
       value: shown(choice.temperatureC),
       at: choice.observedAt ?? undefined,
-      stale: isStale(choice.observedAt, now),
+      stale: stale(id, choice.observedAt),
     };
   });
   if (weather.length === 0 && !props.hasLocation) {
@@ -193,24 +206,25 @@ export function OutsideField(props: {
       return parts.map((part) => {
         const value = part.observed?.value ?? part.state?.value ?? null;
         const at = part.reportedAt ?? part.changedAt ?? undefined;
+        const id = optionIdOf({
+          kind: "device",
+          device: device.id,
+          capability: part.id,
+        });
         return {
           order:
             device.roomId === null
               ? Infinity
               : (roomOrder.get(device.roomId) ?? Infinity),
           option: {
-            id: optionIdOf({
-              kind: "device",
-              device: device.id,
-              capability: part.id,
-            }),
+            id,
             name:
               parts.length > 1 ? `${device.name} · ${part.id}` : device.name,
             detail:
               (device.roomId && roomName.get(device.roomId)) || words.noRoom,
             value: shown(value),
             at,
-            stale: isStale(at, now),
+            stale: stale(id, at),
           } satisfies ReadingOption,
         };
       });
@@ -250,7 +264,9 @@ export function OutsideField(props: {
         id={`${ids}-picker`}
         label={words.title}
         value={draft.source}
-        onChange={(source) => props.onChange({ ...draft, source })}
+        onChange={(source) =>
+          props.onChange({ ...draft, source, sourceChosen: true })
+        }
         groups={groups}
         none={{ label: words.none, detail: words.noneDetail }}
         aria-describedby={`${ids}-hint`}
