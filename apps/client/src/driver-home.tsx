@@ -136,9 +136,9 @@ export function DriverHome(props: {
   return (
     <div
       lang={language}
-      className="flex grow flex-col-reverse justify-between gap-8 sm:flex-row sm:items-end sm:p-10"
+      className="flex grow flex-col-reverse justify-between gap-8 sm:-my-6 sm:min-h-0 sm:flex-row sm:items-end sm:px-10"
     >
-      <div className="flex min-w-0 flex-col items-start gap-1">
+      <div className="flex min-w-0 flex-col items-start gap-1 sm:-mx-1 sm:max-h-full sm:overflow-y-auto sm:p-1 sm:pb-16 sm:[scrollbar-width:none]">
         <h1 className="m-0 text-[34px] leading-10 font-medium tracking-[-0.01em] sm:text-[44px] sm:leading-[52px]">
           {app.name}
         </h1>
@@ -165,7 +165,7 @@ export function DriverHome(props: {
           )}
         </div>
       </div>
-      <div className="flex w-full min-w-0 flex-col gap-3 sm:w-96 sm:max-w-[55%] sm:shrink-0 sm:self-center">
+      <div className="flex w-full min-w-0 flex-col gap-3 sm:max-h-full sm:w-96 sm:max-w-[55%] sm:shrink-0 sm:self-center sm:overflow-y-auto sm:py-16 sm:[scrollbar-width:none]">
         <AppNotice
           app={app}
           permissionsAre="settings"
