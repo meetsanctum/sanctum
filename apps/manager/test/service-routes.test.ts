@@ -136,6 +136,7 @@ describe("the services API", () => {
     expect(list.json().services).toEqual([
       { name: "mosquitto", apps: [], state: "starting" },
       { name: "zigbee2mqtt", apps: ["sanctum.zigbee"], state: "starting" },
+      { name: "matter-server", apps: [], state: "off" },
       { name: "ollama", apps: [], state: "off" },
       { name: "piper", apps: [], state: "off" },
       { name: "speech-to-phrase", apps: [], state: "off" },

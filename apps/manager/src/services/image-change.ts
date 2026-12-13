@@ -29,6 +29,7 @@ import {
   stopAndRemove,
   type ServiceSpec,
 } from "./containers.js";
+import { findService } from "./registry.js";
 import type { ImageChange, ServicesStateStore } from "./state.js";
 
 // A service's new version may migrate its data in place, with no way back, and
@@ -41,9 +42,7 @@ import type { ImageChange, ServicesStateStore } from "./state.js";
 //
 // The reconcile loop drives this: each step is saved in services.json before
 // it is taken, so a crash or reboot picks up where it stopped, and each pass
-// judges the new version by its restarts and exits. A service has no
-// health check to ask, so a version that keeps running but does not work
-// counts as up; its copy is still kept.
+// judges the new version by its restarts, exits and required health probe.
 
 type Volume = NonNullable<ServiceSpec["volumes"]>[number];
 
@@ -281,6 +280,10 @@ export function createImageChanges(options: {
     if ((container.RestartCount ?? 0) >= restartsBeforeGoingBack) {
       return "failed";
     }
+    if (findService(service)?.readyWhenHealthy) {
+      if (container.State.Health?.Status === "unhealthy") return "failed";
+      if (container.State.Health?.Status !== "healthy") return "waiting";
+    }
     const up = container.State.Running && !container.State.Restarting;
     const startedAt = Date.parse(container.State.StartedAt ?? "");
     return up && Date.now() - startedAt >= settledForMs ? "up" : "waiting";
@@ -417,6 +420,14 @@ export function createImageChanges(options: {
     // volumes its data went back to: a service started on any other, empty,
     // would begin again, and Zigbee2MQTT with a new network.
     async specToRun(service: string, spec: ServiceSpec): Promise<ServiceSpec> {
+      // A new empty volume would cause a previously commissioned controller
+      // to generate a different identity. Only explicit erasure clears this record.
+      if (spec.preserveIdentity && store.current().images?.[service]) {
+        for (const volume of spec.volumes ?? []) {
+          const found = await docker.getVolume(volume.name).inspect();
+          assertManaged({ name: volume.name, labels: found.Labels });
+        }
+      }
       const image = await imageToRun(service, spec);
       const change = store.current().imageChanges?.[service];
       return change?.status === "kept-back" && image === change.from

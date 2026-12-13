@@ -1,0 +1,176 @@
+import { execFile as exec } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { expect, it, vi } from "vitest";
+
+import { createDockerClient } from "../src/docker.js";
+
+const run = promisify(exec);
+const cli = async (...args: string[]) =>
+  (await run("docker", args)).stdout.trim();
+
+// An isolated bridge stands in for the wired interface. No household network,
+// host socket, device or existing controller is used.
+it("keeps the controller identity and closes a live private WebSocket on revocation", async () => {
+  const tag = randomBytes(4).toString("hex");
+  vi.stubEnv("SANCTUM_STACK", "test-matter-" + tag);
+  const parent = "test" + tag;
+  const subnet = "fd42:1" + tag.slice(0, 3) + ":1" + tag.slice(3, 6) + "::";
+  vi.stubEnv(
+    "SANCTUM_MATTER_LAN",
+    JSON.stringify({
+      parent,
+      ipv4: {
+        subnet: "192.168.219.0/24",
+        gateway: "192.168.219.1",
+        address: "192.168.219.22",
+      },
+      ipv6: {
+        subnet: subnet + "/64",
+        gateway: subnet + "1",
+        address: subnet + "22",
+      },
+    }),
+  );
+  const { nodeImage } = await import("../src/apps/containers.js");
+  const { stacked } = await import("../src/stack.js");
+  const { createOperations } = await import("../src/operations.js");
+  const { createServices } = await import("../src/services/services.js");
+  const { createServicesStateStore } = await import("../src/services/state.js");
+  const { serviceDefinitions, findService } =
+    await import("../src/services/registry.js");
+  const { matterImage } = await import("../src/services/matter-server.js");
+  const name = "matter-server";
+  const definition = findService(name)!;
+  const lan = definition.lan!;
+  const socket = lan.socket!;
+  const previous = serviceDefinitions.splice(
+    0,
+    serviceDefinitions.length,
+    definition,
+  );
+  const service = stacked("sanctum-matter-server");
+  const holder = stacked("sanctum-service-matter-server-holder");
+  const client = service + "-client";
+  const peer = service + "-peer";
+  const helper = service + ":test";
+  const docker = createDockerClient();
+  const dataDir = await mkdtemp(join(tmpdir(), "sanctum-matter-"));
+  try {
+    await cli(
+      "network",
+      "create",
+      "--internal",
+      "-o",
+      "com.docker.network.bridge.name=" + parent,
+      parent,
+    );
+    await new Promise<void>((resolve, reject) => {
+      const build = exec(
+        "docker",
+        ["build", "--quiet", "-t", helper, "-"],
+        (e) => (e ? reject(e) : resolve()),
+      );
+      build.stdin!.end(`FROM ${nodeImage}\nRUN apk add --no-cache nftables\n`);
+    });
+    // A bridge without a live port has no carrier.
+    await cli(
+      "run",
+      "--detach",
+      "--network",
+      parent,
+      "--name",
+      peer,
+      helper,
+      "sleep",
+      "600",
+    );
+    const store = await createServicesStateStore(dataDir);
+    let applied: Promise<void> | undefined;
+    const services = createServices({
+      docker,
+      store,
+      managerImage: async () => helper,
+      dataDir,
+      hostDevDir: dataDir,
+      operations: createOperations(),
+      log: () => {},
+      onChange: (): Promise<void> => (applied = services.reconcile()),
+    });
+    await services.start();
+    async function start() {
+      const { connection } = await services.need(name, lan.app, lan.scopes);
+      expect(connection).toEqual({
+        unix: { path: socket.path + "/server.sock" },
+      });
+      await applied;
+      expect(services.status(name)).toMatchObject({
+        state: "starting",
+        image: matterImage,
+      });
+      await expect
+        .poll(async () => (await services.endpoint(name))?.state, {
+          timeout: 60000,
+          interval: 1000,
+        })
+        .toBe("running");
+      await services.reconcile();
+      const server = await docker.getContainer(service).inspect();
+      expect(server.HostConfig.NetworkMode).toBe(
+        "container:" + (await docker.getContainer(holder).inspect()).Id,
+      );
+      expect(server.State.Health?.Status).toBe("healthy");
+      // Check listeners inside the namespace too. A blocked TCP listener
+      // would still be a control endpoint.
+      expect(
+        await cli("exec", service, "cat", "/proc/net/tcp", "/proc/net/tcp6"),
+      ).not.toMatch(/:15CC\s/);
+      await cli(
+        "run",
+        "--detach",
+        "--name",
+        client,
+        "--network",
+        "none",
+        "--read-only",
+        "--mount",
+        `type=volume,source=${socket.volume},target=${socket.path},readonly,volume-nocopy`,
+        "--entrypoint",
+        "node",
+        matterImage,
+        "-e",
+        `
+        const ws = new (require("ws"))("ws+unix://${socket.path}/server.sock:/ws");
+        ws.once("message", m => console.log(String(JSON.parse(m).compressed_fabric_id)));
+        ws.on("close", () => console.log("closed"));
+      `,
+      );
+      await expect
+        .poll(() => cli("logs", client), { timeout: 10000 })
+        .toMatch(/^\d+$/);
+      return cli("logs", client);
+    }
+    const identity = await start();
+    await services.release(name, lan.app);
+    await expect.poll(() => cli("logs", client)).toBe(identity + "\nclosed");
+    expect(services.status(name).state).toBe("off");
+    await expect(cli("inspect", service)).rejects.toThrow();
+    await expect(cli("inspect", holder)).rejects.toThrow();
+    await cli("rm", "-f", "-v", client);
+    expect(await start()).toBe(identity);
+  } finally {
+    serviceDefinitions.splice(0, serviceDefinitions.length, ...previous);
+    vi.unstubAllEnvs();
+    for (const container of [client, service, holder, peer])
+      await cli("rm", "-f", "-v", container).catch(() => {});
+    for (const volume of [socket.volume, ...definition.dataVolumes!])
+      await cli("volume", "rm", volume).catch(() => {});
+    for (const network of [lan.network, parent])
+      await cli("network", "rm", network).catch(() => {});
+    await cli("image", "rm", helper).catch(() => {});
+    await rm(dataDir, { recursive: true, force: true });
+  }
+}, 300000);

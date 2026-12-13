@@ -26,6 +26,9 @@ import { restartPolicy, stack, stacked } from "../stack.js";
 
 export type ServiceSpec = {
   image: string;
+  socket?: { volume: string; directory: string };
+  // Missing storage after first use must not silently create a new identity.
+  preserveIdentity?: true;
   entrypoint?: string[];
   env?: string[];
   cmd?: string[];
@@ -61,9 +64,14 @@ export function serviceContainerOptions(
     ...(spec.healthcheck ? { Healthcheck: spec.healthcheck } : {}),
     Labels: managedLabels(service),
     HostConfig: {
-      Binds: (spec.volumes ?? []).map(
-        (volume) => `${volume.name}:${volume.target}`,
-      ),
+      Binds: [
+        ...(spec.volumes ?? []).map(
+          (volume) => `${volume.name}:${volume.target}`,
+        ),
+        ...(spec.socket
+          ? [`${spec.socket.volume}:${spec.socket.directory}`]
+          : []),
+      ],
       ...(spec.tmpfs ? { Tmpfs: spec.tmpfs } : {}),
       ...(spec.devices
         ? {
@@ -191,6 +199,7 @@ export async function reconcileServiceContainer(options: {
   }
 
   if (!options.holder) await ensureNetwork(docker, sanctumNetworkName);
+  if (spec.socket) await ensureVolume(docker, spec.socket.volume);
   for (const volume of spec.volumes ?? []) {
     await ensureVolume(docker, volume.name);
   }

@@ -16,6 +16,7 @@ import {
   type DockerClientLike,
 } from "../docker.js";
 import { inspectService } from "../services/containers.js";
+import type { ServiceLan } from "../services/lan.js";
 import { findService } from "../services/registry.js";
 import { isOurs, stacked } from "../stack.js";
 
@@ -32,8 +33,8 @@ export function serviceNetworkName(app: string, service: string) {
   return stacked(`sanctum-app-${app}-${service}`);
 }
 
-/** The broker and HTTP networks the staged app's manifest asks for. */
-export async function appServiceNetworks(packageDir: string) {
+/** The service networks and private sockets the staged package can use. */
+export async function appServiceNetworks(packageDir: string, app: string) {
   const text = await readFile(
     join(packageDir, "sanctum-app.json"),
     "utf8",
@@ -42,7 +43,7 @@ export async function appServiceNetworks(packageDir: string) {
     throw error;
   });
   const { permissions } = (text === null ? {} : JSON.parse(text)) as {
-    permissions?: { id: string }[];
+    permissions?: { id: string; needed?: boolean }[];
   };
   const servicePrefix = "services:";
   const services = new Set(
@@ -50,14 +51,28 @@ export async function appServiceNetworks(packageDir: string) {
       .filter(({ id }) => id.startsWith(servicePrefix))
       .map(({ id }) => id.slice(servicePrefix.length)),
   );
+  const required = new Set(
+    permissions?.filter((p) => p.needed === true).map((p) => p.id),
+  );
+  const sockets: NonNullable<ServiceLan["socket"]>[] = [];
   let usesBroker = false;
   const httpServices: string[] = [];
   for (const name of services) {
     const definition = findService(name);
+    // Only the registered owner can see this folder, even if another
+    // package declares the same service. Revocation stops the sole listener.
+    const lan = definition?.lan;
+    if (
+      lan?.socket &&
+      lan.app === app &&
+      required.has(servicePrefix + name) &&
+      lan.scopes.every((scope) => required.has(`lan:${scope}:${name}`))
+    )
+      sockets.push(lan.socket);
     if (definition?.mqttTopics?.length) usesBroker = true;
     if (definition?.forApps && definition.url) httpServices.push(name);
   }
-  return { usesBroker, httpServices };
+  return { usesBroker, httpServices, sockets };
 }
 
 function inspectNetwork(docker: DockerClientLike, name: string) {

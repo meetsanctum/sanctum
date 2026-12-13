@@ -90,7 +90,10 @@ const serviceIcons: Record<keyof typeof en.services, PermissionIcon> = {
 };
 
 // Services known by their makers' names, the same in every language.
-const serviceNames: Record<string, string> = { mosquitto: "Mosquitto" };
+const serviceNames: Record<string, string> = {
+  mosquitto: "Mosquitto",
+  "matter-server": "Matter Server",
+};
 const serviceName = (id: string) =>
   Object.hasOwn(serviceNames, id) ? serviceNames[id]! : id;
 

@@ -72,7 +72,13 @@ export type ContainerCreateOptions = {
   Healthcheck?: Record<string, unknown>;
   HostConfig?: Record<string, unknown>;
   NetworkingConfig?: {
-    EndpointsConfig: Record<string, { Aliases?: string[] }>;
+    EndpointsConfig: Record<
+      string,
+      {
+        Aliases?: string[];
+        IPAMConfig?: { IPv4Address: string; IPv6Address: string };
+      }
+    >;
   };
   [key: string]: unknown;
 };
@@ -98,6 +104,13 @@ export type WaitableContainerLike = DockerContainerLike & {
   wait: (options?: {
     condition?: "not-running" | "next-exit" | "removed";
   }) => Promise<{ StatusCode: number }>;
+};
+
+type NetworkSettings = {
+  Driver?: string;
+  EnableIPv6?: boolean;
+  Options?: Record<string, string>;
+  IPAM?: { Config?: Array<{ Subnet?: string; Gateway?: string }> };
 };
 
 export type DockerClientLike = {
@@ -129,13 +142,15 @@ export type DockerClientLike = {
       onProgress?: (event: PullEvent) => void,
     ) => void;
   };
-  createNetwork: (options: {
-    Name: string;
-    CheckDuplicate?: boolean;
-    // Reaching nothing beyond the containers on it.
-    Internal?: boolean;
-    Labels?: Labels;
-  }) => Promise<unknown>;
+  createNetwork: (
+    options: NetworkSettings & {
+      Name: string;
+      CheckDuplicate?: boolean;
+      // Reaching nothing beyond the containers on it.
+      Internal?: boolean;
+      Labels?: Labels;
+    },
+  ) => Promise<unknown>;
   getNetwork: (id: string) => {
     remove: () => Promise<unknown>;
     connect: (options: { Container: string }) => Promise<unknown>;
@@ -143,7 +158,9 @@ export type DockerClientLike = {
       Container: string;
       Force?: boolean;
     }) => Promise<unknown>;
-    inspect: () => Promise<{ Labels?: Labels | null; Internal?: boolean }>;
+    inspect: () => Promise<
+      NetworkSettings & { Labels?: Labels | null; Internal?: boolean }
+    >;
   };
   listNetworks: (options?: {
     filters?: { label?: string[] };
