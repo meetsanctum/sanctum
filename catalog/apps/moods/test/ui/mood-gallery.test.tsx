@@ -21,6 +21,34 @@ const page = moodPageTest();
 const { show, calls, report, back } = page;
 
 describe("the mood gallery", () => {
+  it("keeps each preview switch's label and description in its own section", async () => {
+    page.data.devices = [];
+    await show(MoodPage, { room: "office" });
+    await press("Mood gallery");
+    const switches = document.querySelectorAll(
+      '[role="switch"][aria-label="Preview mood"]',
+    );
+    expect(switches).toHaveLength(2);
+    for (const control of switches) {
+      const section = control.closest("section")!;
+      const labelId = section.getAttribute("aria-labelledby")!;
+      const descriptionId = control.getAttribute("aria-describedby")!;
+      for (const id of [labelId, descriptionId]) {
+        const targets = [...document.querySelectorAll("[id]")].filter(
+          (element) => element.id === id,
+        );
+        expect(targets).toHaveLength(1);
+        expect(section.contains(targets[0]!)).toBe(true);
+      }
+      expect(document.getElementById(labelId)?.textContent).toBe(
+        "Preview mood",
+      );
+      expect(document.getElementById(descriptionId)?.textContent).toBe(
+        "No lights are available to preview this mood.",
+      );
+    }
+  });
+
   it.each(["Cancel", "Use mood", "Escape"])(
     "returns focus to Mood gallery after %s",
     async (action) => {

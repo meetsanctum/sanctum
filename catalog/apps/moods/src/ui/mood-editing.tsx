@@ -16,6 +16,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -133,6 +134,7 @@ export function MoodPreview({
 /** The one Preview mood switch, the same setting in the editor and its gallery. */
 export function PreviewSwitch({ editing }: { editing: MoodEditing }) {
   const { words } = useWords(moodsWords);
+  const ids = useId();
   const unavailable = !editing.previewing && !editing.canPreview;
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -144,21 +146,21 @@ export function PreviewSwitch({ editing }: { editing: MoodEditing }) {
   return (
     <section
       ref={section}
-      aria-labelledby="preview-label"
+      aria-labelledby={`${ids}-label`}
       className="@container flex flex-col gap-2"
     >
       <Card>
         <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span
-              id="preview-label"
+              id={`${ids}-label`}
               className="text-[15px] leading-5 font-medium wrap-anywhere"
             >
               {words.previewMood}
             </span>
             {description && (
               <span
-                id="preview-description"
+                id={`${ids}-description`}
                 aria-live="polite"
                 className="text-[13px] leading-[18px] text-muted-foreground wrap-anywhere"
               >
@@ -168,7 +170,7 @@ export function PreviewSwitch({ editing }: { editing: MoodEditing }) {
           </span>
           <Switch
             aria-label={words.previewMood}
-            aria-describedby={description ? "preview-description" : undefined}
+            aria-describedby={description ? `${ids}-description` : undefined}
             checked={editing.previewing}
             disabled={editing.busy || unavailable}
             onCheckedChange={(checked) => void editing.changePreview(checked)}
