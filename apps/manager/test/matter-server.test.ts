@@ -273,3 +273,90 @@ it("shares a check and discards its reply when the grants change", async () => {
   await services.matterDiagnostics();
   expect(exec).toHaveBeenCalledOnce();
 });
+
+const diagnosticReport = {
+  ipv6: "configured",
+  multicast: { ipv4: "quiet", ipv6: "quiet" },
+  thread: "unknown",
+  routes: null,
+};
+
+it.each([
+  { target: holder, change: "restarts" },
+  { target: holder, change: "is replaced" },
+  { target: service, change: "restarts" },
+  { target: service, change: "is replaced" },
+])(
+  "discards an active check when $target $change",
+  async ({ target, change }) => {
+    const { services, docker, ask } = await setup();
+    await ask();
+    await services.reconcile();
+    const output = new PassThrough();
+    const start = vi.fn(async () => output);
+    const get = docker.getContainer.bind(docker);
+    const id = docker.container(holder)!.id;
+    vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+      key === id
+        ? Object.assign(get(key), { exec: async () => ({ start }) })
+        : get(key),
+    );
+    const pending = services.matterDiagnostics();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+
+    const container = docker.container(target)!;
+    if (change === "restarts") {
+      container.startedAt = new Date(container.startedAt!.getTime() + 1000);
+    } else {
+      await docker.getContainer(container.id).remove();
+      const replacement = docker.run(container.options);
+      replacement.startedAt = container.startedAt;
+    }
+    output.end(JSON.stringify(diagnosticReport));
+
+    expect(await pending).toEqual({ service: "running", network: "inactive" });
+  },
+);
+
+it.each([
+  { response: "{", problem: "malformed JSON" },
+  {
+    response: JSON.stringify({ ...diagnosticReport, ipv6: "invalid" }),
+    problem: "an invalid report field",
+  },
+  {
+    response: JSON.stringify(diagnosticReport).padEnd(1025, " "),
+    problem: "output exceeding 1024 characters",
+  },
+])("recovers after rejecting $problem", async ({ response }) => {
+  const { services, docker, ask } = await setup();
+  await ask();
+  await services.reconcile();
+  const invalid = new PassThrough();
+  const valid = new PassThrough();
+  const start = vi
+    .fn()
+    .mockResolvedValueOnce(invalid)
+    .mockResolvedValueOnce(valid);
+  const get = docker.getContainer.bind(docker);
+  const id = docker.container(holder)!.id;
+  vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+    key === id
+      ? Object.assign(get(key), { exec: async () => ({ start }) })
+      : get(key),
+  );
+  const first = services.matterDiagnostics();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+  invalid.write(response.slice(0, 512));
+  invalid.end(response.slice(512));
+  expect(await first).toEqual({ service: "running", network: "unavailable" });
+
+  const second = services.matterDiagnostics();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+  valid.end(JSON.stringify(diagnosticReport));
+  expect(await second).toEqual({
+    service: "running",
+    network: "checked",
+    ...diagnosticReport,
+  });
+});
