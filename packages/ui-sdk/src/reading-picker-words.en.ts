@@ -23,7 +23,8 @@ export const en = {
     const days = Math.floor(hours / 24);
     return days === 1 ? "1 day ago" : `${days} days ago`;
   },
-  outOfDate: (age: string) => (age ? `Out of date · ${age}` : "Out of date"),
+  // Beside the warning icon, only when there's no age to show instead.
+  outOfDate: "Out of date",
   // What a screen reader hears beyond what a row shows.
   outOfDateSpoken: "out of date",
   chosen: "chosen",

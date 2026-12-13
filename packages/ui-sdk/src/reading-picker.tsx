@@ -53,7 +53,7 @@ export type ReadingOption = {
   value?: string;
   /** When the value came, as an ISO time, shown as its age. */
   at?: string;
-  /** Whether the value is out of date, which the row says in words. */
+  /** Whether the value is out of date: its age shows with a warning icon, and screen readers hear "out of date". */
   stale?: boolean;
   /** What else uses it, such as "Used for return"; it can still be chosen. */
   usedFor?: string;
@@ -169,7 +169,8 @@ function marked(text: string, typed: string): ReactNode {
 type Words = (typeof readingPickerWords)["en"];
 
 // What a reading's two lines on the right say: its value, or a dash while
-// it hasn't come, over its age, or that it's out of date and since when.
+// it hasn't come, over its age. An out-of-date age comes with a warning
+// icon, which says enough; only one without an age says it in words.
 function readingOf(option: ReadingOption, words: Words, now: number) {
   const age =
     option.at === undefined
@@ -181,7 +182,7 @@ function readingOf(option: ReadingOption, words: Words, now: number) {
       option.value === undefined
         ? words.checking
         : option.stale
-          ? words.outOfDate(age ?? "")
+          ? (age ?? words.outOfDate)
           : age,
     spokenAge: option.value === undefined ? words.checking : age,
   };

@@ -217,7 +217,8 @@ describe("the field", () => {
     expect(field().getAttribute("aria-label")).toBe(
       "Flow sensor: Bad Thermostat, 22.0 °C, vor 3 Tagen, veraltet",
     );
-    expect(field().textContent).toContain("Veraltet · vor 3 Tagen");
+    expect(field().textContent).toContain("vor 3 Tagen");
+    expect(field().textContent).not.toContain("Veraltet");
   });
 
   it.each([
@@ -237,10 +238,9 @@ describe("the field", () => {
         language,
       );
       expect(field().textContent).toContain(stale);
-      expect(field().textContent).not.toContain(`${stale} ·`);
+      expect(field().querySelector("svg.lucide-triangle-alert")).not.toBeNull();
       await press(field());
       expect(option("Heizung Vorlauf").textContent).toContain(stale);
-      expect(option("Heizung Vorlauf").textContent).not.toContain(`${stale} ·`);
     },
   );
 });
@@ -257,12 +257,14 @@ describe("choosing", () => {
     ]);
   });
 
-  it("says out of date in words with an icon, not by colour alone", async () => {
+  it("marks an out-of-date age with an icon, and says it to screen readers", async () => {
     await render();
     await press(field());
     const row = option("Bad Thermostat");
-    expect(row.textContent).toContain("Out of date · 3 days ago");
+    expect(row.textContent).toContain("3 days ago");
+    expect(row.textContent).not.toContain("Out of date");
     expect(row.querySelector("svg.lucide-triangle-alert")).not.toBeNull();
+    expect(row.getAttribute("aria-label")).toContain("3 days ago, out of date");
   });
 
   it("chooses a reading and closes", async () => {
