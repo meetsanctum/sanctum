@@ -117,6 +117,8 @@
 // 52 lets a driver have its devices that stay on start on after a power cut
 // (driver.staysOn).
 // 53 lets an app read sensor roll-ups (ctx.history.statistics).
-export const protocolVersion = 53;
+// 54 lets an app read the home's outside temperature (ctx.outside), its
+// history (ctx.history.outside) and follow `outside.changed`.
+export const protocolVersion = 54;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

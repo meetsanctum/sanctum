@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import {
   peopleReadPermission,
+  outsideReadPermission,
   placesLocationPermission,
   placesReadPermission,
   type AppSettings,
@@ -170,6 +171,12 @@ function eventShownTo(
   if (
     event.name === "location.changed" &&
     !permissions.includes(placesLocationPermission)
+  ) {
+    return;
+  }
+  if (
+    event.name === "outside.changed" &&
+    !permissions.includes(outsideReadPermission)
   ) {
     return;
   }
@@ -481,6 +488,22 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
           deliver(appId, follower, {
             name: "location.changed",
             location: after,
+            before,
+          });
+        }
+      }
+    },
+
+    // The outside temperature, for the apps that may read it.
+    "outside.changed"({ before, after }) {
+      for (const [appId, follower] of followers) {
+        if (
+          wants(follower, "outside.changed") &&
+          follower.permissions().includes(outsideReadPermission)
+        ) {
+          deliver(appId, follower, {
+            name: "outside.changed",
+            temperature: after,
             before,
           });
         }

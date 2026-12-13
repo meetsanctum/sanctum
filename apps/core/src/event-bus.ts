@@ -4,6 +4,7 @@ import type { MotionChange } from "./devices/motion.js";
 import type { Press } from "./devices/presses.js";
 import type { EntityChange } from "./entities/entities.js";
 import type { PersonChange } from "./people/people.js";
+import type { OutsideReadingChange } from "./outside/outside.js";
 import type { LocationChange, PlacesChange } from "./places/places.js";
 
 // What happened in the core, once it has committed, for the core's modules
@@ -26,6 +27,9 @@ export type BusEvent =
   // Every place, before and after.
   | ({ name: "places.changed" } & PlacesChange)
   | ({ name: "location.changed" } & LocationChange)
+  // The home's outside temperature: its value, its source or its going out
+  // of date.
+  | ({ name: "outside.changed" } & OutsideReadingChange)
   | ({ name: "person.changed" } & PersonChange)
   | ({ name: "entity.changed" } & EntityChange)
   // The home's language changed how an existing entity is named.
@@ -80,6 +84,8 @@ function about(event: BusEvent) {
       return "a change of the places";
     case "location.changed":
       return "a change of where the home is";
+    case "outside.changed":
+      return "a change of the outside temperature";
     case "entity.changed":
       return `a change of ${event.app}'s ${event.key}`;
     case "entity.renamed":

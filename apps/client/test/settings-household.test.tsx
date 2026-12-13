@@ -78,6 +78,15 @@ beforeEach(() => {
         };
       case "/api/places/home":
         return storedHome;
+      // No forecast and no choice: the home has no outside temperature.
+      case "/api/outside":
+        return {
+          chosen: null,
+          removed: null,
+          weatherHistoryKept: true,
+          reading: null,
+          weather: [],
+        };
       case "/api/places/home/suggest-location":
         return { ...zurich, place: "Zurich, Switzerland" };
       case "/api/places/home/update": {
@@ -112,7 +121,7 @@ const button = (name: string) =>
     (each) => each.textContent === name,
   )!;
 const hours = () =>
-  container.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  container.querySelector<HTMLButtonElement>('[role="switch"][id$="-hours"]')!;
 
 // Types into a field the way React hears it.
 async function type(field: HTMLInputElement, value: string) {

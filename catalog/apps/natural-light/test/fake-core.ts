@@ -235,6 +235,12 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       async historyStatistics() {
         throw new Error("No sensor history");
       },
+      async outsideTemperature() {
+        return null;
+      },
+      async outsideHistory() {
+        throw new Error("No outside temperature history");
+      },
       async devices() {
         holds("devices.control:light");
         await state.beforeDevices?.();

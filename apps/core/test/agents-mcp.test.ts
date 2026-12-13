@@ -151,10 +151,13 @@ describe("the MCP endpoint", () => {
       "home_overview",
       "lights",
       "device_command",
+      "outside_temperature",
       "sanctum_example_tidy",
       "sanctum_example_wait",
     ]);
-    const tool = listed.tools[3]!;
+    const tool = listed.tools.find(
+      (listed) => listed.name === "sanctum_example_tidy",
+    )!;
     expect(tool).toMatchObject({
       title: "Tidy up",
       inputSchema: {
@@ -341,6 +344,7 @@ describe("the MCP endpoint", () => {
       "home_overview",
       "lights",
       "device_command",
+      "outside_temperature",
       "sanctum_example_wait",
     ]);
 

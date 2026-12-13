@@ -182,7 +182,15 @@ export function SettingsPage(props: {
       ) : null;
     }
     case householdSettingsPage:
-      return <HouseholdSection page={back} />;
+      return (
+        <HouseholdSection
+          page={back}
+          live={props.live}
+          devices={props.devices.devices}
+          places={props.devices.places}
+          onOpenDevice={props.onOpenDevice}
+        />
+      );
     case peopleSettingsPage:
       return (
         <PeoplePage

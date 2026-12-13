@@ -21,6 +21,7 @@ import type { Problems } from "../devices/problems.js";
 import type { Presses } from "../devices/presses.js";
 import type { Entities } from "../entities/entities.js";
 import type { People } from "../people/people.js";
+import type { Outside } from "../outside/outside.js";
 import type { PlacesModule } from "../places/places.js";
 import type { AppCommits } from "./commits.js";
 import type { AppUpdates } from "./updates.js";
@@ -51,6 +52,8 @@ export type AppHostOptions = {
   places: Pick<PlacesModule, "list" | "location" | "clock" | "setLanguage">;
   devices: Devices;
   deviceHistory?: Pick<History, "statistics">;
+  // The home's outside temperature, which apps read with outside.read.
+  outside?: Pick<Outside, "temperature" | "history">;
   // Where drivers' presses go, and apps' pages' captures of them.
   presses: () => Pick<Presses, "press" | "released" | "endCaptures">;
   // Where what drivers say of firmware goes.

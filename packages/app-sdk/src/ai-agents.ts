@@ -6,6 +6,7 @@ import {
   readPermission,
   type CapabilityKind,
 } from "./devices.js";
+import { outsideReadPermission } from "./outside.js";
 import { peopleReadPermission } from "./people.js";
 import { placesReadPermission } from "./places.js";
 
@@ -172,6 +173,7 @@ export const aiAreas: readonly string[] = [
   ...capabilityKinds
     .filter((kind) => !aiControlKinds.includes(kind))
     .map(readPermission),
+  outsideReadPermission,
   announcePermission,
   activityReadPermission,
   historyReadPermission,
@@ -187,6 +189,7 @@ export const aiAreasOnAtFirst: readonly string[] = [
   controlPermission("media"),
   controlPermission("thermostat"),
   readPermission("switch"),
+  outsideReadPermission,
   announcePermission,
 ];
 

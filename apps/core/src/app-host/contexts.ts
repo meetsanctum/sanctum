@@ -27,6 +27,7 @@ import type { Presses } from "../devices/presses.js";
 import type { Entities } from "../entities/entities.js";
 import type { AgentsCanUse } from "../agents/can-use.js";
 import type { People } from "../people/people.js";
+import type { Outside } from "../outside/outside.js";
 import type { PlacesModule } from "../places/places.js";
 import { createCoreCalls } from "./calls.js";
 import { issuesText } from "./validation-issues.js";
@@ -84,6 +85,7 @@ export function createAppContexts(options: {
   places: Pick<PlacesModule, "list" | "location" | "clock" | "setLanguage">;
   devices: Devices;
   deviceHistory?: Pick<History, "statistics">;
+  outside?: Pick<Outside, "temperature" | "history">;
   entities: Entities;
   presses: () => Pick<Presses, "press" | "released">;
   firmware: () => Pick<Firmware, "report">;
@@ -227,6 +229,16 @@ export function createAppContexts(options: {
       devices: snapshot?.devices ?? options.devices,
       get deviceHistory() {
         return snapshot?.active ? undefined : options.deviceHistory;
+      },
+      outside: options.outside && {
+        temperature: () =>
+          snapshot?.outside
+            ? snapshot.outside.temperature()
+            : options.outside!.temperature(),
+        history: (query) => {
+          if (snapshot?.active) throw new ActionCallError("forbidden");
+          return options.outside!.history(query);
+        },
       },
       presses: {
         press: (driver, press) => options.presses().press(driver, press),

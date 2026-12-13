@@ -3,8 +3,11 @@ import {
   languages,
   speechLanguage,
   temperatureUnits,
+  type DeviceInfo,
   type HomeLocation,
   type Language,
+  type OutsideSettings,
+  type Places,
   type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
@@ -17,6 +20,7 @@ import {
   SegmentedControl,
   Switch,
   useWords,
+  type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import {
   useEffect,
@@ -27,8 +31,24 @@ import {
 } from "react";
 
 import { Section } from "./components";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./components/ui/dialog";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { outsideWords } from "./outside-words";
+import {
+  OutsideField,
+  outsideChangeOf,
+  outsideDraftOf,
+  useOutsideSettings,
+  type OutsideDraft,
+} from "./settings-outside";
 import { settingsTitles } from "./settings-title-words";
 import { settingsWords } from "./settings-words";
 
@@ -44,7 +64,9 @@ import { settingsWords } from "./settings-words";
 // Celsius. 24-hour time is how the home writes times, 14:30 or 2:30 PM, on
 // every screen and device alike. The language is the home's one language,
 // which smart speakers hear and speak, or English where Sanctum can't hear
-// or speak it; the Assistant's page shows it and links here.
+// or speak it; the Assistant's page shows it and links here. The outside
+// temperature is the one reading apps, automations and the Assistant use
+// (settings-outside.tsx), saved with the rest.
 
 type Coordinates = {
   latitude: number;
@@ -77,6 +99,13 @@ const field =
 export function HouseholdSection(props: {
   // The way back of Settings' Household page, which it is the whole of.
   page?: ReactNode;
+  // The shell's live socket, devices and places, for the outside
+  // temperature's choices.
+  live?: LiveFeed;
+  devices?: readonly DeviceInfo[];
+  places?: Places;
+  // Opens a sensor's detail, for its own history setting.
+  onOpenDevice?: (deviceId: string) => void;
 }) {
   const { language, words: titles } = useWords(settingsTitles);
   return (
@@ -86,7 +115,12 @@ export function HouseholdSection(props: {
       titleLang={language}
       page={props.page ?? null}
     >
-      <HomeForm />
+      <HomeForm
+        live={props.live}
+        devices={props.devices ?? []}
+        places={props.places}
+        onOpenDevice={props.onOpenDevice}
+      />
     </Section>
   );
 }
@@ -148,9 +182,15 @@ function whereOf(
   return valid ? { timeZone, coordinates } : undefined;
 }
 
-function HomeForm() {
+function HomeForm(props: {
+  live?: LiveFeed;
+  devices: readonly DeviceInfo[];
+  places?: Places;
+  onOpenDevice?: (deviceId: string) => void;
+}) {
   const { language, words: allWords } = useWords(settingsWords);
   const words = allWords.household;
+  const outsideSaid = outsideWords[language];
   const ids = useId();
   const unitName = useId();
   const [home, setHome] = useState<HomeInfo>();
@@ -174,8 +214,22 @@ function HomeForm() {
       isCurrent = false;
     };
   }, []);
+  // After the home's details, which the form waits for.
+  const [outside, setOutside] = useOutsideSettings(props.live);
+  // Undefined until someone changes it here, so the core's changes show.
+  const [outsideEdit, setOutsideEdit] = useState<OutsideDraft>();
+  const [isAsking, setIsAsking] = useState(false);
 
   if (!home || !draft) return null;
+
+  const outsideDraft = outside && (outsideEdit ?? outsideDraftOf(outside));
+  const outsideChange =
+    outside && outsideDraft ? outsideChangeOf(outside, outsideDraft) : null;
+  const changeOutside = (next: OutsideDraft) => {
+    setOutsideEdit(next);
+    setNote(undefined);
+    setProblem(undefined);
+  };
 
   const change =
     <K extends keyof Draft>(key: K) =>
@@ -203,7 +257,7 @@ function HomeForm() {
     ...(draft.hourCycle !== home.hourCycle && { hourCycle: draft.hourCycle }),
     ...(draft.language !== home.language && { language: draft.language }),
   };
-  const unchanged = Object.keys(changes).length === 0;
+  const unchanged = Object.keys(changes).length === 0 && !outsideChange;
   const hasCoordinates = !!(draft.latitude.trim() || draft.longitude.trim());
   const needsTimeZone = !draft.timeZone.trim() && hasCoordinates;
   const dropsElevation = !!draft.elevation.trim() && !hasCoordinates;
@@ -254,33 +308,36 @@ function HomeForm() {
     }
   };
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async (event?: FormEvent, confirmed = false) => {
+    event?.preventDefault();
     if (working || where === undefined || !name || unchanged) return;
+    // Not keeping Weather's history deletes it, so it asks first.
+    if (outsideChange?.weatherHistoryKept === false && !confirmed) {
+      setIsAsking(true);
+      return;
+    }
     setWorking("saving");
     setNote(undefined);
     setProblem(undefined);
     try {
-      const saved = await coreJson<HomeInfo>("/api/places/home/update", {
-        method: "POST",
-        json: changes,
-      });
-      setHome(saved);
-      // Rebase from what the core saved, preserving only edits made while
-      // the request was in flight.
-      setDraft((current) => {
-        const next = draftOf(saved);
-        if (!current || current === draft) return next;
-        const keys = Object.keys(draft) as (keyof Draft)[];
-        return {
-          ...next,
-          ...Object.fromEntries(
-            keys
-              .filter((key) => current[key] !== draft[key])
-              .map((key) => [key, current[key]]),
-          ),
-        };
-      });
+      if (Object.keys(changes).length > 0) await saveHome();
+      if (outsideChange) {
+        try {
+          setOutside(
+            await coreJson<OutsideSettings>("/api/outside/update", {
+              method: "POST",
+              json: outsideChange,
+            }),
+          );
+          setOutsideEdit(undefined);
+        } catch (error) {
+          setProblem({
+            title: outsideSaid.notSaved,
+            reason: problemReason(language, error),
+          });
+          return;
+        }
+      }
       setNote({ kind: "saved" });
     } catch (error) {
       setProblem({
@@ -293,6 +350,29 @@ function HomeForm() {
     } finally {
       setWorking(undefined);
     }
+  };
+
+  // The home's own details, rebased on what the core saved, keeping only
+  // the edits made while the request was in flight.
+  const saveHome = async () => {
+    const saved = await coreJson<HomeInfo>("/api/places/home/update", {
+      method: "POST",
+      json: changes,
+    });
+    setHome(saved);
+    setDraft((current) => {
+      const next = draftOf(saved);
+      if (!current || current === draft) return next;
+      const keys = Object.keys(draft) as (keyof Draft)[];
+      return {
+        ...next,
+        ...Object.fromEntries(
+          keys
+            .filter((key) => current[key] !== draft[key])
+            .map((key) => [key, current[key]]),
+        ),
+      };
+    });
   };
 
   return (
@@ -390,6 +470,19 @@ function HomeForm() {
           {words.temperatureUnitHint}
         </span>
       </div>
+      {outside && outsideDraft && (
+        <OutsideField
+          settings={outside}
+          draft={outsideDraft}
+          onChange={changeOutside}
+          devices={props.devices}
+          places={props.places}
+          unit={draft.temperatureUnit}
+          hasLocation={home.coordinates !== null}
+          onOpenDevice={props.onOpenDevice}
+          labelClassName={label}
+        />
+      )}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={`${ids}-hours`} className="text-sm font-medium">
@@ -461,6 +554,34 @@ function HomeForm() {
         </Button>
       </div>
       <p className={`m-0 ${label}`}>{words.suggestAbout}</p>
+      <Dialog open={isAsking} onOpenChange={setIsAsking}>
+        <DialogContent lang={language} showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{outsideSaid.forgetTitle}</DialogTitle>
+            <DialogDescription>{outsideSaid.forgetAbout}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              onClick={() => setIsAsking(false)}
+            >
+              {outsideSaid.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setIsAsking(false);
+                void save(undefined, true);
+              }}
+            >
+              {outsideSaid.deleteHistory}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

@@ -60,6 +60,7 @@ import { createLiveUpdates } from "./live-updates.js";
 import { createPages } from "./pages/pages.js";
 import { createPeople, type People } from "./people/people.js";
 import { createPins } from "./pins/pins.js";
+import { createOutside } from "./outside/outside.js";
 import { createPlaces } from "./places/places.js";
 import { assembleSystem } from "./system/assembly.js";
 import { createDisplays } from "./display/displays.js";
@@ -321,6 +322,17 @@ export async function createModules(
     log,
     now,
   });
+  // The home's outside temperature, from the source the household chose.
+  const outside = createOutside(db, {
+    devices,
+    entities,
+    sensorHistory: history,
+    record: activity.for("places"),
+    onChange: (change) =>
+      eventBus.publish({ name: "outside.changed", ...change }),
+    log,
+    now,
+  });
   // A remote's held button brightening or dimming lights, through each
   // light's driver.
   const holds = createHolds({
@@ -518,6 +530,7 @@ export async function createModules(
     places,
     devices,
     deviceHistory: history,
+    outside,
     presses: () => presses,
     onEvent: (event) => eventBus.publish({ name: "app.emitted", ...event }),
     pairing: () => pairing,
@@ -660,6 +673,7 @@ export async function createModules(
     activity,
     activityViews: activityViews.forAgents,
     history,
+    outside,
     speech,
     now,
   });
@@ -674,6 +688,7 @@ export async function createModules(
     history,
     holds,
     languageChanged,
+    outside,
     learning,
     listening,
     live,
@@ -711,6 +726,7 @@ export async function createModules(
     eventBus,
     blobs,
     history,
+    outside,
     pairing,
     notificationBar,
   });
@@ -758,6 +774,7 @@ export async function createModules(
     pages,
     workflows,
     history,
+    outside,
     notificationBar,
     // What the manager finds on the home's network, which starts with the
     // core (core.ts); none under a manager that can't look.

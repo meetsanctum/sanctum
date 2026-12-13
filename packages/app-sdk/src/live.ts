@@ -7,6 +7,7 @@ import type { EntityInfo } from "./entities.js";
 import type { Hearing } from "./hearing.js";
 import type { Language } from "./languages.js";
 import type { NotificationBarItem } from "./notification-bar.js";
+import type { OutsideTemperature } from "./outside.js";
 import type { PairingInfo } from "./pairing.js";
 import type { Places } from "./places.js";
 import type { RequestEvent } from "./requests.js";
@@ -102,6 +103,16 @@ export type LiveHistoryKept = {
   kept: boolean;
 };
 
+/**
+ * The home's outside temperature changed: its value, its source or its
+ * going out of date; null with none. Settings → Household reads its
+ * choices again.
+ */
+export type LiveOutside = {
+  type: "outside";
+  temperature: OutsideTemperature | null;
+};
+
 /** The household's pinned apps changed: all of them, in their order. Only the shell gets it. */
 export type LivePins = { type: "pins"; apps: string[] };
 
@@ -176,6 +187,7 @@ export type LiveMessage =
   | LiveDashboards
   | LivePins
   | LiveHistoryKept
+  | LiveOutside
   | LiveActivity
   | LiveOffer
   | LiveSystem

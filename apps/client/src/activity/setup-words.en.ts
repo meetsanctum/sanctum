@@ -62,6 +62,11 @@ export const en = {
     de: "Set the home's language to German",
   },
   lookedUpHome: "Looked up where the home is",
+  outside: {
+    chose: "Chose where the outside temperature comes from",
+    keptWeather: "Kept Weather's outside temperature history",
+    forgotWeather: "Stopped keeping Weather's outside temperature history",
+  },
   setSignIn: (name?: string) => `Set ${whose(name, "a")} sign-in`,
   removedSignIn: (name?: string) => `Removed ${whose(name, "a")} sign-in`,
   changedPassword: (name?: string) => `Changed ${whose(name, "a")} password`,

@@ -11,6 +11,7 @@ import type { Language } from "./languages.js";
 import { turnOnType } from "./lights.js";
 import { modelsUsePermission } from "./models.js";
 import { moodType } from "./moods.js";
+import { outsideHistoryPermission, outsideReadPermission } from "./outside.js";
 import { de } from "./permission-words.de.js";
 import { en } from "./permission-words.en.js";
 import { forecastType, sunType } from "./weather.js";
@@ -116,6 +117,14 @@ const fixed: Record<string, Fixed> = {
   },
   "places.read": { words: (words) => words.places, icon: "door-closed" },
   "places.location": { words: (words) => words.location, icon: "map-pin" },
+  [outsideReadPermission]: {
+    words: (words) => words.outside,
+    icon: "thermometer",
+  },
+  [outsideHistoryPermission]: {
+    words: (words) => words.outsideHistory,
+    icon: "history",
+  },
   "people.read": { words: (words) => words.people, icon: "users" },
   // Areas of the core's AI agents can use (ai-agents.ts); no app asks for them.
   [activityReadPermission]: { words: (words) => words.activity, icon: "list" },

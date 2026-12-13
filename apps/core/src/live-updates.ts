@@ -29,6 +29,8 @@ import type {
   LiveLanguage,
   LiveModelSourceChanged,
   LiveNotificationBar,
+  LiveOutside,
+  OutsideTemperature,
   NotificationBarItem,
   LiveRequest,
   PairingInfo,
@@ -196,6 +198,13 @@ export function createLiveUpdates(
     pins(apps: string[]) {
       connections.publish((principal): LivePins | undefined =>
         admitted(principal, pinRules.read) ? { type: "pins", apps } : undefined,
+      );
+    },
+
+    // The outside temperature, as GET /api/outside has it, for every client.
+    outside(temperature: OutsideTemperature | null) {
+      connections.publish((principal): LiveOutside | undefined =>
+        reads(principal) ? { type: "outside", temperature } : undefined,
       );
     },
 

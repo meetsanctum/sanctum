@@ -3,6 +3,7 @@ import {
   defineAction,
   defineApp,
   defineEntityType,
+  forecastType,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -142,19 +143,21 @@ describe("the core's tools for AI agents", () => {
   it("lists each while its area is on", async () => {
     const { client, area } = await household();
 
-    // Lights, media players and thermostats start on, and with them device
-    // commands; the rest start off.
+    // Lights, media players, thermostats and the outside temperature start
+    // on, and with them device commands; the rest start off.
     expect(await names(client)).toEqual([
       "home_overview",
       "lights",
       "device_command",
       "entities",
+      "outside_temperature",
       "sanctum_example_glow",
     ]);
 
     await area(controlPermission("light"), false);
     await area(controlPermission("media"), false);
     await area(controlPermission("thermostat"), false);
+    await area("outside.read", false);
     await area("activity.read", true);
     await area("history.read", true);
     expect(await names(client)).toEqual([
@@ -716,6 +719,37 @@ describe("the core's tools for AI agents", () => {
     expect(
       await call(client, "history", { device: lamp, capability: "light" }),
     ).toMatchObject({ isError: true, content: { error: "not_found" } });
+  });
+
+  it("reads the outside temperature while its area is on", async () => {
+    const { core, client, area } = await household();
+    expect(await call(client, "outside_temperature", {})).toEqual({
+      isError: false,
+      content: { temperature: null },
+    });
+    core.entities.publish("sanctum.weather", {
+      type: forecastType.id,
+      key: "forecast",
+      name: "Weather",
+      state: {
+        timeZone: "Europe/Zurich",
+        updatedAt: core.now().toISOString(),
+        current: { temperatureC: 3.5, weatherCode: 3, isDay: true },
+        days: [],
+      },
+    });
+    expect(await call(client, "outside_temperature", {})).toMatchObject({
+      isError: false,
+      content: {
+        temperature: {
+          source: { kind: "weather", app: "sanctum.weather" },
+          temperatureC: 3.5,
+          outOfDate: false,
+        },
+      },
+    });
+    await area("outside.read", false);
+    expect(await names(client)).not.toContain("outside_temperature");
   });
 
   it("keeps history within the last ten days of the core's clock", async () => {

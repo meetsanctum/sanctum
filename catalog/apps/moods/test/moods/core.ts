@@ -162,6 +162,12 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     async historyStatistics() {
       throw new Error("No sensor history");
     },
+    async outsideTemperature() {
+      return null;
+    },
+    async outsideHistory() {
+      throw new Error("No outside temperature history");
+    },
     async devices() {
       state.deviceReads += 1;
       if (state.failDeviceReads > 0) {

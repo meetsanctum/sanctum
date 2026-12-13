@@ -181,6 +181,7 @@ export function createAppHost(options: AppHostOptions) {
     contexts,
     people: options.people,
     places: options.places,
+    outside: options.outside,
     devices: options.devices,
     entities: options.entities,
     presses: options.presses,

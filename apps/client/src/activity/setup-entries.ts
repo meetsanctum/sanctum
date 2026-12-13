@@ -80,6 +80,12 @@ export function setupEntry(
       );
     case "home.suggestLocation":
       return said(words.lookedUpHome);
+    case "outside.choose":
+      return said(words.outside.chose);
+    case "outside.keepWeather":
+      return said(words.outside.keptWeather);
+    case "outside.forgetWeather":
+      return said(words.outside.forgotWeather);
     case "login.set":
       return said(words.setSignIn(name));
     case "login.remove":
