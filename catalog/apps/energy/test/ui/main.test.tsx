@@ -105,7 +105,9 @@ function mount(data = initial()) {
       row.textContent?.startsWith(label),
     )!;
   const enter = async (label: string, value: string) => {
-    const input = field(label).querySelector("input")!;
+    const input =
+      el.querySelector<HTMLInputElement>(`input[name="${label}"]`) ??
+      field(label).querySelector("input")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -211,16 +213,20 @@ it("configures heating and sensor bindings through Settings and reloads the over
   const { el, call, press, enter, select, render } = mount(data);
   await render();
   await press("Settings");
-  await select("Heat Source", "pump");
-  await enter("Name", "Utility pump");
-  await select("Heat Distribution", "floor");
-  await enter("Name", "Downstairs");
+  await select("source", "pump");
+  await enter("sourceName", "Utility pump");
+  await select("distribution", "floor");
+  await enter("distributionName", "Downstairs");
   await select("Flow", JSON.stringify([flow.device, flow.capability]));
   await select("Return", JSON.stringify([back.device, back.capability]));
   await select("distribution", "radiators");
   await select("Outside temperature", "weather");
   await press("Save");
-  expect(call).toHaveBeenNthCalledWith(2, "energy.update", {
+  expect(call).toHaveBeenNthCalledWith(2, "energy.overview", {
+    weatherHistory: false,
+    previewWeather: true,
+  });
+  expect(call).toHaveBeenNthCalledWith(3, "energy.update", {
     revision: 7,
     change: {
       type: "setup",
@@ -236,7 +242,7 @@ it("configures heating and sensor bindings through Settings and reloads the over
       },
     },
   });
-  expect(call).toHaveBeenNthCalledWith(3, "energy.overview", {
+  expect(call).toHaveBeenNthCalledWith(4, "energy.overview", {
     weatherHistory: false,
   });
   expect(el.querySelector("form")).toBeNull();
@@ -254,21 +260,18 @@ it.each(["battery", "none"] as const)(
     const { el, call, press, enter, select, render } = mount(data);
     await render();
     await press("Settings");
-    await press("Edit Boiler");
-    await enter("Name", "");
+    await enter("sourceName", "");
     await select("source", "");
-    await press("Edit Heating");
-    await enter("Name", "");
-    await select("distribution", "");
-    await press("Edit Cellar");
+    await enter("distributionName", "");
+    if (storage !== "none") await select("distribution", "");
     await enter("Reserve (L)", "4000");
     await press("Save");
     expect(call).toHaveBeenCalledTimes(1);
-    expect(el.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       "The reserve must be below capacity.",
     );
-    await enter("Name", "");
-    await select("storage", storage === "none" ? "" : storage);
+    await enter("tankName", "");
+    await select("storage", storage);
     await press("Save");
     expect(call).toHaveBeenNthCalledWith(2, "energy.update", {
       revision: 7,
@@ -277,7 +280,8 @@ it.each(["battery", "none"] as const)(
         settings: {
           ...data.settings,
           source: null,
-          distribution: null,
+          distribution: storage === "none" ? "floor" : null,
+          distributionName: storage === "none" ? "Floor heating" : "Heating",
           storage: storage === "none" ? null : storage,
         },
       },
@@ -330,4 +334,155 @@ it("clears retained temperature history on a live refresh without waiting for po
   ).toHaveLength(2);
   expect(el.querySelector('[aria-label="Temperature history"]')).toBeNull();
   expect(el.textContent).toContain("Flow · Sensor history is off.");
+});
+
+it("uses type placeholders, requires a storage choice once and keeps heating-only settings", async () => {
+  const data = initial();
+  data.revision = 0;
+  data.entries = [];
+  data.settings = {
+    ...data.settings,
+    source: null,
+    sourceName: "Wärmequelle",
+    distributionName: "Heat Distribution",
+    storage: null,
+  };
+  const { el, press, render, select, call, enter } = mount(data);
+  await render();
+  await press("Set up Energy");
+  expect([...el.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+    "Heat Source",
+    "Heat Distribution",
+    "Storage",
+  ]);
+  expect(el.textContent).not.toMatch(
+    /Reporting interval|Done|Other Systems|App Permissions/,
+  );
+  await select("source", "oil");
+  await select("distribution", "floor");
+  const input = (name: string) =>
+    el.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  expect(input("sourceName").value).toBe("");
+  expect(input("sourceName").placeholder).toBe("Oil boiler");
+  expect(input("distributionName").placeholder).toBe("Floor heating");
+  await enter("sourceName", "Loft");
+  await select("source", "pump");
+  expect(input("sourceName").value).toBe("Loft");
+  expect(input("sourceName").placeholder).toBe("Heat pump");
+  await enter("sourceName", "  ");
+  await press("Save");
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+    "To track heating only, select None.",
+  );
+  expect(document.activeElement).toBe(
+    el.querySelector('select[name="storage"]'),
+  );
+  await select("storage", "none");
+  expect(el.querySelector('[role="alert"]')).toBeNull();
+  await press("Save");
+  expect(call).toHaveBeenCalledWith("energy.update", {
+    revision: 0,
+    change: {
+      type: "setup",
+      settings: {
+        ...data.settings,
+        source: "pump",
+        sourceName: "Heat pump",
+        distribution: "floor",
+        distributionName: "Floor heating",
+      },
+    },
+  });
+  expect(el.querySelector("#heat")?.parentElement?.textContent).toBe(
+    "Floor heating",
+  );
+  await press("Edit");
+  expect(input("sourceName").value).toBe("");
+  expect(input("distributionName").value).toBe("");
+  expect(el.querySelector<HTMLSelectElement>('[name="storage"]')?.value).toBe(
+    "none",
+  );
+  await select("distribution", "radiators");
+  await press("Save");
+  expect(el.querySelector("#heat")?.textContent).toBe("Radiators");
+});
+
+it("previews sensor changes without replacing the draft or accepting a newer revision", async () => {
+  const data = initial();
+  data.settings.distribution = "floor";
+  data.canReadSensors = true;
+  data.sensors = [
+    {
+      device: "pipe",
+      capability: "temp",
+      name: "Pipe",
+      intervalMinutes: null,
+      at: null,
+      available: true,
+      value: 28.6,
+    },
+  ];
+  const { el, call, press, render, select, enter, subscribe } = mount(data);
+  await render();
+  await press("Settings");
+  const pipe = JSON.stringify(["pipe", "temp"]);
+  for (const label of ["Flow", "Return", "Outside temperature"])
+    await select(label, pipe);
+  const selected = () =>
+    [...el.querySelectorAll("option:checked")]
+      .map((o) => o.textContent)
+      .filter((v) => v?.startsWith("Pipe"));
+  expect(selected()).toEqual(Array(3).fill("Pipe · 28.6°C"));
+  await press("Save");
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+    "Choose separate flow and return sensors.",
+  );
+  expect(document.activeElement).toBe(el.querySelector('[name="back"]'));
+  await select("Return", "");
+  await enter("distributionName", "Downstairs");
+  call.mockResolvedValueOnce({
+    ...data,
+    revision: 8,
+    sensors: [{ ...data.sensors[0]!, value: 29.2 }],
+  });
+  await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
+  expect(selected()).toEqual(Array(2).fill("Pipe · 29.2°C"));
+  call.mockRejectedValueOnce(new Error("conflict"));
+  await press("Save");
+  expect(call).toHaveBeenLastCalledWith(
+    "energy.update",
+    expect.objectContaining({ revision: 7 }),
+  );
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+    "Couldn’t save Energy settings",
+  );
+  expect(
+    el.querySelector<HTMLInputElement>('[name="distributionName"]')?.value,
+  ).toBe("Downstairs");
+  await press("Cancel");
+  expect(el.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("explains invalid numbers and avoids saving a hidden tank draft", async () => {
+  const data = initial();
+  data.entries = [];
+  const { el, press, render, select, enter, call } = mount(data);
+  await render();
+  await press("Settings");
+  await enter("capacity", "");
+  await press("Save");
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+    "tank capacity",
+  );
+  await select("storage", "battery");
+  await enter("charge", "101");
+  await press("Save");
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+    "between 0% and 100%",
+  );
+  expect(call).toHaveBeenCalledTimes(1);
+  await enter("charge", "42");
+  await press("Save");
+  expect(el.textContent).toContain("42%");
 });

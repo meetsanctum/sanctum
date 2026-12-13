@@ -1,312 +1,345 @@
-import { icons, PageSection, useWords } from "@meetsanctum/ui-sdk";
+import {
+  formatTemperature,
+  PageSection,
+  Problem,
+  useTemperatureUnit,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { useState } from "react";
-import type { Binding, Setup, Snapshot } from "../model";
+import type { Setup, Snapshot } from "../model";
 import { energyWords } from "../words";
-import { Equipment, Field, Select, note } from "./fields";
+import { customName, key } from "./equipment";
+import { Field, Select, note } from "./fields";
 
-export const key = (part: Binding) =>
-  JSON.stringify([part.device, part.capability]);
+function draft(s: Setup) {
+  return {
+    ...s,
+    sourceName: customName(s.sourceName, "source", s.source),
+    distributionName: customName(
+      s.distributionName,
+      "distribution",
+      s.distribution,
+    ),
+    tankName: customName(s.tankName, "tank", "tank"),
+    batteryName: customName(s.batteryName, "battery", "battery"),
+  };
+}
+
 export function Settings({
   data,
   save,
-  editDistribution,
 }: {
-  editDistribution?: boolean;
   data: Snapshot;
   save: (settings: Setup) => void;
 }) {
-  const { words: w } = useWords(energyWords);
-  const [s, set] = useState(data.settings);
-  const patch = (changes: Partial<Setup>) => set({ ...s, ...changes });
-  const [expanded, expand] = useState(editDistribution ? "distribution" : "");
-  const edit = (id: string) => ({
-    label: expanded === id ? w.done : w.edit,
-    expanded: expanded === id,
-    toggle: () => expand(expanded === id ? "" : id),
-  });
-  const selectType = (id: "source" | "distribution" | "storage", v: string) => {
-    if (id === "distribution" && !v)
-      patch({ distribution: null, flow: null, back: null });
-    else patch({ [id]: v || null });
-    expand(v ? id : "");
+  const { language, words: w } = useWords(energyWords);
+  const unit = useTemperatureUnit();
+  const [s, set] = useState(() => draft(data.settings));
+  const [hasStorageChoice, chooseStorage] = useState(
+    data.revision > 0 || data.settings.storage !== null,
+  );
+  const [problem, report] = useState<{ field: string; reason: string }>();
+  const patch = (changes: Partial<Setup>) => {
+    report(undefined);
+    set({ ...s, ...changes });
   };
-  // Keep drafts while switching types. Only save edits for active equipment.
+  const locked = data.entries.length > 0;
+  const nothing: [string, string] = ["", w.none];
   function saveActive() {
     const saved = data.settings;
     const next = { ...s };
-    if (!s.source) next.sourceName = saved.sourceName;
-    if (!s.distribution) next.distributionName = saved.distributionName;
-    if (s.storage !== "tank") {
+    const original = draft(saved);
+    next.sourceName = s.source
+      ? s.sourceName.trim() || w[s.source]
+      : original.sourceName || w.source;
+    next.distributionName = s.distribution
+      ? s.distributionName.trim() || w[s.distribution]
+      : original.distributionName || w.distribution;
+    if (!s.distribution) {
+      next.flow = null;
+      next.back = null;
+    }
+    if (s.storage === "tank") {
+      next.tankName = s.tankName.trim() || w.tank;
+    } else {
       next.tankName = saved.tankName;
       next.capacity = saved.capacity;
       next.reserve = saved.reserve;
       next.lead = saved.lead;
       next.currency = saved.currency;
     }
-    if (s.storage !== "battery") {
+    if (s.storage === "battery") {
+      next.batteryName = s.batteryName.trim() || w.battery;
+    } else {
       next.batteryName = saved.batteryName;
       next.batteryCapacity = saved.batteryCapacity;
       next.charge = saved.charge;
     }
     save(next);
   }
-  const locked = data.entries.length > 0;
-  const nothing: [string, string] = ["", w.none];
-  function probe(field: "flow" | "back" | "outside") {
-    const selected = s[field];
-    const options: [string, string][] = data.sensors.map((p) => [
-      key(p),
-      p.name,
-    ]);
-    options.unshift(field === "outside" ? ["none", w.none] : nothing);
-    if (field === "outside") options.unshift(["weather", w.weather]);
-    const value =
-      typeof selected === "string" ? selected : selected ? key(selected) : "";
-    if (!options.some(([id]) => id === value)) options.push([value, w.missing]);
-    const bindingProps = {
-      label: w[field],
-      options,
-      value,
-      onChange: (id: string) => {
-        const probe = data.sensors.find((p) => key(p) === id);
-        patch({
-          [field]: probe
-            ? {
-                device: probe.device,
-                capability: probe.capability,
-                intervalMinutes: null,
-              }
-            : id || null,
-        });
-      },
-    };
+
+  function name(
+    field: "sourceName" | "distributionName" | "tankName" | "batteryName",
+    placeholder: string,
+  ) {
     return (
-      <>
-        {field === "outside" ? (
-          <Equipment icon={icons.Thermometer} {...bindingProps} />
-        ) : (
-          <Select {...bindingProps} />
-        )}
-        {expanded === "distribution" &&
-          selected &&
-          typeof selected !== "string" && (
-            <Field
-              label={w.interval}
-              required={false}
-              type="number"
-              min={1}
-              max={1440}
-              value={selected.intervalMinutes ?? ""}
-              onChange={(e) =>
-                patch({
-                  [field]: {
-                    ...selected,
-                    intervalMinutes: e.target.value
-                      ? e.target.valueAsNumber
-                      : null,
-                  },
-                })
-              }
-            />
-          )}
-      </>
+      <Field
+        label={w.itemName}
+        name={field}
+        required={false}
+        placeholder={placeholder}
+        maxLength={64}
+        value={s[field]}
+        onChange={(e) => patch({ [field]: e.target.value })}
+      />
     );
   }
-  const duplicate = s.flow && s.back && key(s.flow) === key(s.back);
+  const temp = (value: number | null) =>
+    unit && value !== null
+      ? formatTemperature(value, unit, { language })
+      : w.noData;
+  const options = data.sensors.map((p): [string, string, string] => [
+    key(p),
+    p.name,
+    p.available ? temp(p.value) : w.unknown,
+  ]);
+  function probe(field: "flow" | "back" | "outside") {
+    const selected = s[field];
+    const choices: [string, string, string?][] = [...options];
+    if (field === "outside") {
+      const weather = data.weather;
+      choices.unshift(
+        [
+          "weather",
+          w.weather,
+          !weather
+            ? w.noData
+            : Date.now() - Date.parse(weather.at) >= 7200000
+              ? w.stale
+              : temp(weather.value),
+        ],
+        ["none", w.none],
+      );
+    } else choices.unshift(nothing);
+    const value =
+      typeof selected === "string" ? selected : selected ? key(selected) : "";
+    if (!choices.some(([id]) => id === value)) choices.push([value, w.missing]);
+    return (
+      <Select
+        invalid={invalid(field)}
+        name={field}
+        label={w[field]}
+        value={value}
+        options={choices}
+        onChange={(id) => {
+          const sensor = data.sensors.find((p) => key(p) === id);
+          patch({
+            [field]: sensor
+              ? {
+                  device: sensor.device,
+                  capability: sensor.capability,
+                  intervalMinutes: null,
+                }
+              : id || null,
+          });
+        }}
+      />
+    );
+  }
+
+  const numeric = {
+    capacity: w.capacityRange,
+    reserve: w.reserveRange,
+    lead: w.leadRange,
+    batteryCapacity: w.batteryRange,
+    charge: w.chargeRange,
+  };
+  function submit(form: HTMLFormElement) {
+    function reject(field: string, reason: string) {
+      report({ field, reason });
+      const control = form.elements.namedItem(field);
+      if (control instanceof HTMLElement) {
+        control.focus();
+        control.scrollIntoView?.({ block: "center" });
+      }
+    }
+    if (s.distribution && s.flow && s.back && key(s.flow) === key(s.back))
+      return reject("back", w.distinct);
+    if (!hasStorageChoice) return reject("storage", w.chooseStorageHelp);
+    if (!s.storage && !s.distribution)
+      return reject("distribution", w.chooseEquipment);
+    for (const [field, reason] of Object.entries(numeric)) {
+      const input = form.elements.namedItem(field);
+      if (input instanceof HTMLInputElement && !input.validity.valid)
+        return reject(field, reason);
+    }
+    if (s.storage === "tank" && s.reserve >= s.capacity)
+      return reject("reserve", w.low);
+    saveActive();
+  }
+  function feedback(section: "distribution" | "storage") {
+    if (!problem) return null;
+    const heating =
+      problem.field === "back" || problem.field === "distribution";
+    if (heating !== (section === "distribution")) return null;
+    return (
+      <div id="energy-problem" className="mt-2">
+        <Problem title={w.notSaved}>{problem.reason}</Problem>
+      </div>
+    );
+  }
+  const invalid = (field: string) => problem?.field === field;
   return (
     <form
-      className="flex flex-col gap-6 [--edit-width:4.5rem] in-[[lang=de]]:[--edit-width:7.5rem]"
+      className="energy-settings flex flex-col gap-6"
       id="energy-edit"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (duplicate) expand("distribution");
-        else if (s.storage === "tank" && s.reserve >= s.capacity)
-          expand("storage");
-        else saveActive();
+        submit(e.currentTarget);
       }}
     >
       <PageSection id="source" title={w.source}>
-        <Equipment
-          icon={s.source === "pump" ? icons.Fan : icons.Flame}
-          edit={edit("source")}
-          label={s.source ? s.sourceName : w.source}
+        <Select
+          name="source"
+          label={w.type}
           value={s.source ?? ""}
           options={[nothing, ["oil", w.oil], ["pump", w.pump]]}
           disabled={[w.gas, w.pellet, w.district]}
-          onChange={(v) => selectType("source", v)}
+          onChange={(v) => patch({ source: (v as Setup["source"]) || null })}
         />
-        {s.source && expanded === "source" && (
-          <Field
-            label={w.itemName}
-            maxLength={64}
-            value={s.sourceName}
-            onChange={(e) => patch({ sourceName: e.target.value })}
+        {s.source && name("sourceName", w[s.source])}
+      </PageSection>
+      <div>
+        <PageSection id="distribution" title={w.distribution}>
+          <Select
+            name="distribution"
+            label={w.type}
+            invalid={invalid("distribution")}
+            value={s.distribution ?? ""}
+            options={[nothing, ["floor", w.floor], ["radiators", w.radiators]]}
+            disabled={[w.fan, w.air, w.wall]}
+            onChange={(v) =>
+              patch({ distribution: (v as Setup["distribution"]) || null })
+            }
           />
-        )}
-      </PageSection>
-      <PageSection id="distribution" title={w.distribution}>
-        <Equipment
-          icon={s.distribution === "radiators" ? icons.Heater : icons.Waves}
-          edit={edit("distribution")}
-          hint={
-            s.distribution
-              ? [s.flow, s.back]
-                  .map(
-                    (part) =>
-                      part &&
-                      data.sensors.find((item) => key(item) === key(part))
-                        ?.name,
-                  )
-                  .filter(Boolean)
-                  .join(" · ")
-              : undefined
-          }
-          label={s.distribution ? s.distributionName : w.distribution}
-          value={s.distribution ?? ""}
-          options={[nothing, ["floor", w.floor], ["radiators", w.radiators]]}
-          disabled={[w.fan, w.air, w.wall]}
-          onChange={(v) => selectType("distribution", v)}
-        />
-        {s.distribution && expanded === "distribution" && (
-          <>
-            <Field
-              label={w.itemName}
-              maxLength={64}
-              value={s.distributionName}
-              onChange={(e) => patch({ distributionName: e.target.value })}
-            />
-            {probe("flow")}
-            {probe("back")}
-            {duplicate && (
-              <p role="alert" className={note}>
-                {w.distinct}
-              </p>
-            )}
-          </>
-        )}
-        {probe("outside")}
-      </PageSection>
-      <PageSection id="storage" title={w.storage}>
-        <Equipment
-          icon={s.storage === "battery" ? icons.BatteryCharging : icons.Fuel}
-          edit={edit("storage")}
-          label={
-            s.storage === "tank"
-              ? s.tankName
-              : s.storage === "battery"
-                ? s.batteryName
-                : w.storage
-          }
-          value={s.storage ?? ""}
-          options={[nothing, ["tank", w.tank], ["battery", w.battery]]}
-          disabled={[w.pellets, w.gasTank]}
-          onChange={(v) => selectType("storage", v)}
-        />
-        {s.storage === "tank" && expanded === "storage" && (
-          <>
-            <Field
-              label={w.itemName}
-              maxLength={64}
-              value={s.tankName}
-              onChange={(e) => patch({ tankName: e.target.value })}
-            />
-            <Field
-              type="number"
-              label={w.capacity}
-              min={1}
-              max={1000000}
-              disabled={locked}
-              defaultValue={s.capacity}
-              onChange={(e) => patch({ capacity: e.target.valueAsNumber })}
-            />
-            <Field
-              type="number"
-              label={w.reserve}
-              min={0}
-              defaultValue={s.reserve}
-              onChange={(e) => patch({ reserve: e.target.valueAsNumber })}
-            />
-            {s.reserve >= s.capacity && (
-              <p role="alert" className={note}>
-                {w.low}
-              </p>
-            )}
-            <Field
-              type="number"
-              label={w.lead}
-              min={1}
-              max={90}
-              defaultValue={s.lead}
-              onChange={(e) => patch({ lead: e.target.valueAsNumber })}
-            />
-            <Select
-              label={w.currency}
-              value={s.currency}
-              options={(locked
-                ? [s.currency]
-                : ["CHF", "EUR", "GBP", "USD"]
-              ).map((code) => [code, code])}
-              onChange={(v) => patch({ currency: v as Setup["currency"] })}
-            />
-            {locked && <p className={note}>{w.lock}</p>}
-          </>
-        )}
-        {s.storage === "battery" && expanded === "storage" && (
-          <>
-            <Field
-              label={w.itemName}
-              maxLength={64}
-              value={s.batteryName}
-              onChange={(e) => patch({ batteryName: e.target.value })}
-            />
-            <Field
-              type="number"
-              label={w.batteryCapacity}
-              step="any"
-              min={0.01}
-              max={1000000}
-              defaultValue={s.batteryCapacity}
-              onChange={(e) =>
-                patch({ batteryCapacity: e.target.valueAsNumber })
-              }
-            />
-            <Field
-              type="number"
-              label={w.charge}
-              step="any"
-              min={0}
-              max={100}
-              required={false}
-              defaultValue={s.charge ?? ""}
-              onChange={(e) =>
-                patch({
-                  charge: e.target.value ? e.target.valueAsNumber : null,
-                })
-              }
-            />
-          </>
-        )}
-      </PageSection>
-      <PageSection id="other" title={w.other} hint={w.soon}>
-        {[w.electricity, w.solar, w.ev].map((label) => (
-          <p key={label} aria-disabled className={note}>
-            {label}
-          </p>
-        ))}
-      </PageSection>
-      <PageSection id="access" title={w.permissions}>
-        <p className={note}>
-          {w.sensors} · {data.canReadSensors ? w.on : w.off}
-        </p>
-        <p className={note}>
-          {w.sensorHistory} · {data.canReadHistory ? w.on : w.off}
-        </p>
-        {s.outside === "weather" && (
-          <p className={note}>
-            {w.weather} · {data.canReadWeather ? w.on : w.off}
-          </p>
-        )}
-      </PageSection>
+          {s.distribution && (
+            <>
+              {name("distributionName", w[s.distribution])}
+              {probe("flow")}
+              {probe("back")}
+            </>
+          )}
+          {probe("outside")}
+        </PageSection>
+        {feedback("distribution")}
+      </div>
+      <div>
+        <PageSection id="storage" title={w.storage}>
+          <Select
+            name="storage"
+            label={w.type}
+            invalid={invalid("storage")}
+            value={hasStorageChoice ? (s.storage ?? "none") : ""}
+            options={[
+              ...(!hasStorageChoice
+                ? [["", w.chooseStorage] as [string, string]]
+                : []),
+              ["none", w.noStorage],
+              ["tank", w.tank],
+              ["battery", w.battery],
+            ]}
+            disabled={[w.pellets, w.gasTank]}
+            onChange={(v) => {
+              chooseStorage(true);
+              patch({ storage: v === "none" ? null : (v as Setup["storage"]) });
+            }}
+          />
+          {s.storage === "tank" && (
+            <>
+              {name("tankName", w.tank)}
+              <Field
+                type="number"
+                label={w.capacity}
+                name="capacity"
+                invalid={invalid("capacity")}
+                min={1}
+                max={1000000}
+                disabled={locked}
+                defaultValue={Number.isFinite(s.capacity) ? s.capacity : ""}
+                onChange={(e) => patch({ capacity: e.target.valueAsNumber })}
+              />
+              <Field
+                type="number"
+                label={w.reserve}
+                name="reserve"
+                invalid={invalid("reserve")}
+                min={0}
+                max={999999}
+                defaultValue={Number.isFinite(s.reserve) ? s.reserve : ""}
+                onChange={(e) => patch({ reserve: e.target.valueAsNumber })}
+              />
+              <Field
+                type="number"
+                label={w.lead}
+                name="lead"
+                invalid={invalid("lead")}
+                min={1}
+                max={90}
+                defaultValue={Number.isFinite(s.lead) ? s.lead : ""}
+                onChange={(e) => patch({ lead: e.target.valueAsNumber })}
+              />
+              <Select
+                label={w.currency}
+                value={s.currency}
+                options={(locked
+                  ? [s.currency]
+                  : ["CHF", "EUR", "GBP", "USD"]
+                ).map((code) => [code, code])}
+                onChange={(v) => patch({ currency: v as Setup["currency"] })}
+              />
+              {locked && <p className={note}>{w.lock}</p>}
+            </>
+          )}
+          {s.storage === "battery" && (
+            <>
+              {name("batteryName", w.battery)}
+              <Field
+                type="number"
+                label={w.batteryCapacity}
+                name="batteryCapacity"
+                invalid={invalid("batteryCapacity")}
+                step="any"
+                min={0.01}
+                max={1000000}
+                defaultValue={
+                  Number.isFinite(s.batteryCapacity) ? s.batteryCapacity : ""
+                }
+                onChange={(e) =>
+                  patch({ batteryCapacity: e.target.valueAsNumber })
+                }
+              />
+              <Field
+                type="number"
+                label={w.charge}
+                name="charge"
+                invalid={invalid("charge")}
+                step="any"
+                min={0}
+                max={100}
+                required={false}
+                defaultValue={s.charge ?? ""}
+                onChange={(e) =>
+                  patch({
+                    charge: e.target.value ? e.target.valueAsNumber : null,
+                  })
+                }
+              />
+            </>
+          )}
+        </PageSection>
+        {feedback("storage")}
+      </div>
     </form>
   );
 }

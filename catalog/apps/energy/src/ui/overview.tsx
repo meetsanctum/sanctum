@@ -15,7 +15,7 @@ import { useState, type ReactNode } from "react";
 import type { Snapshot, Binding } from "../model";
 import { oil, consumption, litres } from "../oil";
 import { energyWords } from "../words";
-import { key } from "./settings";
+import { customName, key } from "./equipment";
 import { note } from "./fields";
 import { TemperatureChart, DailyUse } from "./charts";
 import { Tank } from "./tank";
@@ -75,9 +75,7 @@ function Temperatures({
     <PageSection
       id="heat"
       title={s.distribution ? w[s.distribution] : w.sensors}
-      hint={
-        s.distributionName === w.distribution ? undefined : s.distributionName
-      }
+      hint={customName(s.distributionName, "distribution", s.distribution)}
       action={
         <Button variant="outline" size="sm" onClick={edit}>
           <icons.Pencil aria-hidden />
@@ -148,11 +146,9 @@ function Temperatures({
 export function Overview({
   data,
   open,
-  editSensors,
   refresh,
 }: {
   refresh?: number;
-  editSensors?: () => void;
   data: Snapshot;
   open: (page: "settings" | "reading" | "delivery") => void;
 }) {
@@ -187,7 +183,7 @@ export function Overview({
         <Temperatures
           refresh={refresh}
           data={data}
-          edit={editSensors ?? (() => open("settings"))}
+          edit={() => open("settings")}
         />
       )}
       {s.storage === "battery" && (

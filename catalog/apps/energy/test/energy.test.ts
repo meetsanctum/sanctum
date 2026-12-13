@@ -390,6 +390,16 @@ it("keeps only current hourly observations, honours permissions and never uses f
       change: { type: "setup", settings: { ...settings, outside: "none" } },
     });
     expect(await read()).toMatchObject({ weather: null, weatherHistory: [] });
+    const preview = () => call("energy.overview", { previewWeather: true });
+    expect(await preview()).toMatchObject({
+      weather: { value: 3.2 },
+      weatherHistory: [],
+    });
+    granted = false;
+    expect(await preview()).toMatchObject({
+      weather: null,
+      weatherHistory: [],
+    });
   } finally {
     storage.close();
   }
