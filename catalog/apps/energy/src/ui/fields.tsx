@@ -61,9 +61,11 @@ export function Select({
           name={name}
           aria-invalid={invalid}
           aria-describedby={invalid ? "energy-problem" : undefined}
+          // Keep native option text in the menu. The closed control aligns
+          // the reading separately so a long name never pushes it out.
           className={
             reading
-              ? "w-full [&>select]:transition-none [&>select]:text-transparent forced-colors:[&>select]:text-[CanvasText]"
+              ? "w-full [&>select]:indent-[100%] [&_option]:indent-0"
               : "w-full"
           }
           value={value}
@@ -83,7 +85,7 @@ export function Select({
         {reading && (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-9 left-2.5 flex items-center justify-between gap-2 text-sm forced-colors:hidden"
+            className="pointer-events-none absolute inset-y-0 right-9 left-2.5 flex items-center justify-between gap-2 text-sm"
           >
             <span className="truncate">{selected[1]}</span>
             <span className="shrink-0 text-muted-foreground tabular-nums">
