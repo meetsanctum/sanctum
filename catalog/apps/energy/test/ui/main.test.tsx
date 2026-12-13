@@ -464,6 +464,145 @@ it("previews sensor changes without replacing the draft or accepting a newer rev
   expect(el.querySelector('[role="alert"]')).toBeNull();
 });
 
+it("clears failed preview readings, keeps choices and edits, and recovers on refresh", async () => {
+  const data = initial();
+  data.settings.distribution = "floor";
+  data.canReadSensors = data.canReadWeather = true;
+  data.weather = { at: new Date().toISOString(), value: 5.1 };
+  data.sensors = ["Pipe", "Garden"].map((name, i) => ({
+    device: name.toLowerCase(),
+    capability: "temp",
+    name,
+    intervalMinutes: null,
+    at: null,
+    available: true,
+    value: i ? 8.4 : 28.6,
+  }));
+  const { el, call, press, render, select, enter, subscribe } = mount(data);
+  await render();
+  await press("Settings");
+  const pipe = JSON.stringify(["pipe", "temp"]);
+  await select("Flow", pipe);
+  await select("Outside temperature", "weather");
+  await enter("distributionName", "Downstairs");
+  const choices = () =>
+    [
+      ...el.querySelectorAll<HTMLOptionElement>(
+        'select[name="outside"] option',
+      ),
+    ].map((option) => [option.value, option.textContent]);
+  const expectDraft = () => {
+    expect(el.querySelector<HTMLSelectElement>('[name="flow"]')?.value).toBe(
+      pipe,
+    );
+    expect(el.querySelector<HTMLSelectElement>('[name="outside"]')?.value).toBe(
+      "weather",
+    );
+    expect(
+      el.querySelector<HTMLInputElement>('[name="distributionName"]')?.value,
+    ).toBe("Downstairs");
+  };
+  expect(choices()).toEqual([
+    ["weather", "Weather · 5.1°C"],
+    ["none", "None"],
+    [pipe, "Pipe · 28.6°C"],
+    [JSON.stringify(["garden", "temp"]), "Garden · 8.4°C"],
+  ]);
+  call.mockRejectedValueOnce(new Error("preview unavailable"));
+  await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
+  expect(call).toHaveBeenLastCalledWith("energy.overview", {
+    weatherHistory: false,
+    previewWeather: true,
+  });
+  expect(choices()).toEqual([
+    ["weather", "Weather · No reading"],
+    ["none", "None"],
+    [pipe, "Pipe · No reading"],
+    [JSON.stringify(["garden", "temp"]), "Garden · No reading"],
+  ]);
+  expectDraft();
+  expect(el.querySelector('[role="alert"]')).toBeNull();
+  call.mockResolvedValueOnce({
+    ...data,
+    weather: { ...data.weather, value: 6.2 },
+    sensors: data.sensors.map((sensor) => ({ ...sensor, value: 29.2 })),
+  });
+  await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
+  expect(choices()).toEqual([
+    ["weather", "Weather · 6.2°C"],
+    ["none", "None"],
+    [pipe, "Pipe · 29.2°C"],
+    [JSON.stringify(["garden", "temp"]), "Garden · 29.2°C"],
+  ]);
+  expectDraft();
+});
+
+it.each(["device", "entity"] as const)(
+  "refreshes unselected preview readings on a %s message",
+  async (type) => {
+    const data = initial();
+    data.canReadSensors = data.canReadWeather = true;
+    data.weather = { at: new Date().toISOString(), value: 5.1 };
+    data.sensors = [
+      {
+        device: "garden",
+        capability: "temp",
+        name: "Garden",
+        intervalMinutes: null,
+        at: null,
+        available: true,
+        value: 8.4,
+      },
+    ];
+    const { el, call, press, render, subscribe } = mount(data);
+    await render();
+    await press("Settings");
+    const outside = el.querySelector<HTMLSelectElement>('[name="outside"]')!;
+    expect(outside.value).toBe("none");
+    const reading = () =>
+      outside.querySelector(
+        `option[value='${type === "device" ? JSON.stringify(["garden", "temp"]) : "weather"}']`,
+      )?.textContent;
+    expect(reading()).toBe(
+      type === "device" ? "Garden · 8.4°C" : "Weather · 5.1°C",
+    );
+    call.mockClear();
+    call.mockResolvedValueOnce({
+      ...data,
+      sensors: [{ ...data.sensors[0]!, value: 9.2 }],
+      weather: { ...data.weather, value: 6.2 },
+    });
+    await act(async () =>
+      subscribe.mock.calls.at(-1)![0].message?.(
+        type === "device"
+          ? { type, id: "garden", device: null }
+          : {
+              type,
+              app: "sanctum.example",
+              key: "forecast",
+              entity: {
+                app: "sanctum.example",
+                key: "forecast",
+                type: "weather.forecast",
+                name: "Weather",
+                state: {},
+                updatedAt: new Date().toISOString(),
+              },
+              was: null,
+            },
+      ),
+    );
+    expect(call).toHaveBeenCalledExactlyOnceWith("energy.overview", {
+      weatherHistory: false,
+      previewWeather: true,
+    });
+    expect(reading()).toBe(
+      type === "device" ? "Garden · 9.2°C" : "Weather · 6.2°C",
+    );
+    expect(outside.value).toBe("none");
+  },
+);
+
 it("explains invalid numbers and avoids saving a hidden tank draft", async () => {
   const data = initial();
   data.entries = [];
