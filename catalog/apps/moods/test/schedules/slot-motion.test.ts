@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TurnOn } from "@meetsanctum/app-sdk";
+import { ActionError, type TurnOn } from "@meetsanctum/app-sdk";
 
 import {
   createMood,
@@ -182,6 +182,61 @@ describe("motion in one scheduled slot", () => {
       ["second", { on: false }],
     ]);
   });
+  it.each(["partial failure", "refusal"])(
+    "relinquishes the timer after an activation's %s",
+    async (failure) => {
+      const { call, slot, changeDevice, state, core } = await kitchen();
+      await changeDevice("counter", (d) => {
+        d.capabilities.push({
+          ...lightCapability({ on: false }),
+          id: "second",
+        });
+      });
+      await call(updateMood, {
+        id: slot.moodId,
+        lights: ["light", "second"].map((capability) => ({
+          device: "counter",
+          capability,
+          state: { on: true, brightness: 10 },
+        })),
+      });
+      await call(scheduleMood, slot);
+      const command = core.command.bind(core);
+      const sending = vi
+        .spyOn(core, "command")
+        .mockImplementation(async (input) => {
+          if (input.capability === "second") {
+            throw failure === "refusal"
+              ? new ActionError("needs_approval")
+              : new Error("unavailable");
+          }
+          return command(input);
+        });
+      try {
+        if (failure === "refusal") {
+          await expect(call(slotMotion, arrive)).rejects.toMatchObject({
+            code: "needs_approval",
+          });
+        } else {
+          expect(await call(slotMotion, arrive)).toEqual({
+            sent: 1,
+            failed: [{ device: "counter", capability: "second" }],
+          });
+        }
+      } finally {
+        sending.mockRestore();
+      }
+      await changeDevice("counter", (d) => {
+        d.capabilities = ["light", "second"].map((id) => ({
+          ...lightCapability({ on: true, brightness: 10 }),
+          id,
+        }));
+      });
+      state.commands.length = 0;
+      expect(await call(slotMotion, quiet)).toEqual({ sent: 0, failed: [] });
+      expect(state.commands).toEqual([]);
+    },
+  );
   it("leaves lights owned by an earlier occurrence on during the next occurrence", async () => {
     const { call, slot, show, state } = await kitchen();
     await call(scheduleMood, slot);

@@ -73,6 +73,26 @@ describe("the mood editor's draft", () => {
     ).toBe(1);
   });
 
+  it("keeps an offline light's current draft when scaling from the original balance", () => {
+    const room = [
+      light("ceiling", { on: true, brightness: 100 }),
+      light("counter", { on: true, brightness: 50 }),
+    ];
+    const balance = fillDraft(new Map(), room);
+    const reduced = scaleBrightness(balance, room, 50);
+    room[1]!.device.availability = "offline";
+    const raised = scaleBrightness(reduced, room, 80, balance);
+    expect(moodLightsOf(raised, room).map((l) => l.state)).toEqual([
+      { on: true, brightness: 80 },
+      { on: true, brightness: 25 },
+    ]);
+    const restored = scaleBrightness(raised, room, 100, balance);
+    expect(moodLightsOf(restored, room).map((l) => l.state)).toEqual([
+      { on: true, brightness: 100 },
+      { on: true, brightness: 25 },
+    ]);
+  });
+
   it("starts a preset in a dark room and respects lights deliberately left off in a lit one", () => {
     const preset = smartDefinition("aurora")!;
     for (const room of [[desk], [desk, lamp]]) {

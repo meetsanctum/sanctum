@@ -130,8 +130,8 @@ describe("Moods", () => {
     await settled();
     await core.workflows.settled();
     await expect
-      .poll(() => radio.received.map(({ command }) => command.key))
-      .toEqual(["lamp-1"]);
+      .poll(() => radio.received.map(({ command }) => command))
+      .toMatchObject([{ key: "lamp-1", command: { on: true } }]);
   });
 
   it("has a room's moods counted before the room is removed", async () => {

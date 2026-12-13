@@ -162,13 +162,14 @@ export function scaleBrightness(
   draft: Draft,
   lights: readonly Light[],
   value: number,
+  balance: Draft = draft,
 ): Draft {
-  const peak = moodBrightness(draft, lights);
-  if (!peak || peak === value) return draft;
+  const peak = moodBrightness(balance, lights);
+  if (!peak || (balance === draft && peak === value)) return draft;
   const next = new Map(draft);
   for (const light of lights) {
     const key = keyOf(light);
-    const lamp = draft.get(key);
+    const lamp = balance.get(key);
     if (!lamp?.on || !editable(light) || !light.capability.features.brightness)
       continue;
     const brightness = Math.max(

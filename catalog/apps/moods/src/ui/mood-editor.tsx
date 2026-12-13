@@ -249,7 +249,7 @@ function MoodEditor(props: {
   const shown =
     sliding === undefined
       ? draft
-      : scaleBrightness(balance ?? draft, lights, sliding);
+      : scaleBrightness(draft, lights, sliding, balance);
   const current = () => fillDraft(new Map(), lights);
   const moodLights = useMemo(() => {
     const states = moodLightsOf(staged, lights, source);
@@ -527,7 +527,7 @@ function MoodEditor(props: {
                   setSliding(undefined);
                   if (value !== undefined && value !== level) {
                     setBalance(balance ?? draft);
-                    setDraft(scaleBrightness(balance ?? draft, lights, value));
+                    setDraft(scaleBrightness(draft, lights, value, balance));
                   }
                 }}
               />
