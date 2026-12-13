@@ -1,9 +1,12 @@
+import { serviceLanGrant } from "@meetsanctum/app-sdk";
+import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 import { durably, type CoreDatabase } from "../database.js";
 import type { Entities } from "../entities/entities.js";
 import type { JobCalls, KeptWorkflowCalls } from "./app-work.js";
 import type { InstalledApp } from "./installed.js";
+import { appGrants } from "./schema.js";
 import type { AppUpdates } from "./updates.js";
 import type { AppVersions } from "./versions.js";
 
@@ -58,6 +61,28 @@ export function createAppCommits(options: {
           if (!claims.jobs.has(key)) jobs!.cancel(appId, key);
         }
         const endRuns = workflows?.sweep(appId, claims.workflows);
+        // Retire dropped network grants only once the new package succeeds.
+        // A rollback still needs the previous version's exact permissions.
+        const known = db
+          .select({ permission: appGrants.permission })
+          .from(appGrants)
+          .where(eq(appGrants.appId, appId))
+          .all();
+        for (const { permission } of known) {
+          if (
+            serviceLanGrant(permission) &&
+            !manifest.permissions.some((p) => p.id === permission)
+          ) {
+            db.delete(appGrants)
+              .where(
+                and(
+                  eq(appGrants.appId, appId),
+                  eq(appGrants.permission, permission),
+                ),
+              )
+              .run();
+          }
+        }
         versions.started(manifest, { ...commit, update: updating.id });
         const row = updates.committing(manifest);
         return () => {

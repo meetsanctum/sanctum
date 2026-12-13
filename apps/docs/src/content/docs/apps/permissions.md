@@ -62,6 +62,17 @@ These are the permissions the apps in Sanctum ask for:
 Each website has its own permission. Weather sends your home's location
 and time zone to Open-Meteo to fetch the forecast.
 
+## Local network access for a service
+
+A network permission that names a service applies only to that service.
+UDP lets it send and receive messages on approved local networks. IPv6
+lets it use local IPv6 addresses. Multicast DNS lets it find devices
+using local discovery messages.
+
+Each permission has its own switch. Turning one off stops the service and
+pauses the app that needs it. A service update that needs more access
+waits for your approval.
+
 ## What needs no permission
 
 Every app can know your home's time zone, and whether it writes times as

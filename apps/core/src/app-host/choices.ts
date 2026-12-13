@@ -65,6 +65,10 @@ export function createAppChoices<Entry extends Chosen>(options: {
   // goes off only once it is. Nothing when there is nothing to take back;
   // rejects, leaving it on, when it cannot be.
   beforeOff?: (entry: Entry, permission: string) => Promise<void> | undefined;
+  // Saving failed, and a fresh read confirms the same entry still holds
+  // exactly its grants from before the save. Restore what pre-revocation
+  // took away.
+  onPermissionSaveFailed?: (entry: Entry, permission: string) => Promise<void>;
   // Someone granted an app a permission or took it away.
   onPermission?: (entry: Entry, permission: string, granted: boolean) => void;
   // Someone asked for an app again after it stopped for good: whether it can be.
@@ -253,28 +257,55 @@ export function createAppChoices<Entry extends Chosen>(options: {
     if (installed.get(appId) !== entry) {
       throw new ActionCallError("not_found");
     }
-    const changed = options.grants.set(
-      entry.manifest,
-      permission,
-      granted,
-      () =>
-        record(
-          appId,
-          action,
-          who,
-          "ok",
-          undefined,
-          `${permission} ${granted ? "on" : "off"}`,
-        ),
-    );
-    if (changed) {
-      const before = entry.granted;
-      entry.granted = options.grants.of(entry.manifest);
-      entry.grantsRevision += 1;
-      options.eventsForApps.permissions(appId, before, entry.granted);
-      options.onPermission?.(entry, permission, granted);
+    const previousGrants = [...entry.granted];
+    const previousRevision = entry.grantsRevision;
+    waiting.add(appId);
+    try {
+      let changed: boolean;
+      let saved: string[];
+      try {
+        changed = options.grants.set(entry.manifest, permission, granted, () =>
+          record(
+            appId,
+            action,
+            who,
+            "ok",
+            undefined,
+            `${permission} ${granted ? "on" : "off"}`,
+          ),
+        );
+        saved = options.grants.of(entry.manifest);
+      } catch (error) {
+        if (takingBack && installed.get(appId) === entry) {
+          try {
+            const saved = options.grants.of(entry.manifest);
+            if (
+              installed.get(appId) === entry &&
+              entry.grantsRevision === previousRevision &&
+              saved.includes(permission) &&
+              saved.length === previousGrants.length &&
+              previousGrants.every((id) => saved.includes(id))
+            )
+              await options.onPermissionSaveFailed?.(entry, permission);
+          } catch (recoveryError) {
+            log(
+              `apps: ${appId}'s permission recovery failed (${message(recoveryError)})`,
+            );
+          }
+        }
+        throw error;
+      }
+      if (changed || takingBack) {
+        const before = entry.granted;
+        entry.granted = saved;
+        entry.grantsRevision += 1;
+        options.eventsForApps.permissions(appId, before, entry.granted);
+        options.onPermission?.(entry, permission, granted);
+      }
+      return [...entry.granted];
+    } finally {
+      waiting.delete(appId);
     }
-    return [...entry.granted];
   }
 
   return {

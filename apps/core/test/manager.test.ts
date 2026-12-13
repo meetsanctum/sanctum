@@ -614,6 +614,22 @@ describe("the manager client", () => {
     ]);
   });
 
+  it("sends scoped service grants only to the dedicated route", async () => {
+    const { client, socketPath } = await setUp();
+    const { server, received } = await listen(socketPath, 204, {
+      connection: {},
+    });
+    open.push({ server });
+    await client.needService("example", "sanctum.example", ["udp", "ipv6"]);
+    expect(received).toEqual([
+      {
+        method: "PUT",
+        url: "/api/services/example/apps/sanctum.example/lan",
+        body: { scopes: ["udp", "ipv6"] },
+      },
+    ]);
+  });
+
   it("asks the manager to keep and release Piper for the core", async () => {
     const { client, socketPath } = await setUp();
     const { server, received } = await listen(socketPath, 204, {

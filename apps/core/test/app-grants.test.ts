@@ -5,7 +5,7 @@ import {
   type PermissionRequest,
   type PermissionsEvent,
 } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { createActivity } from "../src/activity/activity.js";
@@ -250,6 +250,58 @@ describe("apps' grants", () => {
     expect(
       again.apps.list().find((app) => app.id === "test.rooms")!.permissions,
     ).toEqual(["places.read"]);
+  });
+
+  it("keep a running app's hooks untouched when saving an unrelated permission fails", async () => {
+    const start = vi.fn();
+    const stop = vi.fn();
+    const core = await testCore({
+      apps: [
+        {
+          origin: "official",
+          app: defineApp({
+            id: "sanctum.example",
+            name: "Example",
+            version: "1.0.0",
+            core: "^2.0.0",
+            permissions: [
+              {
+                id: "people.read",
+                reason: "Show who lives here.",
+                needed: true,
+              },
+            ],
+            actions: [],
+            events: [],
+            start,
+            stop,
+          }),
+        },
+      ],
+    });
+    const { principal } = await signedIn(core);
+    expect(start).toHaveBeenCalledOnce();
+    core.db.$client.exec(`
+      CREATE TRIGGER refuse_permission_change BEFORE UPDATE ON app_grants
+      BEGIN SELECT RAISE(ABORT, 'Cannot save permission'); END;
+    `);
+    try {
+      await expect(
+        core.apps.setPermission({
+          principal,
+          appId: "sanctum.example",
+          permission: "people.read",
+          granted: false,
+        }),
+      ).rejects.toThrow("Cannot save permission");
+      expect(stop).not.toHaveBeenCalled();
+      expect(start).toHaveBeenCalledOnce();
+      expect(
+        core.apps.list().find((app) => app.id === "sanctum.example"),
+      ).toMatchObject({ state: "running", permissions: ["people.read"] });
+    } finally {
+      core.db.$client.exec("DROP TRIGGER refuse_permission_change");
+    }
   });
 
   it("only answer what an app asks for", async () => {

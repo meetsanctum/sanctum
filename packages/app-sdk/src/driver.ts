@@ -1,6 +1,7 @@
 import { assertDriverProblems } from "./device-problems.js";
 import { registerPermission } from "./devices.js";
 import { discoveredServices, isMalformedDiscover } from "./discovery.js";
+import { assertServiceLanPermissions } from "./service-lan.js";
 import { assertLanPermissions } from "./lan.js";
 import type { AppDefinition } from "./index.js";
 
@@ -78,4 +79,5 @@ export function assertDriver(app: AppDefinition, asked: readonly string[]) {
   }
   // It reaches only devices it finds, on the ports it names.
   assertLanPermissions(asked);
+  assertServiceLanPermissions(app.permissions);
 }

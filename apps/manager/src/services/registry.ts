@@ -1,3 +1,4 @@
+import type { ServiceLan } from "./lan.js";
 import type { ServiceSpec } from "./containers.js";
 import { mosquittoSpec, type MqttClient } from "./mosquitto.js";
 import { ollamaData, ollamaMemoryMb, ollamaSpec, ollamaUrl } from "./ollama.js";
@@ -51,23 +52,12 @@ export type ServiceDefinition = {
   // Whether an app may ask for it. Apps reach the broker only through the
   // services that use it.
   forApps: boolean;
-  // Whether the core may ask for it for itself, as for speech it makes.
-  forCore?: true;
   // It takes a token only the core is given, beside its url, which the
   // manager makes the first time the core wants it.
   token?: true;
-  // Topics the service uses on the broker, as a client with its own account.
-  // An app that asks for the service gets an account for the same topics.
-  mqttTopics?: string[];
   // What an app needs to know to use the service, besides its broker account,
   // on a host with this much memory, in MB.
   connection?: (hostMemoryMb: number) => Record<string, unknown>;
-  // Where the core reaches it. Apps that ask for an HTTP service reach it
-  // on a network shared only with it (apps/service-networks.ts).
-  url?: string;
-  // Its image is large: it downloads while the others go on, and the
-  // service runs once it's there.
-  largeImage?: true;
   // Publish its endpoint only after Docker's health check passes.
   readyWhenHealthy?: true;
   // A failed health probe during setup, while the container must keep running.
@@ -88,7 +78,31 @@ export type ServiceDefinition = {
   memoryMb: number | ((hostMemoryMb: number) => number);
   // Check that a request from the core fits beside apps and other services.
   checkMemory?: true;
-};
+} & (
+  | {
+      lan?: never;
+      // Whether the core may ask for it for itself, as for speech it makes.
+      forCore?: true;
+      // Topics the service uses on the broker, as a client with its own account.
+      // An app that asks for the service gets an account for the same topics.
+      mqttTopics?: string[];
+      // Where the core reaches it. Apps that ask for an HTTP service reach it
+      // on a network shared only with it (apps/service-networks.ts).
+      url?: string;
+      // Its image is large: it downloads while the others go on, and the
+      // service runs once it's there.
+      largeImage?: true;
+    }
+  | {
+      // An isolated service for one app. Its network never joins a broker or
+      // an app's HTTP network.
+      lan: ServiceLan;
+      forCore?: never;
+      mqttTopics?: never;
+      url?: never;
+      largeImage?: never;
+    }
+);
 
 // In the order they start.
 export const serviceDefinitions: ServiceDefinition[] = [

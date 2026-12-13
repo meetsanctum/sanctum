@@ -1,3 +1,4 @@
+import { serviceLanGrant } from "./service-lan.js";
 import { discoveredServices } from "./discovery.js";
 
 // Reaching devices on the home's network. An app never has the network to
@@ -65,7 +66,9 @@ export function lanRange(permission: string): LanRange | null {
 
 /** Whether a permission id is a lan: one that names no port or range it can. */
 export const isMalformedLan = (permission: string) =>
-  permission.startsWith("lan:") && lanRange(permission) === null;
+  permission.startsWith("lan:") &&
+  lanRange(permission) === null &&
+  !serviceLanGrant(permission);
 
 /** The ports a set of permissions names, one range per permission, in order. */
 export const lanRanges = (permissions: readonly string[]) =>

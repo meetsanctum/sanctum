@@ -1,7 +1,7 @@
 import { ManagerRefusal, type ManagerClient } from "../manager.js";
 import type { AppGrants } from "./grants.js";
 import type { ApartPackage } from "./loader.js";
-import { declaredServices, servicePermission } from "./services.js";
+import { declaredServices, serviceAccess } from "./services.js";
 
 // An update that needs more memory than is left beside the other apps waits
 // for room, the app staying on its version (waiting.ts), and starts by itself
@@ -50,7 +50,7 @@ export function updateRoom(options: {
       memoryMb: runtime.memory,
       dataMb: runtime.data,
       services: declaredServices(manifest).filter((name) =>
-        granted.includes(servicePermission(name)),
+        serviceAccess(manifest, granted, name),
       ),
     };
     try {

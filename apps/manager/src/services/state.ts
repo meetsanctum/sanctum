@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { readJson, writeJson } from "../state.js";
+import type { ServiceScopes } from "./lan.js";
 import type { ServiceSpec } from "./containers.js";
 import type { ZigbeeCoordinatorChoice } from "./zigbee-coordinator.js";
 
@@ -28,11 +29,16 @@ export type ImageChange = {
   // When it began, for how long its time under observation holds the slot for
   // the host's other operations (operations.ts).
   startedAt?: string;
+  // Exits observed for a service restarted by the manager, which Docker's
+  // automatic restart count does not include. Each exit counts only once.
+  exits?: { count: number; last: string };
 };
 
 export type ServicesState = {
   // The apps that asked for each service, by service name.
   apps: Record<string, string[]>;
+  // Exact grants, so a changed service cannot gain scope after a restart.
+  serviceLan?: Record<string, ServiceScopes>;
   // The services the core asked for itself. Absent where it never has.
   core?: string[];
   // One broker account per MQTT client, by username: each service and each

@@ -11,7 +11,6 @@ import {
   errorMessage,
   inspectImage,
   isNotFound,
-  pullImage,
   type ContainerInfo,
   type DockerClientLike,
 } from "../docker.js";
@@ -20,9 +19,18 @@ import {
   reconcileServiceContainer,
   removeServiceContainer,
   stopServiceContainer,
+  stopAndRemove,
 } from "./containers.js";
 import type { Operations } from "../operations.js";
 import { createImageChanges } from "./image-change.js";
+import { serviceDownloads } from "./downloads.js";
+import {
+  createServiceNetworks,
+  matchesServiceLan,
+  removeServiceHolder,
+  validServiceNetwork,
+  type ServiceScopes,
+} from "./lan.js";
 import { mosquittoPasswordHash, mosquittoUrl } from "./mosquitto.js";
 import {
   findService,
@@ -80,10 +88,6 @@ export class ServiceRequestError extends Error {}
 export class ServiceBusyError extends Error {}
 export class UnknownServiceError extends Error {}
 
-type Download = { image: string; failedAt?: number; problem?: string };
-
-// A large image that failed to download is tried again after this.
-const downloadAgainMs = 5 * 60_000;
 // Reuse a recent endpoint check between requests, including concurrent ones.
 const endpointCheckMs = 2_000;
 
@@ -147,6 +151,7 @@ function observe(
 }
 
 export function createServices(options: {
+  managerImage?: () => Promise<string>;
   docker: DockerClientLike;
   store: ServicesStateStore;
   // What a change of image takes its turn in.
@@ -186,8 +191,14 @@ export function createServices(options: {
     string,
     { until: number; result: Promise<Observed> }
   >();
-  // Large images on their way, or the last that failed, by service.
-  const downloads = new Map<string, Download>();
+  const download = serviceDownloads(docker, log, options.onChange);
+  const network = createServiceNetworks(
+    docker,
+    options.managerImage ??
+      (async () => {
+        throw new Error("Missing network helper image");
+      }),
+  );
   // Count old containers until Docker confirms their removal, even if the
   // last app that needed the service has released it.
   const mayBeRunning = new Set<string>();
@@ -339,37 +350,6 @@ export function createServices(options: {
     }
   }
 
-  // Downloads a large image while the reconcile goes on, then reconciles
-  // again; one that fails waits a while before it's tried again.
-  function download(name: string, image: string) {
-    const last = downloads.get(name);
-    if (
-      last?.image === image &&
-      (last.failedAt === undefined ||
-        Date.now() - last.failedAt < downloadAgainMs)
-    ) {
-      return last;
-    }
-    const started: Download = { image };
-    downloads.set(name, started);
-    log(`Downloading ${image} for ${name}`);
-    void pullImage(docker, image).then(
-      () => {
-        if (downloads.get(name) !== started) return;
-        downloads.delete(name);
-        void options.onChange?.();
-      },
-      (error: unknown) => {
-        const problem = errorMessage(error);
-        log(`${name}: couldn't download ${image}: ${problem}`);
-        if (downloads.get(name) !== started) return;
-        downloads.set(name, { image, failedAt: Date.now(), problem });
-        void options.onChange?.();
-      },
-    );
-    return started;
-  }
-
   function connection(definition: ServiceDefinition, app: string) {
     const account = store.current().mqttAccounts[app];
     return {
@@ -393,10 +373,23 @@ export function createServices(options: {
     context: SpecContext,
   ) {
     const { name } = definition;
+    if (!validServiceNetwork(definition, context.state)) {
+      await removeServiceContainer({ docker, service: name, log });
+      await removeServiceHolder(docker, name);
+      await imageChanges.resume(name);
+      throw new ServiceRequestError(
+        "Missing or incompatible service network grants",
+      );
+    }
     await imageChanges.resume(name);
+    let holder: string | undefined;
     const spec = await definition.spec(context);
     if ("problem" in spec) {
-      await stopServiceContainer({ docker, service: name, log });
+      if (definition.lan) {
+        const old = await inspectService(docker, name);
+        if (old) await stopAndRemove(docker, old.Id);
+        await removeServiceHolder(docker, name);
+      } else await stopServiceContainer({ docker, service: name, log });
       observed.set(name, {
         state: "waiting",
         problem: spec.problem,
@@ -407,6 +400,12 @@ export function createServices(options: {
     const wanted = definition.dataNeedsNoCopy
       ? spec
       : await imageChanges.specToRun(name, spec);
+    if (definition.lan) {
+      holder = await network(name, definition.lan, async () => {
+        const old = await inspectService(docker, name);
+        if (old) await stopAndRemove(docker, old.Id);
+      });
+    }
     const isMissingImage =
       definition.largeImage && !(await inspectImage(docker, wanted.image));
     let container;
@@ -431,6 +430,7 @@ export function createServices(options: {
         docker,
         service: name,
         spec: wanted,
+        holder,
         log,
         removeReplacedImage: definition.dataNeedsNoCopy,
         ...(definition.readyWhenHealthy && {
@@ -461,6 +461,42 @@ export function createServices(options: {
     }
     if (!isMissingImage) await imageChanges.ran(name, wanted.image);
     observed.set(name, observe(container, definition));
+  }
+
+  // The app no longer needs the service, because it was removed or its
+  // permission was switched off. The answer waits for the reconcile that
+  // removes its broker account or disconnects the service from its network.
+  // Once no app needs the service, it stops; its data volume stays.
+  async function release(name: string, app: string) {
+    const definition = forApps(name);
+    checkApp(app);
+    await store.update((draft) => {
+      const apps = (draft.apps[name] ?? []).filter((each) => each !== app);
+      if (apps.length > 0) {
+        draft.apps[name] = apps;
+      } else {
+        delete draft.apps[name];
+        if (draft.serviceLan) delete draft.serviceLan[name];
+      }
+      syncAccounts(draft);
+    });
+    await options.onChange?.();
+    if (definition.lan) {
+      if (await inspectService(docker, name))
+        throw new Error("Service network revocation is unconfirmed");
+      return;
+    }
+    if (definition.url) {
+      // No account to take back: the service leaving the app's network is
+      // what takes it away.
+      if (reaches(await inspectService(docker, name), app, name)) {
+        throw new Error(`${name} hasn't left ${app}'s network`);
+      }
+      return;
+    }
+    if (!brokerState || (brokerState.apps[name] ?? []).includes(app)) {
+      throw new Error("The broker has not confirmed the service revocation");
+    }
   }
 
   return {
@@ -515,12 +551,29 @@ export function createServices(options: {
 
     // An app needs a service: it runs from now on, with what it needs, and
     // the app gets its connection details. Asking again changes nothing.
-    async need(name: string, app: string) {
+    async need(name: string, app: string, scopes?: ServiceScopes) {
       const definition = forApps(name);
       checkApp(app);
+      if (
+        definition.lan
+          ? !matchesServiceLan(definition.lan, app, scopes)
+          : scopes !== undefined ||
+            store.current().serviceLan?.[name] !== undefined
+      ) {
+        // An owner asking for fewer grants cannot keep its old service running.
+        if (
+          definition.lan?.app === app &&
+          store.current().apps[name]?.includes(app)
+        )
+          await release(name, app);
+        throw new ServiceRequestError(
+          "The service does not accept these network grants",
+        );
+      }
       // After an erase under way, which then finds this app needs it.
       await inServiceTurn(name, () =>
         store.update((draft) => {
+          if (scopes) (draft.serviceLan ??= {})[name] = [...scopes];
           draft.apps[name] = [
             ...new Set([...(draft.apps[name] ?? []), app]),
           ].sort();
@@ -531,35 +584,7 @@ export function createServices(options: {
       return { service: status(name), connection: connection(definition, app) };
     },
 
-    // The app no longer needs the service, because it was removed or its
-    // permission was switched off. The answer waits for the reconcile that
-    // removes its broker account or disconnects the service from its network.
-    // Once no app needs the service, it stops; its data volume stays.
-    async release(name: string, app: string) {
-      const definition = forApps(name);
-      checkApp(app);
-      await store.update((draft) => {
-        const apps = (draft.apps[name] ?? []).filter((each) => each !== app);
-        if (apps.length > 0) {
-          draft.apps[name] = apps;
-        } else {
-          delete draft.apps[name];
-        }
-        syncAccounts(draft);
-      });
-      await options.onChange?.();
-      if (definition.url) {
-        // No account to take back: the service leaving the app's network is
-        // what takes it away.
-        if (reaches(await inspectService(docker, name), app, name)) {
-          throw new Error(`${name} hasn't left ${app}'s network`);
-        }
-        return;
-      }
-      if (!brokerState || (brokerState.apps[name] ?? []).includes(app)) {
-        throw new Error("The broker has not confirmed the service revocation");
-      }
-    },
+    release,
 
     // The core wants a service for itself: it runs from now on, with what it
     // needs. Asking again changes nothing. The core reaches it at its url,
@@ -732,24 +757,25 @@ export function createServices(options: {
       for (const name of wanted) mayBeRunning.add(name);
       brokerState = undefined;
       for (const definition of [...serviceDefinitions].reverse()) {
-        if (wanted.has(definition.name)) continue;
+        const { name } = definition;
+        if (wanted.has(name)) continue;
         try {
-          await imageChanges.resume(definition.name, { isUnneeded: true });
-          await removeServiceContainer({
-            docker,
-            service: definition.name,
-            log,
-          });
-          mayBeRunning.delete(definition.name);
+          try {
+            await imageChanges.resume(name, { isUnneeded: true });
+          } finally {
+            await removeServiceContainer({ docker, service: name, log });
+            await removeServiceHolder(docker, name);
+          }
+          mayBeRunning.delete(name);
           observed.set(
-            definition.name,
-            waitingForMemory.has(definition.name)
+            name,
+            waitingForMemory.has(name)
               ? { state: "waiting", problem: noMemoryProblem }
               : { state: "off" },
           );
-          if (definition.name === "mosquitto") brokerState = state;
+          if (name === "mosquitto") brokerState = state;
         } catch (error) {
-          observed.set(definition.name, {
+          observed.set(name, {
             state: "failed",
             problem: errorMessage(error),
           });

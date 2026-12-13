@@ -62,6 +62,12 @@ export const de: Words<typeof en> = {
   },
   reach: (host) => `${host} erreichen`,
   discover: "Geräte in deinem Netzwerk finden",
+  serviceLan: {
+    udp: (name: string) => `${name} darf im Heimnetz UDP senden und empfangen`,
+    ipv6: (name: string) => `${name} darf IPv6 im Heimnetz verwenden`,
+    multicast: (name: string) =>
+      `${name} darf Geräte über Multicast-DNS finden`,
+  },
   lan: {
     title: "Mit Geräten in deinem Netzwerk kommunizieren",
     detail: lanDetail,
