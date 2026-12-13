@@ -4,7 +4,7 @@ import { litres, type oil } from "../oil";
 import { energyWords } from "../words";
 
 // Only the recorded levels and purchase steps are known. The dashed section
-// starts at the latest measurement and stops at the household's reserve.
+// starts at the latest recorded entry and stops at the household's reserve.
 export function Level({
   data,
   info,
