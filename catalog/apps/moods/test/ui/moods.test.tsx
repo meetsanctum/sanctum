@@ -25,6 +25,15 @@ import {
   work,
   putBack,
 } from "./mood-fixtures";
+import {
+  brighten,
+  button,
+  choosePreset,
+  press,
+  pressTile,
+  typeName,
+  undoAction,
+} from "./mood-controls";
 import { fakeClient } from "./support";
 
 // Moods' page for a room's moods, which its main page opens, and the mood
@@ -111,31 +120,6 @@ async function show(
     });
   await render("en");
   return render;
-}
-
-const button = (text: string) =>
-  [...document.querySelectorAll("button")].find(
-    (each) =>
-      each.textContent === text || each.getAttribute("aria-label") === text,
-  );
-
-async function press(text: string) {
-  const found = button(text);
-  if (!found) throw new Error(`No button ${text}`);
-  await act(async () => {
-    found.click();
-  });
-}
-
-// A tile, by the name it starts with.
-async function pressTile(name: string) {
-  const found = [...container.querySelectorAll("button")].find((each) =>
-    each.textContent?.startsWith(name),
-  );
-  if (!found) throw new Error(`No tile ${name}`);
-  await act(async () => {
-    found.click();
-  });
 }
 
 const calls = (action: string) =>
@@ -239,18 +223,6 @@ describe("a room's moods", () => {
   });
 });
 
-async function typeName(text: string) {
-  const input = container.querySelector<HTMLInputElement>("#mood-name")!;
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value",
-  )!.set!;
-  await act(async () => {
-    setValue.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
 describe("the mood editor", () => {
   it("stages illustrated presets without turning on the room, with one undo", async () => {
     await show(MoodPage, { room: "office" });
@@ -269,7 +241,8 @@ describe("the mood editor", () => {
     expect(button("Aurora")?.getAttribute("aria-pressed")).toBe("true");
     expect(button("Save")).toBeUndefined();
     await press("Done");
-    expect(document.activeElement).toBe(button("Browse presets"));
+    expect(document.activeElement).toBe(button("Undo"));
+    expect(button("Browse presets")?.disabled).toBe(true);
     expect(button("Desk")?.getAttribute("aria-pressed")).toBe("false");
     expect(button("Lamp, 70%")).toBeDefined();
     expect(button("Include new lights")?.getAttribute("aria-checked")).toBe(
@@ -281,15 +254,17 @@ describe("the mood editor", () => {
     expect(button("Undo")?.textContent).toBe("Undo");
     expect(button("Undo")?.querySelector("svg")).toBeTruthy();
     await press("Browse presets");
-    expect(button("Aurora")?.getAttribute("aria-pressed")).toBe("true");
-    await press("Cancel");
+    expect(button("Done")).toBeUndefined();
     await press("Undo");
     expect(button("Undo")).toBeUndefined();
+    expect(button("Browse presets")?.disabled).toBe(false);
     expect(chevron()).toBeTruthy();
     expect(document.activeElement).toBe(button("Browse presets"));
     expect(button("Lamp, 40%")).toBeDefined();
     expect(button("Save")?.disabled).toBe(true);
     expect(calls("moods.previewMood")).toEqual([]);
+    await press("Browse presets");
+    expect(button("Library")).toBeDefined();
   });
 
   it("edits a tile's colour in the draft and preserves its brightness", async () => {
@@ -692,6 +667,46 @@ describe("the mood editor", () => {
 });
 
 describe("presets", () => {
+  it("restores lighting on preset undo while keeping a custom name and icon", async () => {
+    await show(MoodPage, { room: "office" });
+    await choosePreset("Library");
+    await brighten();
+    expect(button("Lamp, 51%")).toBeDefined();
+    await press("Desk");
+    await typeName("Reading");
+    await press("Icon");
+    await press("moon");
+    expect(button("Browse presets")?.disabled).toBe(true);
+    await press("Undo");
+    expect(button("Browse presets")?.disabled).toBe(false);
+    expect(button("Lamp, 40%")).toBeDefined();
+    expect(button("Desk")?.getAttribute("aria-pressed")).toBe("false");
+    await press("Save");
+    expect(calls("moods.createMood")[0]).toMatchObject({
+      name: "Reading",
+      icon: "moon",
+      preset: null,
+    });
+  });
+
+  it("keeps browsing disabled after copying lights, undoing the copy or failing to save", async () => {
+    await show(MoodPage, { room: "office", id: "work" });
+    await choosePreset("Candlelight");
+    await press("Copy room lighting");
+    expect(button("Browse presets")?.disabled).toBe(true);
+    await undoAction("Copy room lighting");
+    expect(button("Browse presets")?.disabled).toBe(true);
+    refusals["moods.updateMood"] = "conflict";
+    await press("Save");
+    expect(calls("moods.updateMood")[0]).toMatchObject({
+      preset: "candlelight",
+    });
+    expect(button("Browse presets")?.disabled).toBe(true);
+    await undoAction("Browse presets");
+    expect(button("Browse presets")?.disabled).toBe(false);
+    expect(button("Save")?.disabled).toBe(true);
+  });
+
   it("previews more than one choice in place and keeps preview on through Done", async () => {
     await show(MoodPage, { room: "office" });
     await press("Browse presets");
@@ -772,15 +787,11 @@ describe("presets", () => {
   it("edits a saved assignment in place with the same name, slider and device controls", async () => {
     moods = [aurora];
     await show(MoodPage, { room: "office", id: "aurora" });
+    expect(button("Browse presets")?.disabled).toBe(false);
     expect(button("Save")?.disabled).toBe(true);
     await typeName("My sky");
     await press("Lamp");
-    const thumb = container.querySelector<HTMLElement>('[role="slider"]')!;
-    await act(async () => {
-      thumb.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-      );
-    });
+    await brighten();
     await press("Save");
     expect(calls("moods.updateMood")[0]).toMatchObject({
       id: "aurora",

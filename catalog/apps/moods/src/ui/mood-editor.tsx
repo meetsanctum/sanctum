@@ -168,6 +168,11 @@ function IconPicker(props: {
 }
 
 type Identity = { name: string; icon: MoodIcon; pickedIcon?: boolean };
+type LightingSnapshot = {
+  draft: Draft;
+  preset: string | null;
+  balance?: Draft;
+};
 
 function MoodEditor(props: {
   openDevice: PageProps["openDevice"];
@@ -203,15 +208,14 @@ function MoodEditor(props: {
     before: readonly PreviewLight[] | null;
   }>();
   const browse = useRef<HTMLButtonElement>(null);
+  const undoPreset = useRef<HTMLButtonElement>(null);
   const copyLighting = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<number | undefined>(undefined);
-  const [undo, setUndo] = useState<{
-    action: "preset" | "copy";
-    draft: Draft;
-    preset: string | null;
-    identity?: Identity;
-    balance?: Draft;
-  }>();
+  // The preset stays undoable across edits, including a copy of the room lights.
+  const [beforePreset, setBeforePreset] = useState<
+    LightingSnapshot & { name?: string; icon?: MoodIcon }
+  >();
+  const [beforeCopy, setBeforeCopy] = useState<LightingSnapshot>();
   // Keep the original ratios across successive drags, even after dimming to 1%.
   const [balance, setBalance] = useState<Draft>();
   const [sliding, setSliding] = useState<number>();
@@ -270,7 +274,7 @@ function MoodEditor(props: {
     leave,
   });
   const update = (key: string, command: LightCommand) => {
-    setUndo(undefined);
+    setBeforeCopy(undefined);
     setBalance(undefined);
     setDraft((current) => {
       const lamp = current.get(key);
@@ -292,9 +296,10 @@ function MoodEditor(props: {
     if (!browsing && !editing.busy && returnTo.current !== undefined) {
       document.scrollingElement?.scrollTo?.(0, returnTo.current);
       returnTo.current = undefined;
-      browse.current?.focus({ preventScroll: true });
+      const target = beforePreset ? undoPreset : browse;
+      target.current?.focus({ preventScroll: true });
     }
-  }, [browsing, editing.busy]);
+  }, [browsing, editing.busy, beforePreset]);
 
   if (browsing) {
     return (
@@ -313,12 +318,13 @@ function MoodEditor(props: {
         }}
         onDone={() => {
           if (selected && selected.id !== preset) {
-            setUndo({
-              action: "preset",
+            setBeforeCopy(undefined);
+            setBeforePreset({
               draft,
               preset,
               balance,
-              identity: !trimmed ? { name, icon } : undefined,
+              name: !trimmed ? name : undefined,
+              icon: !trimmed && !pickedIcon ? icon : undefined,
             });
             setBalance(undefined);
             setDraft(staged);
@@ -346,28 +352,33 @@ function MoodEditor(props: {
       : words.allLightsOff;
   const appearance =
     sliding === undefined ? moodLights : moodLightsOf(shown, lights, source);
-  const canUndoPreset = undo?.action === "preset";
-  const undoButton = undo && (
+  const undoButton = (
+    action: "preset" | "copy",
+    snapshot: LightingSnapshot,
+  ) => (
     <Button
+      ref={action === "preset" ? undoPreset : undefined}
       variant="outline"
       size="back"
       aria-label={words.undo}
       title={words.undo}
       aria-description={
-        undo.action === "preset" ? words.browsePresets : words.copyLighting
+        action === "preset" ? words.browsePresets : words.copyLighting
       }
       disabled={editing.busy}
       onClick={() => {
-        setDraft(undo.draft);
-        setBalance(undo.balance);
-        setPreset(undo.preset);
-        if (undo.identity) {
-          setName(undo.identity.name);
-          setIcon(undo.identity.icon);
+        setDraft(snapshot.draft);
+        setBalance(snapshot.balance);
+        setPreset(snapshot.preset);
+        setBeforeCopy(undefined);
+        if (action === "preset") {
+          if (beforePreset?.name !== undefined) setName(beforePreset.name);
+          if (beforePreset?.icon !== undefined) setIcon(beforePreset.icon);
+          returnTo.current = document.scrollingElement?.scrollTop ?? 0;
+          setBeforePreset(undefined);
+        } else {
+          copyLighting.current?.focus({ preventScroll: true });
         }
-        setUndo(undefined);
-        const origin = undo.action === "preset" ? browse : copyLighting;
-        origin.current?.focus({ preventScroll: true });
       }}
     >
       <icons.Undo2 aria-hidden="true" />
@@ -410,12 +421,16 @@ function MoodEditor(props: {
             icon={icon}
             onName={(value) => {
               setName(value);
-              setUndo(undefined);
+              setBeforeCopy(undefined);
+              if (beforePreset?.name !== undefined)
+                setBeforePreset({ ...beforePreset, name: undefined });
             }}
             onIcon={(value) => {
               setIcon(value);
               setPickedIcon(true);
-              setUndo(undefined);
+              setBeforeCopy(undefined);
+              if (beforePreset?.icon !== undefined)
+                setBeforePreset({ ...beforePreset, icon: undefined });
             }}
           />
           {!source && props.chooseRoom && (
@@ -448,7 +463,7 @@ function MoodEditor(props: {
               variant="row"
               size="row"
               className="min-w-0 flex-1"
-              disabled={editing.busy}
+              disabled={editing.busy || !!beforePreset}
               aria-label={words.browsePresets}
               aria-describedby={definition ? "preset-name" : undefined}
               onClick={() => {
@@ -477,14 +492,14 @@ function MoodEditor(props: {
                   </span>
                 )}
               </span>
-              {!canUndoPreset && (
+              {!beforePreset && (
                 <icons.ChevronRight
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
                 />
               )}
             </Button>
-            {canUndoPreset && undoButton}
+            {beforePreset && undoButton("preset", beforePreset)}
           </Card>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
@@ -531,7 +546,7 @@ function MoodEditor(props: {
                   if (value !== undefined && value !== level) {
                     setBalance(balance ?? draft);
                     setDraft(scaleBrightness(balance ?? draft, lights, value));
-                    setUndo(undefined);
+                    setBeforeCopy(undefined);
                   }
                 }}
               />
@@ -554,7 +569,7 @@ function MoodEditor(props: {
                     editing.busy || editing.previewing || !editing.canPreview
                   }
                   onClick={() => {
-                    setUndo({ action: "copy", draft, preset, balance });
+                    setBeforeCopy({ draft, preset, balance });
                     setBalance(undefined);
                     setDraft(new Map([...draft, ...current()]));
                     setPreset(null);
@@ -564,7 +579,7 @@ function MoodEditor(props: {
                     {words.copyLighting}
                   </span>
                 </Button>
-                {undo?.action === "copy" && undoButton}
+                {beforeCopy && undoButton("copy", beforeCopy)}
               </div>
             </div>
             <DraftLights
