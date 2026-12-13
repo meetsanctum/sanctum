@@ -277,6 +277,7 @@ export default defineApp({
   // After the core restarted, what may have changed while it was away, as its
   // start catches up; what it follows stays.
   async resume(ctx) {
+    forgetMotion();
     if (running) await catchUp(ctx, running);
   },
   async stop() {

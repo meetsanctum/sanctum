@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TurnOn } from "@meetsanctum/app-sdk";
 
-import { createMood, deleteMood } from "../../src/moods/actions.js";
+import {
+  createMood,
+  deleteMood,
+  orderMoods,
+  updateMood,
+} from "../../src/moods/actions.js";
 import { listMotion, setMotion } from "../../src/motion/actions.js";
 import { slotMotion } from "../../src/motion/slot.js";
 import { scheduleMood, unscheduleMood } from "../../src/schedules/actions.js";
@@ -80,6 +85,34 @@ describe("motion in one scheduled slot", () => {
     expect(
       state.workflows.get("slot-motion:kitchen:on")?.graph.nodes.at(-1),
     ).toMatchObject({ piece: "moods.slotMotion", config: arrive });
+    expect(state.workflows.get("slot-motion:kitchen:10")?.graph).toEqual({
+      version: 1,
+      nodes: [
+        {
+          id: "quiet",
+          kind: "trigger",
+          piece: "noMotion",
+          config: { place: { kind: "room", id: roomId }, forMinutes: 10 },
+        },
+        {
+          id: "anyOn",
+          kind: "condition",
+          piece: "lights",
+          config: { place: { kind: "room", id: roomId }, are: "anyOn" },
+        },
+        {
+          id: "off",
+          kind: "step",
+          app: "sanctum.moods",
+          piece: "moods.slotMotion",
+          config: quiet,
+        },
+      ],
+      edges: [
+        { from: "quiet", to: "anyOn" },
+        { from: "anyOn", to: "off" },
+      ],
+    });
     time(9);
     expect((await call(slotMotion, arrive)).sent).toBe(0);
     time(6);
@@ -182,6 +215,71 @@ describe("motion in one scheduled slot", () => {
     await show(60);
     await show(10);
     expect((await call(slotMotion, quiet)).sent).toBe(0);
+  });
+  it("keeps the timer through reordering and unrelated mood edits", async () => {
+    const { call, slot, show, state } = await kitchen();
+    const other = await call(createMood, {
+      roomId,
+      name: "Daylight",
+      lights: [{ device: "counter", capability: "light", state: { on: true } }],
+    });
+    await call(scheduleMood, slot);
+    await call(slotMotion, arrive);
+    await show(10);
+    await call(orderMoods, { roomId, moodIds: [other.id, slot.moodId] });
+    await call(updateMood, {
+      id: other.id,
+      lights: [
+        { device: "counter", capability: "light", state: { on: false } },
+      ],
+    });
+    await call(updateMood, { id: slot.moodId, name: "Night" });
+    state.commands.length = 0;
+    expect((await call(slotMotion, quiet)).sent).toBe(1);
+    expect(state.commands.at(-1)?.command).toEqual({ on: false });
+  });
+  it("relinquishes the timer when the active motion choices change and return", async () => {
+    const { call, slot, show } = await kitchen();
+    const { scheduled } = await call(scheduleMood, slot);
+    const id = scheduled[0]!.id;
+    await call(slotMotion, arrive);
+    await show(10);
+    await call(scheduleMood, {
+      ...slot,
+      id,
+      motion: { ...slot.motion, darkerThan: 50 },
+    });
+    await call(scheduleMood, { ...slot, id });
+    expect((await call(slotMotion, quiet)).sent).toBe(0);
+  });
+  it("relinquishes the timer when the controlled lights change and return", async () => {
+    const { call, slot, show } = await kitchen();
+    await call(scheduleMood, slot);
+    await call(slotMotion, arrive);
+    await show(10);
+    for (const brightness of [60, 10]) {
+      await call(updateMood, {
+        id: slot.moodId,
+        lights: [
+          {
+            device: "counter",
+            capability: "light",
+            state: { on: true, brightness },
+          },
+        ],
+      });
+    }
+    expect((await call(slotMotion, quiet)).sent).toBe(0);
+  });
+  it("relinquishes the timer on resume even when the lights still match", async () => {
+    const { call, slot, show, resume, state } = await kitchen();
+    await call(scheduleMood, slot);
+    await call(slotMotion, arrive);
+    await show(10);
+    await resume();
+    state.commands.length = 0;
+    expect((await call(slotMotion, quiet)).sent).toBe(0);
+    expect(state.commands).toEqual([]);
   });
   it("retires legacy workflows and never revives them when motion is removed", async () => {
     const { call, slot, state } = await kitchen();

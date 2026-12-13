@@ -2,6 +2,7 @@ import {
   defineAction,
   readPermission,
   workflowsManagePermission,
+  type AppContext,
   type DeviceEvent,
 } from "@meetsanctum/app-sdk";
 import { isDeepStrictEqual } from "node:util";
@@ -19,7 +20,7 @@ import {
 import { lightsOf } from "../moods/smart.js";
 import { readMood } from "../moods/store.js";
 import { activeSpan } from "../schedules/active-span.js";
-import { readSchedule } from "../schedules/store.js";
+import { readSchedule, type ScheduledMood } from "../schedules/store.js";
 import { lightsInRoom } from "../targets.js";
 import { inEachLanguage } from "../words.js";
 import {
@@ -32,12 +33,38 @@ import {
 // them off. On a restart we no longer know who owns them, so leave them on.
 const started = new Map<
   string,
-  { slot: string; until: number; lights: MoodLight[] }
+  { slot: ScheduledMood; until: number; lights: MoodLight[] }
 >();
 
 export function forgetMotion(roomId?: string) {
   if (roomId === undefined) started.clear();
   else started.delete(roomId);
+}
+
+// Publishing unrelated choices keeps the timer; changing what this
+// occurrence controls relinquishes it, even if those choices later return.
+export async function refreshMotion(ctx: AppContext, roomId: string) {
+  const run = started.get(roomId);
+  if (!run) return;
+  const [schedule, clock, devices] = await Promise.all([
+    readSchedule(ctx.storage.db, roomId),
+    ctx.clock(),
+    ctx.devices.list(),
+  ]);
+  const active = activeSpan(schedule, clock.now(), clock);
+  const mood = active && (await readMood(ctx.storage.db, active.span.moodId));
+  if (
+    !active ||
+    !isDeepStrictEqual(run.slot, active.span) ||
+    run.until !== active.until.getTime() ||
+    !mood ||
+    !isDeepStrictEqual(
+      run.lights,
+      lightsOf(mood, lightsInRoom(devices, roomId)),
+    )
+  ) {
+    forgetMotion(roomId);
+  }
 }
 
 // A manual change relinquishes the whole room, even if the user later
@@ -112,7 +139,7 @@ export const slotMotion = defineAction({
       const run = started.get(roomId);
       if (
         !run ||
-        run.slot !== span.id ||
+        run.slot.id !== span.id ||
         run.until !== until.getTime() ||
         motion.turnOffAfter !== quietMinutes
       )
@@ -151,7 +178,7 @@ export const slotMotion = defineAction({
     const commands = moodCommands(lights, room).filter((c) => c.command.on);
     if (!commands.length) return none;
     if (motion.turnOffAfter !== null)
-      started.set(roomId, { slot: span.id, until: until.getTime(), lights });
+      started.set(roomId, { slot: span, until: until.getTime(), lights });
     try {
       const result = await sendCommands(ctx, commands);
       if (result.failed.length || !result.sent) forgetMotion(roomId);
