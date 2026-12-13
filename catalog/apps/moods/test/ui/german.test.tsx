@@ -240,15 +240,26 @@ describe("Moods' pages in German", () => {
     );
   });
 
-  it("names the preset gallery, its collections and preview in German", async () => {
+  it("names the mood gallery, its collections and preview in German", async () => {
     await show(MoodPage, { room: "office" });
+    expect(text()).toContain("Später hinzugefügte Lichter einbeziehen");
     await act(async () =>
-      (labelled("Vorlagen durchsuchen") as HTMLButtonElement).click(),
+      (labelled("Stimmungsgalerie") as HTMLButtonElement).click(),
     );
-    expect(text()).toContain("Vorlagen");
-    expect(text()).toContain("Entspannung");
-    expect(text()).toContain("Ruhiger Hafen");
-    expect(labelled("Stimmungsvorschau")?.getAttribute("role")).toBe("switch");
+    const gallery = document.querySelector('[role="dialog"]');
+    const shown = gallery?.textContent ?? "";
+    expect(shown).toContain("Stimmungsgalerie");
+    expect(shown).toContain("Stimmung verwenden");
+    expect(shown).toContain("Entspannung");
+    expect(shown).toContain("Ruhiger Hafen");
+    expect(
+      gallery?.querySelector('[aria-label="40 Stimmungen durchsuchen"]'),
+    ).not.toBe(null);
+    expect(
+      gallery
+        ?.querySelector('[aria-label="Stimmungsvorschau"]')
+        ?.getAttribute("role"),
+    ).toBe("switch");
   });
 
   it("word a smart mood's editor", async () => {

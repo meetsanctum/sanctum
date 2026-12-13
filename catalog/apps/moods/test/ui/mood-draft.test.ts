@@ -157,13 +157,13 @@ describe("the mood editor's draft", () => {
     });
   });
 
-  it("shows custom draft color and color temperature state for included lights", () => {
+  it("says only the level of a coloured or white light, whose tile shows its colour", () => {
     expect(
       status({ on: true, look: { brightness: 42, hue: 220, saturation: 80 } }),
-    ).toBe("42% · Colour");
+    ).toBe("42%");
     expect(
       status({ on: true, look: { brightness: 42, colorTemperature: 370 } }),
-    ).toBe("42% · 2703 K");
+    ).toBe("42%");
     expect(
       draftTile(
         english,

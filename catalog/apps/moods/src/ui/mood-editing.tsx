@@ -106,49 +106,32 @@ export function previewAppearance(lights: readonly MoodLight[]) {
   return { brightness, ...moodColours(lights.map((l) => l.state)) };
 }
 
+/**
+ * The room as the mood lights it, heading the editor. It follows every
+ * change; the room's name sits in its corner with nothing over the picture.
+ */
 export function MoodPreview({
-  editing,
   room,
   lights,
-  name,
-  showRoom = false,
 }: {
-  editing: MoodEditing;
-  showRoom?: boolean;
   room: Room;
   lights: readonly MoodLight[];
-  name: string;
 }) {
   return (
-    <div className="flex w-full min-w-0 max-w-xl shrink-0 flex-col gap-2 md:gap-3">
-      <div className="relative flex h-26 md:h-36 shrink-0 items-end overflow-hidden rounded-lg bg-(--carbon) p-4 text-white">
-        <RoomIllustration
-          artwork={artworkOf(room)}
-          {...previewAppearance(lights)}
-        />
-        <div className="relative flex min-w-0 flex-col">
-          {showRoom && (
-            <span className="truncate text-sm font-medium">{room.name}</span>
-          )}
-          <span aria-hidden="true" className="truncate text-lg font-semibold">
-            {name}
-          </span>
-        </div>
-      </div>
-      <PreviewSwitch editing={editing} />
+    <div className="relative flex h-28 shrink-0 items-end overflow-hidden rounded-lg bg-(--carbon) text-white sm:h-33 md:h-44">
+      <RoomIllustration
+        artwork={artworkOf(room)}
+        {...previewAppearance(lights)}
+      />
+      <span className="relative min-w-0 truncate px-3 py-2.5 text-[15px] leading-5 font-semibold text-shadow-[0_1px_3px_rgb(0_0_0/65%)] reduce-effects:text-shadow-[0_1px_0_rgb(0_0_0/65%)] md:px-4 md:py-3">
+        {room.name}
+      </span>
     </div>
   );
 }
 
-export function PreviewSwitch({
-  editing,
-  detail,
-  thumbnail,
-}: {
-  editing: MoodEditing;
-  detail?: string;
-  thumbnail?: ReactNode;
-}) {
+/** The one Preview mood switch, the same setting in the editor and its gallery. */
+export function PreviewSwitch({ editing }: { editing: MoodEditing }) {
   const { words } = useWords(moodsWords);
   const unavailable = !editing.previewing && !editing.canPreview;
   const section = useRef<HTMLElement>(null);
@@ -157,7 +140,7 @@ export function PreviewSwitch({
       section.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [editing.previewError]);
-  const description = unavailable ? words.previewUnavailable : detail;
+  const description = unavailable ? words.previewUnavailable : undefined;
   return (
     <section
       ref={section}
@@ -166,7 +149,6 @@ export function PreviewSwitch({
     >
       <Card>
         <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
-          {thumbnail}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span
               id="preview-label"
@@ -345,27 +327,14 @@ export function useMoodEditing(options: {
     return restored;
   };
 
-  const changePreview = async (
-    enabled: boolean,
-    before?: readonly PreviewLight[] | null,
-  ) => {
-    // Cancelling a browsing session can turn an earlier preview back on.
-    // Keep its original snapshot even if a device is slow to report a restore.
-    if (enabled && before && previewing && restore.current) {
-      const original = new Map(
-        before.map((l) => [lightKey(l.device, l.capability), l]),
-      );
-      restore.current = restore.current.map(
-        (l) => original.get(lightKey(l.device, l.capability)) ?? l,
-      );
-    }
+  const changePreview = async (enabled: boolean) => {
     if (busy || enabled === previewing || (enabled && !canPreview)) return;
     setPreviewError(undefined);
     if (!enabled) {
       await putBack("stay");
       return;
     }
-    restore.current = restoreLights(previewLights, before ?? []);
+    restore.current = restoreLights(previewLights);
     setPreviewing(true);
   };
 
@@ -421,7 +390,6 @@ export function useMoodEditing(options: {
       error === "delete" && mood ? words.deleteFailed(mood.name) : undefined,
     canPreview,
     previewError: previewError ? words[previewError] : undefined,
-    beforePreview: () => restore.current,
     changePreview,
     save,
     cancel,
@@ -437,8 +405,14 @@ export function EditorHeader(props: {
   editing: MoodEditing;
   canSave: boolean;
   onSave: () => void;
+  /**
+   * The Mood gallery is open over the page: its own Cancel and Use mood
+   * answer for it, so the page's wait until it closes.
+   */
+  paused?: boolean;
 }) {
   const { language, words } = useWords(moodsWords);
+  const waiting = props.editing.busy || !!props.paused;
   return (
     <>
       <PageBar
@@ -448,14 +422,14 @@ export function EditorHeader(props: {
           {
             id: "cancel",
             label: words.cancel,
-            disabled: props.editing.busy,
+            disabled: waiting,
             onPress: () => void props.editing.cancel(),
           },
           {
             id: "save",
             label: words.save,
             primary: true,
-            disabled: props.editing.busy || !props.canSave,
+            disabled: waiting || !props.canSave,
             onPress: props.onSave,
           },
         ]}
@@ -470,7 +444,8 @@ export function EditorHeader(props: {
 /**
  * Delete and any problem with it stay at the foot of a saved mood’s editor.
  * Cancel, which puts the lights back, and Save, which keeps them, are in
- * the top bar (EditorHeader).
+ * the top bar (EditorHeader). Delete asks first in an alert that names the
+ * mood: focus starts on Cancel, so Return never deletes.
  */
 export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
   const { editing, mood } = props;
@@ -488,40 +463,52 @@ export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
         <Problem title={editing.deleteError}>{words.checkMoods}</Problem>
       )}
       {mood && (
-        <div className="flex flex-wrap items-center gap-2">
-          {editing.confirming ? (
-            <>
-              <span className="text-[13px] font-medium text-muted-foreground">
-                {words.deleteAsk(mood.name, scheduled)}
-              </span>
-              <Button
-                variant="destructive"
-                onClick={() => void editing.remove()}
-                disabled={busy}
-              >
-                {words.delete}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => editing.setConfirming(false)}
-                disabled={busy}
-              >
-                {words.keepIt}
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="destructive"
-              onClick={() => editing.setConfirming(true)}
-              disabled={busy}
-              className="max-w-full"
+        <>
+          <Button
+            variant="destructive"
+            onClick={() => editing.setConfirming(true)}
+            disabled={busy}
+            aria-haspopup="dialog"
+            className="max-w-full self-start"
+          >
+            <span className="leading-tight whitespace-normal">
+              {words.deleteMood}
+            </span>
+          </Button>
+          <Dialog
+            open={editing.confirming}
+            onOpenChange={(open) => {
+              if (!open && !busy) editing.setConfirming(false);
+            }}
+          >
+            <DialogContent
+              role="alertdialog"
+              aria-describedby={undefined}
+              className="flex w-[22rem] flex-col gap-5 p-5"
             >
-              <span className="leading-tight whitespace-normal">
-                {words.deleteMood}
-              </span>
-            </Button>
-          )}
-        </div>
+              <DialogTitle className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere">
+                {words.deleteAsk(mood.name, scheduled)}
+              </DialogTitle>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="outline"
+                  autoFocus
+                  disabled={busy}
+                  onClick={() => editing.setConfirming(false)}
+                >
+                  {words.cancel}
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => void editing.remove()}
+                >
+                  {words.delete}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </>
       )}
     </>
   );

@@ -14,10 +14,30 @@ export async function press(text: string) {
   });
 }
 
+// A button in the open dialog, such as the Mood gallery's Cancel, which
+// the page's own Cancel would otherwise shadow.
+export const inDialog = (text: string) =>
+  [...document.querySelectorAll('[role="dialog"] button')].find(
+    (each) =>
+      each.textContent === text || each.getAttribute("aria-label") === text,
+  ) as HTMLButtonElement | undefined;
+
+export async function pressInDialog(text: string) {
+  const found = inDialog(text);
+  if (!found) throw new Error(`No button ${text} in the dialog`);
+  await act(async () => {
+    found.click();
+  });
+}
+
+// The Mood gallery row's detail: the preset's name, or "Based on" it.
+export const presetName = () =>
+  document.getElementById("preset-name")?.textContent;
+
 export async function choosePreset(name: string) {
-  await press("Browse presets");
-  await press(name);
-  await press("Done");
+  await press("Mood gallery");
+  await pressInDialog(name);
+  await pressInDialog("Use mood");
 }
 
 // A tile, by the name it starts with.
