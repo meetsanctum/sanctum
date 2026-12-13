@@ -4,7 +4,7 @@ import type { HistoryPeriod, HistoryStatistic } from "./history.js";
 
 // The home's outside temperature: one reading the core keeps for the whole
 // home, from the source the household chose in Settings → Household, so
-// every app, automation and the Assistant read the same value. The source is
+// every app and the Assistant read the same value. The source is
 // Weather's forecast or a temperature sensor; the core never swaps one for
 // the other or joins them. A reading more than a day old is out of date: it
 // keeps its value and time, and says so.

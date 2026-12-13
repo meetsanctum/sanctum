@@ -2,7 +2,7 @@
 
 export const en = {
   title: "Outside temperature",
-  hint: "Apps, automations and the Assistant all use this one reading. Choosing a sensor doesn't change what its room shows.",
+  hint: "Apps and the Assistant all use this one reading. Choosing a sensor doesn't change what its room shows.",
   weatherHeading: "Weather",
   sensorsHeading: "Temperature sensors",
   forecast: "Forecast for where the home is",
@@ -15,7 +15,7 @@ export const en = {
   noSensors: "No temperature sensors yet",
   /** The source's name, how long ago, and the value as the home writes it. */
   outOfDate: (source: string, ago: string, value: string) =>
-    `Out of date. ${source} last reported ${ago}. Until it reports again, apps and automations treat ${value} as out of date.`,
+    `Out of date. ${source} last reported ${ago}. Until it reports again, apps treat ${value} as out of date.`,
   /** How long ago an out-of-date reading came, in whole days. */
   ago: (days: number) => (days === 1 ? "a day ago" : `${days} days ago`),
   removed: (name: string) =>

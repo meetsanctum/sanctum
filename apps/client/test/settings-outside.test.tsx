@@ -231,7 +231,7 @@ describe("the outside temperature in Settings → Household", () => {
       sensor("garden", "Garden Sensor", 2.6, minutesAgo(3 * 24 * 60 + 5)),
     ]);
     expect(container.textContent).toContain(
-      "Out of date. Garden Sensor last reported 3 days ago. Until it reports again, apps and automations treat 2.6°C as out of date.",
+      "Out of date. Garden Sensor last reported 3 days ago. Until it reports again, apps treat 2.6°C as out of date.",
     );
 
     await act(async () => root.unmount());

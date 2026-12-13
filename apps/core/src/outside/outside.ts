@@ -34,8 +34,8 @@ import {
 } from "./schema.js";
 
 // The home's outside temperature: one reading for the whole home, from the
-// source the household chose in Settings → Household, which every app,
-// automation and the Assistant read. Until someone chooses, the home follows
+// source the household chose in Settings → Household, which every app and
+// the Assistant read. Until someone chooses, the home follows
 // the first forecast there is. The core never swaps one source for another
 // or joins them: a sensor that goes quiet goes out of date, and a removed
 // one leaves the home with none, which Settings says. Any reading is out of

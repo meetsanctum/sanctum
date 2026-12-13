@@ -6,7 +6,7 @@ import type { en } from "./outside-words.en";
 
 export const de: Words<typeof en> = {
   title: "Außentemperatur",
-  hint: "Apps, Automationen und der Assistent nutzen alle diesen einen Wert. Einen Sensor zu wählen, ändert nicht, was sein Raum zeigt.",
+  hint: "Apps und der Assistent nutzen alle diesen einen Wert. Einen Sensor zu wählen, ändert nicht, was sein Raum zeigt.",
   weatherHeading: "Wetter",
   sensorsHeading: "Temperatursensoren",
   forecast: "Vorhersage für den Ort des Zuhauses",
@@ -17,7 +17,7 @@ export const de: Words<typeof en> = {
   noneDetail: "Das Zuhause hat keine Außentemperatur.",
   noSensors: "Noch keine Temperatursensoren",
   outOfDate: (source, ago, value) =>
-    `Veraltet. ${source} hat zuletzt ${ago} gemeldet. Bis wieder etwas kommt, behandeln Apps und Automationen ${value} als veraltet.`,
+    `Veraltet. ${source} hat zuletzt ${ago} gemeldet. Bis wieder etwas kommt, behandeln Apps ${value} als veraltet.`,
   ago: (days) => (days === 1 ? "vor einem Tag" : `vor ${days} Tagen`),
   removed: (name) =>
     `${name} wurde entfernt, deshalb hat das Zuhause keine Außentemperatur. Wähle eine andere Quelle.`,
