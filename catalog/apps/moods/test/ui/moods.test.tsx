@@ -254,6 +254,8 @@ async function typeName(text: string) {
 describe("the mood editor", () => {
   it("stages illustrated presets without turning on the room, with one undo", async () => {
     await show(MoodPage, { room: "office" });
+    const chevron = () => button("Browse presets")?.querySelector("svg");
+    expect(chevron()).toBeTruthy();
     expect(button("Include new lights")?.getAttribute("aria-checked")).toBe(
       "true",
     );
@@ -273,13 +275,16 @@ describe("the mood editor", () => {
     expect(button("Include new lights")?.getAttribute("aria-checked")).toBe(
       "false",
     );
-    expect(
-      button("Undo")?.previousElementSibling?.contains(
-        button("Browse presets")!,
-      ),
-    ).toBe(true);
+    expect(chevron()).toBeNull();
+    expect(button("Browse presets")?.nextElementSibling).toBe(button("Undo"));
+    expect(button("Undo")?.textContent).toBe("");
     expect(button("Undo")?.querySelector("svg")).toBeTruthy();
+    await press("Browse presets");
+    expect(button("Aurora")?.getAttribute("aria-pressed")).toBe("true");
+    await press("Cancel");
     await press("Undo");
+    expect(button("Undo")).toBeUndefined();
+    expect(chevron()).toBeTruthy();
     expect(document.activeElement).toBe(button("Browse presets"));
     expect(button("Lamp, 40%")).toBeDefined();
     expect(button("Save")?.disabled).toBe(true);

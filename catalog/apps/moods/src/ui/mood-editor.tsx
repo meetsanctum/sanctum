@@ -346,10 +346,11 @@ function MoodEditor(props: {
       : words.allLightsOff;
   const appearance =
     sliding === undefined ? moodLights : moodLightsOf(shown, lights, source);
+  const canUndoPreset = undo?.action === "preset";
   const undoButton = undo && (
     <Button
-      variant="outline"
-      size="back"
+      variant={canUndoPreset ? "ghost" : "outline"}
+      size={canUndoPreset ? "bar" : "back"}
       aria-label={words.undo}
       title={words.undo}
       aria-description={
@@ -370,7 +371,9 @@ function MoodEditor(props: {
       }}
     >
       <icons.Undo2 aria-hidden="true" />
-      <span className="hidden @min-[23rem]:inline">{words.undo}</span>
+      {!canUndoPreset && (
+        <span className="hidden @min-[23rem]:inline">{words.undo}</span>
+      )}
     </Button>
   );
   return (
@@ -441,49 +444,50 @@ function MoodEditor(props: {
             name={trimmed || words.newMood}
             showRoom={!!source || !props.chooseRoom}
           />
-          <div className="@container flex flex-wrap items-center gap-2">
-            <Card className="@container min-w-[min(100%,13rem)] flex-1">
-              <Button
-                ref={browse}
-                variant="row"
-                size="row"
-                disabled={editing.busy}
-                aria-label={words.browsePresets}
-                aria-describedby={definition ? "preset-name" : undefined}
-                onClick={() => {
-                  returnTo.current = document.scrollingElement?.scrollTop ?? 0;
-                  setBrowsing({
-                    selection: definition,
-                    before: editing.beforePreview(),
-                  });
-                  editing.setConfirming(false);
-                }}
-              >
-                <span className="relative hidden h-10 w-16 shrink-0 @min-[14rem]:block overflow-hidden rounded-sm bg-(--carbon)">
-                  <RoomIllustration
-                    artwork={artworkOf(room)}
-                    {...(definition ?? previewAppearance(appearance))}
-                  />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-5 font-medium wrap-anywhere">
-                  {words.browsePresets}
-                  {definition && (
-                    <span
-                      id="preset-name"
-                      className="text-[13px] leading-[18px] font-normal text-muted-foreground"
-                    >
-                      {words.smart.moods[definition.id]}
-                    </span>
-                  )}
-                </span>
+          <Card className="@container flex-row items-center gap-1">
+            <Button
+              ref={browse}
+              variant="row"
+              size="row"
+              className="min-w-0 flex-1"
+              disabled={editing.busy}
+              aria-label={words.browsePresets}
+              aria-describedby={definition ? "preset-name" : undefined}
+              onClick={() => {
+                returnTo.current = document.scrollingElement?.scrollTop ?? 0;
+                setBrowsing({
+                  selection: definition,
+                  before: editing.beforePreview(),
+                });
+                editing.setConfirming(false);
+              }}
+            >
+              <span className="relative hidden h-10 w-16 shrink-0 @min-[14rem]:block overflow-hidden rounded-sm bg-(--carbon)">
+                <RoomIllustration
+                  artwork={artworkOf(room)}
+                  {...(definition ?? previewAppearance(appearance))}
+                />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-5 font-medium wrap-anywhere">
+                {words.browsePresets}
+                {definition && (
+                  <span
+                    id="preset-name"
+                    className="text-[13px] leading-[18px] font-normal text-muted-foreground"
+                  >
+                    {words.smart.moods[definition.id]}
+                  </span>
+                )}
+              </span>
+              {!canUndoPreset && (
                 <icons.ChevronRight
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
                 />
-              </Button>
-            </Card>
-            {undo?.action === "preset" && undoButton}
-          </div>
+              )}
+            </Button>
+            {canUndoPreset && undoButton}
+          </Card>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <section className="flex flex-col gap-1">
