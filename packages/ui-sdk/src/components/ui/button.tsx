@@ -259,6 +259,11 @@ const buttonVariants = cva(
         // choose: as wide and tall as an input, its words at the start and
         // its chevron at the end.
         field: "h-9 w-full justify-between gap-2 px-2.5 text-start font-normal",
+        // A reading to choose in a form's field, such as a room's sensor: at
+        // least 52 px, for its name over its room at the start and its
+        // value over its age at the end, wrapping rather than cut off.
+        reading:
+          "h-auto min-h-13 w-full justify-between gap-3 px-3 py-1.5 text-start font-normal whitespace-normal",
         // A small card among others, its icon with its words, which lay
         // themselves out, such as a place in Settings to start from.
         card: cardSize,

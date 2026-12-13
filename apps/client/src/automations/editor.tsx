@@ -16,6 +16,11 @@ import {
   Problem,
   useWords,
 } from "@meetsanctum/ui-sdk";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@meetsanctum/ui-sdk/pickers";
 import { cn } from "cn";
 import {
   ChevronDown,
@@ -43,11 +48,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "../components/ui/popover";
 import { CoreError } from "../core-fetch";
 import { shellWords } from "../shell-words";
 import {

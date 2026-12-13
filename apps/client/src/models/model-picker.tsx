@@ -1,8 +1,5 @@
 import type { Language, ModelChoice } from "@meetsanctum/app-sdk";
 import { Button, useWords } from "@meetsanctum/ui-sdk";
-import { Check, ChevronsUpDown } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-
 import {
   Command,
   CommandEmpty,
@@ -10,12 +7,13 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "../components/ui/command";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "../components/ui/popover";
+} from "@meetsanctum/ui-sdk/pickers";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+
 import { makerOf, sizeText } from "./sentences";
 import { modelsWords } from "./words";
 
