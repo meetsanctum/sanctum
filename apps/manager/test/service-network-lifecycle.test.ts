@@ -204,6 +204,30 @@ it.each(["holder restart", "manager restart"])(
   },
 );
 
+it("rejects saved network grants after the network definition disappears across a manager restart", async () => {
+  const { docker, services, start } = await setup();
+  await services.reconcile();
+  expect(docker.container(service)?.running).toBe(true);
+  expect(docker.container(holderName)?.running).toBe(true);
+
+  delete serviceDefinitions[0]!.lan;
+  docker.events = [];
+  const restarted = await start();
+  expect(restarted.store.current().serviceLan?.[name]).toEqual(["udp"]);
+  await restarted.services.reconcile();
+
+  expect(restarted.services.status(name)).toMatchObject({
+    state: "failed",
+    problem: "Missing or incompatible service network grants",
+  });
+  expect(docker.container(service)).toBeUndefined();
+  expect(docker.container(holderName)).toBeUndefined();
+  expect(docker.events).toContain(`remove ${service}`);
+  expect(docker.events).toContain(`remove ${holderName}`);
+  expect(docker.events).not.toContain(`create ${service} 2`);
+  expect(docker.events).not.toContain(`start ${service}`);
+});
+
 it("finishes an interrupted data restore before waiting without a network holder", async () => {
   let waiting = false;
   const { docker, services, store } = await setup((context) =>

@@ -2,8 +2,8 @@ import { toStaticManifest } from "@meetsanctum/app-sdk";
 import { expect, it, vi } from "vitest";
 import { checkManifest } from "../src/app-host/contract.js";
 import { useCleanUps } from "./app-apart-support.js";
-import { id, version } from "./app-update-fixtures.js";
-import { running, stateOf, versions } from "./app-update-support.js";
+import { falls, id, version } from "./app-update-fixtures.js";
+import { rowOf, running, stateOf, versions } from "./app-update-support.js";
 import { claimed, post } from "./support.js";
 
 useCleanUps();
@@ -69,6 +69,36 @@ it("waits for consent to expand a service, including a previously dropped scope"
   await running(again, id);
   expect(stateOf(again, id).waiting?.needs.map((p) => p.id)).toEqual([
     multicast,
+  ]);
+});
+
+it("retains the previous service scopes when a scope-reducing update fails", async () => {
+  const home = await versions();
+  const need = vi.spyOn(home.manager, "needService");
+  const initial = await home.coreWith(build("1.0.0", [udp, ipv6, multicast]), {
+    allowed: false,
+  });
+  await running(initial, id);
+  need.mockClear();
+
+  const core = await home.coreWith(
+    { ...build("2.0.0", [udp, ipv6]), start: falls },
+    { allowed: false },
+  );
+
+  await vi.waitFor(() => expect(rowOf(core)?.status).toBe("undone"));
+  expect(rowOf(core)?.failure).toBe("failed_start");
+  expect(stateOf(core, id)).toMatchObject({
+    version: "1.0.0",
+    state: "running",
+  });
+  expect(stateOf(core, id).permissions).toContain(multicast);
+  expect(stateOf(core, id).waiting).toBeUndefined();
+  expect(need).toHaveBeenCalledWith("example", id, ["udp", "ipv6"]);
+  expect(need).toHaveBeenLastCalledWith("example", id, [
+    "udp",
+    "ipv6",
+    "multicast",
   ]);
 });
 
