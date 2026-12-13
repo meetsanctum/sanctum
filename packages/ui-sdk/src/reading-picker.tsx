@@ -144,6 +144,7 @@ function useVisibleViewport(enabled: boolean) {
       viewport?.removeEventListener("resize", read);
       viewport?.removeEventListener("scroll", read);
       window.removeEventListener("resize", read);
+      setBox(undefined);
     };
   }, [enabled]);
   return box;
@@ -294,8 +295,9 @@ export function ReadingPicker(props: ReadingPickerProps) {
   const matches = (text?: string) =>
     text !== undefined && text.toLowerCase().includes(typed);
   const shown = props.groups
-    .map((group) => ({
+    .map((group, index) => ({
       ...group,
+      index,
       options: typed
         ? group.options.filter(
             (option) => matches(option.name) || matches(option.detail),
@@ -461,9 +463,9 @@ export function ReadingPicker(props: ReadingPickerProps) {
             {(props.noResults ?? words.noResults)(query.trim())}
           </p>
         )}
-        {shown.map((group, index) => (
+        {shown.map((group) => (
           <CommandGroup
-            key={group.heading ?? `group-${index}`}
+            key={group.index}
             heading={group.heading}
             className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2.5 **:[[cmdk-group-heading]]:font-semibold"
           >

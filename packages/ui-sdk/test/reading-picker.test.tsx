@@ -362,6 +362,29 @@ describe("choosing", () => {
 });
 
 describe("searching", () => {
+  it.each([undefined, "Sensors"])(
+    "keeps groups distinct and stable while filtering with heading %s",
+    async (heading) => {
+      await render({
+        searchThreshold: 0,
+        groups: [
+          { heading, options: [sensors.options[0]!] },
+          { heading, options: [sensors.options[1]!] },
+        ],
+      });
+      await press(field());
+      const group = option("Heizung Nachlauf").closest("[cmdk-group]");
+      await type("Nachlauf");
+      expect(options()).toEqual([
+        "Heizung Nachlauf, Utility room, 28.6 °C, 2 min ago, Used for return",
+      ]);
+      expect(option("Heizung Nachlauf").closest("[cmdk-group]")).toBe(group);
+      await type("");
+      expect(options()).toHaveLength(3);
+      expect(option("Heizung Nachlauf").closest("[cmdk-group]")).toBe(group);
+    },
+  );
+
   it("shows no search with 8 choices or fewer", async () => {
     await render();
     await press(field());
@@ -492,6 +515,32 @@ describe("leaving it as it was", () => {
 });
 
 describe("its shape", () => {
+  it("reopens at full height after closing above the keyboard", async () => {
+    media.wide = false;
+    vi.stubGlobal("innerHeight", 800);
+    const viewport = Object.assign(new EventTarget(), {
+      height: 360,
+      offsetTop: 40,
+    });
+    vi.stubGlobal("visualViewport", viewport);
+    await render();
+    await press(field());
+    expect(
+      document.querySelector<HTMLElement>('[role="dialog"]')!.style.height,
+    ).toBe("348px");
+    await key("Escape");
+    await settle();
+    viewport.height = 800;
+    viewport.offsetTop = 0;
+    await press(field());
+    expect(
+      document.querySelector<HTMLElement>('[role="dialog"]')!.style.height,
+    ).toBe("680px");
+    expect(
+      document.querySelector<HTMLElement>('[role="dialog"]')!.style.top,
+    ).toBe("120px");
+  });
+
   it("opens as a list under the field where there is room", async () => {
     await render();
     await press(field());
