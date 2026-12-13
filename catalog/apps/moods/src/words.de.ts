@@ -150,7 +150,6 @@ export const de: Words<typeof en> = {
     `Probiere „${name}“ mit den Lichtern in „${room}“ aus.`,
   showingPreset: (name, room) => `Die Lichter in „${room}“ zeigen „${name}“.`,
   thisMood: "Diese Stimmung",
-  copyLighting: "Raumbeleuchtung übernehmen",
   undo: "Widerrufen",
   moodBrightness: "Helligkeit der Stimmung",
   allLightsOff: "Alle Lichter aus",

@@ -32,7 +32,6 @@ import {
   press,
   pressTile,
   typeName,
-  undoAction,
 } from "./mood-controls";
 import { fakeClient } from "./support";
 
@@ -337,12 +336,25 @@ describe("the mood editor", () => {
 
   it("keeps the captured draft when live lights change before the first edit", async () => {
     await show(MoodPage, { room: "office" });
+    expect(button("Copy room lighting")).toBeUndefined();
+    expect(button("Lamp, 40%")).toBeDefined();
     await report(lightDevice("lamp", "Lamp", { on: true, brightness: 90 }));
     await typeName("Reading");
     await press("Save");
     expect(calls("moods.createMood")[0]).toMatchObject({
       lights: relax.lights,
     });
+  });
+
+  it("keeps a saved mood's lighting when the room changes", async () => {
+    await show(MoodPage, { room: "office", id: "work" });
+    expect(button("Copy room lighting")).toBeUndefined();
+    expect(button("Lamp, 100%")).toBeDefined();
+    await report(lightDevice("lamp", "Lamp", { on: true, brightness: 20 }));
+    expect(button("Lamp, 100%")).toBeDefined();
+    expect(button("Undo")).toBeUndefined();
+    expect(button("Save")?.disabled).toBe(true);
+    expect(calls("moods.previewMood")).toEqual([]);
   });
 
   it("restores lights that arrive during a preview to their arrival state", async () => {
@@ -689,12 +701,9 @@ describe("presets", () => {
     });
   });
 
-  it("keeps browsing disabled after copying lights, undoing the copy or failing to save", async () => {
+  it("keeps browsing disabled and the preset undoable after a failed save", async () => {
     await show(MoodPage, { room: "office", id: "work" });
     await choosePreset("Candlelight");
-    await press("Copy room lighting");
-    expect(button("Browse presets")?.disabled).toBe(true);
-    await undoAction("Copy room lighting");
     expect(button("Browse presets")?.disabled).toBe(true);
     refusals["moods.updateMood"] = "conflict";
     await press("Save");
@@ -702,7 +711,7 @@ describe("presets", () => {
       preset: "candlelight",
     });
     expect(button("Browse presets")?.disabled).toBe(true);
-    await undoAction("Browse presets");
+    await press("Undo");
     expect(button("Browse presets")?.disabled).toBe(false);
     expect(button("Save")?.disabled).toBe(true);
   });
@@ -721,7 +730,7 @@ describe("presets", () => {
     });
     await press("Done");
     expect(calls("moods.previewMood")).toHaveLength(2);
-    expect(button("Copy room lighting")?.disabled).toBe(true);
+    expect(button("Preview mood")?.getAttribute("aria-checked")).toBe("true");
     expect(calls("moods.createMood")).toEqual([]);
     await press("Save");
     expect(calls("moods.createMood")[0]).toMatchObject({
@@ -766,22 +775,6 @@ describe("presets", () => {
     expect(calls("moods.previewMood").at(-1)).toMatchObject({
       lights: putBack,
     });
-  });
-
-  it("copies the latest room report into the draft and can undo it", async () => {
-    await show(MoodPage, { room: "office", id: "work" });
-    await report(lightDevice("lamp", "Lamp", { on: true, brightness: 20 }));
-    await press("Copy room lighting");
-    expect(button("Lamp, 20%")).toBeDefined();
-    expect(button("Undo")?.previousElementSibling).toBe(
-      button("Copy room lighting"),
-    );
-    await press("Undo");
-    expect(document.activeElement).toBe(button("Copy room lighting"));
-    expect(button("Undo")).toBeUndefined();
-    expect(button("Lamp, 100%")).toBeDefined();
-    expect(button("Save")?.disabled).toBe(true);
-    expect(calls("moods.previewMood")).toEqual([]);
   });
 
   it("edits a saved assignment in place with the same name, slider and device controls", async () => {

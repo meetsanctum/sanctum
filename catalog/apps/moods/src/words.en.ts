@@ -151,7 +151,6 @@ export const en = {
   showingPreset: (name: string, room: string) =>
     `Showing ${name} on the lights in ${room}.`,
   thisMood: "this mood",
-  copyLighting: "Copy room lighting",
   undo: "Undo",
   moodBrightness: "Mood brightness",
   allLightsOff: "All lights off",

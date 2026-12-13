@@ -20,14 +20,6 @@ export async function choosePreset(name: string) {
   await press("Done");
 }
 
-export async function undoAction(name: string) {
-  const undo = document.querySelector<HTMLButtonElement>(
-    `button[aria-label="Undo"][aria-description="${name}"]`,
-  );
-  if (!undo) throw new Error(`No undo for ${name}`);
-  await act(async () => undo.click());
-}
-
 // A tile, by the name it starts with.
 export async function pressTile(name: string) {
   const found = [...document.querySelectorAll("button")].find((each) =>
