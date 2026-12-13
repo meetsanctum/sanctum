@@ -189,10 +189,20 @@ function MoodEditor(props: {
     [language, devices, room.id],
   );
   const original = mood ?? props.copy;
-  const source = useMemo(
-    () => original && { ...original, lights: lightsOf(original, lights) },
-    [original, lights],
-  );
+  const source = useMemo(() => {
+    if (!original) return;
+    const states = lightsOf(original, lights);
+    const known = new Set(states.map((l) => lightKey(l.device, l.capability)));
+    return {
+      ...original,
+      lights: [
+        ...states,
+        ...(original.smart?.off ?? [])
+          .filter((l) => !known.has(lightKey(l.device, l.capability)))
+          .map((l) => ({ ...l, state: { on: false as const } })),
+      ],
+    };
+  }, [original, lights]);
   const initialPreset = original?.smart?.definition ?? original?.preset ?? null;
   const initialInclude = original?.includeNewLights ?? (!mood || !!mood.smart);
   const [preset, setPreset] = useState(initialPreset);
