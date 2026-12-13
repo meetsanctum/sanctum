@@ -1,3 +1,4 @@
+import { matterServer } from "./matter-server.js";
 import type { ServiceLan } from "./lan.js";
 import type { ServiceSpec } from "./containers.js";
 import { mosquittoSpec, type MqttClient } from "./mosquitto.js";
@@ -135,6 +136,7 @@ export const serviceDefinitions: ServiceDefinition[] = [
       });
     },
   },
+  matterServer(process.env.SANCTUM_MATTER_LAN),
   {
     name: "ollama",
     needs: [],

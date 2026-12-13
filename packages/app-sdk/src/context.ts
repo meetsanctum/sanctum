@@ -104,6 +104,8 @@ export type ServiceConnection = {
   };
   /** Where a service answers over HTTP, as Ollama does, on a network the app shares only with it. */
   readonly http?: { readonly url: string };
+  /** Private socket inside the authorized app container. */
+  readonly unix?: { readonly path: string };
   readonly [detail: string]: unknown;
 };
 

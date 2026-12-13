@@ -22,8 +22,8 @@
 # Wall displays connect on 4140, over plain HTTP on the home's network, only
 # while the household has them on: the manager publishes that port then.
 # The services the manager runs for apps and the core, such as the MQTT
-# broker and Piper, have no port either: they are on the `sanctum` network
-# only.
+# broker and Piper, publish no ports. Matter Server has a filtered link
+# to the home network and listens for commands only on a private socket.
 #
 # Updates replace the manager's image but keep this container definition, so
 # a change to it here reaches a host only through `docker compose up -d`.
@@ -38,6 +38,7 @@ services:
     network_mode: host
     environment:
       SANCTUM_CHANNEL: ${SANCTUM_CHANNEL:-stable}
+      SANCTUM_MATTER_LAN: ${SANCTUM_MATTER_LAN:-}
       SANCTUM_IMAGE_OWNER: ${SANCTUM_IMAGE_OWNER:-meetsanctum}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

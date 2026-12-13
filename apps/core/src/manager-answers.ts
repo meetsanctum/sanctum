@@ -248,6 +248,7 @@ export const serviceGrant = z.object({
       })
       .optional(),
     http: z.object({ url: z.string() }).optional(),
+    unix: z.object({ path: z.string().startsWith("/") }).optional(),
   }),
 });
 

@@ -111,6 +111,7 @@ describe("services", () => {
     expect(services.list()).toEqual([
       { name: "mosquitto", apps: [], state: "off" },
       { name: "zigbee2mqtt", apps: [], state: "off" },
+      { name: "matter-server", apps: [], state: "off" },
       { name: "ollama", apps: [], state: "off" },
       { name: "piper", apps: [], state: "off" },
       { name: "speech-to-phrase", apps: [], state: "off" },
@@ -161,6 +162,7 @@ describe("services", () => {
         image: zigbee2mqttImage,
         restarts: 0,
       }),
+      { name: "matter-server", apps: [], state: "off" },
       { name: "ollama", apps: [], state: "off" },
       { name: "piper", apps: [], state: "off" },
       { name: "speech-to-phrase", apps: [], state: "off" },
@@ -697,14 +699,9 @@ describe("services", () => {
     ]);
     expect(docker.images.size).toBe(0);
     expect(docker.volumes.has("sanctum-zigbee2mqtt-data")).toBe(true);
-    expect(services.list().map((service) => service.state)).toEqual([
-      "off",
-      "off",
-      "off",
-      "off",
-      "off",
-      "off",
-    ]);
+    expect(services.list().every((service) => service.state === "off")).toBe(
+      true,
+    );
     const saved = JSON.parse(
       await readFile(join(dataDir, "services.json"), "utf8"),
     );

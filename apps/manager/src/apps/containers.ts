@@ -6,7 +6,12 @@ import {
   hasOnlyAppFolders,
   managerDataVolumeName,
 } from "../core-container.js";
-import { assertManaged, managedLabels, type Log } from "../docker-resources.js";
+import {
+  assertManaged,
+  ensureVolume,
+  managedLabels,
+  type Log,
+} from "../docker-resources.js";
 import {
   ensureImage,
   inspectContainer,
@@ -113,10 +118,13 @@ function nodeFlags(memoryMb: number) {
   ];
 }
 
+type SocketMounts = Awaited<ReturnType<typeof appServiceNetworks>>["sockets"];
+
 export function appContainerOptions(
   spec: AppContainerSpec,
   dataVolume: string,
   network?: string,
+  serviceSockets: SocketMounts = [],
 ): ContainerCreateOptions {
   const memory = spec.memoryMb * mebibyte;
   return {
@@ -176,6 +184,13 @@ export function appContainerOptions(
           Target: dataTarget,
           VolumeOptions: { NoCopy: true },
         },
+        ...serviceSockets.map(({ volume, path }) => ({
+          Type: "volume",
+          Source: volume,
+          Target: path,
+          ReadOnly: true,
+          VolumeOptions: { NoCopy: true },
+        })),
       ],
       RestartPolicy: { Name: "no" },
       LogConfig: {
@@ -417,6 +432,7 @@ export function createAppContainers(options: {
     spec: AppContainerSpec,
     policy: LanPolicy | undefined,
     serviceNetwork: string | undefined,
+    serviceSockets: SocketMounts,
   ) {
     const existing = await inspectApp(spec.app);
     if (!existing?.State.Running) return undefined;
@@ -427,6 +443,7 @@ export function createAppContainers(options: {
       spec,
       imageVolumeName(spec.app),
       network,
+      serviceSockets,
     );
     // One whose image can't be read isn't known to be the same: it's replaced.
     const image = await docker
@@ -509,8 +526,13 @@ export function createAppContainers(options: {
             409,
           );
         }
-        const { usesBroker, httpServices } =
-          await appServiceNetworks(packageDir);
+        const {
+          usesBroker,
+          httpServices,
+          sockets: serviceSockets,
+        } = await appServiceNetworks(packageDir, spec.app);
+        for (const socket of serviceSockets)
+          await ensureVolume(docker, socket.volume);
         // One network each: the device network's holder, the broker's, or one
         // service's.
         if (
@@ -527,7 +549,12 @@ export function createAppContainers(options: {
           const serviceNetwork = usesBroker
             ? brokerNetworkName(spec.app)
             : httpService && serviceNetworkName(spec.app, httpService);
-          const kept = await keptAsMade(spec, policy, serviceNetwork);
+          const kept = await keptAsMade(
+            spec,
+            policy,
+            serviceNetwork,
+            serviceSockets,
+          );
           if (kept) return kept;
         }
         await assertFits(spec);
@@ -556,7 +583,12 @@ export function createAppContainers(options: {
         if (httpService) options.onServiceNetwork?.();
 
         // The one it replaces keeps running until this one is sure to start.
-        const desired = appContainerOptions(spec, dataVolume, network);
+        const desired = appContainerOptions(
+          spec,
+          dataVolume,
+          network,
+          serviceSockets,
+        );
         let container;
         try {
           const { id } = await docker.createContainer({

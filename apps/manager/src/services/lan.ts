@@ -4,6 +4,7 @@ import { z } from "zod";
 import { assertManaged, managedLabels } from "../docker-resources.js";
 import { inspectContainer, type DockerClientLike } from "../docker.js";
 import { networkRules } from "../network-rules.js";
+import { ensureMacvlan, type Macvlan } from "./macvlan.js";
 import { stacked } from "../stack.js";
 import type { ServiceDefinition } from "./registry.js";
 import type { ServicesState } from "./state.js";
@@ -27,6 +28,8 @@ export type ServiceLan = {
   network: string;
   // Approved home subnets, including routed IPv6 prefixes.
   prefixes: string[];
+  macvlan?: Macvlan;
+  socket?: { volume: string; directory: string; path: string };
 };
 
 export function matchesServiceLan(
@@ -210,7 +213,9 @@ export function createServiceNetworks(
     await stop();
     await removeServiceHolder(docker, service);
     const rules = serviceRules(lan);
-    const network = await docker.getNetwork(lan.network).inspect();
+    const network = lan.macvlan
+      ? await ensureMacvlan(docker, service, lan.network, lan.macvlan)
+      : await docker.getNetwork(lan.network).inspect();
     assertManaged({ labels: network.Labels, name: lan.network }, "service-lan");
     if (network.Labels?.["sanctum.service"] !== service)
       throw new Error("Wrong service network");
@@ -219,6 +224,18 @@ export function createServiceNetworks(
       Image: await image(),
       Cmd: ["sleep", "2147483647"],
       User: "65534:65534",
+      ...(lan.macvlan && {
+        NetworkingConfig: {
+          EndpointsConfig: {
+            [lan.network]: {
+              IPAMConfig: {
+                IPv4Address: lan.macvlan.ipv4.address,
+                IPv6Address: lan.macvlan.ipv6.address,
+              },
+            },
+          },
+        },
+      }),
       Labels: { ...managedLabels(role), "sanctum.service": service },
       HostConfig: {
         NetworkMode: lan.network,

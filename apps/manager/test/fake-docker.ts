@@ -640,11 +640,14 @@ export class FakeDocker implements DockerClientLike {
     return {};
   }
 
-  async createNetwork(options: {
-    Name: string;
-    Labels?: Labels;
-    Internal?: boolean;
-  }) {
+  private networkSettings = new Map<
+    string,
+    Parameters<DockerClientLike["createNetwork"]>[0]
+  >();
+  async createNetwork(
+    options: Parameters<DockerClientLike["createNetwork"]>[0],
+  ) {
+    this.networkSettings.set(options.Name, options);
     this.networks.set(options.Name, options.Labels ?? {});
     if (options.Internal) this.internalNetworks.add(options.Name);
   }
@@ -677,6 +680,7 @@ export class FakeDocker implements DockerClientLike {
             },
           );
         }
+        this.networkSettings.delete(name);
         this.networks.delete(name);
         this.internalNetworks.delete(name);
         this.events.push(`remove network ${name}`);
@@ -698,7 +702,11 @@ export class FakeDocker implements DockerClientLike {
         if (!labels) {
           throw notFound();
         }
-        return { Labels: labels, Internal: this.internalNetworks.has(name) };
+        return {
+          ...this.networkSettings.get(name),
+          Labels: labels,
+          Internal: this.internalNetworks.has(name),
+        };
       },
     };
   }
