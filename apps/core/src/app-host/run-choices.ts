@@ -54,6 +54,9 @@ export function createAppRunChoices(options: {
     log,
   } = options;
   const followingOff = new WeakMap<InstalledApp, Promise<void>>();
+  // Grants stay on until every external revocation is confirmed. Service
+  // requests must already leave out the permission being taken back.
+  const takingPermissions = new WeakMap<InstalledApp, string>();
   // Each Turn off or Turn on counts, and so does the end of following it.
   const offChanges = new WeakMap<
     InstalledApp,
@@ -69,7 +72,9 @@ export function createAppRunChoices(options: {
       if (entry.services.has(name)) continue;
       const scopes = serviceAccess(
         entry.manifest,
-        entry.granted,
+        entry.granted.filter(
+          (permission) => permission !== takingPermissions.get(entry),
+        ),
         name,
         entry.off,
       );
@@ -145,7 +150,8 @@ export function createAppRunChoices(options: {
     },
     // A permission that narrows what it reaches waits for the manager to
     // confirm the narrower policy, which cuts its connections first.
-    beforeOff(entry: InstalledApp, permission: string) {
+    async beforeOff(entry: InstalledApp, permission: string) {
+      takingPermissions.set(entry, permission);
       const service = serviceOf(permission);
       const revoke = new Set(service ? [service] : []);
       if (
@@ -153,18 +159,38 @@ export function createAppRunChoices(options: {
       ) {
         for (const name of networkServices(entry.manifest)) revoke.add(name);
       }
-      const taking = [...revoke].map((name) =>
-        appServices.revoke(entry.app.id, entry.services, name),
-      );
-      return lan.switchingOff(
-        entry,
-        permission,
-        taking.length ? Promise.all(taking).then(() => undefined) : undefined,
-      );
+      const taking = Promise.allSettled(
+        [...revoke].map((name) =>
+          appServices.revoke(entry.app.id, entry.services, name),
+        ),
+      ).then((results) => {
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed) throw failed.reason;
+      });
+      // A policy failure may arrive before a service's answer. Wait for all
+      // of them before restoring services, or a late revocation can erase one.
+      const results = await Promise.allSettled([
+        taking,
+        lan.switchingOff(entry, permission, taking),
+      ]);
+      const failed = results.find((result) => result.status === "rejected");
+      if (!failed) return;
+      takingPermissions.delete(entry);
+      if (installed.get(entry.app.id) === entry) {
+        const removed = [...revoke].filter((name) => !entry.services.has(name));
+        if (removed.length) {
+          for (const name of removed) requestGranted(entry, name);
+          await reconcile(entry, { restartFor: "its changed services" });
+        }
+      }
+      throw failed.reason;
     },
     // What it set going under a permission that is off ends, a service
     // switched back on gets a new login, and it pauses, starts or restarts.
     onPermission(entry: InstalledApp, permission: string, granted: boolean) {
+      if (!granted && takingPermissions.get(entry) === permission) {
+        takingPermissions.delete(entry);
+      }
       // Its switches can also grant what an installed waiting build needs.
       if (
         granted &&

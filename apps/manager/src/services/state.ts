@@ -29,6 +29,9 @@ export type ImageChange = {
   // When it began, for how long its time under observation holds the slot for
   // the host's other operations (operations.ts).
   startedAt?: string;
+  // Exits observed for a service restarted by the manager, which Docker's
+  // automatic restart count does not include. Each exit counts only once.
+  exits?: { count: number; last: string };
 };
 
 export type ServicesState = {
