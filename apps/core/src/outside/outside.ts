@@ -632,33 +632,10 @@ export function createOutside(
 
     /** A forecast published, changed or removed. */
     entityChanged(change: EntityChange) {
-      if (
-        change.after?.type !== forecastType.id &&
-        change.before?.type !== forecastType.id
-      )
-        return;
-      const source = chosen();
-      if (
-        source?.kind === "weather" &&
-        source.app === change.app &&
-        source.key === change.key &&
-        change.before?.type === forecastType.id &&
-        change.after?.type !== forecastType.id
-      ) {
-        db.update(outsideChoice)
-          .set({
-            ...columnsOf({ kind: "none" }),
-            removedName: change.before.name,
-            updatedAt: now(),
-          })
-          .where(eq(outsideChoice.id, 1))
-          .run();
-        choice = readChoice();
-        log(
-          `outside: ${change.app}/${change.key}, the outside temperature's forecast, was removed`,
-        );
-      }
-      refresh();
+      // A chosen forecast that goes keeps the choice: Weather takes its
+      // forecast away while the home moves, and brings it back.
+      const type = change.after?.type ?? change.before?.type;
+      if (type === forecastType.id) refresh();
     },
 
     /**

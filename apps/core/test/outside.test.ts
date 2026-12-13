@@ -289,61 +289,28 @@ describe("the outside temperature", () => {
     expect(changes.at(-1)?.after?.temperatureC).toBe(2.5);
   });
 
-  it("keeps a chosen Weather without a current temperature", async () => {
+  it("keeps a chosen Weather that has no forecast, without a value", async () => {
     const { outside, home, tablet } = await outsideFor({
       entities: [forecast(4.5, start)],
     });
     outside.change(tablet, {
       chosen: { kind: "weather", app: "sanctum.weather", key: "forecast" },
     });
-    home.entities = [forecast(null, start)];
+    home.entities = [];
     outside.entityChanged({
       app: "sanctum.weather",
       key: "forecast",
       before: forecast(4.5, start),
-      after: home.entities[0]!,
+      after: null,
     });
     expect(outside.temperature()).toMatchObject({
       source: { kind: "weather" },
       temperatureC: null,
-      observedAt: new Date(start).toISOString(),
+      observedAt: null,
       outOfDate: false,
     });
+    expect(outside.settings()).toMatchObject({ removed: null });
   });
-
-  it.each(["removed", "type changed"])(
-    "clears an explicitly chosen forecast when it is %s",
-    async (change) => {
-      const before = forecast(4.5, start);
-      const other = { ...before, key: "other" };
-      const { outside, home, tablet, changes, sources, restart } =
-        await outsideFor({ entities: [before, other] });
-      outside.change(tablet, {
-        chosen: { kind: "weather", app: before.app, key: before.key },
-      });
-      const after =
-        change === "removed" ? null : { ...before, type: "sanctum.example" };
-      home.entities = [...(after ? [after] : []), other];
-      outside.entityChanged({
-        app: before.app,
-        key: before.key,
-        before,
-        after,
-      });
-      expect(outside.settings()).toMatchObject({
-        chosen: { kind: "none" },
-        removed: "Weather",
-        reading: null,
-      });
-      expect(changes.at(-1)?.after).toBeNull();
-      expect(sources().at(-1)).toEqual([0, "none"]);
-      expect(restart().settings()).toMatchObject({
-        chosen: { kind: "none" },
-        removed: "Weather",
-        reading: null,
-      });
-    },
-  );
 
   it("keeps a chosen forecast when another app or key loses its forecast", async () => {
     const chosen = forecast(4.5, start);
