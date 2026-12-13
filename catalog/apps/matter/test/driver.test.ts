@@ -44,7 +44,7 @@ describeDriver({
 describe("Sharing a plug", () => {
   let core: DriverCore;
   let app: ReturnType<typeof createMatterApp>;
-  let options: { retryMs: number };
+  let options: { retryMs: number; scanMs?: number };
   beforeEach(async () => {
     await setup();
     options = { retryMs: 20 };
@@ -197,6 +197,108 @@ describe("Sharing a plug", () => {
       core.reports.slice(before).map((report) => report.states.switch?.on),
     ).toEqual([false, true]);
     expect(core.latest(key, "switch")).toEqual({ on: true });
+  });
+  it.each(["state", "descriptor", "offline"])(
+    "keeps a recovered plug with missing %s pending until its interview completes",
+    async (missing) => {
+      options.retryMs = 600000;
+      server.loseReply = true;
+      if (missing === "state") delete server.node.attributes["3/6/0"];
+      if (missing === "descriptor") delete server.node.attributes["3/29/0"];
+      if (missing === "offline") server.node.available = false;
+      const key = await found(core);
+      const attempt = await core.startAdd(key);
+      await attempt.answer({ code });
+      await core.stop();
+
+      await core.start();
+
+      expect(core.registered.has(key)).toBe(false);
+      expect(server.joined).toBe(true);
+      expect(server.calls.some((c) => c.command === "remove_node")).toBe(false);
+      server.node.attributes["3/6/0"] = true;
+      server.node.attributes["3/29/0"] = [{ "0": 266, "1": 1 }];
+      server.node.available = true;
+      server.emit("node_updated", server.node);
+      await core.until(() => core.registered.has(key), "interview completed");
+      expect(core.latest(key, "switch")).toEqual({ on: true });
+      expect(server.calls.some((c) => c.command === "remove_node")).toBe(false);
+      expect(
+        server.calls.filter((c) => c.command === "commission_on_network"),
+      ).toHaveLength(1);
+    },
+  );
+  it("keeps an incomplete commission reply until its state arrives", async () => {
+    delete server.node.attributes["3/6/0"];
+    const key = await found(core);
+    const attempt = await core.startAdd(key);
+    expect(await attempt.answer({ code })).toEqual({
+      kind: "refused",
+      refusal: "failed",
+    });
+    expect(server.joined).toBe(true);
+    expect(core.registered.has(key)).toBe(false);
+
+    server.emit("attribute_updated", [7, "3/6/0", true]);
+
+    await core.until(() => core.registered.has(key), "state received");
+    expect(core.latest(key, "switch")).toEqual({ on: true });
+    expect(server.calls.some((c) => c.command === "remove_node")).toBe(false);
+  });
+  it("starts saved plugs when rollback is refused and expires cleanup retries", async () => {
+    const savedKey = await pair(core);
+    server.savedNodes.push(structuredClone(server.node));
+    await core.stop();
+    server.node.node_id = 8;
+    server.node.is_bridge = true;
+    server.joined = false;
+    server.advertisements = [{ ...announcement, instance_name: "NEW" }];
+    options.retryMs = 600000;
+    options.scanMs = 20;
+    await core.start();
+    const key = await found(core);
+    const attempt = await core.startAdd(key);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    server.loseReply = true;
+    server.rejectRemoval = true;
+    await attempt.answer({ code });
+    await core.stop();
+
+    await core.start();
+    await core.command(savedKey, "switch", "switch", { on: true });
+    expect(core.latest(savedKey, "switch")).toEqual({ on: true });
+    expect(core.registered.has(key)).toBe(false);
+    expect(server.joined).toBe(true);
+    await core.stop();
+    const beforeExpiry = server.calls.filter(
+      (c) => c.command === "remove_node",
+    );
+    expect(beforeExpiry.length).toBeGreaterThan(0);
+    expect(beforeExpiry.every((c) => c.args.node_id === 8)).toBe(true);
+    clock.mockReturnValue(now + 181000);
+    await core.start();
+    await core.command(savedKey, "switch", "switch", { on: false });
+    expect(core.latest(savedKey, "switch")).toEqual({ on: false });
+    const removals = server.calls.filter((c) => c.command === "remove_node");
+    expect(removals).toHaveLength(beforeExpiry.length + 1);
+    expect(removals.every((c) => c.args.node_id === 8)).toBe(true);
+    const scans = server.calls.filter(
+      (c) => c.command === "discover_commissionable_nodes",
+    ).length;
+    await core.until(
+      () =>
+        server.calls.filter(
+          (c) => c.command === "discover_commissionable_nodes",
+        ).length >=
+        scans + 2,
+      "discovery continues after cleanup expires",
+    );
+    await core.stop();
+    await core.start();
+    expect(
+      server.calls.filter((c) => c.command === "remove_node"),
+    ).toHaveLength(removals.length);
   });
   it("removes an unsupported membership recovered after a lost reply", async () => {
     server.node.is_bridge = true;

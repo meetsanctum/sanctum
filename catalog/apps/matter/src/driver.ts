@@ -18,6 +18,7 @@ import { connect, Rejected, type Controller } from "./controller.js";
 import {
   candidates,
   inventory,
+  interview,
   manual,
   nodeData,
   nodeId,
@@ -150,6 +151,17 @@ export function createDriver(ctx: AppContext, options: Options) {
         node.attributes["0/40/4"] === attempt.product)
     );
   }
+  async function rollback(s: Session, node: NodeData, attempt: Pending) {
+    try {
+      await s.controller.call("remove_node", { node_id: node.node_id });
+      await clearPending();
+    } catch {
+      // Retry only within the saved attempt's deadline. A refused cleanup
+      // must not stop saved plugs from starting, or expose pairing details.
+      ctx.log("Could not remove the newly joined unsupported Matter device");
+      if (Date.now() - attempt.started >= attemptMs) await clearPending();
+    }
+  }
   async function recover(s: Session) {
     const attempt = pending;
     if (!attempt || busy || !current(s)) return;
@@ -160,12 +172,12 @@ export function createDriver(ctx: AppContext, options: Options) {
     if (added.length === 1) {
       const node = added[0]!;
       if (matches(attempt, node)) {
-        if (outlet(node) !== undefined) await finish(s, attempt, node);
-        else {
-          await s.controller.call("remove_node", { node_id: node.node_id });
-          await clearPending();
+        const result = interview(node);
+        if (typeof result === "number") {
+          await finish(s, attempt, node);
+          return;
         }
-        return;
+        if (result === "unsupported") return rollback(s, node, attempt);
       }
     }
     if (Date.now() - attempt.started >= attemptMs) await clearPending();
@@ -185,7 +197,8 @@ export function createDriver(ctx: AppContext, options: Options) {
       const [nodeId, path, value] = update.parse(data);
       id = nodeId;
       const node = s.nodes.get(id);
-      if (!node || !/^\d+\/(6|29)\/0$/.test(path)) return;
+      if (!node || (!/^\d+\/(6|29)\/0$/.test(path) && path !== "0/29/3"))
+        return;
       node.attributes[path] = value;
     } else return;
     for (const plug of owned.values())
@@ -333,14 +346,22 @@ export function createDriver(ctx: AppContext, options: Options) {
           await clearPending();
           return refuse("changed");
         }
-        if (!matches(record, node) || !outlet(node)) {
+        // Missing identity attributes can also be part of an unfinished interview.
+        const identityMissing =
+          (record.vendor !== null && node.attributes["0/40/2"] === undefined) ||
+          (record.product !== null && node.attributes["0/40/4"] === undefined);
+        const result = interview(node);
+        if (
+          result === "unsupported" ||
+          (!identityMissing && !matches(record, node))
+        ) {
           // Undo only our own newly commissioned membership.
-          await s.controller.call("remove_node", { node_id: node.node_id });
-          await clearPending();
+          await rollback(s, node, record);
           return refuse("unsupported");
         }
         // A change can arrive between node_added and the command reply.
         if (!s.nodes.has(node.node_id)) s.nodes.set(node.node_id, node);
+        if (result === "incomplete" || identityMissing) return refuse("failed");
         return finish(s, record, node);
       });
     } catch (error) {

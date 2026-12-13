@@ -97,6 +97,34 @@ export function outlet(node: NodeData) {
   return endpoints.length === 1 ? endpoints[0] : undefined;
 }
 
+export function interview(node: NodeData) {
+  if (node.is_bridge) return "unsupported";
+  if (!node.available) return "incomplete";
+  const endpoint = outlet(node);
+  if (endpoint !== undefined) return endpoint;
+  // Without the parts list and each endpoint's Descriptor, absence of a
+  // supported endpoint does not establish that this device is incompatible.
+  const parts = node.attributes["0/29/3"];
+  if (!Array.isArray(parts)) return "incomplete";
+  for (const part of parts) {
+    if (!Number.isInteger(part) || part < 1 || part > 65534)
+      return "incomplete";
+    const types = node.attributes[part + "/29/0"];
+    if (
+      !Array.isArray(types) ||
+      types.length === 0 ||
+      types.some((entry) => !Number.isInteger(entry?.[0]))
+    )
+      return "incomplete";
+    if (
+      types.some((entry) => entry?.[0] === plugType) &&
+      typeof node.attributes[part + "/6/0"] !== "boolean"
+    )
+      return "incomplete";
+  }
+  return "unsupported";
+}
+
 function label(raw: unknown) {
   return typeof raw === "string" ? raw.trim().slice(0, 120) || null : null;
 }
