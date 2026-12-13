@@ -78,17 +78,18 @@ async function setup(spec = definition.spec) {
     options.Labels?.["sanctum.role"] === "service-rules" ? result : null;
   const start = async () => {
     const store = await createServicesStateStore(dataDir);
+    const operations = createOperations();
     const services = createServices({
       docker,
       store,
       dataDir,
       hostDevDir: dataDir,
       managerImage: async () => managerImage,
-      operations: createOperations(),
+      operations,
       log: vi.fn(),
     });
     await services.start();
-    return { services, store };
+    return { services, store, operations };
   };
   const manager = await start();
   await manager.services.need(name, app, definition.lan!.scopes);
@@ -251,6 +252,62 @@ it("finishes an interrupted data restore before waiting without a network holder
   expect(docker.container(holderName)).toBeUndefined();
   expect(docker.volumeData.get(volume)).toBe("original data");
   expect(store.current().imageChanges?.[name]?.status).toBe("kept-back");
+});
+
+it("finishes an interrupted data restore before rejecting incompatible saved network grants", async () => {
+  const { docker, services, store, start } = await setup();
+  docker.volumes.set(volume, managedLabels(name));
+  docker.volumeData.set(volume, "original data");
+  await store.update((draft) => {
+    draft.images = { [name]: oldImage };
+  });
+  await services.reconcile();
+  docker.volumeData.set(volume, "partially restored data");
+  await store.update((draft) => {
+    draft.imageChanges![name]!.status = "restoring";
+    draft.serviceLan![name] = ["udp", "ipv6"];
+  });
+  const restarted = await start();
+  expect(await restarted.operations.current()).toMatchObject({
+    kind: "service-image",
+    service: name,
+  });
+  docker.events = [];
+  await restarted.services.reconcile();
+
+  expect(docker.volumeData.get(volume)).toBe("original data");
+  expect(restarted.store.current().imageChanges?.[name]?.status).toBe(
+    "kept-back",
+  );
+  expect(await restarted.operations.current()).toBeNull();
+  expect(restarted.services.status(name)).toMatchObject({
+    state: "failed",
+    problem: "Missing or incompatible service network grants",
+  });
+  expect(docker.container(service)).toBeUndefined();
+  expect(docker.container(holderName)).toBeUndefined();
+  expect(docker.events).not.toContain(`start ${service}`);
+});
+
+it("removes a stale network holder when the last demand is released after the network definition disappears", async () => {
+  const { docker, services, start } = await setup();
+  await services.reconcile();
+  expect(docker.container(holderName)?.running).toBe(true);
+  delete serviceDefinitions[0]!.lan;
+  const restarted = await start();
+  // This registry has no broker to confirm an ordinary service's release.
+  await expect(restarted.services.release(name, app)).rejects.toThrow(
+    "The broker has not confirmed the service revocation",
+  );
+  expect(restarted.store.current().apps[name]).toBeUndefined();
+  expect(restarted.store.current().serviceLan?.[name]).toBeUndefined();
+  docker.events = [];
+  await restarted.services.reconcile();
+
+  expect(restarted.services.status(name).state).toBe("off");
+  expect(docker.container(service)).toBeUndefined();
+  expect(docker.container(holderName)).toBeUndefined();
+  expectBefore(docker.events, `remove ${service}`, `remove ${holderName}`);
 });
 
 it.each([

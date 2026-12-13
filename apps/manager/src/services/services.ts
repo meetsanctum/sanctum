@@ -367,6 +367,7 @@ export function createServices(options: {
     context: SpecContext,
   ) {
     const { name } = definition;
+    await imageChanges.resume(name);
     let holder: string | undefined;
     if (!validServiceNetwork(definition, context.state)) {
       await removeServiceContainer({ docker, service: name, log });
@@ -375,7 +376,6 @@ export function createServices(options: {
         "Missing or incompatible service network grants",
       );
     }
-    await imageChanges.resume(name);
     const spec = await definition.spec(context);
     if ("problem" in spec) {
       if (definition.lan) {
@@ -750,8 +750,7 @@ export function createServices(options: {
             service: definition.name,
             log,
           });
-          if (definition.lan)
-            await removeServiceHolder(docker, definition.name);
+          await removeServiceHolder(docker, definition.name);
           mayBeRunning.delete(definition.name);
           observed.set(
             definition.name,

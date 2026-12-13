@@ -63,6 +63,12 @@ it("enforces local UDP and mDNS before startup and closes a live service on revo
       const socket=require('node:dgram').createSocket('udp6');
       socket.bind(40000, '::', () => setInterval(()=>socket.send('tick',45678,'${address}'),150));
       socket.on('message',msg=>console.log(String(msg)));
+      const mdns=require('node:dgram').createSocket('udp6');
+      mdns.bind(5353,()=>{
+        mdns.addMembership('ff02::fb','::%eth0');
+        console.log('mDNS ready');
+      });
+      mdns.on('message',msg=>console.log(String(msg)));
     `,
       ],
     }),
@@ -210,6 +216,22 @@ it("enforces local UDP and mDNS before startup and closes a live service on revo
     await expect
       .poll(() => cli("logs", service), { timeout: 6000 })
       .toContain("approved-incoming");
+    await expect
+      .poll(() => cli("logs", service), { timeout: 6000 })
+      .toContain("mDNS ready");
+    await cli(
+      "exec",
+      peer,
+      "node",
+      "-e",
+      `
+      const udp=require('node:dgram').createSocket('udp6');
+      udp.bind(0,'${address}',()=>udp.send('device-announcement',5353,'ff02::fb%eth0',()=>udp.close()));
+    `,
+    );
+    await expect
+      .poll(() => cli("logs", service), { timeout: 6000 })
+      .toContain("device-announcement");
     const script = `
       const udp=require('node:dgram').createSocket('udp6');
       udp.bind(0,()=>{
