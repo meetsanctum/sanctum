@@ -44,6 +44,11 @@ export const de: Words<typeof en> = {
   },
   places: "Deine Räume sehen",
   location: "Wissen, wo dein Zuhause ist",
+  outside: {
+    title: "Außentemperatur lesen",
+    detail: "Vom Wetter oder einem Sensor draußen",
+  },
+  outsideHistory: "Bisherige Außentemperaturen lesen",
   people: "Sehen, wer hier wohnt",
   activity: "Sehen, was zu Hause passiert ist",
   history: "Sehen, was deine Geräte gemeldet haben",

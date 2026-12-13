@@ -62,6 +62,11 @@ import type {
 import type { NetRequest, NetResponse } from "./net.js";
 import type { DeviceJoining } from "./pairing.js";
 import type { PersonInfo } from "./people.js";
+import type {
+  OutsideHistory,
+  OutsideHistoryQuery,
+  OutsideTemperature,
+} from "./outside.js";
 import type { HomeLocation, Places } from "./places.js";
 import type { AppSettings } from "./settings.js";
 import type { WidgetContent, WidgetDefinition } from "./widgets.js";
@@ -128,6 +133,8 @@ export interface CoreCalls extends ListenCalls {
     language?: Language;
   }>;
   historyStatistics(query: StatisticsQuery): Promise<DeviceStatistics>;
+  outsideTemperature(): Promise<OutsideTemperature | null>;
+  outsideHistory(query: OutsideHistoryQuery): Promise<OutsideHistory>;
   devices(): Promise<DeviceInfo[]>;
   device(id: string): Promise<DeviceInfo>;
   command(command: DeviceCommand): Promise<CapabilityInfo>;
@@ -253,9 +260,22 @@ export interface AppContext {
    * setting reaches the app. The time itself is the app's own.
    */
   clock(): Promise<HomeClock>;
+  readonly outside: {
+    /**
+     * The home's outside temperature, from the source the household chose,
+     * or null with none; needs `outside.read`. Follow `outside.changed` for
+     * a new value, source, or its going out of date.
+     */
+    temperature(): Promise<OutsideTemperature | null>;
+  };
   readonly history: {
     /** Sensor roll-ups, with both devices.read:sensor and history.read:sensor. */
     statistics(query: StatisticsQuery): Promise<DeviceStatistics>;
+    /**
+     * The outside temperature's roll-ups, one part per source in the range;
+     * needs `outside.read` and `history.read:outside`.
+     */
+    outside(query: OutsideHistoryQuery): Promise<OutsideHistory>;
   };
   readonly devices: {
     /** The devices with capabilities the app may read (`devices.read:<kind>`), showing only those. */
@@ -589,7 +609,11 @@ export function createRequestContext(options: ContextOptions): RequestContext {
     people: { list: () => core.people() },
     places: { list: () => core.places(), location: () => core.location() },
     clock: async () => homeClock(await core.homeClock()),
-    history: { statistics: (query) => core.historyStatistics(query) },
+    outside: { temperature: () => core.outsideTemperature() },
+    history: {
+      statistics: (query) => core.historyStatistics(query),
+      outside: (query) => core.outsideHistory(query),
+    },
     devices: {
       list: () => core.devices(),
       state: (deviceId) => core.device(deviceId),

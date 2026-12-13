@@ -13,6 +13,8 @@ export const noCore: CoreCalls = {
   people: unused,
   places: unused,
   historyStatistics: unused,
+  outsideTemperature: unused,
+  outsideHistory: unused,
   devices: unused,
   device: unused,
   command: unused,

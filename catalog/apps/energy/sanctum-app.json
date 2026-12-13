@@ -6,7 +6,7 @@
   },
   "version": "0.1.0",
   "core": "^2.3.0",
-  "protocol": 53,
+  "protocol": 54,
   "summary": {
     "en": "Track heating temperatures, oil levels, costs and when to order.",
     "de": "Heiztemperaturen, Ölstand, Kosten und Bestellzeitpunkt im Blick."

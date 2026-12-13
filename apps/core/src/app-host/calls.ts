@@ -16,6 +16,8 @@ import {
   localizedSchema,
   modelsUsePermission,
   peopleReadPermission,
+  outsideHistoryPermission,
+  outsideReadPermission,
   placesLocationPermission,
   placesReadPermission,
   readPermission,
@@ -45,6 +47,7 @@ import type { Claims } from "./commits.js";
 import type { DeclaredEntityType } from "./contract.js";
 import { issuesText } from "./validation-issues.js";
 import { statisticsQuery, type History } from "../history/history.js";
+import { outsideHistoryQuery } from "../outside/outside.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Pairing } from "../devices/pairing.js";
@@ -52,6 +55,7 @@ import type { Firmware } from "../devices/firmware.js";
 import type { Presses } from "../devices/presses.js";
 import type { Entities } from "../entities/entities.js";
 import { personForApps, type People } from "../people/people.js";
+import type { Outside } from "../outside/outside.js";
 import type { PlacesModule } from "../places/places.js";
 import { ActionCallError } from "./errors.js";
 import type { JobCalls, KeptWorkflowCalls } from "./app-work.js";
@@ -122,6 +126,7 @@ export function createCoreCalls(options: {
   places: Pick<PlacesModule, "list" | "location" | "clock">;
   devices: Devices;
   deviceHistory?: Pick<History, "statistics">;
+  outside?: Pick<Outside, "temperature" | "history">;
   presses: Pick<Presses, "press" | "released">;
   firmware: Pick<Firmware, "report">;
   // What's wrong with the driver's devices, in the words of the problems its
@@ -331,6 +336,27 @@ export function createCoreCalls(options: {
           { kinds: new Set(["sensor"]) },
           query.data,
         );
+      } catch (error) {
+        throw forApp(error);
+      }
+    },
+
+    // The app's own grant, as where the home is.
+    async outsideTemperature() {
+      need(outsideReadPermission);
+      return options.outside?.temperature() ?? null;
+    },
+
+    async outsideHistory(input) {
+      notForAgents();
+      need(outsideReadPermission);
+      need(outsideHistoryPermission);
+      const query = outsideHistoryQuery.safeParse(input);
+      if (!query.success)
+        throw new Error("Invalid outside temperature history query");
+      if (!options.outside) throw new ActionError("forbidden");
+      try {
+        return options.outside.history(query.data);
       } catch (error) {
         throw forApp(error);
       }

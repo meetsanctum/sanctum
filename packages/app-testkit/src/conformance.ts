@@ -59,6 +59,8 @@ function emptyHome(manifest: StaticManifest): PeerCalls {
     }),
     location: async () => null,
     historyStatistics: notFound,
+    outsideTemperature: notFound,
+    outsideHistory: notFound,
     devices: async () => [],
     device: notFound,
     command: notFound,

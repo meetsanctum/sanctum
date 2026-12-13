@@ -16,6 +16,7 @@ import type { Devices } from "../devices/devices.js";
 import type { Lights } from "../devices/lights.js";
 import type { Entities } from "../entities/entities.js";
 import type { History } from "../history/history.js";
+import type { Outside } from "../outside/outside.js";
 import type { PlacesModule } from "../places/places.js";
 import {
   assistantOf,
@@ -169,6 +170,7 @@ export function assembleAgentTools(
     activity: Activity;
     activityViews: ActivityViews;
     history: History;
+    outside?: Pick<Outside, "temperature">;
     speech?: Speech;
     // The home's language, used for app names unless they label Settings
     // for a request in another language.
@@ -204,6 +206,7 @@ export function assembleAgentTools(
       activity,
       activityViews,
       history,
+      outside: options.outside,
       now,
       record: activity.for("agents"),
       agentWho: activity.agentWho,

@@ -91,6 +91,12 @@ function home(
     async historyStatistics() {
       throw new Error("No sensor history");
     },
+    async outsideTemperature() {
+      return null;
+    },
+    async outsideHistory() {
+      throw new Error("No outside temperature history");
+    },
     devices: async () => options.devices ?? homeDevices,
     async command(command) {
       commands.push(command);

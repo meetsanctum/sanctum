@@ -107,6 +107,7 @@ export const en = {
     media: "Play, pause, volume and mute, seeing them too",
     thermostats: "Heating, cooling and their temperatures, seeing them too",
     sensors: "Such as temperature and humidity",
+    outside: "From Weather or a sensor, as chosen in Household settings",
     tellsWhosHome: "Tells who's home right now",
     activity: (peopleTitle: string) =>
       `The activity log, with names only if ${peopleTitle} is on`,

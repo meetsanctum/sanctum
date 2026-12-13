@@ -237,6 +237,12 @@ export function createDriverCore(
     async historyStatistics() {
       throw new Error("No sensor history");
     },
+    async outsideTemperature() {
+      return null;
+    },
+    async outsideHistory() {
+      throw new Error("No outside temperature history");
+    },
     async devices() {
       // The list as it stands when asked, answered once any hold is let go.
       const listed = [...registered.values()].map(infoOf);

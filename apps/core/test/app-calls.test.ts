@@ -199,3 +199,33 @@ describe("the steps an Assistant lists", () => {
     );
   });
 });
+
+describe("the outside temperature", () => {
+  const query = {
+    period: "hour" as const,
+    from: "2026-10-26T00:00:00Z",
+    to: "2026-10-26T06:00:00Z",
+  };
+  it("needs outside.read to read, and history.read:outside too for its past", async () => {
+    let granted: string[] = [];
+    const history = vi.fn().mockReturnValue({ parts: [] });
+    const outside = { temperature: () => null, history };
+    const calls = await callsFor({ permissions: () => granted, outside });
+    await expect(calls.outsideTemperature()).rejects.toThrow("outside.read");
+    granted = ["outside.read"];
+    await expect(calls.outsideTemperature()).resolves.toBeNull();
+    await expect(calls.outsideHistory(query)).rejects.toThrow(
+      "history.read:outside",
+    );
+    granted.push("history.read:outside");
+    await expect(
+      calls.outsideHistory({ ...query, from: "bad" }),
+    ).rejects.toThrow("Invalid outside temperature history query");
+    await calls.outsideHistory(query);
+    expect(history).toHaveBeenCalledExactlyOnceWith({
+      period: "hour",
+      from: new Date(query.from),
+      to: new Date(query.to),
+    });
+  });
+});

@@ -56,6 +56,11 @@ export const de: Words<typeof en> = {
     de: "Sprache des Zuhauses auf Deutsch gestellt",
   },
   lookedUpHome: "Nachgeschlagen, wo das Zuhause ist",
+  outside: {
+    chose: "Gewählt, woher die Außentemperatur kommt",
+    keptWeather: "Verlauf der Außentemperatur vom Wetter behalten",
+    forgotWeather: "Verlauf der Außentemperatur vom Wetter nicht mehr behalten",
+  },
   setSignIn: (name) =>
     name ? `Anmeldung für ${name} eingerichtet` : "Eine Anmeldung eingerichtet",
   removedSignIn: (name) =>

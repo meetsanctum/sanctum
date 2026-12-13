@@ -38,6 +38,7 @@ import { PlacesError } from "./places/places.js";
 import { registerPageRoutes } from "./pages/routes.js";
 import { registerPinRoutes } from "./pins/routes.js";
 import { registerNotificationBarRoutes } from "./notification-bar/routes.js";
+import { registerOutsideRoutes } from "./outside/routes.js";
 import { registerPlacesRoutes } from "./places/routes.js";
 import { registerSystemRoutes } from "./system/routes.js";
 import { SystemError } from "./system/errors.js";
@@ -71,6 +72,7 @@ export function createServer(
     | "found"
     | "entities"
     | "history"
+    | "outside"
     | "gate"
     | "activity"
     | "activityViews"
@@ -252,6 +254,7 @@ export function createServer(
         shownAs: (app, type) => options.apps.shownAs(app, type),
       });
       registerHistoryRoutes(core, { history: options.history, gate });
+      registerOutsideRoutes(core, { outside: options.outside, gate });
       registerActivityRoutes(core, {
         activity,
         views: options.activityViews,

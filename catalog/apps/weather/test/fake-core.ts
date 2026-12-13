@@ -55,6 +55,8 @@ export function fakeCore(app: AppDefinition) {
     people: absent,
     places: absent,
     historyStatistics: absent,
+    outsideTemperature: absent,
+    outsideHistory: absent,
     devices: absent,
     device: absent,
     command: absent,
