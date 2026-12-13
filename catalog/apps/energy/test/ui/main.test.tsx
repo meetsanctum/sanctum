@@ -603,6 +603,119 @@ it.each(["device", "entity"] as const)(
   },
 );
 
+it.each([false, true])(
+  "refreshes a newly discovered preview sensor with selection %s",
+  async (selected) => {
+    const data = initial();
+    data.canReadSensors = true;
+    const { el, call, press, render, select, subscribe } = mount(data);
+    await render();
+    const sensor = {
+      device: "garden",
+      capability: "temp",
+      name: "Garden",
+      intervalMinutes: null,
+      at: null,
+      available: true,
+      value: 8.4,
+    };
+    call.mockResolvedValueOnce({ ...data, revision: 8, sensors: [sensor] });
+    await press("Settings");
+    const key = JSON.stringify([sensor.device, sensor.capability]);
+    if (selected) await select("Outside temperature", key);
+    const outside = el.querySelector<HTMLSelectElement>('[name="outside"]')!;
+    const reading = () =>
+      [...outside.options].find((option) => option.value === key)?.textContent;
+    expect(reading()).toBe("Garden · 8.4°C");
+    call.mockClear();
+    call.mockResolvedValueOnce({
+      ...data,
+      revision: 8,
+      sensors: [{ ...sensor, value: 9.2 }],
+    });
+    await act(async () =>
+      subscribe.mock.calls.at(-1)![0].message?.({
+        type: "device",
+        id: sensor.device,
+        device: null,
+      }),
+    );
+    expect(call).toHaveBeenCalledExactlyOnceWith("energy.overview", {
+      weatherHistory: false,
+      previewWeather: true,
+    });
+    expect(reading()).toBe("Garden · 9.2°C");
+    expect(outside.value).toBe(selected ? key : "none");
+    await press("Save");
+    expect(call).toHaveBeenCalledWith(
+      "energy.update",
+      expect.objectContaining({ revision: 7 }),
+    );
+  },
+);
+
+it("rejects setup without heat distribution or storage", async () => {
+  const data = initial();
+  data.revision = 0;
+  data.entries = [];
+  data.settings.storage = null;
+  const { el, call, press, render, select } = mount(data);
+  await render();
+  await press("Set up Energy");
+  await select("storage", "none");
+  await press("Save");
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+    "Choose a heat distribution type or add storage to start monitoring.",
+  );
+  expect(document.activeElement).toBe(
+    el.querySelector('select[name="distribution"]'),
+  );
+  expect(call.mock.calls.some(([action]) => action === "energy.update")).toBe(
+    false,
+  );
+});
+
+it.each([
+  [7199999, "Weather · 5.1°C"],
+  [7200000, "Weather · Out of date"],
+] as const)(
+  "previews weather aged %s ms and marks retained offline sensor readings unavailable",
+  async (age, weather) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
+    const data = initial();
+    data.settings.distribution = "floor";
+    data.canReadSensors = data.canReadWeather = true;
+    data.weather = { at: new Date(Date.now() - age).toISOString(), value: 5.1 };
+    data.sensors = [
+      {
+        device: "pipe",
+        capability: "temp",
+        name: "Pipe",
+        intervalMinutes: null,
+        at: null,
+        available: false,
+        value: 28.6,
+      },
+    ];
+    const { el, press, render, select } = mount(data);
+    await render();
+    await press("Settings");
+    const pipe = JSON.stringify(["pipe", "temp"]);
+    for (const label of ["Flow", "Return", "Outside temperature"])
+      await select(label, pipe);
+    expect(
+      [...el.querySelectorAll("option:checked")]
+        .map((option) => option.textContent)
+        .filter((text) => text?.startsWith("Pipe")),
+    ).toEqual(Array(3).fill("Pipe · Unavailable"));
+    await select("Outside temperature", "weather");
+    expect(
+      el.querySelector('select[name="outside"] option:checked')?.textContent,
+    ).toBe(weather);
+  },
+);
+
 it("explains invalid numbers and avoids saving a hidden tank draft", async () => {
   const data = initial();
   data.entries = [];

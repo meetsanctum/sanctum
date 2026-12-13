@@ -38,6 +38,8 @@ function Main() {
       if (id === revision.current) {
         if (preview) {
           // Only refresh readings. Saving must still check the revision the edit began on.
+          if (shown.current)
+            shown.current = { ...shown.current, sensors: next.sensors };
           set(
             (current) =>
               current && {
