@@ -1,3 +1,4 @@
+import type { ServiceLanScope } from "@meetsanctum/app-sdk";
 import type { z } from "zod";
 
 import {
@@ -128,9 +129,17 @@ export function createManagerServices(options: {
 
     // An app needs a service: the manager runs it from now on and answers
     // with the app's connection details. Asking again changes nothing.
-    async needService(service: string, app: string) {
+    async needService(
+      service: string,
+      app: string,
+      scopes?: readonly ServiceLanScope[],
+    ) {
       return ask(async () => {
-        const response = await call("PUT", servicePath(service, app));
+        // An older manager must never ignore network restrictions in a body.
+        const path = servicePath(service, app);
+        const response = scopes
+          ? await call("PUT", path + "/lan", { scopes })
+          : await call("PUT", path);
         expectGranted(response);
         return parseBody(serviceGrant, response.body).connection;
       });

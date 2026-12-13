@@ -2,6 +2,10 @@ import * as React from "react";
 import { cn } from "cn";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
+// shadcn's Popover (radix-vega) with Sanctum's changes: under Reduce effects
+// it has a hairline and no shadow, and under Reduce motion it only fades,
+// without sliding from its side or zooming.
+
 function Popover({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {

@@ -9,6 +9,8 @@ import type { AppsOff } from "./off.js";
 import {
   mayRunServices,
   serviceOf,
+  serviceAccess,
+  networkServices,
   type createAppServices,
 } from "./services.js";
 import type { Supervisor } from "./supervisor.js";
@@ -24,8 +26,14 @@ export function createAppRunChoices(options: {
   off: Pick<AppsOff, "set">;
   waiting: Pick<WaitingUpdates, "forget">;
   presses: () => Pick<Presses, "endCaptures">;
-  appServices: Pick<ReturnType<typeof createAppServices>, "revoke" | "request">;
-  lan: Pick<LanPolicies, "switchingOff" | "sync" | "hasNetwork">;
+  appServices: Pick<
+    ReturnType<typeof createAppServices>,
+    "revoke" | "request" | "releaseOff"
+  >;
+  lan: Pick<
+    LanPolicies,
+    "switchingOff" | "cancelTaking" | "sync" | "hasNetwork"
+  >;
   syncDiscovery: () => void;
   supervisor: Pick<Supervisor, "turnedOff" | "restart" | "renew">;
   reconcile: (
@@ -49,13 +57,51 @@ export function createAppRunChoices(options: {
     log,
   } = options;
   const followingOff = new WeakMap<InstalledApp, Promise<void>>();
+  // Grants stay on until every external revocation is confirmed. Service
+  // requests must already leave out the permission being taken back.
+  const takingPermissions = new WeakMap<
+    InstalledApp,
+    { permission: string; services: Set<string> }
+  >();
   // Each Turn off or Turn on counts, and so does the end of following it.
   const offChanges = new WeakMap<
     InstalledApp,
     { count: number; following: number }
   >();
 
+  function requestGranted(entry: InstalledApp, service?: string) {
+    if (!mayRunServices.includes(entry.origin)) return;
+    for (const name of new Set([
+      ...networkServices(entry.manifest),
+      ...(service ? [service] : []),
+    ])) {
+      if (entry.services.has(name)) continue;
+      const scopes = serviceAccess(
+        entry.manifest,
+        entry.granted.filter(
+          (permission) =>
+            permission !== takingPermissions.get(entry)?.permission,
+        ),
+        name,
+        entry.off,
+      );
+      if (scopes)
+        entry.services.set(
+          name,
+          appServices.request(entry.app.id, name, scopes),
+        );
+    }
+  }
+
   async function followOff(entry: InstalledApp) {
+    if (entry.off) {
+      // A manager outage must not prevent stopping the app itself. Service
+      // release retries until it succeeds, and a new grant waits for it.
+      for (const name of networkServices(entry.manifest)) {
+        appServices.releaseOff(entry.app.id, name, entry.services.get(name));
+        entry.services.delete(name);
+      }
+    } else requestGranted(entry);
     await reconcile(entry);
     if (installed.get(entry.app.id) !== entry) return;
     if (entry.off) {
@@ -111,19 +157,58 @@ export function createAppRunChoices(options: {
     },
     // A permission that narrows what it reaches waits for the manager to
     // confirm the narrower policy, which cuts its connections first.
-    beforeOff(entry: InstalledApp, permission: string) {
+    async beforeOff(entry: InstalledApp, permission: string) {
       const service = serviceOf(permission);
-      return lan.switchingOff(
-        entry,
-        permission,
-        service
-          ? appServices.revoke(entry.app.id, entry.services, service)
-          : undefined,
-      );
+      const revoke = new Set(service ? [service] : []);
+      if (
+        entry.manifest.permissions.some((p) => p.id === permission && p.needed)
+      ) {
+        for (const name of networkServices(entry.manifest)) revoke.add(name);
+      }
+      takingPermissions.set(entry, { permission, services: revoke });
+      const taking = Promise.allSettled(
+        [...revoke].map((name) =>
+          appServices.revoke(entry.app.id, entry.services, name),
+        ),
+      ).then((results) => {
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed) throw failed.reason;
+      });
+      // A policy failure may arrive before a service's answer. Wait for all
+      // of them before restoring services, or a late revocation can erase one.
+      const results = await Promise.allSettled([
+        taking,
+        lan.switchingOff(entry, permission, taking),
+      ]);
+      const failed = results.find((result) => result.status === "rejected");
+      if (!failed) return;
+      takingPermissions.delete(entry);
+      if (installed.get(entry.app.id) === entry) {
+        if (revoke.size) {
+          // A failed confirmation can still remove the manager's demand.
+          for (const name of revoke) entry.services.delete(name);
+          for (const name of revoke) requestGranted(entry, name);
+          await reconcile(entry, { restartFor: "its changed services" });
+        }
+      }
+      throw failed.reason;
+    },
+    async onPermissionSaveFailed(entry: InstalledApp, permission: string) {
+      if (installed.get(entry.app.id) !== entry) return;
+      const taking = takingPermissions.get(entry);
+      if (taking?.permission !== permission) return;
+      takingPermissions.delete(entry);
+      lan.cancelTaking(entry, permission);
+      if (!taking.services.size) return;
+      requestGranted(entry, serviceOf(permission));
+      await reconcile(entry, { restartFor: "its changed services" });
     },
     // What it set going under a permission that is off ends, a service
     // switched back on gets a new login, and it pauses, starts or restarts.
     onPermission(entry: InstalledApp, permission: string, granted: boolean) {
+      if (!granted && takingPermissions.get(entry)?.permission === permission) {
+        takingPermissions.delete(entry);
+      }
       // Its switches can also grant what an installed waiting build needs.
       if (
         granted &&
@@ -134,9 +219,7 @@ export function createAppRunChoices(options: {
         delete entry.waiting;
       }
       const service = serviceOf(permission);
-      if (granted && service && mayRunServices.includes(entry.origin)) {
-        entry.services.set(service, appServices.request(entry.app.id, service));
-      }
+      if (granted) requestGranted(entry, service);
       if (!granted) {
         const isPaused = appStateOf(entry) === "paused";
         // Ending these cannot wait behind a start hook, which may itself

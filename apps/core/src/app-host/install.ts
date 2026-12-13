@@ -18,7 +18,7 @@ import type { AppsOff } from "./off.js";
 import {
   declaredServices,
   mayRunServices,
-  servicePermission,
+  serviceAccess,
   type createAppServices,
 } from "./services.js";
 import { newSupervision, type Supervisor } from "./supervisor.js";
@@ -159,7 +159,8 @@ export function createAppInstaller(options: {
       { asUpdate: previous !== undefined },
     );
     const granted = options.grants.of(manifest);
-    const held = (name: string) => granted.includes(servicePermission(name));
+    const off = origin !== "system" && options.off.isOff(appId);
+    const held = (name: string) => serviceAccess(manifest, granted, name, off);
     for (const name of services.filter((each) => !held(each))) {
       appServices.releaseOff(appId, name);
     }
@@ -178,13 +179,13 @@ export function createAppInstaller(options: {
       services: new Map(
         services
           .filter(held)
-          .map((name) => [name, appServices.request(appId, name)]),
+          .map((name) => [name, appServices.request(appId, name, held(name))]),
       ),
       calls: new Set(),
       requests: createRequestsUnderWay(appId),
       lifecycle: Promise.resolve(),
       runId: 0,
-      off: origin !== "system" && options.off.isOff(appId),
+      off,
       link,
       apartIn: pkg.apart.folder,
       digest: pkg.apart.digest,

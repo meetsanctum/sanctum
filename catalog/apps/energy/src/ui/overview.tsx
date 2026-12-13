@@ -15,10 +15,11 @@ import { useState, type ReactNode } from "react";
 import type { Snapshot, Binding } from "../model";
 import { oil, consumption, litres } from "../oil";
 import { energyWords } from "../words";
-import { key } from "./settings";
+import { customName, key } from "../equipment";
 import { note } from "./fields";
 import { TemperatureChart, DailyUse } from "./charts";
 import { Tank } from "./tank";
+import { staleReading } from "./readings";
 
 function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -33,10 +34,7 @@ export function measured(data: Snapshot, binding: Binding | null, now: number) {
     binding && data.sensors.find((item) => key(item) === key(binding));
   const interval = binding?.intervalMinutes;
   if (!sensor) return null;
-  const stale =
-    !sensor.available ||
-    (!!interval &&
-      (!sensor.at || now - Date.parse(sensor.at) >= interval * 180000));
+  const stale = staleReading(sensor, interval, now);
   return { ...sensor, stale };
 }
 function Temperatures({
@@ -75,9 +73,7 @@ function Temperatures({
     <PageSection
       id="heat"
       title={s.distribution ? w[s.distribution] : w.sensors}
-      hint={
-        s.distributionName === w.distribution ? undefined : s.distributionName
-      }
+      hint={customName(s.distributionName, "distribution", s.distribution)}
       action={
         <Button variant="outline" size="sm" onClick={edit}>
           <icons.Pencil aria-hidden />
@@ -148,11 +144,9 @@ function Temperatures({
 export function Overview({
   data,
   open,
-  editSensors,
   refresh,
 }: {
   refresh?: number;
-  editSensors?: () => void;
   data: Snapshot;
   open: (page: "settings" | "reading" | "delivery") => void;
 }) {
@@ -187,7 +181,7 @@ export function Overview({
         <Temperatures
           refresh={refresh}
           data={data}
-          edit={editSensors ?? (() => open("settings"))}
+          edit={() => open("settings")}
         />
       )}
       {s.storage === "battery" && (

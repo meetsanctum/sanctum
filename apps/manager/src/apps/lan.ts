@@ -1,3 +1,4 @@
+import { networkRules } from "../network-rules.js";
 import { z } from "zod";
 
 import {
@@ -11,7 +12,6 @@ import {
   isNotFound,
   type ContainerInfo,
   type DockerClientLike,
-  type WaitableContainerLike,
 } from "../docker.js";
 import { stacked } from "../stack.js";
 import { AppRefusal } from "./refusal.js";
@@ -227,14 +227,6 @@ function versionOf(rules: Listed | null) {
 
 export type LanDockerLike = DockerClientLike;
 
-// Docker's answer for a container's logs, as text: dockerode hands over one
-// that reads as JSON, as nft -j's does, already parsed.
-function textOf(logs: unknown) {
-  if (Buffer.isBuffer(logs)) return logs.toString("utf8");
-  if (typeof logs === "string") return logs;
-  return JSON.stringify(logs) ?? "";
-}
-
 export function createLanHolders(options: {
   docker: LanDockerLike;
   // The image holders and helpers run from: the manager's own.
@@ -257,49 +249,17 @@ export function createLanHolders(options: {
     return holder;
   }
 
-  // Runs the helper in a holder's network, with `script` given the rules.
-  async function helper(
-    holder: string,
-    app: string,
-    script: string,
-    rules = "",
-  ) {
-    const name = stacked(`sanctum-lan-${app}-rules`);
-    const stale = await inspectContainer(docker, name);
-    if (stale) {
-      assertManaged({ labels: stale.Config.Labels, name }, rulesRole);
-      await docker.getContainer(stale.Id).remove({ force: true });
-    }
-    const { id } = await docker.createContainer({
-      name,
-      Image: await options.image(),
-      Cmd: ["sh", "-c", script],
-      Env: [`SANCTUM_RULES=${rules}`],
-      // Its output, unframed, as its logs.
-      Tty: true,
-      Labels: { ...managedLabels(rulesRole), [appLabel]: app },
-      HostConfig: {
-        NetworkMode: `container:${holder}`,
-        CapDrop: ["ALL"],
-        CapAdd: ["NET_ADMIN"],
-        SecurityOpt: ["no-new-privileges"],
-        ReadonlyRootfs: true,
-        RestartPolicy: { Name: "no" },
-      },
-    });
-    const container = docker.getContainer(id) as WaitableContainerLike & {
-      logs: (options: { stdout: boolean; stderr: boolean }) => Promise<unknown>;
-    };
-    try {
-      await container.start();
-      const { StatusCode } = await container.wait();
-      const output = textOf(
-        await container.logs({ stdout: true, stderr: true }),
-      );
-      return { code: StatusCode, output };
-    } finally {
-      await container.remove({ force: true }).catch(() => undefined);
-    }
+  function helper(holder: string, app: string, script: string, rules = "") {
+    return networkRules(
+      docker,
+      options.image,
+      stacked(`sanctum-lan-${app}-rules`),
+      rulesRole,
+      { [appLabel]: app },
+      holder,
+      script,
+      rules,
+    );
   }
 
   // Loads a policy into a holder's network and reads it back.

@@ -5,7 +5,7 @@ import { join, posix, relative } from "node:path";
 import ts from "typescript";
 
 import { lucideIcons, sdkModule } from "./icons.js";
-import { chartsModule, sdkRoot, sdkVersion } from "./kit.js";
+import { chartsModule, pickersModule, sdkRoot, sdkVersion } from "./kit.js";
 
 // ui-sdk's report of what the kit offers pages: each module's exports, by
 // the import a page makes, ui-sdk's own and its charts', their declarations
@@ -34,6 +34,7 @@ export type ApiReport = {
 const entries: Readonly<Record<string, string>> = {
   [sdkModule]: "src/kit.ts",
   [chartsModule]: "src/charts/index.ts",
+  [pickersModule]: "src/pickers.ts",
 };
 
 // A report's exports by module. A report from before the kit had more than

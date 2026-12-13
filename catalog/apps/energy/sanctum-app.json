@@ -71,6 +71,9 @@
         "properties": {
           "weatherHistory": {
             "type": "boolean"
+          },
+          "previewWeather": {
+            "type": "boolean"
           }
         }
       },

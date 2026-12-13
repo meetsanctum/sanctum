@@ -62,6 +62,13 @@ export const en = {
   },
   reach: (host: string) => `Reach ${host}`,
   discover: "Find devices on your network",
+  serviceLan: {
+    udp: (name: string) =>
+      `Let ${name} send and receive UDP on your local network`,
+    ipv6: (name: string) => `Let ${name} use IPv6 on your local network`,
+    multicast: (name: string) =>
+      `Let ${name} discover devices using multicast DNS`,
+  },
   lan: {
     title: "Talk to devices on your network",
     detail: lanDetail,

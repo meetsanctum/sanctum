@@ -166,7 +166,13 @@ if (config.supervise) {
     await serviceReconciler?.wait();
     await serviceReconciler?.reconcile();
   };
+  async function managerImage() {
+    const manager = await inspectContainer(docker, managerContainerName);
+    if (!manager) throw new Error("The manager can't find its own image");
+    return manager.Image;
+  }
   const services = createServices({
+    managerImage,
     operations,
     docker,
     store: await createServicesStateStore(config.dataDir),
@@ -251,11 +257,7 @@ if (config.supervise) {
   const lan = canLoadRules
     ? createLanHolders({
         docker,
-        image: async () => {
-          const manager = await inspectContainer(docker, managerContainerName);
-          if (!manager) throw new Error("The manager can't find its own image");
-          return manager.Image;
-        },
+        image: managerImage,
         run: randomUUID(),
         reachable: (address) => isHomeAddress(address, hostNetworks()),
         log,

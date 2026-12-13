@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOperations } from "../src/operations.js";
 import { mosquittoImage } from "../src/services/mosquitto.js";
 import { createServer } from "../src/server.js";
+import { serviceDefinitions } from "../src/services/registry.js";
 import { createServices } from "../src/services/services.js";
 import { createServicesStateStore } from "../src/services/state.js";
 import type { UpdateService } from "../src/update/service.js";
@@ -41,6 +42,70 @@ async function manager() {
 }
 
 describe("the services API", () => {
+  it("accepts only a registry service's named owner and exact network grants on the scoped route", async () => {
+    const { server, services } = await manager();
+    const url = "/api/services/example/apps/sanctum.example";
+    serviceDefinitions.push({
+      name: "example",
+      forApps: true,
+      needs: [],
+      memoryMb: 8,
+      lan: {
+        app: "sanctum.example",
+        network: "example-lan",
+        prefixes: ["fd12::/64"],
+        scopes: ["udp", "ipv6"],
+      },
+      spec: () => ({ image: "example" }),
+    });
+    try {
+      const put = (url: string, payload?: object) =>
+        server.inject({ method: "PUT", url, payload });
+      const scopes = ["ipv6", "udp"];
+      expect((await put(url)).statusCode).toBe(400);
+      expect((await put(url + "/lan", { scopes: ["udp"] })).statusCode).toBe(
+        400,
+      );
+      expect(
+        (await put(url + "/lan", { scopes, network: "host" })).statusCode,
+      ).toBe(400);
+      expect(
+        (await put(url + "/lan", { scopes: ["ipv6", "udp", "udp"] }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await put(url.replace("sanctum.example", "sanctum.other") + "/lan", {
+            scopes,
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await put("/api/services/zigbee2mqtt/apps/sanctum.example/lan", {
+            scopes,
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(services.wanted().size).toBe(0);
+      expect((await put(url + "/lan", { scopes })).statusCode).toBe(200);
+      expect(services.wanted().has("example")).toBe(true);
+      const other = url.replace("sanctum.example", "sanctum.other");
+      expect((await put(other + "/lan", { scopes })).statusCode).toBe(400);
+      expect(services.wanted().has("example")).toBe(true);
+      for (const request of [
+        () => put(url + "/lan", { scopes: ["udp"] }),
+        () => put(url),
+      ]) {
+        expect((await request()).statusCode).toBe(400);
+        expect(services.wanted().has("example")).toBe(false);
+        expect((await put(url + "/lan", { scopes })).statusCode).toBe(200);
+      }
+    } finally {
+      serviceDefinitions.pop();
+    }
+  });
+
   it("gives an app its connection details and starts the service", async () => {
     const { onChange, server } = await manager();
 

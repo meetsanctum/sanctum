@@ -75,6 +75,7 @@ export * from "./device-problems.js";
 export * from "./discovery.js";
 export * from "./found-devices.js";
 export * from "./lan.js";
+export * from "./service-lan.js";
 export * from "./languages.js";
 export * from "./localized.js";
 export * from "./manifest-words.js";

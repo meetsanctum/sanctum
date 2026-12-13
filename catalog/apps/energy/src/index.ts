@@ -27,6 +27,8 @@ import { oil } from "./oil.js";
 import { installation, ledger } from "./schema.js";
 import { energyWords, translated } from "./words.js";
 
+import { customName } from "./equipment.js";
+
 const sensorsPermission = readPermission("sensor");
 
 const home = 1;
@@ -72,7 +74,11 @@ async function load(
     entries: records.map((r) => r.event),
   };
 }
-async function temperatures(ctx: AppContext, settings: Setup) {
+async function temperatures(
+  ctx: AppContext,
+  settings: Setup,
+  previewWeather = false,
+) {
   const allowed = await ctx.permissions.list();
   const canReadSensors = allowed.includes(sensorsPermission);
   const canReadWeather = allowed.includes(weatherPermission);
@@ -97,7 +103,7 @@ async function temperatures(ctx: AppContext, settings: Setup) {
       }
     }
   let weather = null;
-  if (canReadWeather && settings.outside === "weather") {
+  if (canReadWeather && (settings.outside === "weather" || previewWeather)) {
     const [entity] = await ctx.entities.list(forecastType.id);
     weather = observed(entity);
   }
@@ -114,18 +120,26 @@ const read = defineAction({
   id: "energy.overview",
   title: translated((w) => w.read),
   tier: "read",
-  input: z.object({ weatherHistory: z.boolean().optional() }),
+  input: z.object({
+    weatherHistory: z.boolean().optional(),
+    previewWeather: z.boolean().optional(),
+  }),
   output: snapshot,
   async run(ctx, input) {
     const clock = await ctx.clock();
     const state = await load(ctx.storage.db, clock.language);
-    const current = await temperatures(ctx, state.settings);
+    const current = await temperatures(
+      ctx,
+      state.settings,
+      input.previewWeather,
+    );
     return {
       ...state,
       today: clock.date(),
       ...current,
       weatherHistory:
         current.weather &&
+        state.settings.outside === "weather" &&
         state.settings.distribution &&
         input.weatherHistory !== false
           ? await weatherHistory(ctx, current.weather.source)
@@ -196,8 +210,30 @@ const write = defineAction({
     await ctx.storage.db.transaction(async (tx) => {
       const state = await load(tx, clock.language);
       if (state.revision !== input.revision) conflict();
+      const w = energyWords[clock.language];
       const settings =
-        update.type === "setup" ? update.settings : state.settings;
+        update.type === "setup"
+          ? {
+              ...update.settings,
+              sourceName:
+                customName(
+                  update.settings.sourceName,
+                  "source",
+                  update.settings.source,
+                ) || w[update.settings.source ?? "source"],
+              distributionName:
+                customName(
+                  update.settings.distributionName,
+                  "distribution",
+                  update.settings.distribution,
+                ) || w[update.settings.distribution ?? "distribution"],
+              tankName:
+                customName(update.settings.tankName, "tank", "tank") || w.tank,
+              batteryName:
+                customName(update.settings.batteryName, "battery", "battery") ||
+                w.battery,
+            }
+          : state.settings;
       if (update.type === "setup") {
         if (settings.reserve >= settings.capacity) conflict();
         if (

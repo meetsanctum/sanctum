@@ -41,7 +41,7 @@ import type { ImageChange, ServicesStateStore } from "./state.js";
 //
 // The reconcile loop drives this: each step is saved in services.json before
 // it is taken, so a crash or reboot picks up where it stopped, and each pass
-// judges the new version by what Docker counted meanwhile. A service has no
+// judges the new version by its restarts and exits. A service has no
 // health check to ask, so a version that keeps running but does not work
 // counts as up; its copy is still kept.
 
@@ -50,7 +50,7 @@ type Volume = NonNullable<ServiceSpec["volumes"]>[number];
 const keptCopies = 3;
 // Running this long without a restart counts as up.
 const settledForMs = 2 * 60_000;
-// Docker restarting it this many times counts as not coming up. A single
+// Restarting it this many times counts as not coming up. A single
 // restart may be something else, such as a broker still starting.
 const restartsBeforeGoingBack = 3;
 // How long its time under observation keeps other operations waiting. One that
@@ -262,10 +262,22 @@ export function createImageChanges(options: {
     if (container?.Config.Image !== change.to) return "waiting";
     // Its start failed on the last pass.
     if (container.State.Status === "created") return "failed";
-    // One that crashed shows as restarting and Docker counts it, however soon
-    // it crashed. One that has exited was stopped, by this manager while its
-    // coordinator is unplugged or by a person, which says nothing of the
-    // version, and the reconcile starts it again.
+    // Network services are restarted by the manager, so Docker's automatic
+    // restart count stays zero. Keep each observed exit across manager restarts.
+    if (
+      container.HostConfig.NetworkMode?.startsWith("container:") &&
+      container.State.Status === "exited"
+    ) {
+      const last = `${container.Id}/${container.State.StartedAt}/${container.State.FinishedAt}`;
+      if (change.exits?.last !== last) {
+        const exits = { count: (change.exits?.count ?? 0) + 1, last };
+        change = { ...change, exits };
+        await saveChange(service, change);
+      }
+    }
+    // Ordinary services use Docker's restart policy. An exited one may have
+    // been stopped while its coordinator is unplugged, which is not a crash.
+    if ((change.exits?.count ?? 0) >= restartsBeforeGoingBack) return "failed";
     if ((container.RestartCount ?? 0) >= restartsBeforeGoingBack) {
       return "failed";
     }

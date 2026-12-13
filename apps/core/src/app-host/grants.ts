@@ -1,5 +1,6 @@
 import {
   grantedAtFirst,
+  serviceLanGrant,
   permissionIds,
   type PermissionRequest,
 } from "@meetsanctum/app-sdk";
@@ -12,7 +13,7 @@ import { appGrants } from "./schema.js";
 // Apps' grants: whether the household lets an app have each permission it
 // asks for. What an app may do is what it asks for and was granted; a
 // permission it no longer asks for counts for nothing, though its row stays
-// for when it asks again.
+// for when it asks again, except for service network grants (commits.ts).
 //
 // When the core first sees an app ask for a permission, it grants one the
 // app needs and an optional one its out-of-the-box behaviour needs
@@ -71,7 +72,7 @@ export function createAppGrants(
             appId: app.id,
             permission: request.id,
             granted: asUpdate
-              ? request.needed === true
+              ? request.needed === true && !serviceLanGrant(request.id)
               : grantedAtFirst(request),
             updatedAt,
           })),

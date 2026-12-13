@@ -12,8 +12,8 @@ import { buildKit, sdkRoot, sdkVersion, type KitManifest } from "../tools/kit";
 import { hexAlphaColours } from "./css-colours";
 
 // The kit, React and ui-sdk as the modules every app page imports, in parts:
-// React, ui-sdk without its icons or charts, its charts, and one module per
-// icon.
+// React, ui-sdk without its icons, charts or pickers, its charts, its
+// pickers, and one module per icon.
 
 let dir: string;
 let kit: KitManifest;
@@ -64,6 +64,7 @@ describe("the kit", { timeout: 60_000 }, () => {
         "react-dom/client": "react-dom-client.js",
         "@meetsanctum/ui-sdk": "ui-sdk.js",
         "@meetsanctum/ui-sdk/charts": "charts.js",
+        "@meetsanctum/ui-sdk/pickers": "pickers.js",
         "@meetsanctum/ui-sdk/icons/": "icons/",
       },
     });
@@ -102,6 +103,14 @@ describe("the kit", { timeout: 60_000 }, () => {
     expect(read("charts.js")).toContain("over the last 24 hours");
     expect(read("ui-sdk.js")).not.toContain("over the last 24 hours");
     expect(importsOf("ui-sdk.js")).not.toContain("charts.js");
+  });
+
+  it("has the pickers in a module of their own, which ui-sdk's leaves out", () => {
+    // cmdk and the popover's positioning come to about 80 KB, more than a
+    // page that picks nothing should load.
+    expect(read("pickers.js")).toContain("cmdk-list");
+    expect(read("ui-sdk.js")).not.toContain("cmdk-list");
+    expect(importsOf("ui-sdk.js")).not.toContain("pickers.js");
   });
 
   it("gives the charts the home clock without zod, which ui-sdk's validation needs", () => {
