@@ -367,15 +367,16 @@ export function createServices(options: {
     context: SpecContext,
   ) {
     const { name } = definition;
-    await imageChanges.resume(name);
-    let holder: string | undefined;
     if (!validServiceNetwork(definition, context.state)) {
       await removeServiceContainer({ docker, service: name, log });
       await removeServiceHolder(docker, name);
+      await imageChanges.resume(name);
       throw new ServiceRequestError(
         "Missing or incompatible service network grants",
       );
     }
+    await imageChanges.resume(name);
+    let holder: string | undefined;
     const spec = await definition.spec(context);
     if ("problem" in spec) {
       if (definition.lan) {
@@ -742,25 +743,25 @@ export function createServices(options: {
       for (const name of wanted) mayBeRunning.add(name);
       brokerState = undefined;
       for (const definition of [...serviceDefinitions].reverse()) {
-        if (wanted.has(definition.name)) continue;
+        const { name } = definition;
+        if (wanted.has(name)) continue;
         try {
-          await imageChanges.resume(definition.name, { isUnneeded: true });
-          await removeServiceContainer({
-            docker,
-            service: definition.name,
-            log,
-          });
-          await removeServiceHolder(docker, definition.name);
-          mayBeRunning.delete(definition.name);
+          try {
+            await imageChanges.resume(name, { isUnneeded: true });
+          } finally {
+            await removeServiceContainer({ docker, service: name, log });
+            await removeServiceHolder(docker, name);
+          }
+          mayBeRunning.delete(name);
           observed.set(
-            definition.name,
-            waitingForMemory.has(definition.name)
+            name,
+            waitingForMemory.has(name)
               ? { state: "waiting", problem: noMemoryProblem }
               : { state: "off" },
           );
-          if (definition.name === "mosquitto") brokerState = state;
+          if (name === "mosquitto") brokerState = state;
         } catch (error) {
-          observed.set(definition.name, {
+          observed.set(name, {
             state: "failed",
             problem: errorMessage(error),
           });

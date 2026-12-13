@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
@@ -254,40 +254,61 @@ it("finishes an interrupted data restore before waiting without a network holder
   expect(store.current().imageChanges?.[name]?.status).toBe("kept-back");
 });
 
-it("finishes an interrupted data restore before rejecting incompatible saved network grants", async () => {
-  const { docker, services, store, start } = await setup();
-  docker.volumes.set(volume, managedLabels(name));
-  docker.volumeData.set(volume, "original data");
-  await store.update((draft) => {
-    draft.images = { [name]: oldImage };
-  });
-  await services.reconcile();
-  docker.volumeData.set(volume, "partially restored data");
-  await store.update((draft) => {
-    draft.imageChanges![name]!.status = "restoring";
-    draft.serviceLan![name] = ["udp", "ipv6"];
-  });
-  const restarted = await start();
-  expect(await restarted.operations.current()).toMatchObject({
-    kind: "service-image",
-    service: name,
-  });
-  docker.events = [];
-  await restarted.services.reconcile();
+it.each(["incompatible", "released"])(
+  "withdraws %s grants even if an interrupted restore has to wait for its backup",
+  async (grants) => {
+    const { docker, services, store, start } = await setup();
+    docker.volumes.set(volume, managedLabels(name));
+    docker.volumeData.set(volume, "original data");
+    await store.update((draft) => {
+      draft.images = { [name]: oldImage };
+    });
+    await services.reconcile();
+    docker.volumeData.set(volume, "partially restored data");
+    await store.update((draft) => {
+      draft.imageChanges![name]!.status = "restoring";
+      if (grants === "incompatible") draft.serviceLan![name] = ["udp", "ipv6"];
+      else {
+        delete draft.apps[name];
+        delete draft.serviceLan![name];
+      }
+    });
+    const restarted = await start();
+    expect(await restarted.operations.current()).toMatchObject({
+      kind: "service-image",
+      service: name,
+    });
+    docker.events = [];
+    const { backup } = store.current().imageChanges![name]!;
+    await rename(backup, backup + ".unavailable");
+    await restarted.services.reconcile();
 
-  expect(docker.volumeData.get(volume)).toBe("original data");
-  expect(restarted.store.current().imageChanges?.[name]?.status).toBe(
-    "kept-back",
-  );
-  expect(await restarted.operations.current()).toBeNull();
-  expect(restarted.services.status(name)).toMatchObject({
-    state: "failed",
-    problem: "Missing or incompatible service network grants",
-  });
-  expect(docker.container(service)).toBeUndefined();
-  expect(docker.container(holderName)).toBeUndefined();
-  expect(docker.events).not.toContain(`start ${service}`);
-});
+    expect(restarted.services.status(name).state).toBe("failed");
+    expect(docker.container(service)).toBeUndefined();
+    expect(docker.container(holderName)).toBeUndefined();
+    expect(docker.volumeData.get(volume)).toBe("partially restored data");
+    expect(restarted.store.current().imageChanges?.[name]?.status).toBe(
+      "restoring",
+    );
+
+    await rename(backup + ".unavailable", backup);
+    await restarted.services.reconcile();
+    expect(docker.volumeData.get(volume)).toBe("original data");
+    expect(restarted.store.current().imageChanges?.[name]?.status).toBe(
+      "kept-back",
+    );
+    expect(await restarted.operations.current()).toBeNull();
+    if (grants === "incompatible") {
+      expect(restarted.services.status(name)).toMatchObject({
+        state: "failed",
+        problem: "Missing or incompatible service network grants",
+      });
+    } else expect(restarted.services.status(name).state).toBe("off");
+    expect(docker.container(service)).toBeUndefined();
+    expect(docker.container(holderName)).toBeUndefined();
+    expect(docker.events).not.toContain(`start ${service}`);
+  },
+);
 
 it("removes a stale network holder when the last demand is released after the network definition disappears", async () => {
   const { docker, services, start } = await setup();
