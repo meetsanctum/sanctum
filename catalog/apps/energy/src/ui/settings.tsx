@@ -30,6 +30,26 @@ export function Settings({
     else patch({ [id]: v || null });
     expand(v ? id : "");
   };
+  // Keep drafts while switching types. Only save edits for active equipment.
+  function saveActive() {
+    const saved = data.settings;
+    const next = { ...s };
+    if (!s.source) next.sourceName = saved.sourceName;
+    if (!s.distribution) next.distributionName = saved.distributionName;
+    if (s.storage !== "tank") {
+      next.tankName = saved.tankName;
+      next.capacity = saved.capacity;
+      next.reserve = saved.reserve;
+      next.lead = saved.lead;
+      next.currency = saved.currency;
+    }
+    if (s.storage !== "battery") {
+      next.batteryName = saved.batteryName;
+      next.batteryCapacity = saved.batteryCapacity;
+      next.charge = saved.charge;
+    }
+    save(next);
+  }
   const locked = data.entries.length > 0;
   const nothing: [string, string] = ["", w.none];
   function probe(field: "flow" | "back" | "outside") {
@@ -100,8 +120,9 @@ export function Settings({
       onSubmit={(e) => {
         e.preventDefault();
         if (duplicate) expand("distribution");
-        else if (s.reserve >= s.capacity) expand("storage");
-        else save(s);
+        else if (s.storage === "tank" && s.reserve >= s.capacity)
+          expand("storage");
+        else saveActive();
       }}
     >
       <PageSection id="source" title={w.source}>

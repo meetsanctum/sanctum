@@ -124,6 +124,24 @@ it("does not invent a price or spread a multi-week reading across days", () => {
   });
   expect(info.period).toBe(28);
 });
+it("withholds stale forecast advice while keeping measured reserve warnings", () => {
+  const rows = [reading("2026-12-05", 1000), reading("2026-12-12", 900)];
+  expect(oil(settings, rows, "2027-01-10")).toMatchObject({
+    stale: false,
+    due: true,
+  });
+  expect(oil(settings, rows, "2027-02-01")).toMatchObject({
+    stale: true,
+    due: false,
+    daily: null,
+    order: null,
+    reserveDate: null,
+    needsReading: true,
+  });
+  expect(
+    oil(settings, [...rows, reading("2026-12-19", 300)], "2027-02-01"),
+  ).toMatchObject({ stale: true, due: true, reserveReached: true });
+});
 it("only accepts litres or volume percentages", () => {
   for (const unit of ["height", "distance", "cm"])
     expect(volume.safeParse({ unit, value: 50 }).success).toBe(false);

@@ -95,7 +95,7 @@ export function oil(settings: Setup, entries: Entry[], today: string) {
       ? after(at, days - settings.lead)
       : null;
   const stale = !!last && between(last.date, today) >= 30;
-  const due = reserveReached || (!!order && order <= today);
+  const due = reserveReached || (!stale && !!order && order <= today);
   return {
     amount,
     rate,
