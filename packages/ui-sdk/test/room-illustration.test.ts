@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { roomArtworks } from "@meetsanctum/app-sdk";
 import { build } from "vite";
 import { expect, it } from "vitest";
 
@@ -26,6 +27,7 @@ it.skipIf(!browser)(
         configFile: false,
         logLevel: "silent",
         define: { "process.env.NODE_ENV": JSON.stringify("production") },
+        oxc: { jsx: { runtime: "automatic", development: false } },
         build: {
           write: false,
           lib: {
@@ -47,7 +49,6 @@ it.skipIf(!browser)(
         browser!,
         [
           "--headless",
-          "--no-sandbox",
           "--disable-gpu",
           "--force-device-scale-factor=1",
           "--window-size=800,600",
@@ -60,7 +61,7 @@ it.skipIf(!browser)(
         { timeout: 30_000, maxBuffer: 2 * 1024 * 1024 },
       );
       expect(stdout.match(/<pre id="result">(.*?)<\/pre>/s)?.[1]).toBe(
-        "passed 20 artworks",
+        `passed ${roomArtworks.length} artworks`,
       );
     } finally {
       await rm(dir, { recursive: true, force: true });
