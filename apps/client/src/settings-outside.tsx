@@ -20,7 +20,7 @@ import {
   type ReadingGroup,
   type ReadingOption,
 } from "@meetsanctum/ui-sdk/pickers";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { coreJson } from "./core-fetch";
 import { outsideWords } from "./outside-words";
@@ -103,15 +103,22 @@ export function useOutsideSettings(live: LiveFeed | undefined) {
   const [settings, setSettings] = useState<OutsideSettings>();
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(false);
+  const loadNumber = useRef(0);
   const load = useCallback(() => {
+    const current = ++loadNumber.current;
     setLoading(true);
     coreJson<OutsideSettings>("/api/outside")
       .then((answer) => {
+        if (current !== loadNumber.current) return;
         setSettings(answer);
         setLoadError(false);
       })
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (current === loadNumber.current) setLoadError(true);
+      })
+      .finally(() => {
+        if (current === loadNumber.current) setLoading(false);
+      });
   }, []);
   useEffect(() => {
     load();

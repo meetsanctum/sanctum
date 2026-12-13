@@ -289,27 +289,149 @@ describe("the outside temperature", () => {
     expect(changes.at(-1)?.after?.temperatureC).toBe(2.5);
   });
 
-  it("keeps a chosen Weather that has no forecast, without a value", async () => {
+  it("keeps a chosen Weather without a current temperature", async () => {
     const { outside, home, tablet } = await outsideFor({
       entities: [forecast(4.5, start)],
     });
     outside.change(tablet, {
       chosen: { kind: "weather", app: "sanctum.weather", key: "forecast" },
     });
-    home.entities = [];
+    home.entities = [forecast(null, start)];
     outside.entityChanged({
       app: "sanctum.weather",
       key: "forecast",
       before: forecast(4.5, start),
-      after: null,
+      after: home.entities[0]!,
     });
     expect(outside.temperature()).toMatchObject({
       source: { kind: "weather" },
       temperatureC: null,
-      observedAt: null,
+      observedAt: new Date(start).toISOString(),
       outOfDate: false,
     });
   });
+
+  it.each(["removed", "type changed"])(
+    "clears an explicitly chosen forecast when it is %s",
+    async (change) => {
+      const before = forecast(4.5, start);
+      const other = { ...before, key: "other" };
+      const { outside, home, tablet, changes, sources, restart } =
+        await outsideFor({ entities: [before, other] });
+      outside.change(tablet, {
+        chosen: { kind: "weather", app: before.app, key: before.key },
+      });
+      const after =
+        change === "removed" ? null : { ...before, type: "sanctum.example" };
+      home.entities = [...(after ? [after] : []), other];
+      outside.entityChanged({
+        app: before.app,
+        key: before.key,
+        before,
+        after,
+      });
+      expect(outside.settings()).toMatchObject({
+        chosen: { kind: "none" },
+        removed: "Weather",
+        reading: null,
+      });
+      expect(changes.at(-1)?.after).toBeNull();
+      expect(sources().at(-1)).toEqual([0, "none"]);
+      expect(restart().settings()).toMatchObject({
+        chosen: { kind: "none" },
+        removed: "Weather",
+        reading: null,
+      });
+    },
+  );
+
+  it("keeps a chosen forecast when another app or key loses its forecast", async () => {
+    const chosen = forecast(4.5, start);
+    const { outside, tablet } = await outsideFor({ entities: [chosen] });
+    const source = {
+      kind: "weather" as const,
+      app: chosen.app,
+      key: chosen.key,
+    };
+    outside.change(tablet, { chosen: source });
+    for (const before of [
+      { ...chosen, app: "sanctum.example" },
+      { ...chosen, key: "other" },
+    ]) {
+      outside.entityChanged({
+        app: before.app,
+        key: before.key,
+        before,
+        after: null,
+      });
+      expect(outside.settings()).toMatchObject({
+        chosen: source,
+        removed: null,
+      });
+    }
+  });
+
+  it("keeps automatic selection when its forecast goes away", async () => {
+    const before = forecast(4.5, start);
+    const other = { ...before, key: "other" };
+    const { outside, home } = await outsideFor({ entities: [before, other] });
+    home.entities = [other];
+    outside.entityChanged({
+      app: before.app,
+      key: before.key,
+      before,
+      after: null,
+    });
+    expect(outside.settings()).toMatchObject({
+      chosen: null,
+      removed: null,
+      reading: { source: { kind: "weather", app: other.app, key: other.key } },
+    });
+  });
+
+  it.each(["removed", "humidity", "switch"])(
+    "clears a chosen sensor when its temperature capability is %s",
+    async (change) => {
+      const before = sensor(2, start);
+      const { outside, home, tablet, changes, restart } = await outsideFor({
+        entities: [forecast(4.5, start)],
+        devices: [before],
+      });
+      outside.change(tablet, {
+        chosen: {
+          kind: "device",
+          device: before.id,
+          capability: "temperature",
+        },
+      });
+      const after = {
+        ...before,
+        capabilities:
+          change === "removed"
+            ? []
+            : [
+                {
+                  ...before.capabilities[0],
+                  kind: change === "switch" ? "switch" : "sensor",
+                  features: { measures: "humidity" },
+                },
+              ],
+      } as unknown as DeviceInfo;
+      home.devices = [after];
+      outside.deviceChanged({ id: before.id, before, after });
+      expect(outside.settings()).toMatchObject({
+        chosen: { kind: "none" },
+        removed: "Terrace",
+        reading: null,
+      });
+      expect(changes.at(-1)?.after).toBeNull();
+      expect(restart().settings()).toMatchObject({
+        chosen: { kind: "none" },
+        removed: "Terrace",
+        reading: null,
+      });
+    },
+  );
 });
 
 describe("the outside temperature's history", () => {

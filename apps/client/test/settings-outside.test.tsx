@@ -320,6 +320,91 @@ describe("the outside temperature in Settings → Household", () => {
     expect(button("Save").disabled).toBe(true);
   });
 
+  it.each([
+    { olderFails: false, newerFails: false },
+    { olderFails: true, newerFails: false },
+    { olderFails: false, newerFails: true },
+  ])(
+    "keeps the latest settings load when responses arrive out of order: %o",
+    async ({ olderFails, newerFails }) => {
+      await render();
+      const pending = () => {
+        let resolve!: (answer: OutsideSettings) => void;
+        let reject!: (error: Error) => void;
+        const promise = new Promise<OutsideSettings>((yes, no) => {
+          resolve = yes;
+          reject = no;
+        });
+        return { promise, resolve, reject };
+      };
+      const older = pending();
+      const newer = pending();
+      vi.mocked(coreJson)
+        .mockImplementationOnce(() => older.promise)
+        .mockImplementationOnce(() => newer.promise);
+      await act(async () => {
+        listener?.message?.({
+          type: "entity",
+          app: weatherSource.app,
+          key: weatherSource.key,
+          entity: null,
+          was: "weather.forecast",
+        });
+        listener?.message?.({ type: "outside", temperature: null });
+      });
+      await act(async () => {
+        if (newerFails) newer.reject(new Error("offline"));
+        else newer.resolve({ ...outside, weatherHistoryKept: false });
+      });
+      const assertLatest = () => {
+        if (newerFails) {
+          expect(
+            container.querySelector('[role="alert"]')?.textContent,
+          ).toContain("Outside temperature settings couldn’t be loaded");
+          expect(button("Try again").disabled).toBe(false);
+        } else {
+          expect(container.querySelector('[role="alert"]')).toBeNull();
+          expect(keepHistory()?.getAttribute("aria-checked")).toBe("false");
+        }
+      };
+      assertLatest();
+      await act(async () => {
+        if (olderFails) older.reject(new Error("offline"));
+        else older.resolve(outside);
+      });
+      assertLatest();
+    },
+  );
+
+  it("keeps loading until the latest settings request finishes", async () => {
+    await render();
+    vi.mocked(coreJson).mockRejectedValueOnce(new Error("offline"));
+    await act(async () => listener?.refresh?.());
+    let finishOlder!: (answer: OutsideSettings) => void;
+    let finishNewer!: (answer: OutsideSettings) => void;
+    vi.mocked(coreJson)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishOlder = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishNewer = resolve;
+          }),
+      );
+    await act(async () => {
+      listener?.refresh?.();
+      listener?.refresh?.();
+    });
+    await act(async () => finishOlder(outside));
+    expect(button("Try again").disabled).toBe(true);
+    await act(async () => finishNewer(outside));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("shows the active reading's expiry after a live update", async () => {
     outside = {
       ...outside,
