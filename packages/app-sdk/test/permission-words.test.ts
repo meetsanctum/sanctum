@@ -62,10 +62,11 @@ describe("a permission's words", () => {
         const known = permissionWords(language, `lan:${scope}:mosquitto`);
         expect(known.title).toContain("Mosquitto");
         expect(known.icon).toBe("network");
-        for (const service of ["example", "toString"])
-          expect(
-            permissionWords(language, `lan:${scope}:${service}`).title,
-          ).toContain(service);
+        for (const service of ["example", "constructor"]) {
+          const words = permissionWords(language, `lan:${scope}:${service}`);
+          expect(words.icon).toBe("network");
+          expect(words.title).toBe(known.title.replace("Mosquitto", service));
+        }
       }
     },
   );

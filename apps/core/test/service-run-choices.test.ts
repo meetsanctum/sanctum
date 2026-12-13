@@ -118,6 +118,7 @@ function setup(names = ["example"]) {
   return {
     entry,
     installed,
+    manager,
     held,
     need,
     revoke,
@@ -128,6 +129,38 @@ function setup(names = ["example"]) {
     choices,
   };
 }
+
+it("orders Turn off after a pending service request and before reacquiring it", async () => {
+  const { entry, manager, need, choices, lan } = setup();
+  const request = deferred();
+  const release = deferred();
+  entry.services.set(
+    "example",
+    request.promise.then(() => ({})),
+  );
+  const stop = vi
+    .spyOn(manager, "releaseService")
+    .mockReturnValueOnce(release.promise);
+  choices.onOff(entry, true);
+  await vi.waitFor(() => expect(choices.offChangeOf(entry)).toBe(2));
+  expect(stop).not.toHaveBeenCalled();
+  choices.onOff(entry, false);
+  await vi.waitFor(() => expect(choices.offChangeOf(entry)).toBe(4));
+  expect(need).not.toHaveBeenCalled();
+  request.resolve();
+  await vi.waitFor(() =>
+    expect(stop).toHaveBeenCalledWith("example", entry.app.id),
+  );
+  expect(need).not.toHaveBeenCalled();
+  release.resolve();
+  await vi.waitFor(() =>
+    expect(need).toHaveBeenCalledExactlyOnceWith("example", entry.app.id, [
+      "udp",
+      "ipv6",
+    ]),
+  );
+  lan.close();
+});
 
 it("restores service demand after successful and unconfirmed revocations settle", async () => {
   const { entry, held, need, revoke, policyWait, lan, reconcile, choices } =

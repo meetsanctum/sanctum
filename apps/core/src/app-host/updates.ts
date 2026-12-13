@@ -1,5 +1,6 @@
 import {
   picked,
+  serviceLanGrant,
   type AppGoBack,
   type AppRunUpdate,
   type AppUpdateProgress,
@@ -144,6 +145,17 @@ export function createAppUpdates(options: {
   // can't be read throws, so the caller tries again before it decides.
   async function canRun(appId: string, folder: string) {
     return canRunPackage(await options.loadPackage(appId, folder));
+  }
+
+  // Go back confirms a data copy. It cannot approve network access that
+  // the current version gave up when it committed.
+  function canGoBackTo(entry: InstalledApp, back: ApartPackage) {
+    return (
+      canRunPackage(back) &&
+      back.apart.manifest.permissions.every(
+        ({ id }) => !serviceLanGrant(id) || entry.granted.includes(id),
+      )
+    );
   }
 
   // Whether an app is in an update is asked whenever the apps are listed,
@@ -477,7 +489,8 @@ export function createAppUpdates(options: {
       const kept = await manager.keptAppCopy(appId);
       if (!kept) return null;
       try {
-        if (!(await canRun(appId, kept.from.folder))) return null;
+        const back = await options.loadPackage(appId, kept.from.folder);
+        if (!canGoBackTo(entry, back)) return null;
       } catch {
         return null;
       }
@@ -499,7 +512,7 @@ export function createAppUpdates(options: {
       if (!kept || kept.id !== copyId) return false;
       // Refused here, before anything stops, if it can't be read or run.
       const back = await options.loadPackage(appId, kept.from.folder);
-      if (!canRunPackage(back)) {
+      if (!canGoBackTo(entry, back)) {
         log(`${cannotRun(appId, kept.from.version)}, so it can't go back`);
         return false;
       }

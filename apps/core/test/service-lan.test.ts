@@ -63,6 +63,21 @@ it("waits for consent to expand a service, including a previously dropped scope"
     allowed: false,
   });
   await running(less, id);
+  await vi.waitFor(() => expect(home.journal.size).toBe(0));
+  const copy = await home.manager.keptAppCopy(id);
+  expect(copy?.from.version).toBe("2.0.0");
+  expect(await less.apps.goBackOption(id)).toBeNull();
+  const back = await post(
+    less,
+    `/api/apps/${id}/go-back`,
+    { id: copy!.id },
+    maya,
+  );
+  expect(back.statusCode).toBe(409);
+  expect(stateOf(less, id)).toMatchObject({
+    version: "3.0.0",
+    state: "running",
+  });
   const again = await home.coreWith(build("4.0.0", [udp, ipv6, multicast]), {
     allowed: false,
   });
