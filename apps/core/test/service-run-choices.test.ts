@@ -163,7 +163,13 @@ it("restores service demand after successful and unconfirmed revocations settle"
   lan.close();
 });
 
-function permissionChoices(fixture: ReturnType<typeof setup>) {
+function permissionChoices(
+  fixture: ReturnType<typeof setup>,
+  options: Pick<
+    Parameters<typeof createAppChoices<InstalledApp>>[0],
+    "onAllowUpdate"
+  > = {},
+) {
   const { entry, installed, choices } = fixture;
   let saved = [...entry.granted];
   const grants = {
@@ -180,6 +186,7 @@ function permissionChoices(fixture: ReturnType<typeof setup>) {
   const changing = createAppChoices({
     installed,
     ...choices,
+    ...options,
     grants: grants as unknown as AppGrants,
     gate: { admit: vi.fn() } as unknown as Gate,
     record: vi.fn(),
@@ -226,6 +233,97 @@ it("restores service access and network policy after an unchanged failed permiss
     expect(entry.granted).not.toContain(request.permission);
     expect(held.has("example")).toBe(false);
     expect(entry.services.size).toBe(0);
+  } finally {
+    lan.close();
+  }
+});
+
+it("restores network policy without restarting when a failed permission save affects no service", async () => {
+  const fixture = setup([]);
+  const { policyWait, lan, reconcile, apply } = fixture;
+  const { grants, changing, request } = permissionChoices(fixture);
+  grants.set.mockImplementationOnce(() => {
+    throw new Error("Database write failed");
+  });
+  policyWait.resolve();
+  try {
+    await expect(
+      changing.setPermission({ ...request, permission: "lan:tcp:6053" }),
+    ).rejects.toThrow("Database write failed");
+    expect(reconcile).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(2));
+    expect(apply.mock.calls[1]![1]).toMatchObject({
+      addresses: ["192.168.1.40"],
+      ports: [6053],
+    });
+  } finally {
+    lan.close();
+  }
+});
+
+it("restores an ordinary service after a failed permission save", async () => {
+  const fixture = setup();
+  const { entry, held, need, policyWait, lan, reconcile } = fixture;
+  entry.manifest.permissions = entry.manifest.permissions.filter(
+    ({ id }) => !id.startsWith("lan:udp:") && !id.startsWith("lan:ipv6:"),
+  );
+  entry.granted = entry.manifest.permissions.map(({ id }) => id);
+  const { grants, changing, request } = permissionChoices(fixture);
+  grants.set.mockImplementationOnce(() => {
+    throw new Error("Database write failed");
+  });
+  policyWait.resolve();
+  try {
+    await expect(
+      changing.setPermission({ ...request, permission: "services:example" }),
+    ).rejects.toThrow("Database write failed");
+    expect(held.has("example")).toBe(true);
+    expect(need).toHaveBeenCalledExactlyOnceWith("example", entry.app.id);
+    expect(reconcile).toHaveBeenCalledWith(entry, {
+      restartFor: "its changed services",
+    });
+  } finally {
+    lan.close();
+  }
+});
+
+it("restores service access after update approval grants another permission during a failed revocation", async () => {
+  const fixture = setup();
+  const { entry, held, need, policyWait, lan, revoke } = fixture;
+  const added = "people.read";
+  entry.manifest.permissions.push({
+    id: added,
+    needed: false,
+    startsOn: false,
+    asked: null,
+    reason: "Show who lives here.",
+  });
+  const { grants, changing, request } = permissionChoices(fixture, {
+    async onAllowUpdate(_entry, _id, effects) {
+      grants.set(entry.manifest, added, true, effects.alongside);
+      effects.applyGrants();
+      return true;
+    },
+  });
+  try {
+    const taking = changing.setPermission(request);
+    await vi.waitFor(() => expect(revoke).toHaveBeenCalledOnce());
+    await changing.allowUpdate({ ...request, id: "waiting-1" });
+    expect(entry.granted).toContain(added);
+    expect(entry.grantsRevision).toBe(1);
+    grants.set.mockImplementationOnce(() => {
+      throw new Error("Database write failed");
+    });
+    policyWait.resolve();
+    await expect(taking).rejects.toThrow("Database write failed");
+    expect(grants.of()).toEqual(entry.granted);
+    expect(entry.granted).toContain(request.permission);
+    await vi.waitFor(() => expect(held.has("example")).toBe(true));
+    expect(need).toHaveBeenCalledOnce();
+    await changing.setPermission(request);
+    expect(entry.granted).not.toContain(request.permission);
+    expect(entry.granted).toContain(added);
+    expect(held.has("example")).toBe(false);
   } finally {
     lan.close();
   }

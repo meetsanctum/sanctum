@@ -66,7 +66,8 @@ export function createAppChoices<Entry extends Chosen>(options: {
   // rejects, leaving it on, when it cannot be.
   beforeOff?: (entry: Entry, permission: string) => Promise<void> | undefined;
   // Saving failed, and a fresh read confirms the same entry still holds
-  // exactly its previous grants. Restore what pre-revocation took away.
+  // exactly its grants from before the save. Restore what pre-revocation
+  // took away.
   onPermissionSaveFailed?: (entry: Entry, permission: string) => Promise<void>;
   // Someone granted an app a permission or took it away.
   onPermission?: (entry: Entry, permission: string, granted: boolean) => void;
@@ -230,8 +231,6 @@ export function createAppChoices<Entry extends Chosen>(options: {
     if (waiting.has(appId)) {
       throw new ActionCallError("conflict");
     }
-    const previousGrants = [...entry.granted];
-    const previousRevision = entry.grantsRevision;
     const takingBack =
       !granted && entry.granted.includes(permission)
         ? options.beforeOff?.(entry, permission)
@@ -258,6 +257,8 @@ export function createAppChoices<Entry extends Chosen>(options: {
     if (installed.get(appId) !== entry) {
       throw new ActionCallError("not_found");
     }
+    const previousGrants = [...entry.granted];
+    const previousRevision = entry.grantsRevision;
     waiting.add(appId);
     try {
       let changed: boolean;
@@ -281,6 +282,7 @@ export function createAppChoices<Entry extends Chosen>(options: {
             if (
               installed.get(appId) === entry &&
               entry.grantsRevision === previousRevision &&
+              saved.includes(permission) &&
               saved.length === previousGrants.length &&
               previousGrants.every((id) => saved.includes(id))
             )

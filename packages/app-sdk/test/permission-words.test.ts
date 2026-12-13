@@ -55,6 +55,21 @@ describe("a permission's words", () => {
     }
   });
 
+  it.each(["en", "de"] as const)(
+    "uses the service's display name in each network permission in %s",
+    (language) => {
+      for (const scope of ["udp", "ipv6", "multicast"]) {
+        const known = permissionWords(language, `lan:${scope}:mosquitto`);
+        expect(known.title).toContain("Mosquitto");
+        expect(known.icon).toBe("network");
+        for (const service of ["example", "toString"])
+          expect(
+            permissionWords(language, `lan:${scope}:${service}`).title,
+          ).toContain(service);
+      }
+    },
+  );
+
   it("words each permission in German too, with the same icon", () => {
     expect(permissionWords("de", "devices.control:light")).toEqual({
       title: "Deine Lichter steuern",

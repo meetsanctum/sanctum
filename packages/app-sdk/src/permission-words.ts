@@ -91,6 +91,8 @@ const serviceIcons: Record<keyof typeof en.services, PermissionIcon> = {
 
 // Services known by their makers' names, the same in every language.
 const serviceNames: Record<string, string> = { mosquitto: "Mosquitto" };
+const serviceName = (id: string) =>
+  Object.hasOwn(serviceNames, id) ? serviceNames[id]! : id;
 
 // The standard types other apps read, by the words for what they hold.
 const sharedTypes: Record<string, keyof typeof en.shared> = {
@@ -165,7 +167,10 @@ export function permissionWords(
   }
   const grant = serviceLanGrant(id);
   if (grant)
-    return shown(words.serviceLan[grant.scope](grant.service), "network");
+    return shown(
+      words.serviceLan[grant.scope](serviceName(grant.service)),
+      "network",
+    );
   const range = lanRange(id);
   if (range !== null) {
     const { from, to } = range;
@@ -187,8 +192,7 @@ export function permissionWords(
     if (has(words.services, rest)) {
       return shown(words.services[rest], serviceIcons[rest]);
     }
-    const name = Object.hasOwn(serviceNames, rest) ? serviceNames[rest]! : rest;
-    return shown(words.useService(name), "radio-tower");
+    return shown(words.useService(serviceName(rest)), "radio-tower");
   }
   if (kind === "entities.read" && rest) {
     return shown(

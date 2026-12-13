@@ -59,7 +59,10 @@ export function createAppRunChoices(options: {
   const followingOff = new WeakMap<InstalledApp, Promise<void>>();
   // Grants stay on until every external revocation is confirmed. Service
   // requests must already leave out the permission being taken back.
-  const takingPermissions = new WeakMap<InstalledApp, string>();
+  const takingPermissions = new WeakMap<
+    InstalledApp,
+    { permission: string; services: Set<string> }
+  >();
   // Each Turn off or Turn on counts, and so does the end of following it.
   const offChanges = new WeakMap<
     InstalledApp,
@@ -76,7 +79,8 @@ export function createAppRunChoices(options: {
       const scopes = serviceAccess(
         entry.manifest,
         entry.granted.filter(
-          (permission) => permission !== takingPermissions.get(entry),
+          (permission) =>
+            permission !== takingPermissions.get(entry)?.permission,
         ),
         name,
         entry.off,
@@ -154,7 +158,6 @@ export function createAppRunChoices(options: {
     // A permission that narrows what it reaches waits for the manager to
     // confirm the narrower policy, which cuts its connections first.
     async beforeOff(entry: InstalledApp, permission: string) {
-      takingPermissions.set(entry, permission);
       const service = serviceOf(permission);
       const revoke = new Set(service ? [service] : []);
       if (
@@ -162,6 +165,7 @@ export function createAppRunChoices(options: {
       ) {
         for (const name of networkServices(entry.manifest)) revoke.add(name);
       }
+      takingPermissions.set(entry, { permission, services: revoke });
       const taking = Promise.allSettled(
         [...revoke].map((name) =>
           appServices.revoke(entry.app.id, entry.services, name),
@@ -191,16 +195,18 @@ export function createAppRunChoices(options: {
     },
     async onPermissionSaveFailed(entry: InstalledApp, permission: string) {
       if (installed.get(entry.app.id) !== entry) return;
-      if (takingPermissions.get(entry) !== permission) return;
+      const taking = takingPermissions.get(entry);
+      if (taking?.permission !== permission) return;
       takingPermissions.delete(entry);
       lan.cancelTaking(entry, permission);
+      if (!taking.services.size) return;
       requestGranted(entry, serviceOf(permission));
       await reconcile(entry, { restartFor: "its changed services" });
     },
     // What it set going under a permission that is off ends, a service
     // switched back on gets a new login, and it pauses, starts or restarts.
     onPermission(entry: InstalledApp, permission: string, granted: boolean) {
-      if (!granted && takingPermissions.get(entry) === permission) {
+      if (!granted && takingPermissions.get(entry)?.permission === permission) {
         takingPermissions.delete(entry);
       }
       // Its switches can also grant what an installed waiting build needs.
