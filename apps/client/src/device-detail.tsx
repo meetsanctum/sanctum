@@ -5,10 +5,10 @@ import type {
   MediaCommand,
   ThermostatCommand,
 } from "@meetsanctum/app-sdk";
-import { deviceCategoryTitle, registerPermission } from "@meetsanctum/app-sdk";
+import { deviceCategoryTitle } from "@meetsanctum/app-sdk";
 import {
   contactIcon,
-  deviceKindsOf,
+  type LightDraft,
   LightControls,
   Problem,
   SwipePages,
@@ -25,14 +25,14 @@ import {
   Sun,
   Thermometer,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useState } from "react";
 
 import { activityPage } from "./activity/device-page";
-import { AppNotice, isShown, WhileNotRunning } from "./app-state";
+import { AppPages, devicePages } from "./device-app-pages";
 import type { HostedApp } from "./apps";
 import { useArtwork } from "./artwork";
 import { contactPageName } from "./contact";
-import { DeviceFrame } from "./frames/device-frame";
+import { tileWords } from "./tile-words";
 import { isMedia, mediaText, playersTogether } from "./media";
 import { mediaHistoryPage } from "./media-history";
 import {
@@ -116,34 +116,6 @@ const switchFeatures: LightFeatures = {
   color: false,
 };
 
-// The pages apps add to the detail of a device of these kinds, in the
-// order of the apps, each with the device as its app may see it, and a
-// driver's pages on its own devices, with all of each.
-export function devicePages(apps: readonly HostedApp[], device: DeviceInfo) {
-  const kinds = new Set(device.capabilities.map((each) => each.kind));
-  return apps.flatMap((app) => {
-    if (!isShown(app.info)) return [];
-    const isDriver = device.driver === app.info.id;
-    const reads = deviceKindsOf(app.info.permissions).reads;
-    const seen =
-      isDriver && app.info.permissions.includes(registerPermission)
-        ? device
-        : {
-            ...device,
-            capabilities: device.capabilities.filter((each) =>
-              reads.has(each.kind),
-            ),
-          };
-    return app.info.provides.devicePages
-      .filter((page) =>
-        page.devices === "own"
-          ? isDriver
-          : page.kinds.some((kind) => kinds.has(kind)),
-      )
-      .map((page) => ({ ...page, app, device: seen }));
-  });
-}
-
 // The detail's pages that are read rather than pressed: what a device
 // reads and has done, the pages apps add, and its Settings.
 const readOnSolid = new Set([
@@ -160,6 +132,8 @@ export function DeviceDetail(props: {
   container: HTMLElement | null;
   /** The tile it shows, kept while it closes. */
   tileKey: string | null;
+  /** App drafts use only the selected light's controls, with no live pages. */
+  draft?: LightDraft & { roomId: string | null };
   /** A room's tile opens on the device's first page. */
   openFirstPage?: boolean;
   /** A row in Settings → Devices opens it on its Settings. */
@@ -186,16 +160,24 @@ export function DeviceDetail(props: {
 }) {
   const clock = useHomeClock();
   const { language, words } = useWords(devicePageWords);
-  const { devices, onClose } = props;
-  const now = new Date(useMinuteClock());
+  const { devices, onClose, draft } = props;
+  const now = new Date(useMinuteClock(!draft));
   const tile = devices.tiles.find((each) => each.key === props.tileKey);
-  const device = devices.devices.find((each) => each.id === tile?.deviceId);
-  const capability = device?.capabilities.find(
+  const target = devices.devices.find((each) => each.id === tile?.deviceId);
+  const capability = target?.capabilities.find(
     (each) => each.id === tile?.capabilityId,
   );
+  // A draft takes only the selected light's features from the device.
+  // The live device supplies the other pages, subscriptions and Home button.
+  const device = draft ? undefined : target;
   // A device Sanctum cannot use, whose tile stands for the device itself.
   const unknown = tile?.kind === "unknown" ? device : undefined;
-  const hasDetail = capability !== undefined || unknown !== undefined;
+  const hasDetail = draft
+    ? capability?.kind === "light" &&
+      capability.id === draft.capability &&
+      tile?.roomId === draft.roomId &&
+      !tile.disabled
+    : capability !== undefined || unknown !== undefined;
   // The light or switch whose tile opened it, or the one on the room's tile.
   const controls = device?.capabilities.filter(isSwitchable) ?? [];
   const primaryKind = device && primaryKindOf(device.type);
@@ -203,10 +185,11 @@ export function DeviceDetail(props: {
     capability && isSwitchable(capability)
       ? capability
       : (controls.find((each) => each.kind === primaryKind) ?? controls[0]);
-  const controlTile =
-    device &&
-    control &&
-    devices.tiles.find((each) => each.key === tileKey(device.id, control.id));
+  const controlTile = draft
+    ? tile
+    : device &&
+      control &&
+      devices.tiles.find((each) => each.key === tileKey(device.id, control.id));
   // What a plug that measures draws, after On; a device with more than one
   // switch measures them together, so none of them says it. A meter alone
   // says it as its status.
@@ -337,8 +320,13 @@ export function DeviceDetail(props: {
     ? ((props.openFirstPage ? device?.name : tile?.name) ?? "")
     : (controlTile?.name ?? device?.name ?? "");
   const room = devices.places?.rooms.find((each) => each.id === tile?.roomId);
-  const status =
-    device?.availability === "offline"
+  const status = draft
+    ? !draft.state.on
+      ? tileWords[language].off
+      : draft.state.brightness !== undefined
+        ? tileWords[language].level(draft.state.brightness)
+        : tileWords[language].on
+    : device?.availability === "offline"
       ? words.offlineSeen(seenText(clock, device.lastSeenAt, now, language))
       : openedPlayer
         ? mediaText(language, openedPlayer)
@@ -427,7 +415,7 @@ export function DeviceDetail(props: {
     : isArtworkMissing
       ? { kind: "colour", value: missingArtworkTint }
       : null;
-  const detailKey = `${props.openPage ?? (props.openFirstPage ? "room" : "part")}/${tile?.key}`;
+  const detailKey = `${draft ? "draft" : (props.openPage ?? (props.openFirstPage ? "room" : "part"))}/${tile?.key}`;
   // A page a link on another asks to show, as Readings' Change in
   // Settings shows Settings, for the detail it was asked in.
   const [showing, setShowing] = useState<{
@@ -674,14 +662,17 @@ export function DeviceDetail(props: {
               features={
                 control.kind === "light" ? control.features : switchFeatures
               }
-              state={control.state ?? { on: false }}
+              state={draft?.state ?? control.state ?? { on: false }}
               detail={powerUse}
               disabled={controlTile.disabled}
-              failures={controlTile.failures}
-              onCommand={(command) =>
-                void devices
-                  .command(controlTile, command)
-                  .catch(() => undefined)
+              failures={draft ? undefined : controlTile.failures}
+              onCommand={
+                draft
+                  ? draft.onCommand
+                  : (command) =>
+                      void devices
+                        .command(controlTile, command)
+                        .catch(() => undefined)
               }
               pages={after}
               initial={initial}
@@ -701,78 +692,5 @@ export function DeviceDetail(props: {
         </HistoryKeptProvider>
       )}
     </Overlay>
-  );
-}
-
-// Apps' pages for the device, one after the other in a column 520 px wide
-// at most, each under the shell's notice while its app isn't running.
-function AppPages(props: {
-  pages: ReturnType<typeof devicePages>;
-  initialPage?: ReturnType<typeof devicePages>[number];
-  openSettings: (app: string) => void;
-  openStatus: () => void;
-  household: ComponentProps<typeof DeviceFrame>["household"];
-  isAway: boolean;
-  onEscape: () => void;
-}) {
-  const initial = useRef<HTMLDivElement>(null);
-  const initialId = props.initialPage?.id;
-  const initialApp = props.initialPage?.app.info.id;
-  useEffect(() => {
-    const target = initial.current;
-    const column = target?.parentElement;
-    const scrollArea = target?.closest("[data-slot=scroll-area]");
-    if (!target || !column || !scrollArea) return;
-
-    // Earlier frames can grow as they load. Keep the opening page in view
-    // until someone starts navigating the app pages themselves.
-    const show = () => {
-      if (!target.closest("[inert]")) {
-        target.scrollIntoView({ block: "start", inline: "nearest" });
-      }
-    };
-    const observer = new ResizeObserver(show);
-    observer.observe(column);
-    show();
-    const stop = () => observer.disconnect();
-    const events = ["pointerdown", "wheel", "keydown"];
-    for (const event of events) scrollArea.addEventListener(event, stop, true);
-    return () => {
-      stop();
-      for (const event of events)
-        scrollArea.removeEventListener(event, stop, true);
-    };
-  }, [initialApp, initialId]);
-
-  return (
-    <div className="flex w-[520px] max-w-full flex-col gap-8">
-      {props.pages.map(({ app, id, title, device }) => (
-        <div
-          key={`${app.info.id}/${id}/${device.id}`}
-          ref={
-            id === initialId && app.info.id === initialApp ? initial : undefined
-          }
-          className="flex flex-col gap-3"
-        >
-          <AppNotice
-            app={app.info}
-            permissionsAre="settings"
-            openSettings={() => props.openSettings(app.info.id)}
-            openStatus={props.openStatus}
-          />
-          <WhileNotRunning app={app.info} className="flex flex-col">
-            <DeviceFrame
-              app={app}
-              page={id}
-              title={title}
-              device={device}
-              household={props.household}
-              isAway={props.isAway}
-              onEscape={props.onEscape}
-            />
-          </WhileNotRunning>
-        </div>
-      ))}
-    </div>
   );
 }

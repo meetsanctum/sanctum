@@ -100,6 +100,7 @@ export function motionWords(
     /** The room's motion sensors, beside the heading; none without one. */
     hint: sensorless ? undefined : names(sensors),
     sensorless,
+    multiple: sensors.length > 1,
     readsLight,
     turnOnLine: sensorless ? noSensor : words.whenEveryLightOff(room.name),
     turnOffLine: sensorless ? noSensor : words.everyLightIn(room.name),

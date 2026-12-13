@@ -5,6 +5,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
+import { readSchedule } from "../schedules/store.js";
 import { assertRoom, roomId } from "../moods/actions.js";
 import { inEachLanguage } from "../words.js";
 import { changeAndSync, readMotion, roomMotion } from "./motion.js";
@@ -91,6 +92,15 @@ export const setMotion = defineAction({
     // started there; stopping it always is.
     if (starts(before, change) && !(await hasMotionSensor(ctx, room))) {
       throw new ActionError("conflict", "The room has no motion sensor");
+    }
+    if (
+      starts(before, change) &&
+      (await readSchedule(ctx.storage.db, room)).some((span) => span.motion)
+    ) {
+      throw new ActionError(
+        "conflict",
+        "Motion is set on this room’s schedule",
+      );
     }
     await changeAndSync(ctx, room, change);
     return roomMotion(ctx.storage.db, room);

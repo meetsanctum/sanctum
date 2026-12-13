@@ -4,6 +4,7 @@ import {
   type AppInfo,
   type EntityInfo,
   type RoomSectionInfo,
+  type RoomArtwork,
   type RoomSectionKind,
   type RoomSectionTile,
   type Language,
@@ -183,6 +184,7 @@ type RowEntry = AppSection & {
 
 /** A room's row: apps' buttons, then apps' tiles. */
 type RoomRowParts = {
+  artwork?: RoomArtwork;
   /** Whether the room has lights and every one is offline. */
   isDark: boolean;
   buttons: RowEntry[];
@@ -212,8 +214,10 @@ export function roomRowOf(
   roomId: string,
   /** The room's lights' tiles, which say whether all are offline. */
   lights: readonly { disabled: boolean }[],
+  artwork?: RoomArtwork,
 ): RoomRowParts {
   return {
+    artwork,
     isDark: lights.length > 0 && lights.every((tile) => tile.disabled),
     buttons: entriesIn(sectionsInOrder(apps, "buttons"), entities, roomId),
     tiles: entriesIn(sectionsInOrder(apps, "tiles"), entities, roomId),
@@ -246,6 +250,7 @@ export function sameRoomRow(
   return (
     before !== null &&
     after !== null &&
+    before.artwork === after.artwork &&
     before.isDark === after.isDark &&
     sameEntries(before.buttons, after.buttons) &&
     sameEntries(before.tiles, after.tiles)
@@ -303,6 +308,7 @@ export function RoomRow(props: {
       <SectionTile
         key={key}
         {...shared}
+        artwork={entity.tile.colours?.length ? row.artwork : undefined}
         colours={entity.tile.colours}
         dim={entity.tile.dim}
         status={notRunning ?? undefined}

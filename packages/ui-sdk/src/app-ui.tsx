@@ -1,4 +1,8 @@
-import type { DeviceInfo } from "@meetsanctum/app-sdk";
+import type {
+  DeviceInfo,
+  LightCommand,
+  LightState,
+} from "@meetsanctum/app-sdk";
 import {
   createContext,
   useContext,
@@ -20,6 +24,13 @@ export type PageParams = Record<string, string>;
 
 /** The page the app overview opens, as manifests name it (@meetsanctum/app-sdk). */
 export const mainPage = "main";
+
+/** A light's controls editing an app's draft, without commanding the device. */
+export type LightDraft = {
+  capability: string;
+  state: LightState;
+  onCommand: (command: LightCommand) => void;
+};
 
 export type PageProps = {
   params: PageParams;
@@ -44,8 +55,10 @@ export type PageProps = {
   /**
    * Opens one of the home's devices, by its id, the same detail its tile
    * opens, over this page: one the app may read, as the shell checks.
+   * With a draft, shows only that light's controls and sends changes
+   * back to this page. The light itself is left alone.
    */
-  openDevice(device: string): void;
+  openDevice(device: string, draft?: LightDraft): void;
   /**
    * Opens Settings at Household over this page, where the home's name, its
    * place, how it writes units and times, and its language are set.

@@ -3,7 +3,13 @@ import { StrictMode, useEffect, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 
-import { AppScope, type AppUi, type PageParams } from "../app-ui";
+import {
+  AppScope,
+  type AppUi,
+  type LightDraft,
+  type PageParams,
+  type PageProps,
+} from "../app-ui";
 import { deviceKindsOf, type AppClient, type LiveListener } from "../client";
 import type { PressCaptureListener } from "../presses";
 import { HomeTimeZoneProvider } from "../home-clock";
@@ -77,6 +83,15 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
   const captures = new Map<number, PressCaptureListener>();
   let nextCapture = 0;
   let nextId = 0;
+  let editing: (Pick<LightDraft, "onCommand"> & { id: number }) | undefined;
+  const openDevice: PageProps["openDevice"] = (device, draft) => {
+    if (!draft) return send({ type: "openDevice", device });
+    if (editing) return;
+    const { capability, state, onCommand } = draft;
+    const id = ++nextId;
+    editing = { id, onCommand };
+    send({ type: "editLight", id, device, capability, state });
+  };
   let ui: AppUi | undefined;
   let shown: Shown | undefined;
   let client: AppClient | undefined;
@@ -119,6 +134,7 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
   const fail = (failed: Extract<FromFrame, { type: "failed" }>) => {
     if (hasFailed) return;
     hasFailed = true;
+    editing = undefined;
     presses.clear();
     send(failed);
   };
@@ -250,6 +266,7 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
           shown={shown}
           client={client}
           send={send}
+          openDevice={openDevice}
           fail={fail}
           sayBar={sayBar}
         />
@@ -287,7 +304,13 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
       case "context":
         if (shown) shown = { ...shown, context: message.context };
         return draw();
+      case "lightEdit":
+        if (editing?.id !== message.id) return;
+        if (message.command === null) editing = undefined;
+        else editing.onCommand(message.command);
+        return;
       case "show":
+        editing = undefined;
         // The shell puts the app's name back in the bar until the page
         // that shows says its own, even one the same as before.
         bar = { said: "", revision: bar.revision };
@@ -346,6 +369,7 @@ function Framed(props: {
   shown: Shown;
   client: AppClient;
   send: (message: FromFrame) => void;
+  openDevice: PageProps["openDevice"];
   fail: (failed: Extract<FromFrame, { type: "failed" }>) => void;
   sayBar: (
     title: string,
@@ -404,9 +428,7 @@ function Framed(props: {
                       openSettings={() => send({ type: "openSettings" })}
                       openHousehold={() => send({ type: "openHousehold" })}
                       openAiModels={() => send({ type: "openAiModels" })}
-                      openDevice={(device) =>
-                        send({ type: "openDevice", device })
-                      }
+                      openDevice={props.openDevice}
                       addDevices={(returnParams) =>
                         send({ type: "addDevices", returnParams })
                       }

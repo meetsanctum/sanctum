@@ -90,7 +90,12 @@ export function turnOnWords(options: {
   const { words } = said;
   const holding = spanAt(schedule.scheduled, minute);
   const mood = holding && moodNames.get(holding.moodId);
-  if (schedule.turnOn === "followSchedule" && holding && mood) {
+  if (
+    schedule.turnOn === "followSchedule" &&
+    holding &&
+    !holding.motion &&
+    mood
+  ) {
     return words.bringsMood(mood, endWords(words, clock, holding.end));
   }
   const snapshot = schedule.snapshot;

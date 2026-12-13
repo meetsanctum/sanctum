@@ -440,18 +440,34 @@ describe("Moods' main page", () => {
   it("lists every room with lights, what holds it now, and opens it", async () => {
     await show(MainPage, {});
 
-    expect(row("Office")?.textContent).toBe(
-      "OfficeFocus until 17:00 · 5 moods",
-    );
+    expect(row("Office")?.textContent).toBe("Office");
+    expect(row("Focus until 17:00")).toBeDefined();
+    expect(container.querySelectorAll("canvas")).toHaveLength(5);
     expect(row("Kitchen")).toBeUndefined();
     await press(row("Office"));
     expect(open).toHaveBeenCalledWith("room", { placeId: "office" });
   });
 
+  it("creates and runs moods without opening room settings", async () => {
+    await show(MainPage, {});
+    await press(row("New mood"));
+    expect(open).toHaveBeenCalledWith("mood", { room: "office" });
+    open.mockClear();
+    const named = (name: string) =>
+      buttons().find((button) => button.getAttribute("aria-label") === name);
+    await press(named("New mood in Office"));
+    expect(open).toHaveBeenCalledWith("mood", { room: "office" });
+    await press(named("Run Focus in Office"));
+    expect(calls("moods.runMood")).toEqual([{ id: "focus" }]);
+    await press(row("Focus until 17:00"));
+    expect(open).toHaveBeenLastCalledWith("scheduled", {
+      room: "office",
+      id: schedule.scheduled.find((s) => s.moodId === "focus")!.id,
+    });
+  });
+
   it("writes its times as the home does, with 12 hours", async () => {
     await show(MainPage, {}, "12h");
-    expect(row("Office")?.textContent).toBe(
-      "OfficeFocus until 5:00 PM · 5 moods",
-    );
+    expect(row("Focus until 5:00 PM")).toBeDefined();
   });
 });

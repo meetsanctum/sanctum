@@ -2,10 +2,12 @@ import { ActionError, type AppContext } from "@meetsanctum/app-sdk";
 import { and, asc, eq, notInArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
+import type { SlotMotion } from "../motion/room-motion.js";
 import type { MoodLight } from "../moods/light-states.js";
 import {
   moods,
   scheduledMoods,
+  motionSettings,
   snapshotLights,
   turnOnSettings,
 } from "../moods/schema.js";
@@ -40,6 +42,7 @@ export type ScheduledMood = Span & {
   id: string;
   roomId: string;
   moodId: string;
+  motion?: SlotMotion | null;
 };
 
 /** The scheduled moods of a room, or of every room, in the order of the day. */
@@ -53,7 +56,9 @@ export async function readSchedule(
     .where(roomId === undefined ? undefined : eq(scheduledMoods.roomId, roomId))
     .orderBy(asc(scheduledMoods.roomId), asc(scheduledMoods.start))
     .all();
-  return byStart(rows);
+  return byStart(
+    rows.map(({ motion, ...span }) => (motion ? { ...span, motion } : span)),
+  );
 }
 
 /**
@@ -83,12 +88,17 @@ export async function saveScheduledMood(
     if (!mood || mood.roomId !== roomId) {
       throw new ActionError("not_found", "Not one of the room's moods");
     }
+    let motion = input.motion;
     if (input.id !== undefined) {
       const kept = await tx
-        .select({ roomId: scheduledMoods.roomId })
+        .select({
+          roomId: scheduledMoods.roomId,
+          motion: scheduledMoods.motion,
+        })
         .from(scheduledMoods)
         .where(eq(scheduledMoods.id, input.id))
         .get();
+      if (motion === undefined) motion = kept?.motion;
       if (!kept || kept.roomId !== roomId) {
         throw new ActionError("not_found");
       }
@@ -104,14 +114,18 @@ export async function saveScheduledMood(
       throw new ActionError("conflict", "It overlaps another scheduled mood");
     }
     const id = input.id ?? randomUUID();
+    // A room-wide trigger would also fire outside this window. Retire it
+    // in the same transaction as the first opt-in to scheduled motion.
+    if (motion)
+      await tx.delete(motionSettings).where(eq(motionSettings.roomId, roomId));
     await tx
       .insert(scheduledMoods)
-      .values({ id, roomId, moodId, start, end })
+      .values({ id, roomId, moodId, start, end, motion })
       .onConflictDoUpdate({
         target: scheduledMoods.id,
-        set: { moodId, start, end },
+        set: { moodId, start, end, motion },
       });
-    return { id, roomId, moodId, start, end };
+    return { id, roomId, moodId, start, end, ...(motion && { motion }) };
   });
 }
 

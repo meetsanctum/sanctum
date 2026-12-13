@@ -24,7 +24,7 @@ import { devicePageWords } from "../device-page-words";
 import { KnotLoader } from "../knot-loader";
 import { PageDoesntMatch } from "../page-mismatch";
 import { shellWords } from "../shell-words";
-import type { FrameEvent } from "./bridge";
+import type { FrameEvent, LightEdit } from "./bridge";
 import { useFrame, type FrameHousehold } from "./use-frame";
 
 // An app's page in a frame of its own (use-frame.ts). Until the page says
@@ -53,7 +53,7 @@ export function AppFrame(props: {
   /** Opens Settings at AI Models, for a page's row for the home's model. */
   openAiModels: (title?: string) => void;
   /** Opens a device's detail, one the app may read, as the bridge checks. */
-  openDevice: (device: string) => void;
+  openDevice: (device: string, edit?: LightEdit) => void;
   /** Opens Add devices, saying the page's title for Back on the way out. */
   addDevices: (returnParams?: PageParams, title?: string) => void;
   mode: FrameContext["mode"];
@@ -114,7 +114,7 @@ export function AppFrame(props: {
         case "openAiModels":
           return latest.current.openAiModels(latestTitle.current);
         case "openDevice":
-          return latest.current.openDevice(event.device);
+          return latest.current.openDevice(event.device, event.edit);
         case "addDevices":
           return latest.current.addDevices(
             event.returnParams,

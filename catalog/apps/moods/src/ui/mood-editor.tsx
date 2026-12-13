@@ -1,6 +1,15 @@
+import type { Room, LightCommand } from "@meetsanctum/app-sdk";
 import {
+  icons,
+  artworkOf,
+  Card,
+  RoomIllustration,
+  Switch,
+  Slider,
+  number,
+  NativeSelect,
+  NativeSelectOption,
   Button,
-  DeviceSections,
   Input,
   type PageProps,
   tileIconOf,
@@ -9,6 +18,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,12 +26,16 @@ import {
 } from "react";
 
 import { moodIcons, type MoodIcon } from "../moods/icons.js";
-import { keyOf } from "../moods/light-states.js";
-import { smartDefinition } from "../moods/smart.js";
+import { keyOf, lightKey, type PreviewLight } from "../moods/light-states.js";
+import { lightsOf, smartDefinition, type CatalogMood } from "../moods/smart.js";
 import { moodsWords } from "../words";
 import {
+  applyLightCommand,
   changes,
   draftTile,
+  applyPreset,
+  moodBrightness,
+  scaleBrightness,
   fillDraft,
   moodLightsOf,
   roomLights,
@@ -29,81 +43,140 @@ import {
   type Mood,
 } from "./mood-draft";
 import {
+  MoodPreview,
+  previewAppearance,
   EditorFooter,
   EditorHeader,
-  PreviewButton,
+  EditorDialog,
   useMoodEditing,
 } from "./mood-editing";
+import { DraftLights } from "./draft-light";
 import { MoodPicker } from "./mood-picker";
-import { SmartMoodEditor } from "./smart-editor";
+
 import { useMoodsApp } from "./state";
 
-// The mood editor, a page a room's page opens on every device. A new mood
-// starts with a choice: the room's lights as they are, or a smart mood
-// from the catalog. A custom mood's editor has its name, its icon and what
-// it sets each of the room's lights to, as tiles to tap and drag; a smart
-// mood's is in smart-editor.tsx. Both preview the draft on the lights as
-// it changes, with Cancel, which puts the lights back, and Save in the top
-// bar (mood-editing.tsx): with no Back, they are the page's way out.
+// A new mood starts with the room's current lights. Presets replace the
+// draft's light settings. Only an explicit preview drives the real lights.
 
-// The icons as a radio group: the arrow keys move the choice.
-function IconPicker(props: {
-  value: MoodIcon;
-  onChange: (icon: MoodIcon) => void;
+function MoodName(props: {
+  name: string;
+  icon: MoodIcon;
+  onName: (name: string) => void;
+  onIcon: (icon: MoodIcon) => void;
 }) {
   const { words } = useWords(moodsWords);
-  const buttons = useRef(new Map<MoodIcon, HTMLButtonElement>());
-  const onKeyDown = (event: KeyboardEvent) => {
-    const by =
-      event.key === "ArrowLeft" || event.key === "ArrowUp"
-        ? -1
-        : event.key === "ArrowRight" || event.key === "ArrowDown"
-          ? 1
-          : 0;
-    if (by === 0) return;
-    event.preventDefault();
-    const at = moodIcons.indexOf(props.value);
-    const next =
-      moodIcons[(at + by + moodIcons.length) % moodIcons.length] ?? props.value;
-    props.onChange(next);
-    buttons.current.get(next)?.focus();
-  };
+  const [choosing, setChoosing] = useState(false);
+  const Icon = tileIconOf[props.icon];
   return (
-    <div
-      role="radiogroup"
-      aria-label={words.icon}
-      onKeyDown={onKeyDown}
-      className="flex flex-wrap gap-2"
-    >
-      {moodIcons.map((icon) => {
-        const Icon = tileIconOf[icon];
-        const chosen = icon === props.value;
-        return (
-          <Button
-            variant="tile"
-            size="icon-lg"
-            key={icon}
-            ref={(element) => {
-              if (element) buttons.current.set(icon, element);
-              else buttons.current.delete(icon);
-            }}
-            type="button"
-            role="radio"
-            aria-checked={chosen}
-            aria-label={words.icons[icon]}
-            tabIndex={chosen ? 0 : -1}
-            onClick={() => props.onChange(icon)}
-          >
-            <Icon aria-hidden="true" className="size-[18px]" />
-          </Button>
-        );
-      })}
+    <div className="flex min-w-0 items-center gap-1 rounded-lg bg-foreground/8 p-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50">
+      <Button
+        type="button"
+        variant="tile"
+        size="icon-lg"
+        aria-label={words.icon}
+        aria-description={words.icons[props.icon]}
+        aria-haspopup="dialog"
+        aria-expanded={choosing}
+        onClick={() => setChoosing(true)}
+      >
+        <Icon aria-hidden="true" className="size-5" />
+      </Button>
+      <Input
+        id="mood-name"
+        aria-label={words.moodName}
+        required
+        value={props.name}
+        maxLength={120}
+        placeholder={words.namePlaceholder}
+        onChange={(event) => props.onName(event.target.value)}
+        className="h-10 min-w-0 flex-1 border-0 bg-transparent text-[15px] font-medium shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
+      />
+      {choosing && (
+        <IconPicker
+          value={props.icon}
+          onChange={(icon) => {
+            props.onIcon(icon);
+            setChoosing(false);
+          }}
+          onCancel={() => setChoosing(false)}
+        />
+      )}
     </div>
   );
 }
 
+// Arrows move the pending choice. Selecting an icon or pressing Done
+// accepts it, and Escape leaves the original icon in place.
+function IconPicker(props: {
+  value: MoodIcon;
+  onChange: (icon: MoodIcon) => void;
+  onCancel: () => void;
+}) {
+  const { words } = useWords(moodsWords);
+  const [pending, setPending] = useState(props.value);
+  const buttons = useRef(new Map<MoodIcon, HTMLButtonElement>());
+  const onKeyDown = (event: KeyboardEvent) => {
+    const by =
+      { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 }[event.key] ??
+      0;
+    if (by === 0) return;
+    event.preventDefault();
+    const at = moodIcons.indexOf(pending);
+    const next =
+      moodIcons[(at + by + moodIcons.length) % moodIcons.length] ?? pending;
+    setPending(next);
+    buttons.current.get(next)?.focus();
+  };
+  return (
+    <EditorDialog
+      title={words.icon}
+      onDone={() => props.onChange(pending)}
+      onCancel={props.onCancel}
+    >
+      <div
+        role="radiogroup"
+        aria-label={words.icon}
+        onKeyDown={onKeyDown}
+        className="grid grid-cols-6 justify-items-center gap-x-1 gap-y-2 px-3 pb-5"
+      >
+        {moodIcons.map((icon) => {
+          const Icon = tileIconOf[icon];
+          const chosen = icon === pending;
+          return (
+            <Button
+              variant="tile"
+              size="icon-lg"
+              key={icon}
+              ref={(element) => {
+                if (element) buttons.current.set(icon, element);
+                else buttons.current.delete(icon);
+              }}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              aria-label={words.icons[icon]}
+              tabIndex={chosen ? 0 : -1}
+              onClick={() => props.onChange(icon)}
+            >
+              <Icon aria-hidden="true" className="size-[18px]" />
+            </Button>
+          );
+        })}
+      </div>
+    </EditorDialog>
+  );
+}
+
+type Identity = { name: string; icon: MoodIcon; pickedIcon?: boolean };
+
 function MoodEditor(props: {
-  room: { id: string; name: string };
+  openDevice: PageProps["openDevice"];
+  room: Room;
+  copy?: Mood;
+  rooms: Room[];
+  chooseRoom: boolean;
+  identity?: Identity;
+  onRoom: (id: string, identity: Identity) => void;
   mood?: Mood;
   leave: () => void;
 }) {
@@ -115,20 +188,79 @@ function MoodEditor(props: {
     () => roomLights(language, devices, room.id),
     [language, devices, room.id],
   );
-  const [name, setName] = useState(mood?.name ?? "");
-  const [icon, setIcon] = useState<MoodIcon>(mood?.icon ?? "sparkles");
+  const original = mood ?? props.copy;
+  const source = useMemo(
+    () => original && { ...original, lights: lightsOf(original, lights) },
+    [original, lights],
+  );
+  const initialPreset = original?.smart?.definition ?? original?.preset ?? null;
+  const initialInclude = original?.includeNewLights ?? (!mood || !!mood.smart);
+  const [preset, setPreset] = useState(initialPreset);
+  const [include, setInclude] = useState(initialInclude);
+  const [browsing, setBrowsing] = useState<{
+    selection?: CatalogMood;
+    before: readonly PreviewLight[] | null;
+  }>();
+  const browse = useRef<HTMLButtonElement>(null);
+  const copyLighting = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<number | undefined>(undefined);
+  const [undo, setUndo] = useState<{
+    action: "preset" | "copy";
+    draft: Draft;
+    preset: string | null;
+    identity?: Identity;
+    balance?: Draft;
+  }>();
+  // Keep the original ratios across successive drags, even after dimming to 1%.
+  const [balance, setBalance] = useState<Draft>();
+  const [sliding, setSliding] = useState<number>();
+  const dragging = useRef(false);
+  const [pickedIcon, setPickedIcon] = useState(
+    !!original || !!props.identity?.pickedIcon,
+  );
+  const [name, setName] = useState(
+    mood?.name ??
+      props.identity?.name ??
+      (props.copy ? words.copyOf(props.copy.name).slice(0, 120) : ""),
+  );
+  const [icon, setIcon] = useState<MoodIcon>(
+    source?.icon ?? props.identity?.icon ?? "sparkles",
+  );
   const [started, setDraft] = useState<Draft>(() => new Map());
   const draft = useMemo(
-    () => fillDraft(started, lights, mood),
-    [started, lights, mood],
+    () => fillDraft(started, lights, source),
+    [started, lights, source],
   );
   // Capture each light once, including lights arriving after the page loads.
   // Live reports must not rewrite an untouched draft.
-  if (draft !== started) setDraft(draft);
-  const moodLights = useMemo(
-    () => moodLightsOf(draft, lights, mood),
-    [draft, lights, mood],
+  if (draft !== started) {
+    setDraft(draft);
+    setBalance(undefined);
+  }
+  const selected = browsing?.selection;
+  const staged = useMemo(
+    () =>
+      selected && selected.id !== preset
+        ? applyPreset(draft, lights, selected)
+        : draft,
+    [selected, preset, draft, lights],
   );
+  const shown =
+    sliding === undefined
+      ? draft
+      : scaleBrightness(balance ?? draft, lights, sliding);
+  const current = () => fillDraft(new Map(), lights);
+  const moodLights = useMemo(() => {
+    const states = moodLightsOf(staged, lights, source);
+    // A light added since opting out stays outside the mood until included.
+    if (!source || source.includeNewLights !== false || include) return states;
+    const known = new Set(
+      source.lights.map((l) => lightKey(l.device, l.capability)),
+    );
+    return states.filter(
+      (l) => l.state.on || known.has(lightKey(l.device, l.capability)),
+    );
+  }, [staged, lights, source, include]);
   const editing = useMoodEditing({
     roomId: room.id,
     lights,
@@ -136,83 +268,326 @@ function MoodEditor(props: {
     mood,
     leave,
   });
-
-  // A tap switches a light in the draft; a drag sets its level, and to
-  // nothing switches it off, keeping the level it comes back on at.
-  const update = (key: string, change: { on: boolean; brightness?: number }) =>
+  const update = (key: string, command: LightCommand) => {
+    setUndo(undefined);
+    setBalance(undefined);
     setDraft((current) => {
-      const next = new Map(fillDraft(current, lights, mood));
-      const light = next.get(key);
-      if (!light) return current;
-      const { on, brightness } = change;
-      next.set(key, {
-        on,
-        look:
-          brightness === undefined ? light.look : { ...light.look, brightness },
-      });
-      return next;
+      const lamp = current.get(key);
+      return lamp
+        ? new Map(current).set(key, applyLightCommand(lamp, command))
+        : current;
     });
-
+  };
   const trimmed = name.trim();
   const canSave =
     trimmed.length > 0 &&
     moodLights.length > 0 &&
-    changes(mood, { name, icon, lights: moodLights });
+    (preset !== initialPreset ||
+      initialInclude !== include ||
+      changes(mood ? source : undefined, { name, icon, lights: moodLights }));
+  const definition = preset ? smartDefinition(preset) : undefined;
+  useLayoutEffect(() => {
+    if (!browsing && !editing.busy && returnTo.current !== undefined) {
+      document.scrollingElement?.scrollTo?.(0, returnTo.current);
+      returnTo.current = undefined;
+      browse.current?.focus({ preventScroll: true });
+    }
+  }, [browsing, editing.busy]);
 
+  if (browsing) {
+    return (
+      <MoodPicker
+        room={room}
+        name={trimmed}
+        selected={selected}
+        editing={editing}
+        lights={
+          editing.previewing ? moodLights : moodLightsOf(current(), lights)
+        }
+        onChoose={(selection) => setBrowsing({ ...browsing, selection })}
+        onCancel={() => {
+          void editing.changePreview(!!browsing.before, browsing.before);
+          setBrowsing(undefined);
+        }}
+        onDone={() => {
+          if (selected && selected.id !== preset) {
+            setUndo({
+              action: "preset",
+              draft,
+              preset,
+              balance,
+              identity: !trimmed ? { name, icon } : undefined,
+            });
+            setBalance(undefined);
+            setDraft(staged);
+            setPreset(selected.id);
+            if (!trimmed) {
+              setName(words.smart.moods[selected.id]);
+              if (!pickedIcon) setIcon(selected.icon);
+            }
+          }
+          setBrowsing(undefined);
+        }}
+      />
+    );
+  }
   const tiles = editing.withFailures(
-    lights.map((light) => draftTile(said, light, draft.get(keyOf(light)))),
+    lights.map((light) => draftTile(said, light, shown.get(keyOf(light)))),
   );
-
+  const level = moodBrightness(draft, lights);
+  const percentage = level
+    ? number(language, (sliding ?? level) / 100, {
+        style: "percent",
+      })
+    : tiles.some((tile) => tile.on)
+      ? words.noDimmers
+      : words.allLightsOff;
+  const appearance =
+    sliding === undefined ? moodLights : moodLightsOf(shown, lights, source);
+  const undoButton = undo && (
+    <Button
+      variant="outline"
+      size="back"
+      aria-label={words.undo}
+      title={words.undo}
+      aria-description={
+        undo.action === "preset" ? words.browsePresets : words.copyLighting
+      }
+      disabled={editing.busy}
+      onClick={() => {
+        setDraft(undo.draft);
+        setBalance(undo.balance);
+        setPreset(undo.preset);
+        if (undo.identity) {
+          setName(undo.identity.name);
+          setIcon(undo.identity.icon);
+        }
+        setUndo(undefined);
+        const origin = undo.action === "preset" ? browse : copyLighting;
+        origin.current?.focus({ preventScroll: true });
+      }}
+    >
+      <icons.Undo2 aria-hidden="true" />
+      <span className="hidden @min-[23rem]:inline">{words.undo}</span>
+    </Button>
+  );
   return (
     <>
       <EditorHeader
         title={mood ? mood.name : words.newMood}
-        room={room.name}
         editing={editing}
         canSave={canSave}
         onSave={() =>
           void editing.save(() =>
             moods.save(
-              { roomId: room.id, name: trimmed, icon, lights: moodLights },
+              {
+                roomId: room.id,
+                name: trimmed,
+                icon,
+                lights: moodLights,
+                preset,
+                includeNewLights: include,
+              },
               mood?.id,
             ),
           )
         }
       />
-      <div className="flex max-w-xl flex-col gap-2">
-        <label
-          htmlFor="mood-name"
-          className="text-[13px] leading-[18px] font-medium text-muted-foreground"
-        >
-          {words.moodName}
-        </label>
-        <Input
-          id="mood-name"
-          value={name}
-          maxLength={120}
-          placeholder={words.namePlaceholder}
-          onChange={(event) => setName(event.target.value)}
-          className="h-10 bg-foreground/8 text-[15px] text-foreground placeholder:text-muted-foreground md:text-[15px]"
-        />
-      </div>
-      <div className="flex max-w-xl flex-col gap-2">
-        <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-          {words.icon}
-        </span>
-        <IconPicker value={icon} onChange={setIcon} />
-      </div>
-      <div className="flex flex-col gap-3">
-        <PreviewButton editing={editing} disabled={moodLights.length === 0} />
-        <DeviceSections
-          sections={[{ id: "mood-lights", title: words.lights, tiles }]}
-          onToggle={(tile) => update(tile.key, { on: !tile.on })}
-          onDim={(tile, brightness) =>
-            update(
-              tile.key,
-              brightness > 0 ? { on: true, brightness } : { on: false },
-            )
-          }
-        />
+      <div className="mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-6 md:grid-cols-2 md:gap-x-8">
+        <div className="flex min-w-0 flex-col gap-2 md:gap-3">
+          <MoodName
+            name={name}
+            icon={icon}
+            onName={(value) => {
+              setName(value);
+              setUndo(undefined);
+            }}
+            onIcon={(value) => {
+              setIcon(value);
+              setPickedIcon(true);
+              setUndo(undefined);
+            }}
+          />
+          {!source && props.chooseRoom && (
+            <NativeSelect
+              aria-label={words.chooseRoom}
+              value={room.id}
+              disabled={editing.previewing || editing.busy}
+              className="w-full"
+              onChange={(e) =>
+                props.onRoom(e.target.value, { name, icon, pickedIcon })
+              }
+            >
+              {props.rooms.map((r) => (
+                <NativeSelectOption key={r.id} value={r.id}>
+                  {r.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          )}
+          <MoodPreview
+            editing={editing}
+            room={room}
+            lights={appearance}
+            name={trimmed || words.newMood}
+            showRoom={!!source || !props.chooseRoom}
+          />
+          <div className="@container flex flex-wrap items-center gap-2">
+            <Card className="@container min-w-[min(100%,13rem)] flex-1">
+              <Button
+                ref={browse}
+                variant="row"
+                size="row"
+                disabled={editing.busy}
+                aria-label={words.browsePresets}
+                aria-describedby={definition ? "preset-name" : undefined}
+                onClick={() => {
+                  returnTo.current = document.scrollingElement?.scrollTop ?? 0;
+                  setBrowsing({
+                    selection: definition,
+                    before: editing.beforePreview(),
+                  });
+                  editing.setConfirming(false);
+                }}
+              >
+                <span className="relative hidden h-10 w-16 shrink-0 @min-[14rem]:block overflow-hidden rounded-sm bg-(--carbon)">
+                  <RoomIllustration
+                    artwork={artworkOf(room)}
+                    {...(definition ?? previewAppearance(appearance))}
+                  />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-5 font-medium wrap-anywhere">
+                  {words.browsePresets}
+                  {definition && (
+                    <span
+                      id="preset-name"
+                      className="text-[13px] leading-[18px] font-normal text-muted-foreground"
+                    >
+                      {words.smart.moods[definition.id]}
+                    </span>
+                  )}
+                </span>
+                <icons.ChevronRight
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
+              </Button>
+            </Card>
+            {undo?.action === "preset" && undoButton}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="mood-brightness" className="m-0 text-[15px] font-medium">
+                {words.moodBrightness}
+              </h2>
+              <span className="text-right text-sm text-muted-foreground tabular-nums">
+                {percentage}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <icons.SunDim
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+              <Slider
+                aria-labelledby="mood-brightness"
+                aria-valuetext={percentage}
+                aria-description={words.brightnessHelp}
+                onPointerDownCapture={() => {
+                  dragging.current = true;
+                }}
+                onPointerUp={() => {
+                  dragging.current = false;
+                  setSliding(undefined);
+                }}
+                onPointerCancel={() => {
+                  dragging.current = false;
+                  setSliding(undefined);
+                }}
+                className="min-h-11 min-w-0 flex-1"
+                min={level ? 1 : 0}
+                max={100}
+                step={1}
+                value={[sliding ?? level]}
+                disabled={!level || editing.busy}
+                onValueChange={([value]) => {
+                  if (dragging.current) setSliding(value);
+                }}
+                onValueCommit={([value]) => {
+                  setSliding(undefined);
+                  if (value !== undefined && value !== level) {
+                    setBalance(balance ?? draft);
+                    setDraft(scaleBrightness(balance ?? draft, lights, value));
+                    setUndo(undefined);
+                  }
+                }}
+              />
+              <icons.Sun
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </div>
+          </section>
+          <section className="@container flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <h2 className="m-0 text-[15px] font-medium">{words.lights}</h2>
+              <div className="ms-auto flex min-w-0 max-w-full items-center gap-2">
+                <Button
+                  ref={copyLighting}
+                  variant="ghost"
+                  size="line"
+                  className="min-w-0 shrink"
+                  disabled={
+                    editing.busy || editing.previewing || !editing.canPreview
+                  }
+                  onClick={() => {
+                    setUndo({ action: "copy", draft, preset, balance });
+                    setBalance(undefined);
+                    setDraft(new Map([...draft, ...current()]));
+                    setPreset(null);
+                  }}
+                >
+                  <span className="min-w-0 wrap-anywhere">
+                    {words.copyLighting}
+                  </span>
+                </Button>
+                {undo?.action === "copy" && undoButton}
+              </div>
+            </div>
+            <DraftLights
+              openDevice={props.openDevice}
+              tiles={tiles}
+              draft={shown}
+              update={update}
+            />
+          </section>
+          <Card>
+            <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-[15px] leading-5 font-medium wrap-anywhere">
+                  {words.includeNewLights}
+                </span>
+                <span
+                  id="include-lights-detail"
+                  className="text-[13px] leading-[18px] text-muted-foreground wrap-anywhere"
+                >
+                  {include
+                    ? words.automaticLights(room.name)
+                    : words.fixedLights}
+                </span>
+              </span>
+              <Switch
+                aria-label={words.includeNewLights}
+                aria-describedby="include-lights-detail"
+                checked={include}
+                onCheckedChange={setInclude}
+                disabled={editing.busy}
+              />
+            </label>
+          </Card>
+        </div>
       </div>
       <EditorFooter editing={editing} mood={mood} />
     </>
@@ -220,18 +595,28 @@ function MoodEditor(props: {
 }
 
 /**
- * The mood editor for a room: for a saved mood, or a new one once the
- * choice of kind is made. It leaves once, whether a button closed it or
+ * The mood editor for a room: for a new, duplicated or saved mood. It leaves once, whether a button closed it or
  * what it edits went.
  */
 export function MoodPage(props: PageProps) {
-  const { places, moods } = useMoodsApp();
+  const { places, moods, devices } = useMoodsApp();
+  const { language } = useWords(moodsWords);
+  const [picked, setPicked] = useState<string>();
+  const [identity, setIdentity] = useState<Identity>();
   const { back } = props;
-  const { room: roomId, id } = props.params;
+  const { id, copy } = props.params;
+  const rooms = (places?.rooms ?? []).filter(
+    (room) => roomLights(language, devices, room.id).length,
+  );
+  const roomId = picked ?? props.params.room ?? rooms[0]?.id;
+  // Lock the initial selection once the devices arrive. A room added or
+  // sorted ahead of it must not discard the current draft.
+  if (!picked && roomId) setPicked(roomId);
+  const original = copy
+    ? moods.moods?.find((m) => m.id === copy && m.roomId === roomId)
+    : undefined;
   const room = places?.rooms.find((each) => each.id === roomId);
   const mood = id ? moods.moods?.find((each) => each.id === id) : undefined;
-  // A new mood's kind: "custom", or a smart mood's definition.
-  const [kind, setKind] = useState<string | null>(null);
   const left = useRef(false);
   const leave = useCallback(() => {
     if (left.current) return;
@@ -240,38 +625,29 @@ export function MoodPage(props: PageProps) {
   }, [back]);
   const gone =
     (places !== undefined && !room) ||
+    (copy !== undefined && moods.moods !== undefined && !original) ||
     (id !== undefined && moods.moods !== undefined && !mood);
   useEffect(() => {
     if (gone) leave();
   }, [gone, leave]);
-  if (gone || !room || (id !== undefined && !mood)) return null;
+  if (gone || !room || (id !== undefined && !mood) || (copy && !original))
+    return null;
 
-  if (mood?.smart) {
-    return (
-      <SmartMoodEditor
-        key={mood.id}
-        room={room}
-        mood={mood}
-        definition={smartDefinition(mood.smart.definition)}
-        leave={leave}
-      />
-    );
-  }
-  if (mood || kind === "custom") {
-    return (
-      <MoodEditor key={id ?? "new"} room={room} mood={mood} leave={leave} />
-    );
-  }
-  const definition = kind === null ? undefined : smartDefinition(kind);
-  if (definition) {
-    return (
-      <SmartMoodEditor
-        key={definition.id}
-        room={room}
-        definition={definition}
-        leave={leave}
-      />
-    );
-  }
-  return <MoodPicker room={room} onChoose={setKind} onCancel={leave} />;
+  return (
+    <MoodEditor
+      key={id ?? copy ?? room.id}
+      openDevice={props.openDevice}
+      room={room}
+      rooms={rooms}
+      chooseRoom={props.params.room === undefined && rooms.length > 1}
+      identity={identity}
+      onRoom={(id, identity) => {
+        setIdentity(identity);
+        setPicked(id);
+      }}
+      mood={mood}
+      copy={original}
+      leave={leave}
+    />
+  );
 }

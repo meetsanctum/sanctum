@@ -39,6 +39,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        illustration:
+          "relative isolate overflow-hidden bg-(--carbon) text-white motion-safe:active:scale-[0.98] aria-checked:ring-2 aria-checked:ring-primary aria-pressed:ring-2 aria-pressed:ring-primary",
+
         // Electric blue with White text: a page's one primary action.
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
         // The mode's background in a hairline: the other actions, and Done.
@@ -262,6 +265,9 @@ const buttonVariants = cva(
         // A small card among others, its icon with its words, which lay
         // themselves out, such as a place in Settings to start from.
         card: cardSize,
+        scene:
+          "w-full h-full justify-start rounded-lg border-0 text-left whitespace-normal",
+        "scene-menu": "size-11 rounded-md",
         "sheet-row": `${cardSize} min-h-18 gap-4 p-4`,
         // A card of its own, its words centred over what it leads to.
         choice:

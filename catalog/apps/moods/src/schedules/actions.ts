@@ -6,6 +6,11 @@ import {
 import { z } from "zod";
 
 import { assertRoom, lightRef, roomId } from "../moods/actions.js";
+import {
+  darkerThanChoices,
+  turnOffAfterChoices,
+  motionSensorsIn,
+} from "../motion/room-motion.js";
 import { applySchedule } from "./jobs.js";
 import {
   readSchedule,
@@ -33,12 +38,21 @@ const start = z
   .multipleOf(step);
 const end = z.number().int().min(step).max(day).multipleOf(step);
 
+const slotMotion = z
+  .object({
+    darkerThan: z.literal(darkerThanChoices).nullable(),
+    turnOffAfter: z.literal(turnOffAfterChoices).nullable(),
+  })
+  .nullable()
+  .optional();
+
 export const scheduledMood = z.object({
   id: z.string(),
   roomId: z.string(),
   moodId: z.string(),
   start: z.number().int(),
   end: z.number().int(),
+  motion: slotMotion,
 });
 
 export const roomSchedule = z.object({
@@ -104,11 +118,24 @@ export const scheduleMood = defineAction({
       moodId: z.string().min(1),
       start,
       end,
+      motion: slotMotion,
     })
     .refine((span) => span.start !== span.end, "an end apart from its start"),
   output: roomSchedule,
   async run(ctx, input) {
     await assertRoom(ctx, input.roomId);
+    if (
+      input.motion &&
+      !motionSensorsIn(await ctx.devices.list(), input.roomId).length
+    ) {
+      const previous =
+        input.id &&
+        (await readSchedule(ctx.storage.db, input.roomId)).find(
+          (span) => span.id === input.id,
+        );
+      if (!previous || !previous.motion)
+        throw new ActionError("conflict", "The room has no motion sensor");
+    }
     await saveScheduledMood(ctx.storage.db, input);
     return changed(ctx, input.roomId);
   },

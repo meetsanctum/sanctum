@@ -87,22 +87,21 @@ export function moodCommand(state: PreviewLightState): LightCommand {
 }
 
 /**
- * What running a mood in its room sends, the target-portion rule: each of
- * its lights in the room takes the mood's state, and every other light in
- * the room that is on turns off. Its lights elsewhere are left alone, and
- * a mood with none of its lights in the room does nothing rather than turn
- * the room off. A preview sends the same.
+ * A mood sets its lights in the room and leaves lights elsewhere alone.
+ * A scoped preview or mood with new lights excluded stops there. Otherwise
+ * turn off other lights in the room, provided at least one target remains.
  */
 export function moodCommands(
   lights: readonly PreviewLight[],
   room: readonly Light[],
+  onlyListed = false,
 ): { light: Light; command: LightCommand }[] {
   const byKey = new Map(room.map((light) => [keyOf(light), light]));
   const own = lights.flatMap((each) => {
     const light = byKey.get(lightKey(each.device, each.capability));
     return light ? [{ light, command: moodCommand(each.state) }] : [];
   });
-  if (own.length === 0) return [];
+  if (own.length === 0 || onlyListed) return own;
   const covered = new Set(own.map(({ light }) => keyOf(light)));
   const off = room
     .filter((light) => !covered.has(keyOf(light)))
@@ -151,23 +150,25 @@ export function showsState(state: LightState | null, wanted: MoodLightState) {
 }
 
 /**
- * Whether a room's lights show a mood: each of its lights in the room as
- * it sets it, and every other light in the room off. Like running it, a
- * mood with none of its lights in the room shows nowhere.
+ * Match the same lights a run would control. A mood with none of its
+ * lights in the room shows nowhere.
  */
 export function showsMood(
   lights: readonly MoodLight[],
   room: readonly Light[],
+  includeNewLights?: boolean,
 ): boolean {
   const wanted = new Map(
     lights.map((each) => [lightKey(each.device, each.capability), each.state]),
   );
   if (!room.some((light) => wanted.has(keyOf(light)))) return false;
-  return room.every((light) =>
-    showsState(
-      light.capability.state,
-      wanted.get(keyOf(light)) ?? { on: false },
-    ),
+  return room.every(
+    (light) =>
+      (includeNewLights === false && !wanted.has(keyOf(light))) ||
+      showsState(
+        light.capability.state,
+        wanted.get(keyOf(light)) ?? { on: false },
+      ),
   );
 }
 
@@ -176,9 +177,15 @@ export function showsMood(
  * mood or more than one does.
  */
 export function activeMood(
-  moods: readonly { id: string; lights: readonly MoodLight[] }[],
+  moods: readonly {
+    id: string;
+    lights: readonly MoodLight[];
+    includeNewLights?: boolean;
+  }[],
   room: readonly Light[],
 ): string | null {
-  const showing = moods.filter((mood) => showsMood(mood.lights, room));
+  const showing = moods.filter((mood) =>
+    showsMood(mood.lights, room, mood.includeNewLights),
+  );
   return showing.length === 1 ? showing[0]!.id : null;
 }

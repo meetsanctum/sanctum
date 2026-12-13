@@ -49,8 +49,8 @@ import { roomRemoval } from "./room-removal.js";
 //                                         FloorRemoval: what removing it
 //                                         takes with it
 //   POST /api/places/floors/remove        { id }
-//   POST /api/places/rooms/add            { name, floorId? }
-//   POST /api/places/rooms/update         { id, name?, floorId? }
+//   POST /api/places/rooms/add            { name, floorId?, artwork? }
+//   POST /api/places/rooms/update         { id, name?, floorId?, artwork? }
 //   GET  /api/places/rooms/removal?id=<id>
 //                                         RoomRemoval: what removing it
 //                                         takes with it

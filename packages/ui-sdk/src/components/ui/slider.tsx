@@ -45,6 +45,16 @@ function Slider({
       {Array.from({ length: _values.length }, (_, index) => (
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
+          aria-label={_values.length === 1 ? props["aria-label"] : undefined}
+          aria-labelledby={
+            _values.length === 1 ? props["aria-labelledby"] : undefined
+          }
+          aria-description={
+            _values.length === 1 ? props["aria-description"] : undefined
+          }
+          aria-valuetext={
+            _values.length === 1 ? props["aria-valuetext"] : undefined
+          }
           key={index}
           className="block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm reduce-effects:shadow-none ring-ring/50 transition-[color,box-shadow] select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />

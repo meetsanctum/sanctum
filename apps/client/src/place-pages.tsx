@@ -6,6 +6,7 @@ import {
   type Language,
 } from "@meetsanctum/app-sdk";
 import {
+  artworkOf,
   contactIcon,
   DeviceSections,
   icons,
@@ -187,7 +188,7 @@ export function RoomPage(props: {
     if (gone) back();
   }, [gone, back]);
   if (!room) return null;
-  const row = roomRowOf(props.apps, entities, room.id, lights);
+  const row = roomRowOf(props.apps, entities, room.id, lights, artworkOf(room));
   return (
     // Its words' language, laid out as if it weren't there.
     <div lang={language} className="contents">

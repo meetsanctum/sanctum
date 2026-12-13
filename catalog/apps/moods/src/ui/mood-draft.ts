@@ -1,5 +1,17 @@
-import type { ActionOutput, DeviceInfo, Language } from "@meetsanctum/app-sdk";
-import { compare, lightColour, number, type Tile } from "@meetsanctum/ui-sdk";
+import type {
+  ActionOutput,
+  DeviceInfo,
+  Language,
+  LightCommand,
+  LightState,
+} from "@meetsanctum/app-sdk";
+import {
+  compare,
+  editLightState,
+  lightColour,
+  number,
+  type Tile,
+} from "@meetsanctum/ui-sdk";
 
 import type { listMoods } from "../moods/actions.js";
 import type { MoodIcon } from "../moods/icons.js";
@@ -12,6 +24,7 @@ import {
   type PreviewLight,
   type PreviewLightState,
 } from "../moods/light-states.js";
+import { smartLights, type CatalogMood } from "../moods/smart.js";
 import type { Light } from "../targets.js";
 import type { Said } from "../words";
 
@@ -26,6 +39,35 @@ type Look = Omit<Extract<MoodLightState, { on: true }>, "on">;
 /** One light in the draft: whether the mood has it on, and how it looks when on. */
 export type DraftLight = { on: boolean; look: Look };
 export type Draft = ReadonlyMap<string, DraftLight>;
+
+// The tile and its controls show the same colour, including the colour
+// a light that is off will return to.
+export function draftLightState({ on, look }: DraftLight): LightState {
+  return {
+    on,
+    ...look,
+    colorMode:
+      look.hue !== undefined
+        ? "color"
+        : look.colorTemperature !== undefined
+          ? "temperature"
+          : undefined,
+  };
+}
+
+// A zero level switches off but preserves the previous level. Choosing a
+// colour replaces the previous colour mode and leaves brightness alone.
+export function applyLightCommand(
+  lamp: DraftLight,
+  command: LightCommand,
+): DraftLight {
+  const {
+    on,
+    colorMode: _mode,
+    ...look
+  } = editLightState(draftLightState(lamp), command);
+  return { on, look };
+}
 
 const editable = (light: Light) => light.device.availability !== "offline";
 
@@ -103,7 +145,63 @@ export function fillDraft(
   return filled;
 }
 
-/** A mood's state for a light as a draft light, as a smart mood's editor shows it. */
+/** The highest active dimmer sets the scale. A switch has no level. */
+export function moodBrightness(draft: Draft, lights: readonly Light[]) {
+  let peak = 0;
+  for (const light of lights) {
+    const lamp = draft.get(keyOf(light));
+    if (lamp?.on && editable(light) && light.capability.features.brightness) {
+      peak = Math.max(peak, lamp.look.brightness ?? 100);
+    }
+  }
+  return peak;
+}
+
+/** Start each step of a drag from the same levels to avoid rounding drift. */
+export function scaleBrightness(
+  draft: Draft,
+  lights: readonly Light[],
+  value: number,
+): Draft {
+  const peak = moodBrightness(draft, lights);
+  if (!peak || peak === value) return draft;
+  const next = new Map(draft);
+  for (const light of lights) {
+    const key = keyOf(light);
+    const lamp = draft.get(key);
+    if (!lamp?.on || !editable(light) || !light.capability.features.brightness)
+      continue;
+    const brightness = Math.max(
+      1,
+      Math.round(((lamp.look.brightness ?? 100) * value) / peak),
+    );
+    next.set(key, { on: true, look: { ...lamp.look, brightness } });
+  }
+  return next;
+}
+
+/** Keep the chosen lights. When the room is dark, start with all of them. */
+export function applyPreset(
+  draft: Draft,
+  lights: readonly Light[],
+  preset: CatalogMood,
+): Draft {
+  const available = lights.filter(
+    (light) => editable(light) && draft.has(keyOf(light)),
+  );
+  const lit = available.filter((light) => draft.get(keyOf(light))?.on);
+  const next = new Map(draft);
+  for (const light of smartLights(
+    preset,
+    { brightness: preset.brightness, off: [] },
+    lit.length ? lit : available,
+  )) {
+    next.set(lightKey(light.device, light.capability), draftOf(light.state));
+  }
+  return next;
+}
+
+/** A mood's state for a light as a draft light. */
 export const draftOf = (state: MoodLightState): DraftLight => ({
   on: state.on,
   look: lookOf(state),
@@ -267,16 +365,7 @@ export function draftTile(
     status: draftStatus(said, state),
     on: drafted.on,
     look: drafted.on ? "lit" : "off",
-    colour: lightColour({
-      on: true,
-      ...look,
-      colorMode:
-        look.hue !== undefined
-          ? "color"
-          : look.colorTemperature !== undefined
-            ? "temperature"
-            : undefined,
-    }),
+    colour: lightColour(draftLightState(drafted)),
     dims: capability.features.brightness,
     brightness: look.brightness,
     disabled: false,

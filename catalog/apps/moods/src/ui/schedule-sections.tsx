@@ -181,7 +181,12 @@ export function ScheduleSection(props: {
               </Squircle>
               <RowText
                 name={mood?.name ?? words.aMood}
-                line={spanWords(words, clock, span)}
+                line={[
+                  spanWords(words, clock, span),
+                  span.motion && words.onWithMotion,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               />
               {holds(span, minute) && (
                 <span className="shrink-0 text-[13px] leading-[18px] font-medium">
@@ -219,7 +224,9 @@ export function ScheduleSection(props: {
         </Button>
       </PageSection>
       <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-        {words.scheduleNote}
+        {scheduled.some((span) => span.motion)
+          ? words.scheduleWithMotion
+          : words.scheduleNote}
       </p>
     </div>
   );

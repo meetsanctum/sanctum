@@ -1,4 +1,8 @@
-import type { Tile } from "@meetsanctum/ui-sdk";
+import {
+  editLightState,
+  type LightDraft,
+  type Tile,
+} from "@meetsanctum/ui-sdk";
 import {
   useCallback,
   useMemo,
@@ -9,6 +13,7 @@ import {
 
 import { DeviceDetail } from "./device-detail";
 import { oneTilePerDevice } from "./device-tile-sections";
+import type { LightEdit } from "./frames/bridge";
 import { useHomeDevices } from "./home-devices";
 import { tileKey } from "./device-tiles";
 import { PlaceLightsDetail } from "./place-lights-detail";
@@ -28,6 +33,7 @@ type Opened = {
   openFirstPage: boolean;
   /** A row in Settings → Devices opens it on its Settings. */
   openPage?: "settings";
+  draft?: LightDraft & { roomId: Tile["roomId"] };
 };
 
 // Grouped tiles keep their key even when they show a different capability.
@@ -44,18 +50,62 @@ const detailKey = (tile: Tile) =>
 function createOpenDevice() {
   let opened: Opened = { key: null, open: false, openFirstPage: false };
   const listeners = new Set<() => void>();
+  let editing: LightEdit | undefined;
   const set = (next: Opened) => {
     opened = next;
+    if (editing && (!opened.open || !opened.draft)) {
+      editing.signal.removeEventListener("abort", close);
+      editing.finish();
+      editing = undefined;
+    }
     for (const listener of listeners) listener();
   };
+  const close = () => {
+    if (opened.open) set({ ...opened, open: false });
+  };
+  // Keep drawing the draft while the detail fades out, without retaining
+  // the frame or accepting changes once it has closed.
+  const editLight =
+    (signal: AbortSignal): LightDraft["onCommand"] =>
+    (command) => {
+      const { draft } = opened;
+      if (editing?.signal !== signal || !draft) return;
+      editing.onCommand(command);
+      set({
+        ...opened,
+        draft: { ...draft, state: editLightState(draft.state, command) },
+      });
+    };
   const openFromRoom = (tile: Tile) =>
     set({ key: detailKey(tile), open: true, openFirstPage: true });
   return {
     open: (tile: Tile) =>
       set({ key: detailKey(tile), open: true, openFirstPage: false }),
     openFromRoom,
-    openFromApp(tile: Tile) {
-      if (!opened.open) openFromRoom(tile);
+    openFromApp(tile: Tile, edit?: LightEdit) {
+      if (opened.open) return edit?.finish();
+      if (!edit) return openFromRoom(tile);
+      if (
+        edit.signal.aborted ||
+        tile.disabled ||
+        tile.kind !== "light" ||
+        tile.capabilityId !== edit.capability
+      ) {
+        return edit.finish();
+      }
+      editing = edit;
+      edit.signal.addEventListener("abort", close);
+      set({
+        key: detailKey(tile),
+        open: true,
+        openFirstPage: true,
+        draft: {
+          roomId: tile.roomId,
+          capability: edit.capability,
+          state: edit.state,
+          onCommand: editLight(edit.signal),
+        },
+      });
     },
     /**
      * A device's detail by its id, as from Settings → Devices: on its
@@ -79,9 +129,7 @@ function createOpenDevice() {
     /** A room's line as a list, from the symbols in its page's top bar. */
     openRoomStatus: (roomId: string) =>
       set({ key: roomStatusKey(roomId), open: true, openFirstPage: false }),
-    close: () => {
-      if (opened.open) set({ ...opened, open: false });
-    },
+    close,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -101,6 +149,7 @@ export function useOpenDevice() {
 type DetailProps = Omit<
   ComponentProps<typeof DeviceDetail>,
   | "tileKey"
+  | "draft"
   | "openFirstPage"
   | "openPage"
   | "open"
@@ -131,6 +180,7 @@ export function OpenDeviceDetail(props: DetailProps & { opened: OpenDevice }) {
       {...detail}
       onCovering={covering}
       tileKey={current.key}
+      draft={current.draft}
       openFirstPage={current.openFirstPage}
       openPage={current.openPage}
       open={current.open}

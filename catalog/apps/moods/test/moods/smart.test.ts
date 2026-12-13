@@ -164,6 +164,49 @@ describe("smart moods", () => {
     ).toEqual([]);
   });
 
+  it("keeps individual colours when adding a new light and respects its features", () => {
+    const room = [
+      light("added", { on: false }, { features: colour }),
+      light(
+        "desk",
+        { on: true, brightness: 42, hue: 80, saturation: 80 },
+        { features: colour },
+      ),
+    ];
+    const mood: Mood = {
+      id: "sky",
+      name: "Sky",
+      icon: "star",
+      roomId: "office",
+      smart: null,
+      preset: "aurora",
+      includeNewLights: true,
+      lights: [
+        {
+          device: "desk",
+          capability: "light",
+          state: { on: true, brightness: 42, hue: 80, saturation: 80 },
+        },
+      ],
+    };
+    expect(lightsOf(mood, room)).toEqual([
+      ...mood.lights,
+      {
+        device: "added",
+        capability: "light",
+        state: { on: true, brightness: 42, hue: 132, saturation: 88 },
+      },
+    ]);
+    expect(lightsOf({ ...mood, includeNewLights: false }, room)).toEqual(
+      mood.lights,
+    );
+    room[0]!.capability.state = { on: true, brightness: 10 };
+    expect(activeMood([{ ...mood, includeNewLights: false }], room)).toBe(
+      mood.id,
+    );
+    expect(activeMood([mood], room)).toBeNull();
+  });
+
   it("has a valid catalog", () => {
     const ids = smartDefinitions.map((definition) => definition.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -176,16 +219,8 @@ describe("smart moods", () => {
       expect(definition.colours.length).toBeGreaterThanOrEqual(1);
       expect(definition.colours.length).toBeLessThanOrEqual(5);
     }
-    // The catalog: Colour, Calm and Energy.
-    expect(ids).toEqual([
-      "aurora",
-      "crimson-pulse",
-      "chromaluminescentdreamscape",
-      "quiet-harbor",
-      "circuit-bloom",
-      "late-night-library-warm-corners",
-      "morningsunshinethatneverquiteends",
-    ]);
+    expect(ids).toHaveLength(40);
+    expect(smartCatalog.every((group) => group.moods.length === 8)).toBe(true);
   });
 
   it("names each group and mood in every language", () => {
@@ -196,8 +231,8 @@ describe("smart moods", () => {
     const ids = smartDefinitions.map((definition) => definition.id);
     const groups = smartCatalog.map((group) => group.id);
     expect(named("groups", groups)).toEqual([
-      ["Colour", "Calm", "Energy"],
-      ["Farbe", "Ruhe", "Energie"],
+      ["Relax", "Focus", "Energy", "Colour", "Night"],
+      ["Entspannung", "Fokus", "Energie", "Farbe", "Nacht"],
     ]);
     for (const names of named("moods", ids)) {
       expect(names).not.toContain(undefined);

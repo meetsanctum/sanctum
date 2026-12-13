@@ -6,7 +6,8 @@ import {
 } from "@meetsanctum/app-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createMood, deleteMood } from "../../src/moods/actions.js";
+import { createMood, deleteMood, updateMood } from "../../src/moods/actions.js";
+import { assignSmartMood } from "../../src/moods/smart-actions.js";
 import {
   chooseTurnOn,
   listSchedules,
@@ -96,6 +97,40 @@ async function home() {
 }
 
 describe("a room's schedule", () => {
+  it("keeps a scheduled assignment after a full edit and respects the new-light preference", async () => {
+    const { call, state, turnOn } = await home();
+    const { id } = await call(assignSmartMood, {
+      roomId: "office",
+      definitionId: "aurora",
+    });
+    await call(scheduleMood, {
+      roomId: "office",
+      moodId: id,
+      start: 540,
+      end: 1020,
+    });
+    await call(updateMood, {
+      id,
+      name: "Focus time",
+      icon: "book-open",
+      lights: [focusLights[0]!],
+      preset: "reading",
+      includeNewLights: false,
+    });
+    expect(turnOn()?.lights).toEqual([focusLights[0]]);
+    await call(applySchedule, { roomId: "office", minute: 540 });
+    expect(state.commands.map((c) => c.device)).toEqual(["desk"]);
+    state.commands.length = 0;
+    await call(updateMood, { id, includeNewLights: true });
+    expect(turnOn()?.lights).toHaveLength(3);
+    await call(applySchedule, { roomId: "office", minute: 540 });
+    expect(state.commands.map((c) => c.device).sort()).toEqual([
+      "ceiling",
+      "desk",
+      "shelf",
+    ]);
+  });
+
   it("reschedules its boundaries when the home's time zone changes", async () => {
     const { call, focus, state, hand, turnOn } = await home();
     await call(scheduleMood, {
