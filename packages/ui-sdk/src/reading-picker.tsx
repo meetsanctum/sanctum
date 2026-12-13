@@ -524,6 +524,8 @@ export function ReadingPicker(props: ReadingPickerProps) {
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align="start"
+          // 12 px clear of the window's edges, which its height keeps to.
+          collisionPadding={12}
           lang={language}
           aria-label={props.label}
           onOpenAutoFocus={focusFirst}
