@@ -23,7 +23,7 @@ export const en = {
     const days = Math.floor(hours / 24);
     return days === 1 ? "1 day ago" : `${days} days ago`;
   },
-  outOfDate: (age: string) => `Out of date · ${age}`,
+  outOfDate: (age: string) => (age ? `Out of date · ${age}` : "Out of date"),
   // What a screen reader hears beyond what a row shows.
   outOfDateSpoken: "out of date",
   chosen: "chosen",

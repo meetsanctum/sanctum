@@ -219,6 +219,30 @@ describe("the field", () => {
     );
     expect(field().textContent).toContain("Veraltet · vor 3 Tagen");
   });
+
+  it.each([
+    ["en", "Out of date"],
+    ["de", "Veraltet"],
+  ] as const)(
+    "shows stale text without a timestamp in %s",
+    async (language, stale) => {
+      await render(
+        {
+          groups: [
+            {
+              options: [{ ...sensors.options[0]!, at: undefined, stale: true }],
+            },
+          ],
+        },
+        language,
+      );
+      expect(field().textContent).toContain(stale);
+      expect(field().textContent).not.toContain(`${stale} ·`);
+      await press(field());
+      expect(option("Heizung Vorlauf").textContent).toContain(stale);
+      expect(option("Heizung Vorlauf").textContent).not.toContain(`${stale} ·`);
+    },
+  );
 });
 
 describe("choosing", () => {
@@ -248,6 +272,46 @@ describe("choosing", () => {
     expect(onChange).toHaveBeenCalledWith("back");
     expect(document.querySelector('[role="option"]')).toBeNull();
   });
+
+  it.each([
+    { wide: true, search: false },
+    { wide: true, search: true },
+    { wide: false, search: false },
+  ])(
+    "chooses with arrows and Enter, skipping unavailable readings (%j)",
+    async ({ wide, search }) => {
+      media.wide = wide;
+      const onChange = await render({
+        searchThreshold: search ? 0 : 8,
+        groups: [
+          {
+            options: [
+              sensors.options[0]!,
+              {
+                id: "offline",
+                name: "Offline Sensor",
+                unavailable: "Not connected",
+              },
+              sensors.options[1]!,
+            ],
+          },
+        ],
+      });
+      await press(field());
+      expect(option("Heizung Vorlauf").dataset.selected).toBe("true");
+      expect(document.activeElement?.getAttribute("data-slot")).toBe(
+        search ? "command-input" : "command",
+      );
+      await key("ArrowDown");
+      expect(option("Heizung Nachlauf").dataset.selected).toBe("true");
+      expect(option("Offline Sensor").dataset.selected).toBe("false");
+      await key("Enter");
+      expect(onChange).toHaveBeenCalledExactlyOnceWith("back");
+      expect(document.querySelector('[role="option"]')).toBeNull();
+      await settle();
+      expect(document.activeElement).toBe(field());
+    },
+  );
 
   it("lets a reading another part uses be chosen, for the caller to swap", async () => {
     const onChange = await render();
@@ -331,6 +395,22 @@ describe("searching", () => {
     );
   });
 
+  it("finds a reading by its room when its name does not match", async () => {
+    await render({
+      value: null,
+      groups: [
+        many,
+        { options: [{ id: "pipe", name: "Pipe Sensor", detail: "Cellar" }] },
+      ],
+    });
+    await press(field());
+    await type("cellar");
+    expect(options()).toEqual(["Pipe Sensor, Cellar, Checking…"]);
+    expect(option("Pipe Sensor").querySelector("strong")?.textContent).toBe(
+      "Cellar",
+    );
+  });
+
   it("takes the focus with a mouse, but leaves it on the list on touch", async () => {
     await render({ groups: [many], value: "s2" });
     await press(field());
@@ -355,6 +435,31 @@ describe("searching", () => {
       "Your home has no temperature sensors yet.",
     );
     expect(document.querySelector('a[href="#add"]')).not.toBeNull();
+  });
+
+  it("leaves Enter's default action available on the empty-state link", async () => {
+    const onChange = await render({
+      value: null,
+      groups: [],
+      emptyAction: <a href="#add">Add a device</a>,
+    });
+    await press(field());
+    const link = document.querySelector<HTMLAnchorElement>('a[href="#add"]')!;
+    link.focus();
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      link.dispatchEvent(enter);
+    });
+    expect(enter.defaultPrevented).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+    await key("Escape");
+    await settle();
+    expect(document.querySelector('a[href="#add"]')).toBeNull();
+    expect(document.activeElement).toBe(field());
   });
 });
 
@@ -404,5 +509,40 @@ describe("its shape", () => {
     expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
       "Flow sensor",
     );
+  });
+
+  it("keeps the sheet inside the viewport as the keyboard resizes and scrolls it", async () => {
+    media.wide = false;
+    vi.stubGlobal("innerHeight", 800);
+    const viewport = Object.assign(new EventTarget(), {
+      height: 800,
+      offsetTop: 0,
+    });
+    vi.stubGlobal("visualViewport", viewport);
+    const remove = vi.spyOn(viewport, "removeEventListener");
+    await render();
+    await press(field());
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(sheet.style.height).toBe("680px");
+    expect(sheet.style.top).toBe("120px");
+    await act(async () => {
+      viewport.height = 360;
+      viewport.offsetTop = 40;
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    expect(sheet.style.height).toBe("348px");
+    expect(sheet.style.top).toBe("52px");
+    await act(async () => {
+      viewport.offsetTop = 80;
+      viewport.dispatchEvent(new Event("scroll"));
+    });
+    expect(sheet.style.top).toBe("92px");
+    expect(
+      Number.parseFloat(sheet.style.top) +
+        Number.parseFloat(sheet.style.height),
+    ).toBe(viewport.offsetTop + viewport.height);
+    await key("Escape");
+    expect(remove).toHaveBeenCalledWith("resize", expect.any(Function));
+    expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function));
   });
 });

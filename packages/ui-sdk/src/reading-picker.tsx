@@ -179,8 +179,8 @@ function readingOf(option: ReadingOption, words: Words, now: number) {
     age:
       option.value === undefined
         ? words.checking
-        : option.stale && age
-          ? words.outOfDate(age)
+        : option.stale
+          ? words.outOfDate(age ?? "")
           : age,
     spokenAge: option.value === undefined ? words.checking : age,
   };
@@ -443,7 +443,10 @@ export function ReadingPicker(props: ReadingPickerProps) {
         )}
       >
         {all.length === 0 && (
-          <div className="flex flex-col items-start gap-3 px-3 pt-1 pb-2">
+          <div
+            className="flex flex-col items-start gap-3 px-3 pt-1 pb-2"
+            onKeyDown={(event) => event.stopPropagation()}
+          >
             <p className="m-0 text-sm leading-5 text-muted-foreground">
               {props.empty ?? words.empty}
             </p>
@@ -550,7 +553,7 @@ export function ReadingPicker(props: ReadingPickerProps) {
             top: seen.top + seen.height - sheetHeight,
             height: sheetHeight,
           }}
-          className="fixed inset-x-0 z-50 flex flex-col overflow-hidden rounded-t-[18px] bg-card text-foreground shadow-[0_0_0_1px_var(--hairline)] outline-none data-open:animate-in data-open:fade-in-0 motion-safe:data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 motion-safe:data-closed:slide-out-to-bottom-6"
+          className="fixed inset-x-0 z-50 flex flex-col overflow-hidden rounded-t-xl bg-card text-foreground shadow-[0_0_0_1px_var(--hairline)] outline-none data-open:animate-in data-open:fade-in-0 motion-safe:data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 motion-safe:data-closed:slide-out-to-bottom-6"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 ps-4 pe-1 pt-1">
             <DialogPrimitive.Title className="m-0 min-w-0 text-[17px] leading-[22px] font-semibold">

@@ -23,7 +23,7 @@ export const de: Words<typeof en> = {
     const days = Math.floor(hours / 24);
     return days === 1 ? "vor 1 Tag" : `vor ${days} Tagen`;
   },
-  outOfDate: (age) => `Veraltet · ${age}`,
+  outOfDate: (age) => (age ? `Veraltet · ${age}` : "Veraltet"),
   outOfDateSpoken: "veraltet",
   chosen: "ausgewählt",
   field: (label, parts) => `${label}: ${parts.join(", ")}`,
