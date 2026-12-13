@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
@@ -102,6 +103,10 @@ it("accepts only its owner with every scope and waits for a configured link", as
   expect(services.status(name)).toMatchObject({
     state: "waiting",
     problem: expect.stringContaining("SANCTUM_MATTER_LAN"),
+  });
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "waiting",
+    network: "unconfigured",
   });
   expect(docker.networks.size).toBe(0);
   expect(docker.containers.size).toBe(0);
@@ -213,4 +218,58 @@ it("mounts only the socket read-only for the registered app declaring every requ
   expect(await run(lan.app, permissions.slice(0, -1))).not.toContainEqual(
     mount,
   );
+});
+
+it("reports a controller failure independently of unavailable diagnostics and skips a restarted holder", async () => {
+  const { services, docker, ask, store } = await setup();
+  await ask();
+  await services.reconcile();
+  docker.container(service)!.health = "unhealthy";
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "failed",
+    network: "unavailable",
+  });
+  docker.container(service)!.health = "healthy";
+  docker.container(holder)!.startedAt = new Date(0);
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "running",
+    network: "inactive",
+  });
+  await store.update((draft) => {
+    draft.serviceLan![name] = ["udp", "ipv6"];
+  });
+  expect((await services.matterDiagnostics()).network).toBe("inactive");
+});
+
+it("shares a check and discards its reply when the grants change", async () => {
+  const { services, docker, ask, store } = await setup();
+  await ask();
+  await services.reconcile();
+  const output = new PassThrough();
+  const start = vi.fn(async () => output);
+  const exec = vi.fn(async () => ({ start }));
+  const get = docker.getContainer.bind(docker);
+  const id = docker.container(holder)!.id;
+  vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+    key === id ? Object.assign(get(key), { exec }) : get(key),
+  );
+  const first = services.matterDiagnostics();
+  const second = services.matterDiagnostics();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(exec).toHaveBeenCalledOnce();
+  await store.update((draft) => {
+    draft.serviceLan![name] = ["udp", "ipv6"];
+  });
+  output.end(
+    JSON.stringify({
+      ipv6: "configured",
+      multicast: { ipv4: "quiet", ipv6: "quiet" },
+      thread: "unknown",
+      routes: null,
+    }),
+  );
+  expect((await first).network).toBe("inactive");
+  expect((await second).network).toBe("inactive");
+  await services.matterDiagnostics();
+  expect(exec).toHaveBeenCalledOnce();
 });

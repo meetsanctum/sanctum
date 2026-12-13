@@ -41,4 +41,6 @@ COPY LICENSE ./
 # What checks, attaches and grows apps' images (src/apps/images.ts), and loads
 # the rules of the network of an app that reaches devices (src/apps/lan.ts).
 RUN apk add --no-cache e2fsprogs e2fsprogs-extra losetup util-linux-misc nftables
+# The network holder uses this image without the development stack's mounts.
+COPY apps/manager/matter-probe.ts ./
 CMD ["node", "dist/index.js"]

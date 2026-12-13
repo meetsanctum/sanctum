@@ -28,6 +28,7 @@ import { zigbeeAdapters } from "./zigbee-coordinator-profiles.js";
 //   DELETE /api/services/:service/data           erase its own data once no
 //                                                app needs it and it has
 //                                                stopped; refused (409) before
+//   GET    /api/services/matter-server/diagnostics   check the active controller link
 //   GET    /api/services/zigbee2mqtt/coordinator the coordinators plugged in
 //   PUT    /api/services/zigbee2mqtt/coordinator choose one: { path, adapter? }
 
@@ -147,6 +148,10 @@ export function registerServiceRoutes(
         return fail(reply, error);
       }
     },
+  );
+
+  app.get("/api/services/matter-server/diagnostics", () =>
+    services.matterDiagnostics(),
   );
 
   app.get("/api/services/zigbee2mqtt/adapter", () =>

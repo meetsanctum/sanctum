@@ -11,7 +11,6 @@ import {
   errorMessage,
   inspectImage,
   isNotFound,
-  type ContainerInfo,
   type DockerClientLike,
 } from "../docker.js";
 import {
@@ -22,6 +21,8 @@ import {
   stopAndRemove,
 } from "./containers.js";
 import type { Operations } from "../operations.js";
+import { isUnresponsive, observe, type Observed } from "./health.js";
+import { matterDiagnostics } from "./matter-diagnostics.js";
 import { createImageChanges } from "./image-change.js";
 import { serviceDownloads } from "./downloads.js";
 import {
@@ -74,8 +75,6 @@ export type ServiceStatus = {
   url?: string;
 };
 
-type Observed = Omit<ServiceStatus, "name" | "apps" | "core">;
-
 /**
  * Why a service the core asked for waits: the host had no memory for it.
  * The same words each time the core asks again, so it is one change.
@@ -110,44 +109,6 @@ function syncAccounts(draft: ServicesState) {
   for (const username of Object.keys(draft.mqttAccounts)) {
     if (!clients.has(username)) delete draft.mqttAccounts[username];
   }
-}
-
-function isRunning(container: ContainerInfo) {
-  return container.State.Running && !container.State.Restarting;
-}
-
-function isUnresponsive(
-  container: ContainerInfo,
-  definition: ServiceDefinition,
-) {
-  const health = container.State.Health;
-  return (
-    definition.readyWhenHealthy &&
-    isRunning(container) &&
-    health?.Status === "unhealthy" &&
-    (!definition.setupHealthOutput ||
-      health.Log?.at(-1)?.Output.trim() !== definition.setupHealthOutput)
-  );
-}
-
-function observe(
-  container: ContainerInfo,
-  definition: ServiceDefinition,
-): Observed {
-  const running = isRunning(container);
-  const unhealthy = isUnresponsive(container, definition);
-  const ready =
-    !definition.readyWhenHealthy ||
-    container.State.Health?.Status === "healthy";
-  return {
-    state: !running || unhealthy ? "failed" : ready ? "running" : "starting",
-    ...(!running && {
-      problem: `It is ${container.State.Status ?? "not running"}`,
-    }),
-    ...(unhealthy && { problem: "It stopped answering" }),
-    image: container.Config.Image,
-    restarts: container.RestartCount ?? 0,
-  };
 }
 
 export function createServices(options: {
@@ -401,7 +362,7 @@ export function createServices(options: {
       ? spec
       : await imageChanges.specToRun(name, spec);
     if (definition.lan) {
-      holder = await network(name, definition.lan, async () => {
+      holder = await network.ensure(name, definition.lan, async () => {
         const old = await inspectService(docker, name);
         if (old) await stopAndRemove(docker, old.Id);
       });
@@ -501,6 +462,12 @@ export function createServices(options: {
 
   return {
     status,
+    matterDiagnostics: matterDiagnostics(
+      docker,
+      store,
+      network.current,
+      status,
+    ),
     list: () => serviceDefinitions.map((definition) => status(definition.name)),
     async endpoint(name: string) {
       const definition = findService(name);

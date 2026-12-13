@@ -84,4 +84,6 @@ COPY --from=packages /app/stack-packages /app/stack-packages
 # What checks, attaches and grows apps' images, and loads the rules of the
 # network of an app that reaches devices, as on a host.
 RUN apk add --no-cache e2fsprogs e2fsprogs-extra losetup util-linux-misc nftables
+# The network holder uses this image without the development stack's mounts.
+COPY apps/manager/matter-probe.ts ./
 CMD ["node", "--watch", "--watch-preserve-output", "dist/index.js"]

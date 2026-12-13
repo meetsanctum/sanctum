@@ -190,25 +190,15 @@ export function createServiceNetworks(
     string,
     { id: string; started?: string; policy: string }
   >();
-  return async (
+  async function ensure(
     service: string,
     lan: ServiceLan,
     stop: () => Promise<void>,
-  ) => {
+  ) {
     const name = holderName(service);
-    const policy = createHash("sha256")
-      .update(JSON.stringify(lan))
-      .digest("hex");
-    const known = active.get(service);
-    const holder = await inspectContainer(docker, name);
-    if (
-      known?.policy === policy &&
-      holder?.Id === known.id &&
-      holder.State.Running &&
-      holder.State.StartedAt === known.started &&
-      holder.HostConfig.NetworkMode === lan.network
-    )
-      return known.id;
+    const policy = policyOf(lan);
+    const idInUse = await current(service, lan);
+    if (idInUse) return idInUse;
     active.delete(service);
     await stop();
     await removeServiceHolder(docker, service);
@@ -289,5 +279,26 @@ export function createServiceNetworks(
       await removeServiceHolder(docker, service);
       throw error;
     }
-  };
+  }
+
+  function policyOf(lan: ServiceLan) {
+    return createHash("sha256").update(JSON.stringify(lan)).digest("hex");
+  }
+
+  async function current(service: string, lan: ServiceLan) {
+    const policy = policyOf(lan);
+    const known = active.get(service);
+    const holder = await inspectContainer(docker, holderName(service));
+    if (
+      known?.policy === policy &&
+      holder?.Id === known.id &&
+      holder.State.Running &&
+      !holder.State.Restarting &&
+      holder.State.StartedAt === known.started &&
+      holder.HostConfig.NetworkMode === lan.network
+    )
+      return known.id;
+  }
+
+  return { ensure, current };
 }
