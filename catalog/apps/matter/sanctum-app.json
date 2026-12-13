@@ -1,0 +1,144 @@
+{
+  "id": "sanctum.matter",
+  "name": {
+    "en": "Matter",
+    "de": "Matter"
+  },
+  "version": "0.1.0",
+  "core": "^2.1.0",
+  "protocol": 54,
+  "summary": {
+    "en": "Add Matter plugs shared from another app and switch them on or off.",
+    "de": "Füge Matter-Steckdosen aus einer anderen App hinzu und schalte sie ein oder aus."
+  },
+  "runtime": {
+    "memory": 128,
+    "data": 256
+  },
+  "migrations": "migrations",
+  "driver": {
+    "hooks": [
+      "command",
+      "remove",
+      "add",
+      "cancelAdd"
+    ],
+    "questions": {
+      "code": {
+        "kind": "secret",
+        "label": {
+          "en": "Sharing code",
+          "de": "Freigabecode"
+        },
+        "help": {
+          "en": "Enter the temporary code from the other app. In Apple Home, open the plug’s settings and turn on pairing mode. The printed code won’t work here.",
+          "de": "Gib den temporären Code aus der anderen App ein. Wähle in Apple Home in den Einstellungen der Steckdose „Kopplungsmodus aktivieren“. Der aufgedruckte Code funktioniert hier nicht."
+        },
+        "refusals": {
+          "wrong": {
+            "en": "Check the sharing code and try again.",
+            "de": "Prüfe den Freigabecode und versuche es erneut."
+          }
+        }
+      }
+    },
+    "refusals": {
+      "changed": {
+        "en": "The plug is no longer in pairing mode. Share it again and choose it from Devices found.",
+        "de": "Die Steckdose ist nicht mehr im Kopplungsmodus. Teile sie erneut und wähle sie unter „Gefundene Geräte“ aus."
+      },
+      "failed": {
+        "en": "Couldn’t add the plug. Check the connection and try again.",
+        "de": "Die Steckdose konnte nicht hinzugefügt werden. Prüfe die Verbindung und versuche es erneut."
+      },
+      "busy": {
+        "en": "Another device is being added. Try again in a moment.",
+        "de": "Ein anderes Gerät wird hinzugefügt. Versuche es gleich noch einmal."
+      },
+      "unsupported": {
+        "en": "Only individual on/off plugs are supported.",
+        "de": "Es werden nur einzeln schaltbare Steckdosen unterstützt."
+      },
+      "secure": {
+        "en": "Use the desktop app or open a secure HTTPS connection to add this plug.",
+        "de": "Verwende die Desktop-App oder eine sichere HTTPS-Verbindung, um diese Steckdose hinzuzufügen."
+      }
+    },
+    "addLater": [
+      "code"
+    ],
+    "addHelp": {
+      "en": "In the app that controls your plug, turn on pairing mode to share it.",
+      "de": "Aktiviere den Kopplungsmodus in der App, die deine Steckdose steuert, um sie zu teilen."
+    }
+  },
+  "permissions": [
+    {
+      "id": "devices.register",
+      "reason": {
+        "en": "Show your plugs and their current state.",
+        "de": "Zeigt deine Steckdosen und ihren aktuellen Zustand an."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "services:matter-server",
+      "reason": {
+        "en": "Use Matter Server to pair with and control your plugs.",
+        "de": "Verwendet Matter Server, um deine Steckdosen zu koppeln und zu steuern."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "lan:udp:matter-server",
+      "reason": {
+        "en": "Send Matter commands and receive changes over UDP on your home network.",
+        "de": "Sendet Matter-Befehle und empfängt Änderungen über UDP in deinem Heimnetz."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "lan:ipv6:matter-server",
+      "reason": {
+        "en": "Reach your Matter plugs over IPv6 on your home network.",
+        "de": "Erreicht deine Matter-Steckdosen über IPv6 in deinem Heimnetz."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "lan:multicast:matter-server",
+      "reason": {
+        "en": "Find nearby Matter devices using multicast on your home network.",
+        "de": "Findet Matter-Geräte per Multicast in deinem Heimnetz."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    }
+  ],
+  "icon": {
+    "glyph": "zap",
+    "color": "graphite"
+  },
+  "pages": [],
+  "settings": null,
+  "actions": [],
+  "events": [],
+  "provides": {
+    "entities": [],
+    "widgets": [],
+    "roomSections": [],
+    "devicePages": [],
+    "triggers": [],
+    "conditions": [],
+    "steps": []
+  }
+}

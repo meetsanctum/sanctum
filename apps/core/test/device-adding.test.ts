@@ -40,6 +40,31 @@ const add = (
 ) => post(core, "/api/devices/add", body, who);
 
 describe("found devices", () => {
+  it("refuses an insecure add before asking the driver for a protected question", async () => {
+    const { core, maya } = await lampsCore();
+    await expect(
+      radio.sayFound([{ ...hallLamp, secureOnly: "unknown" }]),
+    ).rejects.toThrow();
+    await expect(
+      radio.sayFound([{ ...porchLamp, secureOnly: "tooLate" }]),
+    ).rejects.toThrow();
+    await radio.sayFound([{ ...hallLamp, secureOnly: "tooLate" }]);
+    expect((await foundBy(core, maya))[0]).not.toHaveProperty("secureOnly");
+    const body = { driver: "test.lamps", key: "lamp-7" };
+    expect((await add(core, maya, body)).json()).toEqual({
+      refused: { refusal: "tooLate" },
+    });
+    expect(radio.adds).toEqual([]);
+    expect(
+      await core.found.add(
+        { kind: "user", id: maya.person.id },
+        { clientId: "secure" },
+        body,
+        true,
+      ),
+    ).toHaveProperty("added");
+  });
+
   it("show what adding each asks, in its driver's words, leaving out those the home has", async () => {
     const { core, maya } = await lampsCore();
     const live = await openLive(core, maya.token);

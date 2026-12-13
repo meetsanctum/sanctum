@@ -66,6 +66,11 @@ export const foundDevice = z
      * would meet, by its id among driver.refusals.
      */
     refusal: z.string().regex(problemId).nullable().default(null),
+    /** Refuse on a plain connection before asking for any sensitive answers. */
+    secureOnly: z.string().regex(problemId).optional(),
+  })
+  .refine((device) => !device.secureOnly || device.asks.length === 0, {
+    message: "A protected question must be asked after adding starts",
   })
   .refine(isValidShownAs, {
     path: ["shownAs"],
