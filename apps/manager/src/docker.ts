@@ -159,7 +159,12 @@ export type DockerClientLike = {
       Force?: boolean;
     }) => Promise<unknown>;
     inspect: () => Promise<
-      NetworkSettings & { Labels?: Labels | null; Internal?: boolean }
+      NetworkSettings & {
+        Id?: string;
+        Containers?: Record<string, unknown>;
+        Labels?: Labels | null;
+        Internal?: boolean;
+      }
     >;
   };
   listNetworks: (options?: {
