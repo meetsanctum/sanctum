@@ -102,6 +102,12 @@ async function setup(spec = definition.spec) {
   };
 }
 
+function expectBefore(events: string[], first: string, second: string) {
+  expect(events).toContain(first);
+  expect(events).toContain(second);
+  expect(events.indexOf(first)).toBeLessThan(events.indexOf(second));
+}
+
 it("allocates no network while waiting for a prerequisite", async () => {
   const { docker, services } = await setup(() => ({
     problem: "A prerequisite is absent",
@@ -135,9 +141,7 @@ it("releases the network during prerequisite waits without rolling back a health
     expect(services.status(name).state).toBe("waiting");
     expect(docker.container(service)).toBeUndefined();
     expect(docker.container(holderName)).toBeUndefined();
-    expect(docker.events.indexOf(`stop ${service}`)).toBeLessThan(
-      docker.events.indexOf(`remove ${holderName}`),
-    );
+    expectBefore(docker.events, `stop ${service}`, `remove ${holderName}`);
     waiting = false;
     await services.reconcile();
     expect(docker.container(service)?.running).toBe(true);
@@ -194,13 +198,8 @@ it.each(["holder restart", "manager restart"])(
       `container:${holder.id}`,
     );
     expect(docker.container(service)?.running).toBe(true);
-    const events = docker.events;
-    expect(events.indexOf(`stop ${service}`)).toBeLessThan(
-      events.indexOf(`remove ${holderName}`),
-    );
-    expect(events.indexOf(`remove ${helperName}`)).toBeLessThan(
-      events.indexOf(`start ${service}`),
-    );
+    expectBefore(docker.events, `stop ${service}`, `remove ${holderName}`);
+    expectBefore(docker.events, `remove ${helperName}`, `start ${service}`);
   },
 );
 

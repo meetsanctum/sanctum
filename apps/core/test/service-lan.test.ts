@@ -144,6 +144,36 @@ it("waits for confirmed shutdown and restarts only with all grants", async () =>
   ]);
 });
 
+it("releases retained network access on startup when the app was turned off", async () => {
+  const home = await versions();
+  const app = build("1.0.0", [udp, ipv6, multicast]);
+  const before = await home.coreWith(app, { allowed: false });
+  await running(before, id);
+  const maya = await claimed(before);
+  const release = vi.spyOn(home.manager, "releaseService");
+  const path = `/api/apps/${id}/off`;
+  await post(before, path, { off: true }, maya);
+  await vi.waitFor(() => expect(release).toHaveBeenCalledWith("example", id));
+  release.mockClear();
+
+  const need = vi.spyOn(home.manager, "needService");
+  const core = await home.coreWith(app, { allowed: false });
+  expect(stateOf(core, id).state).toBe("off");
+  expect(stateOf(core, id).permissions).toEqual(
+    expect.arrayContaining(["services:example", udp, ipv6, multicast]),
+  );
+  expect(release).toHaveBeenCalledWith("example", id);
+  expect(need).not.toHaveBeenCalled();
+
+  await post(core, path, { off: false }, maya);
+  await running(core, id);
+  expect(need).toHaveBeenCalledExactlyOnceWith("example", id, [
+    "udp",
+    "ipv6",
+    "multicast",
+  ]);
+});
+
 it("releases the network on Turn off and waits for that release before starting again", async () => {
   const home = await versions();
   const need = vi.spyOn(home.manager, "needService");
