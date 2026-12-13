@@ -1,4 +1,4 @@
-import { pressCaptureDurationMs } from "@meetsanctum/app-sdk";
+import { light, pressCaptureDurationMs } from "@meetsanctum/app-sdk";
 import {
   frameBridge,
   deviceKindsOf,
@@ -7,6 +7,7 @@ import {
   type CapabilityCommand,
   type FrameBarAction,
   type FramePort,
+  type LightDraft,
   type PageParams,
   type ToFrame,
 } from "@meetsanctum/ui-sdk";
@@ -22,6 +23,12 @@ import {
 // with the frame. A frame the shell keeps off screen (kept-pages.ts) is
 // quiet: no live updates, no captures and no asking the household, until
 // it's shown again, when it hears to read afresh what it holds.
+
+/** A draft belongs to the page that opened it, until either one closes. */
+export type LightEdit = LightDraft & {
+  signal: AbortSignal;
+  finish: () => void;
+};
 
 /** What the frame tells the shell, once checked. */
 export type FrameEvent =
@@ -39,7 +46,7 @@ export type FrameEvent =
   | { type: "openSettings" }
   | { type: "openHousehold" }
   | { type: "openAiModels" }
-  | { type: "openDevice"; device: string }
+  | { type: "openDevice"; device: string; edit?: LightEdit }
   | { type: "addDevices"; returnParams?: PageParams }
   | { type: "size"; height: number }
   | { type: "key"; key: "Escape" };
@@ -103,7 +110,9 @@ export function openBridge(options: {
   let isAsking = false;
   let isClosed = false;
 
+  let editing: LightEdit | undefined;
   const send = (message: ToFrame) => {
+    if (message.type === "show") editing?.finish();
     port?.postMessage(message);
   };
 
@@ -172,6 +181,33 @@ export function openBridge(options: {
         return;
       case "openDevice":
         return void openDevice(message.device);
+      case "editLight": {
+        const { id, capability } = message;
+        if (!isCount(id)) return;
+        const end = () => send({ type: "lightEdit", id, command: null });
+        if (editing || isHidden || !isText(capability)) return end();
+        const state = light.state.safeParse(message.state);
+        if (!state.success) return end();
+        const controller = new AbortController();
+        const revision = pageRevision?.();
+        editing = {
+          capability,
+          state: state.data,
+          signal: controller.signal,
+          onCommand(command) {
+            if (!controller.signal.aborted && revision === pageRevision?.()) {
+              send({ type: "lightEdit", id, command });
+            }
+          },
+          finish() {
+            if (controller.signal.aborted) return;
+            editing = undefined;
+            controller.abort();
+            end();
+          },
+        };
+        return void openDevice(message.device, editing);
+      }
       case "size": {
         const { height } = message;
         if (
@@ -188,6 +224,7 @@ export function openBridge(options: {
         if (message.key === "Escape") on({ type: "key", key: "Escape" });
         return;
       case "failed":
+        editing?.finish();
         return on({
           type: "failed",
           reason: message.reason === "stopped" ? "stopped" : "files",
@@ -197,22 +234,31 @@ export function openBridge(options: {
 
   // A device the app may read, as its own client lists them: any other id
   // opens nothing.
-  async function openDevice(device: unknown) {
-    if (isHidden || !isText(device) || waiting >= requestsAllowed) return;
+  async function openDevice(device: unknown, edit?: LightEdit) {
+    if (isHidden || !isText(device) || waiting >= requestsAllowed)
+      return edit?.finish();
     const revision = pageRevision?.();
     waiting++;
     try {
-      const readable = await client().devices();
+      const readable = (await client().devices()).find(
+        ({ id }) => id === device,
+      );
       if (
         isClosed ||
         isHidden ||
         revision !== pageRevision?.() ||
-        !readable.some(({ id }) => id === device)
+        !readable ||
+        (edit &&
+          (edit.signal.aborted ||
+            !readable.capabilities.some(
+              (part) => part.id === edit.capability && part.kind === "light",
+            )))
       )
-        return;
-      on({ type: "openDevice", device });
+        return edit?.finish();
+      on({ type: "openDevice", device, ...(edit && { edit }) });
     } catch {
       // A page that can't read devices opens none.
+      edit?.finish();
     } finally {
       waiting--;
     }
@@ -351,6 +397,13 @@ export function openBridge(options: {
     renew() {
       const app = client().app;
       if (
+        editing &&
+        (app.state !== "running" ||
+          !deviceKindsOf(app.permissions).reads.has("light"))
+      ) {
+        editing.finish();
+      }
+      if (
         app.state !== "running" ||
         !deviceKindsOf(app.permissions).reads.has("button")
       ) {
@@ -364,6 +417,7 @@ export function openBridge(options: {
       if (isClosed || isHidden === !isShown) return;
       isHidden = !isShown;
       if (isHidden) {
+        editing?.finish();
         // What the page held back reaches workflows again.
         for (const [id, capture] of captures) {
           if (!capture.retrying) {
@@ -380,6 +434,7 @@ export function openBridge(options: {
     },
     close() {
       isClosed = true;
+      editing?.finish();
       host.removeEventListener("message", hello);
       // What the page held back reaches workflows again.
       for (const [id, capture] of captures) retryRelease(id, capture);

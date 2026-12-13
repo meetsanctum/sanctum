@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyLightCommand,
   changes,
   draftTile,
   fillDraft,
   moodLightsOf,
+  applyPreset,
+  moodBrightness,
+  scaleBrightness,
   restoreLights,
   type DraftLight,
   type Mood,
 } from "../../src/ui/mood-draft";
+import { smartDefinition } from "../../src/moods/smart";
 import { light } from "../moods/home";
 import { english } from "./support";
 
@@ -44,6 +49,83 @@ const status = (drafted: DraftLight) =>
   draftTile(english, desk, drafted).status;
 
 describe("the mood editor's draft", () => {
+  it("scales active dimmers proportionally and leaves switches and off lights untouched", () => {
+    const room = [
+      light("ceiling", { on: true, brightness: 80 }),
+      light("counter", { on: true, brightness: 40 }),
+      desk,
+      light("switch", { on: true }, { features: { brightness: false } }),
+    ];
+    const draft = fillDraft(new Map(), room);
+    expect(moodBrightness(draft, room)).toBe(80);
+    const reduced = scaleBrightness(draft, room, 60);
+    expect(moodLightsOf(reduced, room).map((l) => l.state)).toEqual([
+      { on: true, brightness: 60 },
+      { on: true, brightness: 30 },
+      { on: false },
+      { on: true },
+    ]);
+    expect(reduced.get("desk/light")).toBe(draft.get("desk/light"));
+    expect(moodBrightness(draft, room.slice(2))).toBe(0);
+    expect(scaleBrightness(draft, room.slice(2), 50)).toBe(draft);
+    expect(
+      scaleBrightness(draft, room, 1).get("counter/light")?.look.brightness,
+    ).toBe(1);
+  });
+
+  it("keeps an offline light's current draft when scaling from the original balance", () => {
+    const room = [
+      light("ceiling", { on: true, brightness: 100 }),
+      light("counter", { on: true, brightness: 50 }),
+    ];
+    const balance = fillDraft(new Map(), room);
+    const reduced = scaleBrightness(balance, room, 50);
+    room[1]!.device.availability = "offline";
+    const raised = scaleBrightness(reduced, room, 80, balance);
+    expect(moodLightsOf(raised, room).map((l) => l.state)).toEqual([
+      { on: true, brightness: 80 },
+      { on: true, brightness: 25 },
+    ]);
+    const restored = scaleBrightness(raised, room, 100, balance);
+    expect(moodLightsOf(restored, room).map((l) => l.state)).toEqual([
+      { on: true, brightness: 100 },
+      { on: true, brightness: 25 },
+    ]);
+  });
+
+  it("starts a preset in a dark room and respects lights deliberately left off in a lit one", () => {
+    const preset = smartDefinition("aurora")!;
+    for (const room of [[desk], [desk, lamp]]) {
+      const draft = fillDraft(new Map(), room);
+      const next = applyPreset(draft, room, preset);
+      expect(next.get("desk/light")?.on).toBe(room.length === 1);
+      expect(moodBrightness(next, room)).toBe(70);
+      expect(draft.get("desk/light")?.on).toBe(false);
+    }
+  });
+
+  it("keeps the last level through off and replaces colour with white", () => {
+    const start = {
+      on: true,
+      look: { brightness: 40, hue: 220, saturation: 75 },
+    };
+    const dimmed = applyLightCommand(start, { brightness: 24 });
+    const off = applyLightCommand(dimmed, { brightness: 0 });
+    expect(off).toEqual({
+      on: false,
+      look: { brightness: 24, hue: 220, saturation: 75 },
+    });
+    const white = applyLightCommand(off, { on: true, colorTemperature: 370 });
+    expect(white).toEqual({
+      on: true,
+      look: { brightness: 24, colorTemperature: 370 },
+    });
+    expect(applyLightCommand(white, { hue: 220, saturation: 75 })).toEqual(
+      dimmed,
+    );
+    expect(applyLightCommand(off, { brightness: 40 })).toEqual(start);
+  });
+
   it("disables a drafted light when it goes offline without discarding its draft", () => {
     const offline = light("desk", { on: true, brightness: 70 });
     offline.device.availability = "offline";

@@ -22,7 +22,8 @@ import {
   type PreviewLightState,
 } from "./light-states.js";
 import { inEachLanguage } from "../words.js";
-import { lightsOf } from "./smart.js";
+import { forgetMotion } from "../motion/slot.js";
+import { lightsOf, smartDefinition } from "./smart.js";
 import {
   changeMood,
   insertMood,
@@ -102,6 +103,14 @@ const listOf = <Light extends z.ZodType<z.infer<typeof lightRef>>>(
     );
 
 const lights = listOf(moodLight);
+const preferences = {
+  preset: z
+    .string()
+    .refine((id) => !!smartDefinition(id), "unknown preset")
+    .nullable()
+    .optional(),
+  includeNewLights: z.boolean().optional(),
+};
 
 export const mood = z.object({
   id: z.string(),
@@ -110,6 +119,7 @@ export const mood = z.object({
   icon,
   // A custom mood's lights; none for a smart one.
   lights: z.array(moodLight),
+  ...preferences,
   // A smart mood's definition and settings, null for a custom one.
   smart: z
     .object({
@@ -135,11 +145,12 @@ async function runIn(
   ctx: AppContext,
   room: string,
   moodLights: (inRoom: readonly Light[]) => readonly PreviewLight[],
+  onlyListed = false,
 ) {
   const inRoom = lightsInRoom(await ctx.devices.list(), room);
   const { sent, failed } = await sendCommands(
     ctx,
-    moodCommands(moodLights(inRoom), inRoom),
+    moodCommands(moodLights(inRoom), inRoom, onlyListed),
   );
   return { switched: sent, failed };
 }
@@ -159,7 +170,13 @@ export const createMood = defineAction({
   id: "moods.createMood",
   title: inEachLanguage((words) => words.actions.createMood),
   tier: "write",
-  input: z.object({ roomId, name, icon: icon.default("sparkles"), lights }),
+  input: z.object({
+    roomId,
+    name,
+    icon: icon.default("sparkles"),
+    lights,
+    ...preferences,
+  }),
   output: mood,
   assistant: {
     starts: "off",
@@ -186,12 +203,15 @@ export const updateMood = defineAction({
       name: name.optional(),
       icon: icon.optional(),
       lights: lights.optional(),
+      ...preferences,
     })
     .refine(
       (patch) =>
         patch.name !== undefined ||
         patch.icon !== undefined ||
-        patch.lights !== undefined,
+        patch.lights !== undefined ||
+        patch.preset !== undefined ||
+        patch.includeNewLights !== undefined,
       "a change asks for something",
     ),
   output: mood,
@@ -265,15 +285,18 @@ export const runMood = defineAction({
   async run(ctx, input) {
     const found = await readMood(ctx.storage.db, input.id);
     if (!found) throw new ActionError("not_found");
-    return runIn(ctx, found.roomId, (inRoom) => lightsOf(found, inRoom));
+    forgetMotion(found.roomId);
+    return runIn(
+      ctx,
+      found.roomId,
+      (inRoom) => lightsOf(found, inRoom),
+      found.includeNewLights === false,
+    );
   },
 });
 
-// A preview: the mood editor shows a mood on the lights before it is
-// saved, and puts back what the lights were on cancel, through the same
-// rule as running it. A smart mood's editor works out its lights as
-// lightsOf does and previews them here too. Putting a light back off, it
-// says the level and colour the light comes back at.
+// A preview can restore the level and colour a light comes back at even
+// when switching it off. The editor scopes commands to its listed lights.
 export const previewMood = defineAction({
   id: "moods.previewMood",
   title: inEachLanguage((words) => words.actions.previewMood),
@@ -281,11 +304,12 @@ export const previewMood = defineAction({
   input: z.object({
     roomId,
     lights: listOf(lightRef.extend({ state: previewLightState })),
+    onlyListed: z.boolean().optional(),
   }),
   output: ran,
   async run(ctx, input) {
     await assertRoom(ctx, input.roomId);
-    return runIn(ctx, input.roomId, () => input.lights);
+    return runIn(ctx, input.roomId, () => input.lights, input.onlyListed);
   },
 });
 

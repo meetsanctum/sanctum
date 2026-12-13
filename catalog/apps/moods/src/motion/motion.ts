@@ -10,6 +10,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { eq, notInArray } from "drizzle-orm";
 
+import { readSchedule } from "../schedules/store.js";
 import { motionSettings } from "../moods/schema.js";
 import { moodsWords, workflowName } from "../words.js";
 import {
@@ -19,29 +20,20 @@ import {
   type RoomMotion,
 } from "./room-motion.js";
 
-// What motion does to a room's lights: the household chooses on Moods' page
-// for the room, Moods keeps the choice, and from it a workflow for each
-// switch, built from the core's own pieces only. With motion in the room
-// while every light there is off, and darker than the level chosen, the
-// core's lights step turns the room on, so it brings what the room's
-// lights.turnOn does: the scheduled mood, or the lights as they were. With
-// no motion for the minutes chosen while any light there is on, it turns
-// them all off. A room whose sensors read no light level leaves the level
-// out, as there is nothing to compare. Moods works the workflows out again
-// whenever the choices, a room, a light sensor or its permissions change,
-// and only then puts or removes them, as it does for remotes' presses
-// (presses/). Motion pauses while Moods may not read motion sensors, and
-// turning on only when it is dark pauses while it may not read light levels,
-// rather than turning lights on whatever the light: their workflows go and
-// the choices stay. Without its own automations it changes none of them.
+// A scheduled trigger calls back into Moods to check the current slot.
+// Existing whole-room settings continue to use the core's lights steps
+// until the household saves its first motion-triggered slot in that room.
 
 type Db = AppContext["storage"]["db"];
 
 // The keys Moods keeps the workflows by.
 export const turnOnKey = (roomId: string) => `motion-on:${roomId}`;
 export const turnOffKey = (roomId: string) => `motion-off:${roomId}`;
+const slotKey = (room: string) => `slot-motion:${room}:`;
 const isMotionKey = (key: string) =>
-  key.startsWith("motion-on:") || key.startsWith("motion-off:");
+  key.startsWith("slot-motion:") ||
+  key.startsWith("motion-on:") ||
+  key.startsWith("motion-off:");
 
 /** What motion does to every room that chose, or to one room. */
 export async function readMotion(
@@ -190,11 +182,12 @@ async function sync(ctx: AppContext, roomId?: string) {
   const seesMotion = granted.includes(readPermission("motion"));
   const seesLight = granted.includes(readPermission("sensor"));
   const db = ctx.storage.db;
-  const [devices, places, chosen, kept] = await Promise.all([
+  const [devices, places, chosen, kept, schedule] = await Promise.all([
     ctx.devices.list(),
     ctx.places.list(),
     readMotion(db, roomId),
     ctx.workflows.list(),
+    readSchedule(db, roomId),
   ]);
   // Reads use the current grants, which may have changed while loading,
   // even if they changed back. Leave this snapshot alone:
@@ -202,7 +195,45 @@ async function sync(ctx: AppContext, roomId?: string) {
   if ((await ctx.permissions.revision()) !== revision) return;
   const rooms = new Map(places.rooms.map((room) => [room.id, room]));
   const wanted = new Map<string, KeptWorkflowRequest>();
+  const scheduled = new Set<string>();
+  // One arrival trigger per room. Slots with the same delay also share
+  // one timer, so scheduling another mood never doubles a light command.
+  for (const span of schedule) {
+    const room = rooms.get(span.roomId);
+    if (!room || !span.motion || !seesMotion) continue;
+    scheduled.add(room.id);
+    const names = moodsWords[places.home.language ?? "en"].workflowNames;
+    const add = (quietMinutes: number | null) => {
+      const key = slotKey(room.id) + (quietMinutes ?? "on");
+      if (wanted.has(key)) return;
+      const graph =
+        quietMinutes === null
+          ? turnOnGraph(room.id, null)
+          : turnOffGraph(room.id, quietMinutes);
+      graph.nodes[graph.nodes.length - 1] = {
+        id: quietMinutes === null ? "on" : "off",
+        kind: "step",
+        app: "sanctum.moods",
+        piece: "moods.slotMotion",
+        config: { roomId: room.id, quietMinutes },
+      };
+      wanted.set(key, {
+        key,
+        runMode: "single",
+        name: workflowName(
+          quietMinutes === null
+            ? names.lightsOnWithMotion
+            : names.lightsOffWithNoMotion,
+          room.name,
+        ),
+        graph,
+      });
+    };
+    if (seesLight || span.motion.darkerThan === null) add(null);
+    if (span.motion.turnOffAfter !== null) add(span.motion.turnOffAfter);
+  }
   for (const motion of chosen) {
+    if (scheduled.has(motion.roomId)) continue;
     const room = rooms.get(motion.roomId);
     // A room deleted meanwhile takes its choices with it.
     if (!room) {
@@ -223,7 +254,9 @@ async function sync(ctx: AppContext, roomId?: string) {
       key !== null &&
       (roomId === undefined
         ? isMotionKey(key)
-        : key === turnOnKey(roomId) || key === turnOffKey(roomId));
+        : key.startsWith(slotKey(roomId)) ||
+          key === turnOnKey(roomId) ||
+          key === turnOffKey(roomId));
     if (key && ours && !wanted.has(key)) {
       await ctx.workflows.remove(key);
     }

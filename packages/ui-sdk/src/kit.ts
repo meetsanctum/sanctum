@@ -26,11 +26,13 @@ export * from "./reduce-effects";
 export * from "./reduce-motion";
 export * from "./section-button";
 export * from "./section-tile";
+export * from "./room-illustration";
 export * from "./segmented-control";
 export { useShowFailed } from "./show-failed";
 export * from "./swipe-pages";
 export * from "./temperature-unit";
 export * from "./tile-icons";
+export * from "./tile-menu";
 export * from "./tile-sections";
 export * from "./tiles";
 export * from "./units";
@@ -40,6 +42,7 @@ export * from "./widget-card";
 export * from "./widget-icons";
 export * from "./words";
 export { Button, buttonVariants } from "./components/ui/button";
+export { Dialog, DialogContent, DialogTitle } from "./components/ui/dialog";
 export { Input } from "./components/ui/input";
 export {
   InputOTP,

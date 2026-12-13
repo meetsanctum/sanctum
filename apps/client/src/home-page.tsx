@@ -120,7 +120,7 @@ type HomePageProps = {
   openDeviceSettings: OpenDevice["openSettings"];
   /** A room's line as a list, from its page's top bar. */
   openRoomStatus: (roomId: string) => void;
-  openAppDevice: (tile: Tile) => void;
+  openAppDevice: OpenDevice["openFromApp"];
   sectionEntities: SectionEntities;
   widgetCards: ReadonlyMap<string, ShownCard>;
   hostUrl: string;
@@ -496,10 +496,15 @@ function FramedAppPages({
                   title ? { from: title } : {},
                 )
               }
-              openDevice={(id) => {
-                // A device's detail opens on its first tile, as from a room.
-                const tile = devices.tiles.find((each) => each.deviceId === id);
-                if (tile) openAppDevice(tile);
+              openDevice={(id, edit) => {
+                // A draft is for one specific light, even on a multi-light device.
+                const tile = devices.tiles.find(
+                  (each) =>
+                    each.deviceId === id &&
+                    (!edit || each.capabilityId === edit.capability),
+                );
+                if (tile) openAppDevice(tile, edit);
+                else edit?.finish();
               }}
               addDevices={(returnParams, title) =>
                 setRoutes((current) => {

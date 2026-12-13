@@ -15,6 +15,7 @@ import { publishMoods, roomsOf } from "./moods/entities.js";
 import { createMoodFollower, type MoodFollower } from "./moods/following.js";
 import { smartMoodActions } from "./moods/smart-actions.js";
 import { keepRoomMoods, removeRoomMoods } from "./moods/store.js";
+import { slotMotion, followMotionLights, forgetMotion } from "./motion/slot.js";
 import { motionActions } from "./motion/actions.js";
 import {
   keepRoomMotion,
@@ -73,9 +74,7 @@ export async function moodsPublished() {
 export default defineApp({
   id: "sanctum.moods",
   name: inEachLanguage((words) => words.name),
-  // 0.15.0: in German too, its smart moods' names in its room tiles and
-  // moods included, which a core of 2.4 takes.
-  version: "0.16.2",
+  version: "0.17.0",
   core: "^2.4.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "swatch-book", color: "ember" },
@@ -128,6 +127,7 @@ export default defineApp({
     ...pressActions,
     ...scheduleActions,
     ...motionActions,
+    slotMotion,
   ],
   events: [],
   provides: {
@@ -161,7 +161,7 @@ export default defineApp({
         ],
       }),
     ],
-    steps: [runMood],
+    steps: [runMood, slotMotion],
     // What each press of a remote does (presses/).
     devicePages: [
       defineDevicePage({
@@ -193,6 +193,7 @@ export default defineApp({
         await publishMoods(ctx, [place.id]);
         await syncJobs(ctx);
         await publishTurnOn(ctx, [place.id]);
+        forgetMotion(place.id);
         await syncMotion(ctx, place.id);
       }
       await syncPresses(ctx);
@@ -245,6 +246,7 @@ export default defineApp({
         // The rooms' moods go out from the follower, which takes a burst of
         // reports in one pass rather than holding each event for its own.
         const devices = [...snapshotDevices.values()];
+        followMotionLights(event);
         follower.heard(rooms);
         const dark = await followLights(ctx, snapshots, rooms, devices);
         await publishTurnOn(ctx, lightsMoved(event) ? rooms : dark, devices);
@@ -274,9 +276,11 @@ export default defineApp({
   // After the core restarted, what may have changed while it was away, as its
   // start catches up; what it follows stays.
   async resume(ctx) {
+    forgetMotion();
     if (running) await catchUp(ctx, running);
   },
   async stop() {
+    forgetMotion();
     running?.follower.stop();
     running = undefined;
   },

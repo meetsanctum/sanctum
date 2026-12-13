@@ -27,8 +27,8 @@ import {
 // the highest-ranked rule any app publishes for the room:
 //
 // - Following the schedule (the default): the scheduled mood while one
-//   holds, its lights as it sets them and the room's others off, until
-//   its end, ranked as the household's choice. Otherwise the lights that
+//   holds, leaving later additions alone if the mood excludes them,
+//   until its end, ranked as the household's choice. Otherwise the lights that
 //   were on when the room last went dark come back, each as it remembers
 //   itself, ranked last, so a look another app keeps for the room, such as
 //   natural light's, comes first.
@@ -102,7 +102,10 @@ async function ruleOf(
   const { db } = ctx.storage;
   const target = { kind: "room", id: roomId } as const;
   const active = activeSpan(await readSchedule(db, roomId), now, clock);
-  const mood = active ? await readMood(db, active.span.moodId) : null;
+  const mood =
+    active && !active.span.motion
+      ? await readMood(db, active.span.moodId)
+      : null;
   return turnOnRule({
     roomId,
     behaviour: await readTurnOn(db, target),

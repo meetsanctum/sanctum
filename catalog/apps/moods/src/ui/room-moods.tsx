@@ -1,4 +1,5 @@
 import {
+  artworkOf,
   PageBar,
   icons,
   SectionTile,
@@ -25,10 +26,9 @@ import { useMoodsApp } from "./state";
 // Moods' page for a room, which Moods' main page opens with { placeId }:
 // the room's moods as tiles to drag into order (or move with the arrow keys)
 // and to open in the mood editor, and New mood, which opens the editor on
-// the lights as they are; then its schedule, how its lights turn on, and
-// what motion does to them. Running a mood is the room's row's, which the
-// shell draws from Moods' mood entities. Moods are the household's, so the page is the same
-// on every device.
+// the lights as they are. Each slot can start on motion. Existing room-wide
+// motion settings stay visible until replaced. The gallery and room row
+// both run moods.
 // Everything is saved as it changes, so Done beside the title is the way
 // out.
 
@@ -186,6 +186,7 @@ export function RoomMoodsPage(props: PageProps) {
           {shown.map((mood) => (
             <SectionTile
               key={mood.id}
+              artwork={artworkOf(room)}
               icon={tileIconOf[mood.icon]}
               name={mood.name}
               {...coloursOf(mood, lights)}
@@ -244,21 +245,27 @@ export function RoomMoodsPage(props: PageProps) {
             now={now}
             onChoose={turnOn}
           />
-          {roomMotion && (
-            <MotionSection
-              room={room}
-              devices={devices}
-              motion={roomMotion}
-              unseen={{
-                motion: !client.app.permissions.includes("devices.read:motion"),
-                light: !client.app.permissions.includes("devices.read:sensor"),
-              }}
-              ask={(permissions) => client.ask(permissions)}
-              onChange={(change) =>
-                void motion.change(roomId, change).catch(() => undefined)
-              }
-            />
-          )}
+          {roomMotion &&
+            (roomMotion.turnOn || roomMotion.turnOffAfter !== null) &&
+            !schedule.scheduled.some((span) => span.motion) && (
+              <MotionSection
+                room={room}
+                devices={devices}
+                motion={roomMotion}
+                unseen={{
+                  motion: !client.app.permissions.includes(
+                    "devices.read:motion",
+                  ),
+                  light: !client.app.permissions.includes(
+                    "devices.read:sensor",
+                  ),
+                }}
+                ask={(permissions) => client.ask(permissions)}
+                onChange={(change) =>
+                  void motion.change(roomId, change).catch(() => undefined)
+                }
+              />
+            )}
         </>
       )}
     </>

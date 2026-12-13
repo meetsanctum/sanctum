@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RoomMotion } from "../../src/motion/room-motion.js";
+import { ScheduledMoodPage } from "../../src/ui/scheduled-editor";
 import { MainPage } from "../../src/ui/pages";
 import { RoomMoodsPage } from "../../src/ui/room-moods";
 import type { RoomSchedule } from "../../src/ui/schedules";
@@ -99,7 +100,18 @@ const scheduleOf = (roomId: string): RoomSchedule => ({
 function answer(action: string, input: Record<string, unknown>) {
   switch (action) {
     case "moods.moods":
-      return Promise.resolve([]);
+      return Promise.resolve(
+        places.rooms.map((r) => ({
+          roomId: r.id,
+          id: r.id + "-night",
+          name: "Night",
+          icon: "moon",
+          lights: [],
+          smart: null,
+        })),
+      );
+    case "moods.scheduleMood":
+      return Promise.resolve(scheduleOf(String(input.roomId)));
     case "moods.schedules":
       return Promise.resolve(places.rooms.map((room) => scheduleOf(room.id)));
     case "moods.motion":
@@ -210,156 +222,113 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("a room's Motion section", () => {
-  it("names its motion sensor, with both switches off at first", async () => {
+describe("motion on a scheduled mood", () => {
+  const save = () =>
+    press(
+      [...container.querySelectorAll("button")].find(
+        (b) => b.textContent === "Save",
+      )!,
+    );
+  const scheduled = () =>
+    client.call.mock.calls
+      .filter(([id]) => id === "moods.scheduleMood")
+      .map(([, input]) => input);
+  it("has no room-wide controls in a new room", async () => {
     await show(RoomMoodsPage, { placeId: "office" });
-
-    expect(section().querySelector("h2")?.textContent).toBe("Motion");
+    expect(section()).toBeNull();
+  });
+  it("saves the lux threshold and quiet time only with this slot", async () => {
+    await show(ScheduledMoodPage, { room: "office" });
     expect(hint()).toBe("Office motion sensor");
-    expect(switches().map((each) => each.getAttribute("aria-checked"))).toEqual(
-      ["false", "false"],
-    );
-    expect(describedBy(turningOn())).toBe("When every light in Office is off");
-    expect(describedBy(turningOff())).toBe(
-      "Every light in Office, however it came on",
-    );
-    expect(darker()).toBeUndefined();
-    expect(after()).toBeUndefined();
-    expect(foot().textContent).toBe(
-      "With motion, the lights come on as turning Office on brings. These run as two of the home's automations, changed only here.",
-    );
-  });
-
-  it("turns the lights on with motion, below a light level once chosen", async () => {
-    await show(RoomMoodsPage, { placeId: "office" });
-
+    expect(switches()).toHaveLength(1);
+    expect(turningOn().getAttribute("aria-checked")).toBe("false");
+    expect(describedBy(turningOn())).toContain("Only during this time");
     await press(turningOn());
-    expect(calls()).toEqual([{ roomId: "office", turnOn: true }]);
-    expect(turningOn().getAttribute("aria-checked")).toBe("true");
-    expect(darker()?.value).toBe("any");
+    expect(switches()).toHaveLength(2);
     expect(describedBy(darker()!)).toBe("Office reads 320 lx now");
-    expect([...darker()!.options].map((each) => each.textContent)).toEqual([
-      "Any light level",
-      "5 lx",
-      "10 lx",
-      "30 lx",
-      "50 lx",
-      "100 lx",
-      "200 lx",
+    expect([...darker()!.options].map((option) => option.value)).toEqual([
+      "any",
+      "5",
+      "10",
+      "30",
+      "50",
+      "100",
+      "200",
     ]);
-
     await choose(darker()!, "30");
-    expect(calls().at(-1)).toEqual({ roomId: "office", darkerThan: 30 });
-    expect(darker()?.value).toBe("30");
-    await choose(darker()!, "any");
-    expect(calls().at(-1)).toEqual({ roomId: "office", darkerThan: null });
-  });
-
-  it("asks to see motion as a switch is turned on, and saves nothing on Not now", async () => {
-    // Until asked, Moods sees no motion sensor in Office.
-    const unseen = homeDevices().filter(
-      (device) =>
-        !device.capabilities.some(
-          (each) => each.kind === "motion" || each.kind === "sensor",
-        ),
-    );
-    await show(RoomMoodsPage, { placeId: "office" }, unseen, [
-      "places.read",
-      "devices.control:light",
-      "devices.read:button",
-      "workflows.manage",
+    await press(turningOff());
+    expect(after()?.value).toBe("10");
+    expect([...after()!.options].map((option) => option.value)).toEqual([
+      "2",
+      "5",
+      "10",
+      "15",
+      "30",
+      "60",
     ]);
-
-    expect(turningOn().disabled).toBe(false);
-    expect(describedBy(turningOn())).toBe(
-      "Moods asks to see motion when you turn this on",
-    );
-    client.ask.mockResolvedValueOnce(false);
-    await press(turningOn());
-    expect(client.ask).toHaveBeenCalledWith([
-      "devices.read:motion",
-      "workflows.manage",
+    await choose(after()!, "2");
+    expect(calls()).toEqual([]);
+    expect(scheduled()).toEqual([]);
+    await save();
+    expect(scheduled()).toEqual([
+      expect.objectContaining({
+        roomId: "office",
+        moodId: "office-night",
+        motion: { turnOffAfter: 2, darkerThan: 30 },
+      }),
     ]);
     expect(calls()).toEqual([]);
-    expect(turningOn().getAttribute("aria-checked")).toBe("false");
+  });
 
+  it("discards the motion draft when cancelled", async () => {
+    await show(ScheduledMoodPage, { room: "office" });
     await press(turningOn());
-    expect(calls()).toEqual([{ roomId: "office", turnOn: true }]);
-    // Light levels are asked for when one is chosen, and Any needs none.
-    expect(describedBy(darker()!)).toBe(
-      "Moods asks to see light levels when you choose one",
+    await press(turningOff());
+    await press(
+      [...container.querySelectorAll("button")].find(
+        (b) => b.textContent === "Cancel",
+      )!,
     );
-    await choose(darker()!, "30");
-    expect(client.ask).toHaveBeenLastCalledWith(["devices.read:sensor"]);
-    expect(calls().at(-1)).toEqual({ roomId: "office", darkerThan: 30 });
+    expect(back).toHaveBeenCalledOnce();
+    expect(scheduled()).toEqual([]);
+    expect(calls()).toEqual([]);
   });
 
-  it("turns the lights off after a while with no motion, 10 minutes at first", async () => {
-    await show(RoomMoodsPage, { placeId: "office" });
-
-    await press(turningOff());
-    expect(calls()).toEqual([{ roomId: "office", turnOffAfter: 10 }]);
-    expect(after()?.value).toBe("10");
-    expect([...after()!.options].map((each) => each.textContent)).toEqual([
-      "2 minutes",
-      "5 minutes",
-      "10 minutes",
-      "15 minutes",
-      "30 minutes",
-      "1 hour",
-    ]);
-
-    await choose(after()!, "2");
-    expect(calls().at(-1)).toEqual({ roomId: "office", turnOffAfter: 2 });
-    await press(turningOff());
-    expect(calls().at(-1)).toEqual({ roomId: "office", turnOffAfter: null });
-    expect(after()).toBeUndefined();
-  });
-
-  it.each(["on", "off"])(
-    "asks before enabling motion's %s switch when only its automations permission is off",
-    async (direction) => {
-      await show(RoomMoodsPage, { placeId: "office" }, homeDevices(), [
-        "places.read",
-        "devices.control:light",
-        "devices.read:motion",
-        "devices.read:sensor",
-      ]);
-      const toggle = direction === "on" ? turningOn : turningOff;
+  it.each(["devices.read:motion", "workflows.manage"])(
+    "respects a declined %s request",
+    async (missing) => {
+      await show(
+        ScheduledMoodPage,
+        { room: "office" },
+        homeDevices(),
+        ["devices.read:motion", "workflows.manage"].filter(
+          (p) => p !== missing,
+        ),
+      );
       client.ask.mockResolvedValueOnce(false);
-
-      await press(toggle());
+      await press(turningOn());
       expect(client.ask).toHaveBeenCalledWith([
         "devices.read:motion",
         "workflows.manage",
       ]);
-      expect(calls()).toEqual([]);
-      expect(toggle().getAttribute("aria-checked")).toBe("false");
-
-      await press(toggle());
-      expect(calls()).toEqual([
-        direction === "on"
-          ? { roomId: "office", turnOn: true }
-          : { roomId: "office", turnOffAfter: 10 },
-      ]);
-
-      client.ask.mockClear();
-      await press(toggle());
-      expect(client.ask).not.toHaveBeenCalled();
-      expect(toggle().getAttribute("aria-checked")).toBe("false");
+      expect(turningOn().getAttribute("aria-checked")).toBe("false");
+      await press(turningOn());
+      expect(turningOn().getAttribute("aria-checked")).toBe("true");
+      await choose(darker()!, "30");
+      expect(client.ask).toHaveBeenLastCalledWith(["devices.read:sensor"]);
+      await press(turningOn());
+      expect(switches()).toHaveLength(1);
+      await save();
+      expect(scheduled()[0]).not.toHaveProperty("motion");
     },
   );
 
-  it("dims both switches where no motion sensor sees, and says where to add one", async () => {
-    await show(RoomMoodsPage, { placeId: "living" });
-
+  it("explains when a room has no motion sensor", async () => {
+    await show(ScheduledMoodPage, { room: "living" });
     expect(hint()).toBeNull();
-    expect(switches().every((each) => each.disabled)).toBe(true);
+    expect(turningOn().disabled).toBe(true);
     expect(describedBy(turningOn())).toBe("Living room has no motion sensor");
-    expect(describedBy(turningOff())).toBe("Living room has no motion sensor");
-    expect(foot().textContent).toBe(
-      "To use these, add a motion sensor to Living room in Settings.",
-    );
+    expect(foot().textContent).toContain("add a motion sensor to Living room");
   });
 
   it("can still turn off what motion did once its sensor went", async () => {
@@ -390,7 +359,7 @@ describe("a room's Motion section", () => {
   });
 
   it("says how two sensors share the room", async () => {
-    await show(RoomMoodsPage, { placeId: "hall" });
+    await show(ScheduledMoodPage, { room: "hall" });
 
     expect(hint()).toBe("Hall motion sensor and Hall sensor 2");
     expect(foot().textContent).toBe(
@@ -423,7 +392,7 @@ describe("a room's Motion section", () => {
         ? { ...each, availability: "offline" as const }
         : each,
     );
-    await show(RoomMoodsPage, { placeId: "hall" }, devices);
+    await show(ScheduledMoodPage, { room: "hall" }, devices);
 
     expect(foot().textContent).toBe(
       "Hall sensor 2 is offline, so only Hall motion sensor sees motion until it's back.",
@@ -444,13 +413,11 @@ describe("a room's line on Moods' main page", () => {
     await show(MainPage, {});
 
     const line = (room: string) =>
-      [...container.querySelectorAll("button")].find((each) =>
-        each.textContent?.startsWith(room),
-      )?.textContent;
-    expect(line("Office")).toBe("OfficeNo moods yet · On and off with motion");
-    expect(line("Stairs")).toBe("StairsNo moods yet · On with motion");
-    expect(line("Hall")).toBe("HallNo moods yet · Off with no motion");
-    expect(line("Bedroom")).toBe("BedroomNo moods yet");
+      container.querySelector(`section[aria-label="${room}"]`)?.textContent;
+    expect(line("Office")).toContain("On and off with motion");
+    expect(line("Stairs")).toContain("On with motion");
+    expect(line("Hall")).toContain("Off with no motion");
+    expect(line("Bedroom")).not.toContain("motion");
   });
 });
 

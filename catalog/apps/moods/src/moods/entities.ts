@@ -85,7 +85,11 @@ async function publishNow(
       const inRoom = lightsInRoom(devices, roomId);
       const everyLight = allLightsInRoom(devices, roomId);
       const active = activeMood(
-        own.map((mood) => ({ id: mood.id, lights: lightsOf(mood, inRoom) })),
+        own.map((mood) => ({
+          id: mood.id,
+          includeNewLights: mood.includeNewLights,
+          lights: lightsOf(mood, inRoom),
+        })),
         inRoom,
       );
       for (const [order, mood] of own.entries()) {

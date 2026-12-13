@@ -4,7 +4,7 @@
     "en": "Moods",
     "de": "Stimmungen"
   },
-  "version": "0.16.2",
+  "version": "0.17.0",
   "core": "^2.4.0",
   "protocol": 54,
   "summary": {
@@ -242,6 +242,15 @@
                 "additionalProperties": false
               }
             },
+            "preset": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "includeNewLights": {
+              "type": "boolean"
+            },
             "smart": {
               "anyOf": [
                 {
@@ -432,6 +441,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includeNewLights": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -559,6 +577,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includeNewLights": {
+            "type": "boolean"
           },
           "smart": {
             "anyOf": [
@@ -755,6 +782,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includeNewLights": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -880,6 +916,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includeNewLights": {
+            "type": "boolean"
           },
           "smart": {
             "anyOf": [
@@ -1199,6 +1244,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "onlyListed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1502,6 +1550,15 @@
               "additionalProperties": false
             }
           },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includeNewLights": {
+            "type": "boolean"
+          },
           "smart": {
             "anyOf": [
               {
@@ -1728,6 +1785,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includeNewLights": {
+            "type": "boolean"
           },
           "smart": {
             "anyOf": [
@@ -2912,6 +2978,59 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "motion": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "darkerThan": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "enum": [
+                                  5,
+                                  10,
+                                  30,
+                                  50,
+                                  100,
+                                  200
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "turnOffAfter": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "enum": [
+                                  2,
+                                  5,
+                                  10,
+                                  15,
+                                  30,
+                                  60
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "darkerThan",
+                          "turnOffAfter"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -3018,6 +3137,58 @@
             "minimum": 15,
             "maximum": 1440,
             "multipleOf": 15
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "darkerThan": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          5,
+                          10,
+                          30,
+                          50,
+                          100,
+                          200
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "turnOffAfter": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          2,
+                          5,
+                          10,
+                          15,
+                          30,
+                          60
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "darkerThan",
+                  "turnOffAfter"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3057,6 +3228,59 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "motion": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "darkerThan": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                5,
+                                10,
+                                30,
+                                50,
+                                100,
+                                200
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "turnOffAfter": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                2,
+                                5,
+                                10,
+                                15,
+                                30,
+                                60
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "darkerThan",
+                        "turnOffAfter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -3178,6 +3402,59 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "motion": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "darkerThan": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                5,
+                                10,
+                                30,
+                                50,
+                                100,
+                                200
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "turnOffAfter": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                2,
+                                5,
+                                10,
+                                15,
+                                30,
+                                60
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "darkerThan",
+                        "turnOffAfter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -3307,6 +3584,59 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "motion": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "darkerThan": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                5,
+                                10,
+                                30,
+                                50,
+                                100,
+                                200
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "turnOffAfter": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                2,
+                                5,
+                                10,
+                                15,
+                                30,
+                                60
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "darkerThan",
+                        "turnOffAfter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -3602,6 +3932,82 @@
           "turnOn",
           "darkerThan",
           "turnOffAfter"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "moods.slotMotion",
+      "title": {
+        "en": "Run the scheduled mood on motion",
+        "de": "Geplante Stimmung bei Bewegung starten"
+      },
+      "tier": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quietMinutes": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  2,
+                  5,
+                  10,
+                  15,
+                  30,
+                  60
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "roomId",
+          "quietMinutes"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string"
+                },
+                "capability": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "device",
+                "capability"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "sent",
+          "failed"
         ],
         "additionalProperties": false
       },
@@ -3950,6 +4356,11 @@
             }
           }
         },
+        "needs": []
+      },
+      {
+        "id": "moods.slotMotion",
+        "words": null,
         "needs": []
       }
     ]

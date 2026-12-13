@@ -26,6 +26,8 @@ export type Mood = {
   lights: MoodLight[];
   /** A smart mood's, null for a custom one. */
   smart: SmartMood | null;
+  preset?: string | null;
+  includeNewLights?: boolean;
 };
 
 type MoodRow = typeof moods.$inferSelect;
@@ -39,6 +41,10 @@ function expand(row: MoodRow, lights: readonly LightRow[]): Mood {
     row.definitionId === null ? undefined : smartDefinition(row.definitionId);
   return {
     id: row.id,
+    ...(row.presetId !== null && { preset: row.presetId }),
+    ...(row.includeNewLights !== null && {
+      includeNewLights: row.includeNewLights,
+    }),
     roomId: row.roomId,
     name: definition ? moodsWords.en.smart.moods[definition.id] : row.name,
     icon: definition?.icon ?? (row.icon as MoodIcon),
@@ -136,6 +142,8 @@ export async function insertMood(
       roomId: input.roomId,
       name: input.name,
       icon: input.icon,
+      presetId: input.preset,
+      includeNewLights: input.includeNewLights,
       position: (last?.position ?? -1) + 1,
       ...(input.smart && {
         definitionId: input.smart.definition,
@@ -183,7 +191,9 @@ export async function changeSmartMood(
 export async function changeMood(
   db: Db,
   id: string,
-  patch: Partial<Pick<Mood, "name" | "icon" | "lights">>,
+  patch: Partial<
+    Pick<Mood, "name" | "icon" | "lights" | "preset" | "includeNewLights">
+  >,
 ): Promise<Mood> {
   await db.transaction(async (tx) => {
     const found = await tx
@@ -192,19 +202,33 @@ export async function changeMood(
       .where(eq(moods.id, id))
       .get();
     if (!found) throw new ActionError("not_found");
-    // A smart mood's name, icon and lights come from its definition.
-    if (found.definitionId !== null) {
+    // A complete draft can take over an assignment in place. Its id, order,
+    // schedule and remote bindings stay intact. Reject partial conversions.
+    if (
+      found.definitionId !== null &&
+      (!patch.lights ||
+        !patch.name ||
+        !patch.icon ||
+        patch.preset === undefined ||
+        patch.includeNewLights === undefined)
+    ) {
       throw new ActionError(
         "conflict",
         "A smart mood takes its name, icon and lights from the catalog",
       );
     }
-    if (patch.name !== undefined || patch.icon !== undefined) {
-      await tx
-        .update(moods)
-        .set({ name: patch.name, icon: patch.icon })
-        .where(eq(moods.id, id));
-    }
+    await tx
+      .update(moods)
+      .set({
+        name: patch.name,
+        icon: patch.icon,
+        presetId: patch.preset,
+        includeNewLights: patch.includeNewLights,
+        definitionId: null,
+        brightness: null,
+        offLights: null,
+      })
+      .where(eq(moods.id, id));
     if (patch.lights !== undefined) {
       await tx.delete(moodLights).where(eq(moodLights.moodId, id));
       await tx.insert(moodLights).values(lightRows(id, patch.lights));

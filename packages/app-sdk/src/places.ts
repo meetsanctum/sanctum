@@ -26,7 +26,33 @@ export type Floor = {
   level: number;
 };
 
+export const roomArtworks = [
+  "neutral",
+  "livingRoom",
+  "kitchen",
+  "bedroom",
+  "diningRoom",
+  "bathroom",
+  "powderRoom",
+  "office",
+  "hallway",
+  "nursery",
+  "kidsRoom",
+  "pantry",
+  "storage",
+  "library",
+  "playroom",
+  "laundry",
+  "garage",
+  "gym",
+  "terrace",
+  "garden",
+] as const;
+export type RoomArtwork = (typeof roomArtworks)[number];
+
 export type Room = {
+  /** The illustration on lighting tiles. Independent of the dashboard background. */
+  artwork?: RoomArtwork;
   id: string;
   name: string;
   floorId: string | null;

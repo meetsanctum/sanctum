@@ -1,6 +1,8 @@
 import type {
   AppInfo,
   DeviceInfo,
+  LightCommand,
+  LightState,
   LiveMessage,
   LivePress,
   TemperatureUnit,
@@ -18,7 +20,7 @@ import type { PageParams } from "../app-ui";
 // id, and the shell answers each; it never sends a URL, method or header.
 
 /** The version of what's said here; a client from before a page's can't show it. */
-export const frameBridge = 4;
+export const frameBridge = 5;
 
 /** The first message, from the frame to its parent, before there's a port. */
 export type FrameHello = { sanctum: "hello"; code: string; bridge: number };
@@ -77,6 +79,14 @@ export type FromFrame =
   // Settings at AI Models, where the home's AI model is chosen.
   | { type: "openAiModels" }
   | { type: "openDevice"; device: string }
+  // Deliberately distinct from opening live controls.
+  | {
+      type: "editLight";
+      id: number;
+      device: string;
+      capability: string;
+      state: LightState;
+    }
   | { type: "addDevices"; returnParams?: PageParams }
   | { type: "ready" }
   // Its files didn't load, or it stopped working once drawn.
@@ -111,6 +121,8 @@ export type ToFrame =
   | { type: "device"; device: DeviceInfo }
   | { type: "context"; context: FrameContext }
   | { type: "show"; page: string; params: PageParams }
+  // Null ends the edit, including when the device could not be opened.
+  | { type: "lightEdit"; id: number; command: LightCommand | null }
   | { type: "answer"; id: number; ok: true; value: unknown }
   | {
       type: "answer";

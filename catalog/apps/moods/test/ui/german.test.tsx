@@ -134,6 +134,15 @@ let root: Root;
 let container: HTMLDivElement;
 
 beforeEach(() => {
+  // Radix's slider measures itself.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-04T12:00:00Z"));
   container = document.createElement("div");
@@ -197,9 +206,11 @@ describe("Moods' pages in German", () => {
     const room = [...container.querySelectorAll("button")].find((button) =>
       button.textContent?.startsWith("Office"),
     );
-    expect(room?.textContent).toBe(
-      "OfficeRuhiger Hafen um 06:30 · 1 Stimmung · An und aus mit Bewegung",
-    );
+    expect(room?.textContent).toBe("Office");
+    expect(text()).toContain("Ruhiger Hafen um 06:30");
+    expect(text()).toContain("An und aus mit Bewegung");
+    expect(labelled("Neue Stimmung in Office")).not.toBeNull();
+    expect(labelled("Ruhiger Hafen in Office starten")).not.toBeNull();
     expect(room?.closest("[lang]")?.getAttribute("lang")).toBe("de");
   });
 
@@ -229,33 +240,24 @@ describe("Moods' pages in German", () => {
     );
   });
 
-  it("name the smart moods in German as a new mood starts", async () => {
+  it("names the preset gallery, its collections and preview in German", async () => {
     await show(MoodPage, { room: "office" });
-
-    expect(
-      [...container.querySelectorAll("h2, h3")].map(
-        (heading) => heading.textContent,
-      ),
-    ).toEqual(["Deine eigene", "Farbe", "Ruhe", "Energie"]);
-    expect(text()).toContain("Ruhiger HafenHinzugefügt");
-    expect(text()).toContain("Purpurpuls");
+    await act(async () =>
+      (labelled("Vorlagen durchsuchen") as HTMLButtonElement).click(),
+    );
+    expect(text()).toContain("Vorlagen");
+    expect(text()).toContain("Entspannung");
+    expect(text()).toContain("Ruhiger Hafen");
+    expect(labelled("Stimmungsvorschau")?.getAttribute("role")).toBe("switch");
   });
 
   it("word a smart mood's editor", async () => {
-    // Radix's slider measures itself.
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
     await show(MoodPage, { room: "office", id: "harbour" });
 
     expect(container.querySelector("h1")?.textContent).toBe("Ruhiger Hafen");
-    expect(text()).toContain("Helligkeit53 %");
-    expect(text()).toContain("Vorschau auf den Lichtern");
+    expect(text()).toContain("Helligkeit der Stimmung53 %");
+    expect(text()).toContain("Stimmungsvorschau");
+    expect(labelled("Stimmungsvorschau")?.getAttribute("role")).toBe("switch");
     expect(text()).toContain("Stimmung löschen");
   });
 

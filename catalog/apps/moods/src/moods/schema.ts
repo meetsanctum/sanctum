@@ -9,6 +9,7 @@ import {
 
 import type { PressChoice } from "../presses/presses.js";
 import type { TurnOnBehaviour } from "../schedules/store.js";
+import type { SlotMotion } from "../motion/room-motion.js";
 import type { MoodLightState } from "./light-states.js";
 
 // Moods' own tables, in its own database file: the moods and what each
@@ -33,6 +34,9 @@ export const moods = sqliteTable(
     // A smart mood's definition from the catalog, its brightness and the
     // lights it leaves off; null for a custom mood.
     definitionId: text("definition_id"),
+    // Edited moods keep individual states and an optional palette for new lights.
+    presetId: text("preset_id"),
+    includeNewLights: integer("include_new_lights", { mode: "boolean" }),
     brightness: integer("brightness"),
     offLights: text("off_lights", { mode: "json" }).$type<
       { device: string; capability: string }[]
@@ -89,6 +93,7 @@ export const scheduledMoods = sqliteTable(
       .references(() => moods.id, { onDelete: "cascade" }),
     start: integer("start").notNull(),
     end: integer("end").notNull(),
+    motion: text("motion", { mode: "json" }).$type<SlotMotion>(),
   },
   (table) => [index("scheduled_moods_room").on(table.roomId, table.start)],
 );

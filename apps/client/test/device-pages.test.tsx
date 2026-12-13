@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { HostedApp } from "../src/apps";
 import { coreJson } from "../src/core-fetch";
-import { DeviceDetail, devicePages } from "../src/device-detail";
+import { DeviceDetail } from "../src/device-detail";
+import { devicePages } from "../src/device-app-pages";
 import { forgetPageTicket } from "../src/frames/page-ticket";
 import { useDevices } from "../src/use-devices";
 import { devicePageAnswer, pressesApp } from "./device-detail-app-fixtures";

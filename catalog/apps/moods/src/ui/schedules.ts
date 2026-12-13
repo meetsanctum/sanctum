@@ -24,6 +24,7 @@ export type ScheduledDraft = {
   moodId: string;
   start: number;
   end: number;
+  motion?: RoomSchedule["scheduled"][number]["motion"];
 };
 
 export function useSchedules() {

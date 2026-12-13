@@ -27,7 +27,12 @@ export type RoomMotion = {
   turnOffAfter: number | null;
 };
 
-/** A change to what motion does, the rest left as it is. */
+/** The two optional conditions of a motion-triggered schedule entry. */
+export type SlotMotion = {
+  turnOffAfter: TurnOffAfter | null;
+  darkerThan: DarkerThan | null;
+};
+
 export type MotionChange = {
   turnOn?: boolean;
   darkerThan?: DarkerThan | null;

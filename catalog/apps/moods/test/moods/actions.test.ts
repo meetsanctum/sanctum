@@ -389,6 +389,20 @@ describe("the mood actions", () => {
     expect(await call(listMoods, {})).toEqual([]);
   });
 
+  it("previews only listed lights while another room light stays on", async () => {
+    const { call, sent } = home();
+    expect(
+      await call(previewMood, {
+        roomId: "office",
+        lights: [relaxLights[0]],
+        onlyListed: true,
+      }),
+    ).toEqual({ switched: 1, failed: [] });
+    expect(sent()).toEqual([
+      ["desk", { on: true, brightness: 40, colorTemperature: 400 }],
+    ]);
+  });
+
   it("puts a light back off with the level and colour it comes back at", async () => {
     const { call, sent } = home();
     const putBack = [
@@ -474,11 +488,15 @@ describe("the smart mood actions", () => {
     const { call } = home({ actor: { kind: "client", id: "wall" } });
     const catalog = await call(listSmartMoods, {});
     expect(catalog.map((group) => group.name)).toEqual([
-      "Colour",
-      "Calm",
+      "Relax",
+      "Focus",
       "Energy",
+      "Colour",
+      "Night",
     ]);
-    expect(catalog[0]?.moods[0]).toMatchObject({
+    expect(
+      catalog.find((group) => group.id === "color")?.moods[0],
+    ).toMatchObject({
       id: "aurora",
       name: "Aurora",
       icon: "sparkles",
@@ -563,6 +581,60 @@ describe("the smart mood actions", () => {
     expect(
       (await call(listMoods, { roomId: "office" })).map((mood) => mood.id),
     ).toEqual([custom.id]);
+  });
+
+  it("saves a full edit of an assignment in place and applies its opt-out on subsequent runs", async () => {
+    const { call, sent } = home();
+    const { id } = await call(assignSmartMood, {
+      roomId: "office",
+      definitionId: "aurora",
+    });
+    const draft = {
+      name: "Twilight",
+      icon: "moon" as const,
+      preset: "midnight",
+      lights: [
+        {
+          device: "desk",
+          capability: "light",
+          state: { on: true as const, brightness: 32 },
+        },
+        { device: "shelf", capability: "light", state: { on: false as const } },
+      ],
+      includeNewLights: false,
+    };
+    await call(updateMood, { id, ...draft });
+    expect(await call(listMoods, {})).toEqual([
+      { ...draft, id, roomId: "office", smart: null },
+    ]);
+    await call(runMood, { id });
+    expect(sent()).toEqual([
+      ["desk", { on: true, brightness: 32 }],
+      ["shelf", { on: false }],
+    ]);
+    await call(updateMood, { id, includeNewLights: true });
+    await call(runMood, { id });
+    expect(sent().slice(2)).toEqual([
+      ["desk", { on: true, brightness: 32 }],
+      ["shelf", { on: false }],
+      ["ceiling", { on: true, brightness: 32 }],
+    ]);
+  });
+
+  it("creates an adaptive mood with no preset and validates palette ids", async () => {
+    const { call, sent } = home();
+    const input = {
+      roomId: "office",
+      name: "Warm",
+      lights: [...relaxLights],
+      includeNewLights: true,
+    };
+    expect(
+      createMood.input.safeParse({ ...input, preset: "not-a-preset" }).success,
+    ).toBe(false);
+    const { id } = await call(createMood, input);
+    await call(runMood, { id });
+    expect(sent()).toContainEqual(["shelf", { on: true, brightness: 40 }]);
   });
 
   it("runs a smart mood on the room's lights as they are, by name", async () => {

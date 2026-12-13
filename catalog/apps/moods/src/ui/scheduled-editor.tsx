@@ -1,4 +1,7 @@
 import {
+  RoomIllustration,
+  artworkOf,
+  useAppClient,
   Button,
   icons,
   NativeSelect,
@@ -22,7 +25,11 @@ import {
   type Span,
 } from "../schedules/times.js";
 import { moodsWords } from "../words";
-import type { Mood } from "./mood-draft";
+import type { Room } from "@meetsanctum/app-sdk";
+import { coloursOf } from "../moods/colours.js";
+import { stillRoom, type SlotMotion } from "../motion/room-motion.js";
+import { roomLights, type Mood } from "./mood-draft";
+import { MotionSection } from "./motion-section";
 import {
   endWords,
   lengthWords,
@@ -94,7 +101,8 @@ export function ScheduledMoodPage(props: PageProps) {
   return (
     <Editor
       key={id ?? "new"}
-      roomName={room.name}
+      room={room}
+      requested={props.params.mood}
       schedule={schedule}
       moods={own}
       editing={editing}
@@ -104,17 +112,32 @@ export function ScheduledMoodPage(props: PageProps) {
 }
 
 function Editor(props: {
-  roomName: string;
+  room: Room;
+  requested?: string;
   schedule: RoomSchedule;
   moods: readonly Mood[];
   editing?: RoomSchedule["scheduled"][number];
   leave: () => void;
 }) {
   const { schedule, moods, editing, leave } = props;
-  const { schedules } = useMoodsApp();
+  const { schedules, devices, motion } = useMoodsApp();
+  const client = useAppClient();
+  const roomId = schedule.roomId;
+  const previous = motion.of(roomId);
+  const [trigger, setTrigger] = useState<SlotMotion | null>(
+    editing?.motion ?? null,
+  );
   const clock = useHomeClock();
   const { language, words } = useWords(moodsWords);
-  const [draft, setDraft] = useState(() => initial(schedule, moods, editing));
+  const lights = roomLights(language, devices, roomId);
+  const [draft, setDraft] = useState(() => {
+    const first = initial(schedule, moods, editing);
+    return {
+      start: first.start,
+      end: first.end,
+      moodId: !editing && props.requested ? props.requested : first.moodId,
+    };
+  });
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   // What didn't happen, and what to do.
@@ -138,7 +161,9 @@ function Editor(props: {
         ...(editing && { id: editing.id }),
         roomId: schedule.roomId,
         ...draft,
+        ...(trigger || editing?.motion ? { motion: trigger } : {}),
       });
+      if (trigger) void motion.load().catch(() => undefined);
       leave();
     } catch {
       setError({
@@ -191,151 +216,191 @@ function Editor(props: {
           },
         ]}
       />
-      <PageSection
-        id="when-heading"
-        title={words.when}
-        hint={words.everyDayIn(props.roomName)}
-      >
-        <div className="flex flex-wrap gap-3 px-2.5 pt-1.5 pb-1">
-          <label className="flex min-w-48 flex-1 flex-col gap-1.5">
-            <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-              {words.from}
-            </span>
-            <NativeSelect
-              className="w-full"
-              value={String(draft.start)}
-              onChange={(event) => pickStart(Number(event.target.value))}
+      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5">
+        <section aria-labelledby="mood-heading" className="flex flex-col gap-3">
+          <div className="flex min-w-0 items-baseline justify-between gap-2">
+            <h2
+              id="mood-heading"
+              className="m-0 truncate text-lg font-semibold"
             >
-              {starts.map((start) => {
-                const taken = spanAt(others, start);
-                const by =
-                  taken && moods.find((each) => each.id === taken.moodId);
-                return (
-                  <NativeSelectOption
-                    key={start}
-                    value={String(start)}
-                    disabled={taken !== undefined}
+              {props.room.name}
+            </h2>
+            <span className="text-[13px] text-muted-foreground">
+              {words.everyDay}
+            </span>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label={words.moodsOf(props.room.name)}
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3"
+          >
+            {moods.map((each) => {
+              const Icon = tileIconOf[each.icon];
+              const chosen = each.id === draft.moodId;
+              return (
+                <div key={each.id} className="relative h-[7.5rem] min-w-0">
+                  <Button
+                    type="button"
+                    variant="illustration"
+                    size="scene"
+                    role="radio"
+                    aria-checked={chosen}
+                    onClick={() => setDraft({ ...draft, moodId: each.id })}
                   >
-                    {taken
-                      ? `${minuteWords(clock, start)} · ${by?.name ?? words.taken}`
-                      : minuteWords(clock, start)}
-                  </NativeSelectOption>
-                );
-              })}
-            </NativeSelect>
-          </label>
-          <label className="flex min-w-48 flex-1 flex-col gap-1.5">
-            <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-              {words.to}
-            </span>
-            <NativeSelect
-              className="w-full"
-              value={String(draft.end)}
-              onChange={(event) =>
-                setDraft({ ...draft, end: Number(event.target.value) })
-              }
-            >
-              {ends.map((end) => (
-                <NativeSelectOption key={end} value={String(end)}>
-                  {end <= draft.start
-                    ? words.nextDay(minuteWords(clock, end))
-                    : endWords(words, clock, end)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-        </div>
-        <p className="m-0 px-2.5 pt-1 pb-2.5 text-[13px] leading-[18px] text-muted-foreground">
-          {lengthWords(words, span)}
-        </p>
-      </PageSection>
-      <PageSection
-        id="mood-heading"
-        title={words.mood}
-        hint={words.moodsOf(props.roomName)}
-      >
-        <div
-          role="radiogroup"
-          aria-labelledby="mood-heading"
-          className="flex flex-col gap-0.5"
+                    <RoomIllustration
+                      artwork={artworkOf(props.room)}
+                      {...coloursOf(each, lights)}
+                    />
+                    <span className="relative flex size-full flex-col justify-between p-3.5">
+                      <Icon aria-hidden="true" className="size-[18px]" />
+                      <span className="truncate text-base font-medium">
+                        {each.name}
+                      </span>
+                      <span className="sr-only">{timesOf(each.id)}</span>
+                    </span>
+                    {chosen && (
+                      <span className="absolute end-3 top-3 grid size-6 place-items-center rounded-full border border-white bg-primary text-primary-foreground">
+                        <icons.Check aria-hidden="true" />
+                      </span>
+                    )}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <PageSection
+          id="when-heading"
+          title={words.when}
+          hint={words.everyDayIn(props.room.name)}
         >
-          {moods.map((each) => {
-            const Icon = tileIconOf[each.icon];
-            const chosen = each.id === draft.moodId;
-            return (
-              <Button
-                variant="row"
-                size="row"
-                key={each.id}
-                type="button"
-                role="radio"
-                aria-checked={chosen}
-                onClick={() => setDraft({ ...draft, moodId: each.id })}
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-foreground/8">
-                  <Icon aria-hidden="true" className="size-4" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[15px] leading-5 font-medium">
-                    {each.name}
-                  </span>
-                  <span className="truncate text-[13px] leading-[18px] text-muted-foreground">
-                    {timesOf(each.id)}
-                  </span>
-                </span>
-                {chosen && (
-                  <icons.Check
-                    aria-hidden="true"
-                    className="size-5 shrink-0 text-(--action)"
-                  />
-                )}
-              </Button>
-            );
-          })}
-        </div>
-      </PageSection>
-      {mood && (
-        <p className="m-0 shrink-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-          {words.comesOn(minuteWords(clock, draft.start), mood.name)}
-          {schedule.turnOn === "followSchedule" &&
-            ` ${words.untilBrings(minuteWords(clock, draft.end), mood.name)}`}
-        </p>
-      )}
-      {error && <Problem title={error.title}>{error.reason}</Problem>}
-      {editing && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {confirming ? (
-            <>
-              <span className="text-[13px] font-medium text-muted-foreground">
-                {words.takeOff(mood?.name ?? null)}
+          <div className="flex flex-wrap gap-3 px-2.5 pt-1.5 pb-1">
+            <label className="flex min-w-32 flex-1 flex-col gap-1.5">
+              <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
+                {words.from}
               </span>
-              <Button
-                variant="destructive"
-                onClick={() => void remove()}
-                disabled={busy}
+              <NativeSelect
+                className="w-full"
+                value={String(draft.start)}
+                onChange={(event) => pickStart(Number(event.target.value))}
               >
-                {words.remove}
-              </Button>
+                {starts.map((start) => {
+                  const taken = spanAt(others, start);
+                  const by =
+                    taken && moods.find((each) => each.id === taken.moodId);
+                  return (
+                    <NativeSelectOption
+                      key={start}
+                      value={String(start)}
+                      disabled={taken !== undefined}
+                    >
+                      {taken
+                        ? `${minuteWords(clock, start)} · ${by?.name ?? words.taken}`
+                        : minuteWords(clock, start)}
+                    </NativeSelectOption>
+                  );
+                })}
+              </NativeSelect>
+            </label>
+            <label className="flex min-w-32 flex-1 flex-col gap-1.5">
+              <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
+                {words.to}
+              </span>
+              <NativeSelect
+                className="w-full"
+                value={String(draft.end)}
+                onChange={(event) =>
+                  setDraft({ ...draft, end: Number(event.target.value) })
+                }
+              >
+                {ends.map((end) => (
+                  <NativeSelectOption key={end} value={String(end)}>
+                    {end <= draft.start
+                      ? words.nextDay(minuteWords(clock, end))
+                      : endWords(words, clock, end)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
+          </div>
+          <p className="m-0 px-2.5 pt-1 pb-2.5 text-[13px] leading-[18px] text-muted-foreground">
+            {lengthWords(words, span)}
+          </p>
+        </PageSection>
+        <MotionSection
+          scheduled
+          room={props.room}
+          devices={devices}
+          motion={
+            trigger ? { roomId, turnOn: true, ...trigger } : stillRoom(roomId)
+          }
+          unseen={{
+            motion: !client.app.permissions.includes("devices.read:motion"),
+            light: !client.app.permissions.includes("devices.read:sensor"),
+          }}
+          ask={(permissions) => client.ask(permissions)}
+          onChange={(change) =>
+            setTrigger((current) => {
+              if (change.turnOn === false) return null;
+              const { darkerThan = null, turnOffAfter = null } = {
+                ...current,
+                ...change,
+              };
+              return { darkerThan, turnOffAfter };
+            })
+          }
+        />
+        {trigger &&
+          previous &&
+          (previous.turnOn || previous.turnOffAfter !== null) && (
+            <p className="m-0 text-sm">{words.replaceMotion}</p>
+          )}
+        {mood && (
+          <p className="m-0 shrink-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
+            {trigger
+              ? words.slotWait(mood.name, minuteWords(clock, draft.start))
+              : words.comesOn(minuteWords(clock, draft.start), mood.name)}
+            {!trigger &&
+              schedule.turnOn === "followSchedule" &&
+              ` ${words.untilBrings(minuteWords(clock, draft.end), mood.name)}`}
+          </p>
+        )}
+        {error && <Problem title={error.title}>{error.reason}</Problem>}
+        {editing && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {confirming ? (
+              <>
+                <span className="text-[13px] font-medium text-muted-foreground">
+                  {words.takeOff(mood?.name ?? null)}
+                </span>
+                <Button
+                  variant="destructive"
+                  onClick={() => void remove()}
+                  disabled={busy}
+                >
+                  {words.remove}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setConfirming(false)}
+                  disabled={busy}
+                >
+                  {words.keepIt}
+                </Button>
+              </>
+            ) : (
               <Button
                 variant="ghost"
-                onClick={() => setConfirming(false)}
+                onClick={() => setConfirming(true)}
                 disabled={busy}
+                className="-ms-2.5"
               >
-                {words.keepIt}
+                {words.removeFromSchedule}
               </Button>
-            </>
-          ) : (
-            <Button
-              variant="ghost"
-              onClick={() => setConfirming(true)}
-              disabled={busy}
-              className="-ms-2.5"
-            >
-              {words.removeFromSchedule}
-            </Button>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </>
   );
 }

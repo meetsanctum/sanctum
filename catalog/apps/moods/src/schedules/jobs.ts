@@ -48,8 +48,12 @@ export const applySchedule = defineAction({
   async run(ctx, { roomId, minute }) {
     const { db } = ctx.storage;
     const schedule = await readSchedule(db, roomId);
-    const started = schedule.find((each) => each.start === minute);
-    const ended = schedule.find((each) => each.end % day === minute);
+    const started = schedule.find(
+      (each) => each.start === minute && !each.motion,
+    );
+    const ended = schedule.find(
+      (each) => each.end % day === minute && !each.motion,
+    );
     const inRoom = lightsInRoom(await ctx.devices.list(), roomId);
     let result = {
       ran: "nothing" as "mood" | "letGo" | "nothing",
@@ -62,7 +66,11 @@ export const applySchedule = defineAction({
       if (inRoom.some((light) => on(light.capability.state))) {
         const { sent, failed } = await sendCommands(
           ctx,
-          moodCommands(lightsOf(mood, inRoom), inRoom),
+          moodCommands(
+            lightsOf(mood, inRoom),
+            inRoom,
+            mood.includeNewLights === false,
+          ),
         );
         result = { ran: "mood", switched: sent, failed };
       }

@@ -23,16 +23,9 @@ import type { MotionChange, RoomMotion } from "./motion";
 import { motionWords } from "./motion-words";
 import { Squircle } from "./schedule-sections";
 
-// The Motion section of Moods' page for a room, after Turning the lights on:
-// whether motion turns the room's lights on, only below a light level if one
-// is chosen, and whether they turn off after a while with no motion, with
-// the room's motion sensors named beside the heading. The choices under a
-// switch show while it is on. A room with no motion sensor has both switches
-// dimmed, unless one is still on so it can be turned off; a room whose
-// sensors read no light level has that choice dimmed, with why. While Moods
-// may not see motion or light levels, turning a switch on or choosing a
-// level asks for them first, and changes nothing on Not now. It is the
-// household's, the same on every device.
+// A schedule slot can start on motion and optionally turn off after quiet.
+// Existing whole-room automations keep their separate on and off switches
+// until the household replaces them with a scheduled trigger.
 
 // What motion needs: seeing it, and keeping the automations it runs.
 const motionPermissions = ["devices.read:motion", "workflows.manage"];
@@ -122,6 +115,7 @@ export function MotionSection(props: {
   room: { id: string; name: string };
   devices: readonly DeviceInfo[];
   motion: RoomMotion;
+  scheduled?: boolean;
   /** What Moods may not see yet, which a choice that needs it asks for. */
   unseen: { motion: boolean; light: boolean };
   ask: (permissions: readonly string[]) => Promise<boolean>;
@@ -132,8 +126,10 @@ export function MotionSection(props: {
   const { words } = said;
   const lines = motionWords(said, { room, devices: props.devices, motion });
   const turningOff = motion.turnOffAfter !== null;
-  // Without a sensor that reads it, the level is any, whatever was chosen.
-  const darkerThan = lines.readsLight ? motion.darkerThan : null;
+  // Keep a saved slot's threshold visible and removable if its sensor goes.
+  const darkerThan =
+    props.scheduled || lines.readsLight ? motion.darkerThan : null;
+  const noLevel = !unseen.light && !lines.readsLight;
   // A change that needs what Moods may not see asks for it first.
   const change = (needs: readonly string[], next: MotionChange) => {
     if (needs.length === 0) {
@@ -148,14 +144,27 @@ export function MotionSection(props: {
   const foot = unseen.motion
     ? { text: words.seesSensorsOnceOn, bad: false }
     : lines.foot;
+  const showFoot =
+    !props.scheduled ||
+    (!unseen.motion && (lines.sensorless || lines.foot.bad || lines.multiple));
   return (
     <div className="flex flex-col gap-2">
-      <PageSection id="motion-heading" title={words.motion} hint={lines.hint}>
+      <PageSection
+        id="motion-heading"
+        title={props.scheduled ? words.motion : words.legacyMotion}
+        hint={lines.hint}
+      >
         <SwitchRow
           id="motion-on"
           icon={icons.Footprints}
           name={words.turnOnWithMotion}
-          line={unseen.motion ? words.asksMotion : lines.turnOnLine}
+          line={
+            unseen.motion
+              ? words.asksMotion
+              : props.scheduled && !lines.sensorless
+                ? words.slotOnly
+                : lines.turnOnLine
+          }
           checked={motion.turnOn}
           disabled={!unseen.motion && lines.sensorless && !motion.turnOn}
           onChange={(turnOn) =>
@@ -169,12 +178,12 @@ export function MotionSection(props: {
             id="motion-darker"
             name={words.onlyDarkerThan}
             line={unseen.light ? words.asksLightLevel : lines.levelLine}
-            dimmed={!unseen.light && !lines.readsLight}
+            dimmed={noLevel && darkerThan === null}
           >
             <NativeSelect
               aria-labelledby="motion-darker-name"
               aria-describedby="motion-darker-line"
-              disabled={!unseen.light && !lines.readsLight}
+              disabled={noLevel && darkerThan === null}
               value={darkerThan === null ? "any" : String(darkerThan)}
               onChange={(event) => {
                 const level =
@@ -190,26 +199,38 @@ export function MotionSection(props: {
                 {words.anyLightLevel}
               </NativeSelectOption>
               {darkerThanChoices.map((lux) => (
-                <NativeSelectOption key={lux} value={String(lux)}>
+                <NativeSelectOption
+                  key={lux}
+                  value={String(lux)}
+                  disabled={noLevel && darkerThan !== lux}
+                >
                   {formatLightLevel(lux, said.language)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
           </SubRow>
         )}
-        <SwitchRow
-          id="motion-off"
-          icon={icons.LightbulbOff}
-          name={words.turnOffWithNoMotion}
-          line={unseen.motion ? words.asksMotion : lines.turnOffLine}
-          checked={turningOff}
-          disabled={!unseen.motion && lines.sensorless && !turningOff}
-          onChange={(on) =>
-            change(on ? motionPermissions : [], {
-              turnOffAfter: on ? defaultTurnOffAfter : null,
-            })
-          }
-        />
+        {(!props.scheduled || motion.turnOn) && (
+          <SwitchRow
+            id="motion-off"
+            icon={icons.LightbulbOff}
+            name={words.turnOffWithNoMotion}
+            line={
+              unseen.motion
+                ? words.asksMotion
+                : props.scheduled
+                  ? words.slotOff
+                  : lines.turnOffLine
+            }
+            checked={turningOff}
+            disabled={!unseen.motion && lines.sensorless && !turningOff}
+            onChange={(on) =>
+              change(on ? motionPermissions : [], {
+                turnOffAfter: on ? defaultTurnOffAfter : null,
+              })
+            }
+          />
+        )}
         {turningOff && (
           <SubRow id="motion-after" name={words.afterNoMotionFor}>
             <NativeSelect
@@ -230,20 +251,22 @@ export function MotionSection(props: {
           </SubRow>
         )}
       </PageSection>
-      <p
-        role={foot.bad ? "status" : undefined}
-        className={`m-0 flex gap-1.5 text-[13px] leading-[18px] font-medium ${
-          foot.bad ? "text-destructive" : "text-muted-foreground"
-        }`}
-      >
-        {foot.bad && (
-          <icons.CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
-          />
-        )}
-        <span>{foot.text}</span>
-      </p>
+      {showFoot && (
+        <p
+          role={foot.bad ? "status" : undefined}
+          className={`m-0 flex gap-1.5 text-[13px] leading-[18px] font-medium ${
+            foot.bad ? "text-destructive" : "text-muted-foreground"
+          }`}
+        >
+          {foot.bad && (
+            <icons.CircleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-3.5 shrink-0"
+            />
+          )}
+          <span>{foot.text}</span>
+        </p>
+      )}
     </div>
   );
 }

@@ -21,7 +21,7 @@ const app = {
   ...weather,
   id: "sanctum.example",
   name: "Example",
-  permissions: ["devices.read:audio"],
+  permissions: ["devices.read:audio", "devices.read:light"],
   pages: ["main", "setup"],
 };
 
@@ -51,7 +51,20 @@ function speaker(id: string, name: string): DeviceInfo {
   });
 }
 
-const speakers = [
+const lamp = light("lamp", "Bedside");
+const bulb = lamp.capabilities.find((part) => part.kind === "light")!;
+const devices: DeviceInfo[] = [
+  {
+    ...lamp,
+    capabilities: [
+      bulb,
+      {
+        ...bulb,
+        id: "right",
+        features: { brightness: true, colorTemperature: null, color: true },
+      },
+    ],
+  },
   speaker("office", "Office Speaker"),
   speaker("hall", "Hall Speaker"),
 ];
@@ -64,7 +77,7 @@ beforeEach(async () => {
   forgetPageTicket();
   ports = [];
   lookup = undefined;
-  homeData.devices = speakers;
+  homeData.devices = devices;
   homeData.installed = [app];
   const usual = mockCoreJson.getMockImplementation()!;
   mockCoreJson.mockImplementation(async (path, init) => {
@@ -77,7 +90,7 @@ beforeEach(async () => {
     }
     if (path === `/api/pages/apps/${app.id}`) return { digest: "page" };
     if (path === "/api/devices" && init?.app === app.id)
-      return lookup ?? speakers;
+      return lookup ?? devices;
     return usual(path, init);
   });
   await refresh();
@@ -144,6 +157,90 @@ it("opens the selected speaker and keeps its detail open when the frame asks for
     ),
   );
   expect(dialogTitle()).toBe("Office Speaker");
+});
+
+it("edits just the chosen light in the regular detail and returns changes to the page", async () => {
+  // The regular detail mounts the light's history charts when it reopens.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const { iframe, port, said } = await connect();
+  await send(port, { type: "ready" });
+  await send(port, { type: "bar", title: app.name, actions: [], revision: 1 });
+  await waitFor(() =>
+    expect(iframe.classList.contains("opacity-0")).toBe(false),
+  );
+  await send(port, {
+    type: "editLight",
+    id: 7,
+    device: "lamp",
+    capability: "right",
+    state: { on: true, brightness: 41 },
+  });
+  await waitFor(() => expect(dialogTitle()).toBe("Bedside right"));
+  const tabs = () =>
+    [...(dialog()?.querySelectorAll('[role="tab"]') ?? [])].map((tab) =>
+      tab.getAttribute("aria-label"),
+    );
+  expect(tabs()).toEqual(["Colour", "Brightness"]);
+  expect(dialog()!.querySelector("header")?.textContent).toContain("41%");
+  expect(dialog()!.textContent).not.toContain("Add to Home");
+  await act(async () =>
+    dialog()!.querySelector<HTMLButtonElement>('[aria-label="Blue"]')!.click(),
+  );
+  await waitFor(() =>
+    expect(said).toContainEqual({
+      type: "lightEdit",
+      id: 7,
+      command: { on: true, hue: 220, saturation: 100 },
+    }),
+  );
+  await act(async () =>
+    dialog()!
+      .querySelector<HTMLButtonElement>('[aria-label="Brightness"]')!
+      .click(),
+  );
+  const slider = dialog()!.querySelector<HTMLInputElement>(
+    'input[aria-label="Bedside right brightness"]',
+  )!;
+  expect(slider.value).toBe("41");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(slider, "100");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await waitFor(() =>
+    expect(said).toContainEqual({
+      type: "lightEdit",
+      id: 7,
+      command: { brightness: 100 },
+    }),
+  );
+  expect(dialog()!.querySelector("header")?.textContent).toContain("100%");
+  await act(async () => {
+    [...dialog()!.querySelectorAll("button")]
+      .find((button) => button.textContent === "Done")!
+      .click();
+  });
+  await waitFor(() =>
+    expect(said).toContainEqual({ type: "lightEdit", id: 7, command: null }),
+  );
+  await waitFor(() => expect(dialog()).toBeNull());
+  expect(
+    mockCoreJson.mock.calls.filter(([path]) => path.includes("/command")),
+  ).toEqual([]);
+  await send(port, { type: "openDevice", device: "lamp" });
+  await waitFor(() => {
+    expect(dialogTitle()).toBe("Bedside light");
+    expect(tabs()).toContain("Settings");
+  });
 });
 
 it("opens Add devices and restores Setup's Try it parameters on return", async () => {
@@ -263,7 +360,7 @@ it("discards a speaker lookup from a page that has been left", async () => {
   );
   expect(mockCoreJson).toHaveBeenCalledWith("/api/devices", { app: app.id });
 
-  await act(async () => pending.resolve(speakers));
+  await act(async () => pending.resolve(devices));
   expect(dialog()).toBeNull();
 });
 
@@ -303,6 +400,6 @@ it("ignores device navigation from a previous visit to the same page", async () 
   );
   await waitFor(() => expect(said).toContainEqual({ type: "refresh" }));
   expect(container.querySelector("iframe[src]")).toBe(iframe);
-  await act(async () => pending.resolve(speakers));
+  await act(async () => pending.resolve(devices));
   expect(dialog()).toBeNull();
 });

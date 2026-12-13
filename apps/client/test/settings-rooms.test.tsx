@@ -324,6 +324,21 @@ describe("Settings → Rooms", () => {
     expect(section().textContent).toContain("No rooms yet.");
   });
 
+  it("chooses a room illustration without renaming it", async () => {
+    await show(admin);
+    await choose("Office: more", "Room artwork");
+    const choices = dialog()!.querySelectorAll("button[aria-pressed]");
+    expect(choices).toHaveLength(20);
+    expect(button("Office").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button("Kids room").click());
+    expect(button("Kids room").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button("Save").click());
+    expect(requests).toContainEqual({
+      path: "/api/places/rooms/update",
+      json: { id: "office", artwork: "kidsRoom" },
+    });
+  });
+
   it("adds a room and renames one", async () => {
     await show(admin);
     await act(async () => button("Add room").click());
@@ -333,7 +348,7 @@ describe("Settings → Rooms", () => {
 
     expect(requests).toContainEqual({
       path: "/api/places/rooms/add",
-      json: { name: "Attic" },
+      json: { name: "Attic", artwork: "neutral" },
     });
     expect(dialog()).toBeNull();
     expect(section().textContent).toContain("AtticNo devices");

@@ -7,13 +7,9 @@ import type {
   listMoods,
   orderMoods,
   previewMood,
+  runMood,
   updateMood,
 } from "../moods/actions.js";
-import type {
-  assignSmartMood,
-  updateSmartMood,
-} from "../moods/smart-actions.js";
-import type { SmartSettings } from "../moods/smart.js";
 import type { MoodIcon } from "../moods/icons.js";
 import type { MoodLight, PreviewLight } from "../moods/light-states.js";
 import { moodsWords, smartName } from "../words";
@@ -21,14 +17,15 @@ import type { Mood } from "./mood-draft";
 
 // The household's moods, through Moods' actions, which workflows run too.
 // The moods are read again whenever the shell refreshes; the core does not
-// push another client's changes. Running one is the shell's, from a room's
-// page. A smart mood is named in the screen's language.
+// push another client's changes. A smart mood is named in the screen's language.
 
 export type MoodDraft = {
   roomId: string;
   name: string;
   icon: MoodIcon;
   lights: MoodLight[];
+  preset?: string | null;
+  includeNewLights?: boolean;
 };
 
 /** The moods, with what changes them. */
@@ -108,34 +105,10 @@ export function useMoods() {
             name: draft.name,
             icon: draft.icon,
             lights: draft.lights,
+            preset: draft.preset,
+            includeNewLights: draft.includeNewLights,
           })
         : await client.call<typeof createMood>("moods.createMood", draft);
-      updateMoods((current) =>
-        current?.some((mood) => mood.id === saved.id)
-          ? current.map((mood) => (mood.id === saved.id ? saved : mood))
-          : [...(current ?? []), saved],
-      );
-      return saved;
-    },
-    [client, updateMoods],
-  );
-
-  // A smart mood: assigned to the room, or its settings changed.
-  const saveSmart = useCallback(
-    async (
-      settings: SmartSettings,
-      to: { roomId: string; definitionId: string } | { id: string },
-    ) => {
-      const saved =
-        "id" in to
-          ? await client.call<typeof updateSmartMood>("moods.updateSmartMood", {
-              id: to.id,
-              ...settings,
-            })
-          : await client.call<typeof assignSmartMood>("moods.assignSmartMood", {
-              ...to,
-              ...settings,
-            });
       updateMoods((current) =>
         current?.some((mood) => mood.id === saved.id)
           ? current.map((mood) => (mood.id === saved.id ? saved : mood))
@@ -156,11 +129,19 @@ export function useMoods() {
 
   const preview = useCallback(
     (roomId: string, lights: PreviewLight[]) =>
-      client.call<typeof previewMood>("moods.previewMood", { roomId, lights }),
+      client.call<typeof previewMood>("moods.previewMood", {
+        roomId,
+        lights,
+        onlyListed: true,
+      }),
     [client],
   );
 
-  return { moods: named, load, order, save, saveSmart, remove, preview };
+  const run = useCallback(
+    (id: string) => client.call<typeof runMood>("moods.runMood", { id }),
+    [client],
+  );
+  return { run, moods: named, load, order, save, remove, preview };
 }
 
 export type Moods = ReturnType<typeof useMoods>;

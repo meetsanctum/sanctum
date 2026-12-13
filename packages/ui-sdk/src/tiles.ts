@@ -1,5 +1,6 @@
 import type {
   DeviceType,
+  LightCommand,
   LightState,
   SensorMeasure,
   TileColour,
@@ -186,7 +187,7 @@ const strongestDim = 0.18;
 const readable = 4.6;
 
 /** A tile colour as RGB at full brightness. */
-function rgbOfTileColour(colour: TileColour) {
+export function rgbOfTileColour(colour: TileColour) {
   return "hue" in colour
     ? hueToRgb(colour.hue, colour.saturation / 100)
     : kelvinToRgb(1_000_000 / colour.colorTemperature);
@@ -283,4 +284,28 @@ function kelvinToRgb(kelvin: number) {
         ? 0
         : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
   return [clamp(red), clamp(green), clamp(blue)];
+}
+
+/**
+ * Apply a light control to a draft. Zero switches it off, remembering the
+ * last level for when it comes back on. Picking a colour replaces white
+ * and vice versa, without changing the level.
+ */
+export function editLightState(
+  state: LightState,
+  command: LightCommand,
+): LightState {
+  const { on, brightness, hue, saturation, colorTemperature } = command;
+  const level = brightness || state.brightness;
+  const colour =
+    hue !== undefined
+      ? { colorMode: "color" as const, hue, saturation }
+      : colorTemperature !== undefined
+        ? { colorMode: "temperature" as const, colorTemperature }
+        : state;
+  return {
+    ...colour,
+    on: on ?? (brightness === undefined ? state.on : brightness > 0),
+    ...(level === undefined ? {} : { brightness: level }),
+  };
 }

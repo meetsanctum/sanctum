@@ -1,13 +1,31 @@
+import type { Room } from "@meetsanctum/app-sdk";
 import {
+  RoomIllustration,
+  artworkOf,
   Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Switch,
   PageBar,
   Problem,
   useWords,
   type Tile,
 } from "@meetsanctum/ui-sdk";
-import { useCallback, useEffect, useRef, useState } from "react";
-
 import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { moodColours } from "../moods/colours.js";
+import {
+  keyOf,
   lightKey,
   type MoodLight,
   type PreviewLight,
@@ -17,13 +35,174 @@ import { moodsWords } from "../words";
 import { restoreLights, type Mood } from "./mood-draft";
 import { useMoodsApp } from "./state";
 
-// What the custom and the smart mood editors share: the live preview,
-// which shows the draft on the room's lights as it changes and puts back
-// what they were when it is turned off, on Cancel or when the page goes;
-// Save, which keeps the lights as they are; and Delete, asked twice.
+// The editor and gallery share a preview. Switching it off, cancelling or
+// leaving restores the original lights. Save keeps the preview.
 
-type EditError =
-  "restoreFailed" | "previewFailed" | { title: string; reason: string };
+// Keep focus in the icon picker and return it to the icon beside the name.
+export function EditorDialog(props: {
+  title: string;
+  onDone: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const { words } = useWords(moodsWords);
+  const dialog = useRef<HTMLDivElement>(null);
+  const opener = useRef(
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onCancel();
+      }}
+    >
+      <DialogContent
+        ref={dialog}
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          const selected = dialog.current?.querySelector<HTMLElement>(
+            '[aria-checked="true"]',
+          );
+          if (selected) {
+            event.preventDefault();
+            selected.focus();
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          opener.current?.focus();
+        }}
+        onInteractOutside={(event) => event.preventDefault()}
+        className="max-h-[calc(100dvh-2rem)] w-[21rem] max-w-[calc(100%-1.5rem)] overflow-y-auto p-0"
+      >
+        <div className="grid shrink-0 grid-cols-[minmax(4rem,1fr)_minmax(0,auto)_minmax(4rem,1fr)] items-center gap-2 px-4 py-3">
+          <DialogTitle className="col-start-2 m-0 truncate text-xl leading-normal font-normal">
+            {props.title}
+          </DialogTitle>
+          <Button
+            type="button"
+            size="bar-wide"
+            className="justify-self-end"
+            onClick={props.onDone}
+          >
+            {words.done}
+          </Button>
+        </div>
+        {props.children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function previewAppearance(lights: readonly MoodLight[]) {
+  const levels = lights.flatMap(({ state }) =>
+    state.on ? [state.brightness ?? 100] : [],
+  );
+  const brightness =
+    levels.reduce((sum, value) => sum + value, 0) / Math.max(1, levels.length);
+  return { brightness, ...moodColours(lights.map((l) => l.state)) };
+}
+
+export function MoodPreview({
+  editing,
+  room,
+  lights,
+  name,
+  showRoom = false,
+}: {
+  editing: MoodEditing;
+  showRoom?: boolean;
+  room: Room;
+  lights: readonly MoodLight[];
+  name: string;
+}) {
+  return (
+    <div className="flex w-full min-w-0 max-w-xl shrink-0 flex-col gap-2 md:gap-3">
+      <div className="relative flex h-26 md:h-36 shrink-0 items-end overflow-hidden rounded-lg bg-(--carbon) p-4 text-white">
+        <RoomIllustration
+          artwork={artworkOf(room)}
+          {...previewAppearance(lights)}
+        />
+        <div className="relative flex min-w-0 flex-col">
+          {showRoom && (
+            <span className="truncate text-sm font-medium">{room.name}</span>
+          )}
+          <span aria-hidden="true" className="truncate text-lg font-semibold">
+            {name}
+          </span>
+        </div>
+      </div>
+      <PreviewSwitch editing={editing} />
+    </div>
+  );
+}
+
+export function PreviewSwitch({
+  editing,
+  detail,
+  thumbnail,
+}: {
+  editing: MoodEditing;
+  detail?: string;
+  thumbnail?: ReactNode;
+}) {
+  const { words } = useWords(moodsWords);
+  const unavailable = !editing.previewing && !editing.canPreview;
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (editing.previewError) {
+      section.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [editing.previewError]);
+  const description = unavailable ? words.previewUnavailable : detail;
+  return (
+    <section
+      ref={section}
+      aria-labelledby="preview-label"
+      className="@container flex flex-col gap-2"
+    >
+      <Card>
+        <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
+          {thumbnail}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span
+              id="preview-label"
+              className="text-[15px] leading-5 font-medium wrap-anywhere"
+            >
+              {words.previewMood}
+            </span>
+            {description && (
+              <span
+                id="preview-description"
+                aria-live="polite"
+                className="text-[13px] leading-[18px] text-muted-foreground wrap-anywhere"
+              >
+                {description}
+              </span>
+            )}
+          </span>
+          <Switch
+            aria-label={words.previewMood}
+            aria-describedby={description ? "preview-description" : undefined}
+            checked={editing.previewing}
+            disabled={editing.busy || unavailable}
+            onCheckedChange={(checked) => void editing.changePreview(checked)}
+          />
+        </label>
+      </Card>
+      {editing.previewError && (
+        <Problem title={editing.previewError.title}>
+          {editing.previewError.reason}
+        </Problem>
+      )}
+    </section>
+  );
+}
+
+type PreviewError = "restoreFailed" | "previewFailed" | "previewPartial";
 
 export function useMoodEditing(options: {
   roomId: string;
@@ -42,7 +221,22 @@ export function useMoodEditing(options: {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   // What didn't happen, and what to do.
-  const [error, setError] = useState<EditError>();
+  const [error, setError] = useState<"save" | "delete">();
+  const [previewError, setPreviewError] = useState<PreviewError>();
+  // Save stays in the shell's bar even when the page is far down the list.
+  useLayoutEffect(() => {
+    if (error === "save") document.scrollingElement?.scrollTo(0, 0);
+  }, [error]);
+  const previewLights = useMemo(() => {
+    const targets = new Set(
+      moodLights.map((l) => lightKey(l.device, l.capability)),
+    );
+    return lights.filter(
+      (light) =>
+        targets.has(keyOf(light)) && light.device.availability !== "offline",
+    );
+  }, [lights, moodLights]);
+  const canPreview = previewLights.length > 0;
   const [failures, setFailures] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
@@ -52,7 +246,7 @@ export function useMoodEditing(options: {
   // One preview at a time, then the latest one asked for meanwhile.
   const sending = useRef<{
     next: { lights: PreviewLight[]; isRestore: boolean } | null;
-    done?: Promise<void>;
+    done?: Promise<boolean>;
   }>({
     next: null,
   });
@@ -61,12 +255,22 @@ export function useMoodEditing(options: {
       const queue = sending.current;
       queue.next = { lights, isRestore };
       queue.done ??= (async () => {
+        let problem: PreviewError | undefined;
         while (queue.next) {
           const next = queue.next;
           queue.next = null;
           try {
             const result = await preview(roomId, next.lights);
-            if (result.failed.length === 0) continue;
+            if (result.failed.length === 0 && result.switched > 0) {
+              problem = undefined;
+              continue;
+            }
+            problem = next.isRestore
+              ? "restoreFailed"
+              : result.switched
+                ? "previewPartial"
+                : "previewFailed";
+            if (!result.failed.length) continue;
             setFailures((current) => {
               const counted = new Map(current);
               for (const each of result.failed) {
@@ -76,10 +280,12 @@ export function useMoodEditing(options: {
               return counted;
             });
           } catch {
-            setError(next.isRestore ? "restoreFailed" : "previewFailed");
+            problem = next.isRestore ? "restoreFailed" : "previewFailed";
           }
         }
         queue.done = undefined;
+        setPreviewError(problem);
+        return problem === undefined;
       })();
       return queue.done;
     },
@@ -101,11 +307,21 @@ export function useMoodEditing(options: {
   latest.current = moodLights;
   useEffect(() => {
     if (previewing && restore.current) {
-      restore.current = restoreLights(lights, restore.current);
+      restore.current = restoreLights(previewLights, restore.current);
     }
-  }, [previewing, lights]);
+  }, [previewing, previewLights]);
   useEffect(() => {
-    if (previewing && latest.current.length > 0) void send(latest.current);
+    if (!previewing || !restore.current) return;
+    // A light briefly included while browsing may drop out of the draft.
+    // Return it to its original state along with the next preview.
+    const targets = new Set(
+      latest.current.map((light) => lightKey(light.device, light.capability)),
+    );
+    const dropped = restore.current.filter(
+      (light) => !targets.has(lightKey(light.device, light.capability)),
+    );
+    const next = [...latest.current, ...dropped];
+    if (next.length) void send(next);
   }, [previewing, signature, send]);
 
   // Leaving the page any other way puts the lights back too, after any
@@ -117,22 +333,39 @@ export function useMoodEditing(options: {
     [send],
   );
 
-  const putBack = async () => {
+  // Keep a failed restore visible. Another Cancel can leave without
+  // sending the same commands to the room again.
+  const putBack = async (after: "stay" | "leave") => {
+    setPreviewing(false);
+    setBusy(true);
     const saved = restore.current;
     restore.current = null;
-    if (saved?.length) await send(saved, true);
+    const restored = !saved?.length || (await send(saved, true));
+    if (after === "stay" || !restored) setBusy(false);
+    return restored;
   };
 
-  const togglePreview = async () => {
-    setError(undefined);
-    if (previewing) {
-      setPreviewing(false);
-      setBusy(true);
-      await putBack();
-      setBusy(false);
+  const changePreview = async (
+    enabled: boolean,
+    before?: readonly PreviewLight[] | null,
+  ) => {
+    // Cancelling a browsing session can turn an earlier preview back on.
+    // Keep its original snapshot even if a device is slow to report a restore.
+    if (enabled && before && previewing && restore.current) {
+      const original = new Map(
+        before.map((l) => [lightKey(l.device, l.capability), l]),
+      );
+      restore.current = restore.current.map(
+        (l) => original.get(lightKey(l.device, l.capability)) ?? l,
+      );
+    }
+    if (busy || enabled === previewing || (enabled && !canPreview)) return;
+    setPreviewError(undefined);
+    if (!enabled) {
+      await putBack("stay");
       return;
     }
-    restore.current = restoreLights(lights, restore.current ?? []);
+    restore.current = restoreLights(previewLights, before ?? []);
     setPreviewing(true);
   };
 
@@ -145,38 +378,26 @@ export function useMoodEditing(options: {
       restore.current = null;
       leave();
     } catch {
-      setError({
-        title: words.saveFailed(mood?.name ?? null),
-        reason: words.checkMoods,
-      });
+      setError("save");
       setBusy(false);
     }
   };
 
   const cancel = async () => {
-    setBusy(true);
-    setPreviewing(false);
-    await putBack();
-    leave();
+    if (await putBack("leave")) leave();
   };
 
   const remove = async () => {
     if (!mood) return;
-    setBusy(true);
     setError(undefined);
+    if (!(await putBack("leave"))) return;
     try {
-      // The lights first, while the page is still there.
-      setPreviewing(false);
-      await putBack();
       await moods.remove(mood.id);
       // It is off its room's schedule now.
       void schedules.load().catch(() => undefined);
       leave();
     } catch {
-      setError({
-        title: words.deleteFailed(mood.name),
-        reason: words.checkMoods,
-      });
+      setError("delete");
       setConfirming(false);
       setBusy(false);
     }
@@ -194,8 +415,14 @@ export function useMoodEditing(options: {
     busy,
     confirming,
     setConfirming,
-    error: typeof error === "string" ? words[error] : error,
-    togglePreview,
+    saveError:
+      error === "save" ? words.saveFailed(mood?.name ?? null) : undefined,
+    deleteError:
+      error === "delete" && mood ? words.deleteFailed(mood.name) : undefined,
+    canPreview,
+    previewError: previewError ? words[previewError] : undefined,
+    beforePreview: () => restore.current,
+    changePreview,
     save,
     cancel,
     remove,
@@ -205,78 +432,43 @@ export function useMoodEditing(options: {
 
 export type MoodEditing = ReturnType<typeof useMoodEditing>;
 
-/**
- * An editor's title in the top bar with its Cancel and Save, which stay in
- * view while it scrolls, and its room at the top of the page.
- */
-export function EditorHeader(
-  props: { title: string; room: string } & (
-    | { editing: MoodEditing; canSave: boolean; onSave: () => void }
-    | { onCancel: () => void }
-  ),
-) {
+export function EditorHeader(props: {
+  title: string;
+  editing: MoodEditing;
+  canSave: boolean;
+  onSave: () => void;
+}) {
   const { language, words } = useWords(moodsWords);
   return (
     <>
       <PageBar
         title={props.title}
         titleLang={language}
-        actions={
-          "editing" in props
-            ? [
-                {
-                  id: "cancel",
-                  label: words.cancel,
-                  disabled: props.editing.busy,
-                  onPress: () => void props.editing.cancel(),
-                },
-                {
-                  id: "save",
-                  label: words.save,
-                  primary: true,
-                  disabled: props.editing.busy || !props.canSave,
-                  onPress: props.onSave,
-                },
-              ]
-            : [
-                {
-                  id: "cancel",
-                  label: words.cancel,
-                  onPress: props.onCancel,
-                },
-              ]
-        }
+        actions={[
+          {
+            id: "cancel",
+            label: words.cancel,
+            disabled: props.editing.busy,
+            onPress: () => void props.editing.cancel(),
+          },
+          {
+            id: "save",
+            label: words.save,
+            primary: true,
+            disabled: props.editing.busy || !props.canSave,
+            onPress: props.onSave,
+          },
+        ]}
       />
-      <p className="m-0 shrink-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-        {props.room}
-      </p>
+      {props.editing.saveError && (
+        <Problem title={props.editing.saveError}>{words.checkMoods}</Problem>
+      )}
     </>
   );
 }
 
-export function PreviewButton(props: {
-  editing: MoodEditing;
-  disabled?: boolean;
-}) {
-  const { editing } = props;
-  const { words } = useWords(moodsWords);
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="tile"
-        size="chip"
-        aria-pressed={editing.previewing}
-        onClick={() => void editing.togglePreview()}
-        disabled={editing.busy || props.disabled}
-      >
-        {words.previewOnLights}
-      </Button>
-    </div>
-  );
-}
-
 /**
- * What went wrong, and for a saved mood Delete, at the foot of the editor;
+ * Delete and any problem with it stay at the foot of a saved mood’s editor.
  * Cancel, which puts the lights back, and Save, which keeps them, are in
  * the top bar (EditorHeader).
  */
@@ -292,8 +484,8 @@ export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
     );
   return (
     <>
-      {editing.error && (
-        <Problem title={editing.error.title}>{editing.error.reason}</Problem>
+      {editing.deleteError && (
+        <Problem title={editing.deleteError}>{words.checkMoods}</Problem>
       )}
       {mood && (
         <div className="flex flex-wrap items-center gap-2">
@@ -319,12 +511,14 @@ export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
             </>
           ) : (
             <Button
-              variant="ghost"
+              variant="destructive"
               onClick={() => editing.setConfirming(true)}
               disabled={busy}
-              className="-ms-2.5"
+              className="max-w-full"
             >
-              {words.deleteMood}
+              <span className="leading-tight whitespace-normal">
+                {words.deleteMood}
+              </span>
             </Button>
           )}
         </div>

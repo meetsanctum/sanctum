@@ -80,6 +80,7 @@ describe("Moods", () => {
     expect(moodsApp.provides?.conditions).toBeUndefined();
     expect(moodsApp.provides?.steps?.map((step) => step.id)).toEqual([
       "moods.runMood",
+      "moods.slotMotion",
     ]);
   });
 

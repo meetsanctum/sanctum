@@ -96,6 +96,44 @@ describe("Moods", () => {
     });
   });
 
+  it("runs a room's motion slot through the core's sensor workflow", async () => {
+    const { core, maya, office, lamp } = await home();
+    await radio.add("motion-1", "motion", "Desk motion");
+    await settled();
+    const sensor = (await get(core, "/api/devices", maya))
+      .json()
+      .find((d: { driverName: string }) => d.driverName === "Desk motion");
+    for (const id of [lamp, sensor.id])
+      await post(core, "/api/devices/update", { id, roomId: office }, maya);
+    const grant = await post(
+      core,
+      "/api/apps/sanctum.moods/permissions/update",
+      { permission: "devices.read:motion", granted: true },
+      maya,
+    );
+    expect(grant.statusCode).toBe(200);
+    const saved = (
+      await call(core, maya.token, "moods.moods", { roomId: office })
+    ).json()[0];
+    const result = await call(core, maya.token, "moods.scheduleMood", {
+      roomId: office,
+      moodId: saved.id,
+      start: 0,
+      end: 1440,
+      motion: { turnOffAfter: 5, darkerThan: null },
+    });
+    expect(result.statusCode, result.body).toBe(200);
+    await radio.press("lamp-1", { on: false });
+    await settled();
+    radio.received.length = 0;
+    await radio.press("motion-1", { motion: true });
+    await settled();
+    await core.workflows.settled();
+    await expect
+      .poll(() => radio.received.map(({ command }) => command))
+      .toMatchObject([{ key: "lamp-1", command: { on: true } }]);
+  });
+
   it("has a room's moods counted before the room is removed", async () => {
     const { core, maya, office } = await home();
 

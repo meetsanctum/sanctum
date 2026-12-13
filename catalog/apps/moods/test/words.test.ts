@@ -13,6 +13,7 @@ it("words every entry in German", () => {
     untranslatedEntries(en, de, [
       "Aurora",
       "Chroma",
+      "Papaya",
       "Name",
       "Offline",
       "Baby",
