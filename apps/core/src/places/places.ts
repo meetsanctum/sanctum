@@ -254,6 +254,7 @@ export function createPlaces(
     homeClock({
       timeZone: options.timeZone?.() ?? row?.timeZone,
       hourCycle: row?.hourCycle ?? "24h",
+      language: row?.language ?? "en",
       now,
     });
 

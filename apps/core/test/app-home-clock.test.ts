@@ -31,6 +31,7 @@ const app = defineApp({
         return {
           timeZone: clock.timeZone,
           hourCycle: clock.hourCycle,
+          language: clock.language,
           date: clock.date(at),
           time: clock.timeText(at),
         };
@@ -63,16 +64,24 @@ describe("the home clock an app's server asks for", () => {
     expect(await ask()).toEqual({
       timeZone: "Europe/Zurich",
       hourCycle: "24h",
+      language: "en",
       date: "2026-11-24",
       time: "14:30",
     });
 
     expect(
-      (await update({ timeZone: "Asia/Tokyo", hourCycle: "12h" })).statusCode,
+      (
+        await update({
+          timeZone: "Asia/Tokyo",
+          hourCycle: "12h",
+          language: "de",
+        })
+      ).statusCode,
     ).toBe(200);
     expect(await ask()).toEqual({
       timeZone: "Asia/Tokyo",
       hourCycle: "12h",
+      language: "de",
       date: "2026-11-24",
       time: "10:30 PM",
     });

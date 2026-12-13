@@ -8,7 +8,6 @@ export const de: Words<typeof en> = {
   observe: "Aktuelle Aussentemperatur erfassen",
   historyReason:
     "Um frühere Vorlauf-, Rücklauf- und Aussentemperaturen zu vergleichen.",
-  sensorHistory: "Sensorverlauf",
   temperatureHistory: "Temperaturverlauf",
   day: "24 Stunden",
   dailyMeans: "Tagesmittelwerte",
@@ -38,7 +37,6 @@ export const de: Words<typeof en> = {
   settings: "Einstellungen",
   save: "Sichern",
   cancel: "Abbrechen",
-  done: "Fertig",
   edit: "Bearbeiten",
   setup: "Energie einrichten",
   capacity: "Fassungsvermögen (L)",
@@ -47,12 +45,26 @@ export const de: Words<typeof en> = {
   currency: "Währung",
   batteryCapacity: "Kapazität (kWh)",
   charge: "Ladestand (%)",
+  type: "Typ",
+  chooseStorage: "Speicher wählen",
+  noStorage: "Kein Speicher",
+  chooseStorageHelp:
+    "Wähle einen Speichertyp. Wenn du nur die Heizung überwachen möchtest, wähle «Kein Speicher».",
+  chooseEquipment:
+    "Wähle eine Wärmeverteilung oder einen Speicher, um die Überwachung zu starten.",
+  notSaved: "Energieeinstellungen konnten nicht gesichert werden",
+  saveHelp:
+    "Versuche es erneut. Wenn sich die Einstellungen geändert haben, brich ab und öffne sie erneut.",
+  capacityRange:
+    "Gib für die Tankgrösse eine ganze Zahl von 1 bis 1’000’000 Litern ein.",
+  reserveRange:
+    "Gib für die Reserve eine ganze Zahl von 0 bis 999’999 Litern ein.",
+  leadRange: "Gib für die Lieferzeit 1 bis 90 ganze Tage ein.",
+  batteryRange:
+    "Gib eine Batteriekapazität zwischen 0,01 und 1’000’000 kWh ein.",
+  chargeRange:
+    "Gib einen Ladestand zwischen 0 % und 100 % ein oder lass das Feld leer.",
   itemName: "Name",
-  other: "Weitere Systeme",
-  soon: "Demnächst",
-  electricity: "Strom",
-  solar: "Solarstrom",
-  ev: "Elektroauto laden",
   gas: "Gasheizung",
   pellet: "Pelletheizung",
   district: "Fernwärme",
@@ -101,11 +113,7 @@ export const de: Words<typeof en> = {
   noData: "Kein Messwert",
   sensors: "Temperatursensoren",
   intro: "Wähle eine Heizung oder einen Speicher für dein Zuhause.",
-  permissions: "App-Berechtigungen",
-  on: "Ein",
-  off: "Aus",
   loading: "Energie wird geladen…",
-  interval: "Meldeintervall in Minuten (optional)",
   missing: "Sensor nicht verfügbar",
   period: "Messzeitraum",
   lock: "Nach der ersten Erfassung sind Tankgrösse und Währung festgelegt.",

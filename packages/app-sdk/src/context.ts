@@ -40,6 +40,7 @@ import type {
   EventDefinition,
 } from "./index.js";
 import { homeClock, type HomeClock, type HourCycle } from "./clock.js";
+import type { Language } from "./languages.js";
 import type { HostResources } from "./host.js";
 import type { RequestStep } from "./request-steps.js";
 import type { RequestReply } from "./requests.js";
@@ -120,8 +121,12 @@ export interface CoreCalls extends ListenCalls {
   people(): Promise<PersonInfo[]>;
   places(): Promise<Places>;
   location(): Promise<HomeLocation | null>;
-  /** The home's time zone and how it writes times. */
-  homeClock(): Promise<{ timeZone: string; hourCycle: HourCycle }>;
+  /** The home's time zone, language and how it writes times. */
+  homeClock(): Promise<{
+    timeZone: string;
+    hourCycle: HourCycle;
+    language?: Language;
+  }>;
   historyStatistics(query: StatisticsQuery): Promise<DeviceStatistics>;
   devices(): Promise<DeviceInfo[]>;
   device(id: string): Promise<DeviceInfo>;

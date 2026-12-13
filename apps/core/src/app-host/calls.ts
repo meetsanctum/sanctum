@@ -627,8 +627,8 @@ export function createCoreCalls(options: {
     // has in its frame already: it needs no permission.
     async homeClock() {
       open();
-      const { timeZone, hourCycle } = options.places.clock();
-      return { timeZone, hourCycle };
+      const { timeZone, hourCycle, language } = options.places.clock();
+      return { timeZone, hourCycle, language };
     },
 
     // What the host has: nothing private, so it needs no permission.
