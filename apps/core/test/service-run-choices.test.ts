@@ -1,9 +1,14 @@
 import { expect, it, vi } from "vitest";
 
+import { createAppChoices } from "../src/app-host/choices.js";
+import type { Gate } from "../src/app-host/gate.js";
+import type { AppGrants } from "../src/app-host/grants.js";
 import type { InstalledApp } from "../src/app-host/installed.js";
 import { createLanPolicies, type LanManager } from "../src/app-host/lan.js";
 import { createAppRunChoices } from "../src/app-host/run-choices.js";
 import { createAppServices } from "../src/app-host/services.js";
+import type { AppSettingsStore } from "../src/app-host/settings.js";
+import type { Principal } from "../src/auth/clients.js";
 import { fakeManager } from "./manager-support.js";
 
 function deferred() {
@@ -29,9 +34,11 @@ function setup(names = ["example"]) {
   const entry = {
     app: { id: "sanctum.example" },
     manifest: {
+      id: "sanctum.example",
       permissions: permissions.map((id) => ({ id, needed: true })),
     },
     granted: [...permissions],
+    grantsRevision: 0,
     origin: "official",
     apartIn: "1.0.0+test",
     off: false,
@@ -151,6 +158,121 @@ it("restores successfully revoked services only after every revocation settles",
   });
   lan.close();
 });
+
+function permissionChoices(fixture: ReturnType<typeof setup>) {
+  const { entry, installed, choices } = fixture;
+  let saved = [...entry.granted];
+  const grants = {
+    of: vi.fn(() => [...saved]),
+    set: vi.fn<AppGrants["set"]>((_manifest, permission, granted, record) => {
+      if (saved.includes(permission) === granted) return false;
+      saved = granted
+        ? [...saved, permission]
+        : saved.filter((id) => id !== permission);
+      record();
+      return true;
+    }),
+  };
+  const changing = createAppChoices({
+    installed,
+    ...choices,
+    grants: grants as unknown as AppGrants,
+    gate: { admit: vi.fn() } as unknown as Gate,
+    record: vi.fn(),
+    settings: {} as AppSettingsStore,
+    settingsOf: () => ({}),
+    eventsForApps: { permissions: vi.fn(), settings: vi.fn() },
+    onRetryRoom: async () => {},
+    log: vi.fn(),
+  });
+  return {
+    grants,
+    request: {
+      principal: { client: { id: "test" } } as Principal,
+      appId: entry.app.id,
+      permission: "lan:ipv6:example",
+      granted: false,
+    },
+    changing,
+  };
+}
+
+it("restores service access and network policy after an unchanged failed permission save, then retries", async () => {
+  const fixture = setup();
+  const { entry, held, need, policyWait, lan, apply } = fixture;
+  const { grants, changing, request } = permissionChoices(fixture);
+  grants.set.mockImplementationOnce(() => {
+    throw new Error("Database write failed");
+  });
+  policyWait.resolve();
+  try {
+    await expect(changing.setPermission(request)).rejects.toThrow(
+      "Database write failed",
+    );
+    await vi.waitFor(() => expect(held.has("example")).toBe(true));
+    expect(entry.services.has("example")).toBe(true);
+    expect(entry.granted).toContain(request.permission);
+    expect(need).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(2));
+    expect(apply.mock.calls[1]![1]).toMatchObject({
+      addresses: ["192.168.1.40"],
+      ports: [6053],
+    });
+    await changing.setPermission(request);
+    expect(entry.granted).not.toContain(request.permission);
+    expect(held.has("example")).toBe(false);
+    expect(entry.services.size).toBe(0);
+  } finally {
+    lan.close();
+  }
+});
+
+it.each(["committed", "unknown", "removed", "replaced"])(
+  "keeps service access blocked after a failed permission save with a %s outcome",
+  async (outcome) => {
+    const fixture = setup();
+    const { entry, installed, held, need, policyWait, lan, choices } = fixture;
+    const { grants, changing, request } = permissionChoices(fixture);
+    const set = grants.set.getMockImplementation()!;
+    grants.set.mockImplementationOnce((...args) => {
+      if (outcome === "committed") set(...args);
+      if (outcome === "unknown")
+        grants.of.mockImplementation(() => {
+          throw new Error("Cannot read grants");
+        });
+      if (outcome === "removed") installed.delete(entry.app.id);
+      if (outcome === "replaced") installed.set(entry.app.id, { ...entry });
+      throw new Error("Database write failed");
+    });
+    policyWait.resolve();
+    try {
+      await expect(changing.setPermission(request)).rejects.toThrow(
+        "Database write failed",
+      );
+      expect(held.has("example")).toBe(false);
+      expect(need).not.toHaveBeenCalled();
+      expect(entry.services.size).toBe(0);
+      if (outcome === "committed" || outcome === "unknown") {
+        choices.onOff(entry, true);
+        await vi.waitFor(() => expect(choices.offChangeOf(entry)).toBe(2));
+        choices.onOff(entry, false);
+        await vi.waitFor(() => expect(choices.offChangeOf(entry)).toBe(4));
+        expect(need).not.toHaveBeenCalled();
+      }
+      if (outcome === "committed") {
+        await changing.setPermission(request);
+        expect(entry.granted).not.toContain(request.permission);
+        expect(held.has("example")).toBe(false);
+        // A successful retry clears the pending removal even if the save
+        // already committed, so an explicit grant can request the service.
+        await changing.setPermission({ ...request, granted: true });
+        await vi.waitFor(() => expect(need).toHaveBeenCalledOnce());
+      }
+    } finally {
+      lan.close();
+    }
+  },
+);
 
 it("restores a service when policy confirmation fails before its revocation ends", async () => {
   const { entry, held, need, revoke, policyWait, apply, lan, choices } =

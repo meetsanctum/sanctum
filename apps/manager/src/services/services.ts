@@ -375,16 +375,14 @@ export function createServices(options: {
         "Missing or incompatible service network grants",
       );
     }
-    if (definition.lan) {
-      holder = await network(name, definition.lan, async () => {
-        const old = await inspectService(docker, name);
-        if (old) await stopAndRemove(docker, old.Id);
-      });
-    }
     await imageChanges.resume(name);
     const spec = await definition.spec(context);
     if ("problem" in spec) {
-      await stopServiceContainer({ docker, service: name, log });
+      if (definition.lan) {
+        const old = await inspectService(docker, name);
+        if (old) await stopAndRemove(docker, old.Id);
+        await removeServiceHolder(docker, name);
+      } else await stopServiceContainer({ docker, service: name, log });
       observed.set(name, {
         state: "waiting",
         problem: spec.problem,
@@ -395,6 +393,12 @@ export function createServices(options: {
     const wanted = definition.dataNeedsNoCopy
       ? spec
       : await imageChanges.specToRun(name, spec);
+    if (definition.lan) {
+      holder = await network(name, definition.lan, async () => {
+        const old = await inspectService(docker, name);
+        if (old) await stopAndRemove(docker, old.Id);
+      });
+    }
     const isMissingImage =
       definition.largeImage && !(await inspectImage(docker, wanted.image));
     let container;

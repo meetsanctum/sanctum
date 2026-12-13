@@ -48,12 +48,11 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function setup() {
-  const previous = serviceDefinitions.splice(
-    0,
-    serviceDefinitions.length,
-    definition,
-  );
+async function setup(spec = definition.spec) {
+  const previous = serviceDefinitions.splice(0, serviceDefinitions.length, {
+    ...definition,
+    spec,
+  });
   cleanups.push(() => {
     serviceDefinitions.splice(0, serviceDefinitions.length, ...previous);
   });
@@ -102,6 +101,52 @@ async function setup() {
     },
   };
 }
+
+it("allocates no network while waiting for a prerequisite", async () => {
+  const { docker, services } = await setup(() => ({
+    problem: "A prerequisite is absent",
+  }));
+  await services.reconcile();
+  expect(services.status(name).state).toBe("waiting");
+  expect(docker.container(service)).toBeUndefined();
+  expect(docker.container(holderName)).toBeUndefined();
+  expect(docker.events).not.toContain(`start ${holderName}`);
+});
+
+it("releases the network during prerequisite waits without rolling back a healthy image trial", async () => {
+  let waiting = false;
+  const { docker, services, store } = await setup((context) =>
+    waiting
+      ? { problem: "A prerequisite is absent" }
+      : definition.spec(context),
+  );
+  docker.volumes.set(volume, managedLabels(name));
+  docker.volumeData.set(volume, "original data");
+  await store.update((draft) => {
+    draft.images = { [name]: oldImage };
+  });
+  await services.reconcile();
+  docker.volumeData.set(volume, "migrated data");
+  for (let count = 0; count < 4; count++) {
+    waiting = true;
+    docker.events = [];
+    await services.reconcile();
+    await services.reconcile();
+    expect(services.status(name).state).toBe("waiting");
+    expect(docker.container(service)).toBeUndefined();
+    expect(docker.container(holderName)).toBeUndefined();
+    expect(docker.events.indexOf(`stop ${service}`)).toBeLessThan(
+      docker.events.indexOf(`remove ${holderName}`),
+    );
+    waiting = false;
+    await services.reconcile();
+    expect(docker.container(service)?.running).toBe(true);
+    expect(docker.imageOf(service)?.tags.has(image)).toBe(true);
+    expect(docker.volumeData.get(volume)).toBe("migrated data");
+    expect(store.current().imageChanges?.[name]?.status).toBe("checking");
+    expect(store.current().imageChanges?.[name]?.exits).toBeUndefined();
+  }
+});
 
 it.each(["holder restart", "manager restart"])(
   "confirms fresh filtering before restarting the service after a %s",
@@ -158,6 +203,32 @@ it.each(["holder restart", "manager restart"])(
     );
   },
 );
+
+it("finishes an interrupted data restore before waiting without a network holder", async () => {
+  let waiting = false;
+  const { docker, services, store } = await setup((context) =>
+    waiting
+      ? { problem: "A prerequisite is absent" }
+      : definition.spec(context),
+  );
+  docker.volumes.set(volume, managedLabels(name));
+  docker.volumeData.set(volume, "original data");
+  await store.update((draft) => {
+    draft.images = { [name]: oldImage };
+  });
+  await services.reconcile();
+  docker.volumeData.set(volume, "migrated data");
+  await store.update((draft) => {
+    draft.imageChanges![name]!.status = "restoring";
+  });
+  waiting = true;
+  await services.reconcile();
+  expect(services.status(name).state).toBe("waiting");
+  expect(docker.container(service)).toBeUndefined();
+  expect(docker.container(holderName)).toBeUndefined();
+  expect(docker.volumeData.get(volume)).toBe("original data");
+  expect(store.current().imageChanges?.[name]?.status).toBe("kept-back");
+});
 
 it.each([
   { code: 1, output: "nft failed" },

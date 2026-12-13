@@ -130,10 +130,21 @@ export function serviceRules(lan: ServiceLan) {
       neighbor,
       "ip6 hoplimit 255 icmpv6 type nd-router-solicit accept",
     );
-    if (multicast) {
-      incoming.push("ip6 hoplimit 1 icmpv6 type 130 accept");
-      outgoing.push("ip6 hoplimit 1 icmpv6 type { 131, 132, 143 } accept");
-    }
+    // Solicited-node membership keeps unicast IPv6 reachable. This permits
+    // link control only; application multicast still needs its own grant.
+    incoming.push(
+      "ip6 saddr fe80::/10 ip6 daddr ff02::/16 ip6 hoplimit 1 icmpv6 type 130 accept",
+    );
+    outgoing.push(
+      ...[
+        "ip6 daddr ff02::/16 icmpv6 type 131",
+        "ip6 daddr ff02::2 icmpv6 type 132",
+        "ip6 daddr ff02::16 icmpv6 type 143",
+      ].map(
+        (rule) =>
+          `ip6 saddr { ::/128, fe80::/10 } ip6 hoplimit 1 ${rule} accept`,
+      ),
+    );
   }
   if (multicast && prefixes.some((p) => p.ip === "ip")) {
     incoming.push("ip protocol igmp accept");

@@ -52,6 +52,32 @@ describe("a service's private network", () => {
     expect(() => serviceRules({ ...lan, scopes: ["udp"] })).toThrow(/IPv6/);
   });
 
+  it.each([false, true])(
+    "allows IPv6 membership control with application multicast set to %s",
+    (multicast) => {
+      const rules = serviceRules({
+        ...lan,
+        scopes: multicast ? ["udp", "ipv6", "multicast"] : ["udp", "ipv6"],
+      });
+      const membership = rules
+        .split("\n")
+        .filter((rule) => /type 13[012]|type 143/.test(rule));
+      expect(membership).toEqual([
+        'iifname "eth0" ip6 saddr fe80::/10 ip6 daddr ff02::/16 ip6 hoplimit 1 icmpv6 type 130 accept',
+        'oifname "eth0" ip6 saddr { ::/128, fe80::/10 } ip6 hoplimit 1 ip6 daddr ff02::/16 icmpv6 type 131 accept',
+        'oifname "eth0" ip6 saddr { ::/128, fe80::/10 } ip6 hoplimit 1 ip6 daddr ff02::2 icmpv6 type 132 accept',
+        'oifname "eth0" ip6 saddr { ::/128, fe80::/10 } ip6 hoplimit 1 ip6 daddr ff02::16 icmpv6 type 143 accept',
+      ]);
+      const multicastUdp = rules
+        .split("\n")
+        .filter((rule) => /(?:ff02::|224\.0\.)/.test(rule) && /udp/.test(rule));
+      expect(multicastUdp.length).toBe(multicast ? 5 : 0);
+      for (const rule of multicastUdp)
+        expect(rule).toContain("udp dport 5353 accept");
+      expect(rules.match(/policy drop/g)).toHaveLength(3);
+    },
+  );
+
   it.each([
     "::/0",
     "fd00::/1",

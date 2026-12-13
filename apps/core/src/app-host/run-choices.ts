@@ -30,7 +30,10 @@ export function createAppRunChoices(options: {
     ReturnType<typeof createAppServices>,
     "revoke" | "request" | "releaseOff"
   >;
-  lan: Pick<LanPolicies, "switchingOff" | "sync" | "hasNetwork">;
+  lan: Pick<
+    LanPolicies,
+    "switchingOff" | "cancelTaking" | "sync" | "hasNetwork"
+  >;
   syncDiscovery: () => void;
   supervisor: Pick<Supervisor, "turnedOff" | "restart" | "renew">;
   reconcile: (
@@ -184,6 +187,14 @@ export function createAppRunChoices(options: {
         }
       }
       throw failed.reason;
+    },
+    async onPermissionSaveFailed(entry: InstalledApp, permission: string) {
+      if (installed.get(entry.app.id) !== entry) return;
+      if (takingPermissions.get(entry) !== permission) return;
+      takingPermissions.delete(entry);
+      lan.cancelTaking(entry, permission);
+      requestGranted(entry, serviceOf(permission));
+      await reconcile(entry, { restartFor: "its changed services" });
     },
     // What it set going under a permission that is off ends, a service
     // switched back on gets a new login, and it pauses, starts or restarts.
