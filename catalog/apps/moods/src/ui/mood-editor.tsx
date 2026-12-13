@@ -197,6 +197,7 @@ function MoodEditor(props: {
   const initialInclude = original?.includeNewLights ?? (!mood || !!mood.smart);
   const [preset, setPreset] = useState(initialPreset);
   const [include, setInclude] = useState(initialInclude);
+  const [includeChanged, setIncludeChanged] = useState(false);
   const [browsing, setBrowsing] = useState<{
     selection?: CatalogMood;
     before: readonly PreviewLight[] | null;
@@ -284,6 +285,7 @@ function MoodEditor(props: {
     moodLights.length > 0 &&
     (preset !== initialPreset ||
       initialInclude !== include ||
+      (includeChanged && mood?.includeNewLights === undefined) ||
       changes(mood ? source : undefined, { name, icon, lights: moodLights }));
   const definition = preset ? smartDefinition(preset) : undefined;
   useLayoutEffect(() => {
@@ -386,7 +388,14 @@ function MoodEditor(props: {
                 icon,
                 lights: moodLights,
                 preset,
-                includeNewLights: include,
+                includeNewLights:
+                  mood &&
+                  !mood.smart &&
+                  mood.includeNewLights === undefined &&
+                  !preset &&
+                  !includeChanged
+                    ? undefined
+                    : include,
               },
               mood?.id,
             ),
@@ -582,7 +591,10 @@ function MoodEditor(props: {
                 aria-label={words.includeNewLights}
                 aria-describedby="include-lights-detail"
                 checked={include}
-                onCheckedChange={setInclude}
+                onCheckedChange={(value) => {
+                  setInclude(value);
+                  setIncludeChanged(true);
+                }}
                 disabled={editing.busy}
               />
             </label>

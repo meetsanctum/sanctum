@@ -160,7 +160,12 @@ it("opens the selected speaker and keeps its detail open when the frame asks for
 });
 
 it("edits just the chosen light in the regular detail and returns changes to the page", async () => {
-  const { port, said } = await connect();
+  const { iframe, port, said } = await connect();
+  await send(port, { type: "ready" });
+  await send(port, { type: "bar", title: app.name, actions: [], revision: 1 });
+  await waitFor(() =>
+    expect(iframe.classList.contains("opacity-0")).toBe(false),
+  );
   await send(port, {
     type: "editLight",
     id: 7,
@@ -170,7 +175,7 @@ it("edits just the chosen light in the regular detail and returns changes to the
   });
   await waitFor(() => expect(dialogTitle()).toBe("Bedside right"));
   const tabs = () =>
-    [...dialog()!.querySelectorAll('[role="tab"]')].map((tab) =>
+    [...(dialog()?.querySelectorAll('[role="tab"]') ?? [])].map((tab) =>
       tab.getAttribute("aria-label"),
     );
   expect(tabs()).toEqual(["Colour", "Brightness"]);
@@ -218,12 +223,15 @@ it("edits just the chosen light in the regular detail and returns changes to the
   await waitFor(() =>
     expect(said).toContainEqual({ type: "lightEdit", id: 7, command: null }),
   );
-  expect(dialog()).toBeNull();
+  await waitFor(() => expect(dialog()).toBeNull());
   expect(
     mockCoreJson.mock.calls.filter(([path]) => path.includes("/command")),
   ).toEqual([]);
   await send(port, { type: "openDevice", device: "lamp" });
-  await waitFor(() => expect(tabs()).toContain("Settings"));
+  await waitFor(() => {
+    expect(dialogTitle()).toBe("Bedside light");
+    expect(tabs()).toContain("Settings");
+  });
 });
 
 it("opens Add devices and restores Setup's Try it parameters on return", async () => {

@@ -216,6 +216,31 @@ describe("motion in one scheduled slot", () => {
     await show(10);
     expect((await call(slotMotion, quiet)).sent).toBe(0);
   });
+  it("keeps the timer and updates workflow names when the room is renamed", async () => {
+    const { call, slot, show, state, hand } = await kitchen();
+    await call(scheduleMood, slot);
+    expect((await call(slotMotion, arrive)).sent).toBe(1);
+    await show(10);
+    const room = state.places.rooms.find((room) => room.id === roomId)!;
+    const before = { kind: "room" as const, ...room };
+    room.name = "Cooking";
+    await hand({
+      name: "place.changed",
+      place: { kind: "room", ...room },
+      before,
+    });
+    expect(state.workflows.get("slot-motion:kitchen:on")?.name).toBe(
+      "Cooking lights on with motion",
+    );
+    expect(state.workflows.get("slot-motion:kitchen:10")?.name).toBe(
+      "Cooking lights off with no motion",
+    );
+    state.commands.length = 0;
+    expect((await call(slotMotion, quiet)).sent).toBe(1);
+    expect(state.commands).toMatchObject([
+      { device: "counter", capability: "light", command: { on: false } },
+    ]);
+  });
   it("keeps the timer through reordering and unrelated mood edits", async () => {
     const { call, slot, show, state } = await kitchen();
     const other = await call(createMood, {

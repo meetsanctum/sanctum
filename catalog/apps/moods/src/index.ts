@@ -224,7 +224,6 @@ export default defineApp({
         }
       }
       if (place.kind === "room" && place.name !== before.name) {
-        forgetMotion(place.id);
         await syncMotion(ctx, place.id);
       }
     });

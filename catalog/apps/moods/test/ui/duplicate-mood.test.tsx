@@ -4,6 +4,7 @@ import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { createMood } from "../../src/moods/actions.js";
 import { MoodPage } from "../../src/ui/mood-editor";
 import { MainPage } from "../../src/ui/pages";
 import { MoodsProvider } from "../../src/ui/state";
@@ -36,7 +37,7 @@ afterEach(async () => {
 });
 
 it("saves a duplicate from the tile menu as a new mood with the copied settings", async () => {
-  const original = { ...work, preset: "library", includeNewLights: false };
+  const original = { ...work, preset: "reading", includeNewLights: false };
   const client = fakeClient();
   client.places.mockResolvedValue(places);
   client.devices.mockResolvedValue([desk, lamp]);
@@ -48,7 +49,7 @@ it("saves a duplicate from the tile menu as a new mood with the copied settings"
       case "moods.motion":
         return [];
       case "moods.createMood":
-        return { ...input, id: "copy", smart: null };
+        return { ...createMood.input.parse(input), id: "copy", smart: null };
       default:
         throw new Error(`Unexpected action ${action}`);
     }

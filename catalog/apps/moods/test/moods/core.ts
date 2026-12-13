@@ -20,7 +20,7 @@ import {
   picked,
 } from "@meetsanctum/app-sdk";
 import { createTestStorage } from "@meetsanctum/app-testkit";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { onTestFinished } from "vitest";
 
 import moodsApp, { moodsPublished } from "../../src/index.js";
@@ -32,9 +32,7 @@ import { lightCapability, places } from "./home.js";
 // them. It keeps Moods' start context's handlers, as the app host does,
 // and hands them what a test changes, as Moods may read it.
 
-const migrationsFolder = fileURLToPath(
-  new URL("../../migrations", import.meta.url),
-);
+const migrationsFolder = resolve(import.meta.dirname, "../../migrations");
 const alex: Actor = { kind: "user", id: "alex" };
 const itself: Actor = { kind: "app", id: moodsApp.id };
 
