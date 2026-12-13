@@ -1,5 +1,5 @@
 {
-  "version": "0.1.103",
+  "version": "0.1.104",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -17,6 +17,9 @@
       "DevicePageProps",
       "DeviceSections",
       "DeviceTile",
+      "Dialog",
+      "DialogContent",
+      "DialogTitle",
       "FieldProblem",
       "FrameBarAction",
       "FrameContext",
@@ -2682,6 +2685,14 @@
       "}): React.JSX.Element;",
       "export { Button, buttonVariants };"
     ],
+    "components/ui/dialog.d.ts": [
+      "import * as React from \"react\";",
+      "import { Dialog as DialogPrimitive } from \"radix-ui\";",
+      "declare function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>): React.JSX.Element;",
+      "declare function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>): React.JSX.Element;",
+      "declare function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>): React.JSX.Element;",
+      "export { Dialog, DialogContent, DialogTitle };"
+    ],
     "components/ui/input-otp.d.ts": [
       "import * as React from \"react\";",
       "declare function InputOTP({ value, maxLength, onChange, onComplete, filter, containerClassName, className, children, onFocus, onBlur, ...props }: Omit<React.ComponentProps<\"input\">, \"value\" | \"onChange\" | \"maxLength\" | \"type\" | \"onSelect\"> & {",
@@ -3005,6 +3016,7 @@
       "export * from \"./widget-icons\";",
       "export * from \"./words\";",
       "export { Button, buttonVariants } from \"./components/ui/button\";",
+      "export { Dialog, DialogContent, DialogTitle } from \"./components/ui/dialog\";",
       "export { Input } from \"./components/ui/input\";",
       "export { InputOTP, InputOTPDisplay, InputOTPGroup, InputOTPSeparator, InputOTPSlot, } from \"./components/ui/input-otp\";",
       "export { NativeSelect, NativeSelectOptGroup, NativeSelectOption, } from \"./components/ui/native-select\";",

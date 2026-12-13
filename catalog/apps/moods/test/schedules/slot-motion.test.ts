@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TurnOn } from "@meetsanctum/app-sdk";
 
 import { createMood, deleteMood } from "../../src/moods/actions.js";
 import { listMotion, setMotion } from "../../src/motion/actions.js";
@@ -113,6 +114,65 @@ describe("motion in one scheduled slot", () => {
     expect((await call(slotMotion, arrive)).sent).toBe(0);
     expect((await call(slotMotion, quiet)).sent).toBe(0);
     expect(state.commands).toEqual([]);
+  });
+  it("keeps ownership as sibling lights report their commands separately", async () => {
+    const { call, slot, changeDevice, state } = await kitchen();
+    await changeDevice("counter", (d) => {
+      d.capabilities.push({ ...lightCapability({ on: false }), id: "second" });
+    });
+    const { id: moodId } = await call(createMood, {
+      roomId,
+      name: "Both lights",
+      lights: ["light", "second"].map((capability) => ({
+        device: "counter",
+        capability,
+        state: { on: true, brightness: 10 },
+      })),
+    });
+    await call(scheduleMood, { ...slot, moodId });
+    expect((await call(slotMotion, arrive)).sent).toBe(2);
+    for (const capability of ["light", "second"]) {
+      await changeDevice("counter", (d) => {
+        d.capabilities = d.capabilities.map((cap) =>
+          cap.id === capability
+            ? { ...lightCapability({ on: true, brightness: 10 }), id: cap.id }
+            : cap,
+        );
+      });
+    }
+    state.commands.length = 0;
+    expect((await call(slotMotion, quiet)).sent).toBe(2);
+    expect(
+      state.commands.map(({ capability, command }) => [capability, command]),
+    ).toEqual([
+      ["light", { on: false }],
+      ["second", { on: false }],
+    ]);
+  });
+  it("leaves lights owned by an earlier occurrence on during the next occurrence", async () => {
+    const { call, slot, show, state } = await kitchen();
+    await call(scheduleMood, slot);
+    expect((await call(slotMotion, arrive)).sent).toBe(1);
+    await show(10);
+    state.commands.length = 0;
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 31, 1)));
+    expect((await call(slotMotion, quiet)).sent).toBe(0);
+    expect(state.commands).toEqual([]);
+  });
+  it("keeps the saved manual turn-on rule while a motion slot holds", async () => {
+    const { call, slot, show, state, changeDevice } = await kitchen();
+    await show(60);
+    await changeDevice("counter", (d) => {
+      d.capabilities = [lightCapability({ on: false, brightness: 60 })];
+    });
+    const fallback = state.entities.get("turn-on:kitchen")?.state as TurnOn;
+    expect(fallback).toMatchObject({
+      lights: [{ device: "counter", capability: "light", state: { on: true } }],
+      rank: "previous",
+      until: null,
+    });
+    await call(scheduleMood, slot);
+    expect(state.entities.get("turn-on:kitchen")?.state).toEqual(fallback);
   });
   it("relinquishes the timer after a manual change even if the old brightness returns", async () => {
     const { call, slot, show } = await kitchen();

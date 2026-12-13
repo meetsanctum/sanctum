@@ -59,16 +59,11 @@ export function turnOnRule(input: {
     );
     const rule: TurnOn = {
       placeId: roomId,
-      lights: lights
-        .filter(
-          (light) =>
-            scheduled.mood.includeNewLights !== false || own.has(keyOf(light)),
-        )
-        .map((light) => ({
-          device: light.device.id,
-          capability: light.capability.id,
-          state: own.get(keyOf(light)) ?? { on: false },
-        })),
+      lights: lights.map((light) => ({
+        device: light.device.id,
+        capability: light.capability.id,
+        state: own.get(keyOf(light)) ?? { on: false },
+      })),
       until: scheduled.until.toISOString(),
       rank: "chosen",
     };

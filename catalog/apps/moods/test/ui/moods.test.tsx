@@ -114,7 +114,7 @@ async function show(
 }
 
 const button = (text: string) =>
-  [...container.querySelectorAll("button")].find(
+  [...document.querySelectorAll("button")].find(
     (each) =>
       each.textContent === text || each.getAttribute("aria-label") === text,
   );
@@ -153,15 +153,6 @@ async function report(device: DeviceInfo) {
 }
 
 beforeEach(() => {
-  // jsdom has no native modal focus handling.
-  if (!HTMLDialogElement.prototype.showModal) {
-    HTMLDialogElement.prototype.showModal = function () {
-      this.open = true;
-    };
-    HTMLDialogElement.prototype.close = function () {
-      this.open = false;
-    };
-  }
   // Radix's slider measures itself.
   vi.stubGlobal(
     "ResizeObserver",
@@ -303,7 +294,7 @@ describe("the mood editor", () => {
     await show(MoodPage, { room: "office" });
     await typeName("Blue hour");
     await pressTile("Lamp");
-    expect(container.querySelector("dialog")).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     const [device, draft] = openDevice.mock.lastCall!;
     expect(device).toBe("lamp");
     expect(draft).toMatchObject({
@@ -394,6 +385,34 @@ describe("the mood editor", () => {
     });
   });
 
+  it("cancels the icon picker with Escape and returns focus without changing the icon", async () => {
+    await show(MoodPage, { room: "office" });
+    const opener = button("Icon")!;
+    const icon = opener.getAttribute("aria-description");
+    opener.focus();
+    await press("Icon");
+    const selected = document.querySelector<HTMLElement>(
+      '[role="dialog"] [aria-checked="true"]',
+    )!;
+    expect(document.activeElement).toBe(selected);
+    await act(async () => {
+      selected.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(opener.getAttribute("aria-description")).toBe(icon);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("captures a new mood from the room's lights as they are", async () => {
     await show(MoodPage, { room: "office" });
     expect(button("Save")?.disabled).toBe(true);
@@ -402,7 +421,7 @@ describe("the mood editor", () => {
     await press("Icon");
     await press("moon");
     expect(button("Icon")?.getAttribute("aria-description")).toBe("moon");
-    expect(container.querySelector("dialog")).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     await press("Save");
     expect(calls("moods.createMood")).toEqual([
       {

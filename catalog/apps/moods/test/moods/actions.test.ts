@@ -380,6 +380,20 @@ describe("the mood actions", () => {
     expect(await call(listMoods, {})).toEqual([]);
   });
 
+  it("previews only listed lights while another room light stays on", async () => {
+    const { call, sent } = home();
+    expect(
+      await call(previewMood, {
+        roomId: "office",
+        lights: [relaxLights[0]],
+        onlyListed: true,
+      }),
+    ).toEqual({ switched: 1, failed: [] });
+    expect(sent()).toEqual([
+      ["desk", { on: true, brightness: 40, colorTemperature: 400 }],
+    ]);
+  });
+
   it("puts a light back off with the level and colour it comes back at", async () => {
     const { call, sent } = home();
     const putBack = [

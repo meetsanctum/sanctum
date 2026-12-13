@@ -117,7 +117,11 @@ describe("a room's schedule", () => {
       preset: "reading",
       includeNewLights: false,
     });
-    expect(turnOn()?.lights).toEqual([focusLights[0]]);
+    expect(turnOn()?.lights).toEqual([
+      focusLights[0],
+      { device: "ceiling", capability: "light", state: { on: false } },
+      { device: "shelf", capability: "light", state: { on: false } },
+    ]);
     await call(applySchedule, { roomId: "office", minute: 540 });
     expect(state.commands.map((c) => c.device)).toEqual(["desk"]);
     state.commands.length = 0;

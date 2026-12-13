@@ -42,6 +42,7 @@ export * from "./widget-card";
 export * from "./widget-icons";
 export * from "./words";
 export { Button, buttonVariants } from "./components/ui/button";
+export { Dialog, DialogContent, DialogTitle } from "./components/ui/dialog";
 export { Input } from "./components/ui/input";
 export {
   InputOTP,

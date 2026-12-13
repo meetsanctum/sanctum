@@ -4,6 +4,9 @@ import {
   artworkOf,
   Button,
   Card,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Switch,
   PageBar,
   Problem,
@@ -43,35 +46,54 @@ export function EditorDialog(props: {
   children: ReactNode;
 }) {
   const { words } = useWords(moodsWords);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    element.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-    return () => element.close();
-  }, []);
+  const dialog = useRef<HTMLDivElement>(null);
+  const opener = useRef(
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
   return (
-    <dialog
-      ref={dialog}
-      aria-label={props.title}
-      onCancel={props.onCancel}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[21rem] max-w-[calc(100%-1.5rem)] rounded-xl bg-popover p-0 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/50"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onCancel();
+      }}
     >
-      <div className="grid shrink-0 grid-cols-[minmax(4rem,1fr)_minmax(0,auto)_minmax(4rem,1fr)] items-center gap-2 px-4 py-3">
-        <h2 className="col-start-2 m-0 truncate text-xl font-normal">
-          {props.title}
-        </h2>
-        <Button
-          type="button"
-          size="bar-wide"
-          className="justify-self-end"
-          onClick={props.onDone}
-        >
-          {words.done}
-        </Button>
-      </div>
-      {props.children}
-    </dialog>
+      <DialogContent
+        ref={dialog}
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          const selected = dialog.current?.querySelector<HTMLElement>(
+            '[aria-checked="true"]',
+          );
+          if (selected) {
+            event.preventDefault();
+            selected.focus();
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          opener.current?.focus();
+        }}
+        onInteractOutside={(event) => event.preventDefault()}
+        className="max-h-[calc(100dvh-2rem)] w-[21rem] max-w-[calc(100%-1.5rem)] overflow-y-auto p-0"
+      >
+        <div className="grid shrink-0 grid-cols-[minmax(4rem,1fr)_minmax(0,auto)_minmax(4rem,1fr)] items-center gap-2 px-4 py-3">
+          <DialogTitle className="col-start-2 m-0 truncate text-xl leading-normal font-normal">
+            {props.title}
+          </DialogTitle>
+          <Button
+            type="button"
+            size="bar-wide"
+            className="justify-self-end"
+            onClick={props.onDone}
+          >
+            {words.done}
+          </Button>
+        </div>
+        {props.children}
+      </DialogContent>
+    </Dialog>
   );
 }
 

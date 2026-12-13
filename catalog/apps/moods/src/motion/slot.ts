@@ -4,6 +4,7 @@ import {
   workflowsManagePermission,
   type DeviceEvent,
 } from "@meetsanctum/app-sdk";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 import { sendCommands, failedLight } from "../lights.js";
@@ -53,11 +54,18 @@ export function followMotionLights(event: DeviceEvent) {
     const expected = run.lights.find(
       (light) => light.device === device.id && light.capability === cap.id,
     );
+    const changed =
+      event.name !== "device.changed" ||
+      !isDeepStrictEqual(
+        cap.state,
+        event.before.capabilities.find((before) => before.id === cap.id)?.state,
+      );
     if (
       event.name === "device.removed" ||
       device.roomId !== roomId ||
       device.availability === "offline" ||
-      (expected ? !showsState(cap.state, expected.state) : cap.state?.on)
+      (changed &&
+        (expected ? !showsState(cap.state, expected.state) : cap.state?.on))
     ) {
       forgetMotion(roomId);
       return;
