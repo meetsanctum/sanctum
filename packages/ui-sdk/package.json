@@ -1,6 +1,6 @@
 {
   "name": "@meetsanctum/ui-sdk",
-  "version": "0.1.102",
+  "version": "0.1.103",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./charts": "./src/charts/index.ts",
+    "./pickers": "./src/pickers.ts",
     "./theme.css": "./src/theme.css"
   },
   "scripts": {
@@ -24,6 +25,7 @@
     "@fontsource/inter": "5.3.0",
     "@tailwindcss/vite": "^4.3.3",
     "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
     "cn": "^0.5.0",
     "eslint-scope": "^9.1.2",
     "lucide-react": "^1.61.0",

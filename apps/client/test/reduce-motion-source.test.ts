@@ -119,15 +119,15 @@ it("guards each zoom, slide or spin under Reduce motion", () => {
 // The shell's overlays follow one rule: each fades in and out with Reduce
 // motion on or off, and moves as well only with it off.
 it.each([
-  ["dropdown-menu", "dropdown-menu-content"],
-  ["dropdown-menu", "dropdown-menu-sub-content"],
-  ["popover", "popover-content"],
-  ["dialog", "dialog-content"],
+  ["apps/client", "dropdown-menu", "dropdown-menu-content"],
+  ["apps/client", "dropdown-menu", "dropdown-menu-sub-content"],
+  ["packages/ui-sdk", "popover", "popover-content"],
+  ["apps/client", "dialog", "dialog-content"],
 ])(
-  "%s's %s always fades and moves only with Reduce motion off",
-  (file, slot) => {
+  "%s's %s's %s always fades and moves only with Reduce motion off",
+  (dir, file, slot) => {
     const source = readFileSync(
-      join(root, `apps/client/src/components/ui/${file}.tsx`),
+      join(root, `${dir}/src/components/ui/${file}.tsx`),
       "utf8",
     );
     const [, className = ""] =

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.102",
+  "version": "0.1.103",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -172,6 +172,22 @@
       "WeekRangeChartProps",
       "WeekRangeFormat",
       "evenScaleOf"
+    ],
+    "@meetsanctum/ui-sdk/pickers": [
+      "Command",
+      "CommandEmpty",
+      "CommandGroup",
+      "CommandInput",
+      "CommandItem",
+      "CommandList",
+      "Popover",
+      "PopoverAnchor",
+      "PopoverContent",
+      "PopoverTrigger",
+      "ReadingGroup",
+      "ReadingOption",
+      "ReadingPicker",
+      "ReadingPickerProps"
     ]
   },
   "icons": [
@@ -2695,12 +2711,23 @@
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
       "    variant?: \"destructive\" | \"link\" | \"tile\" | \"option\" | \"row\" | \"status\" | \"default\" | \"ring\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"ring-ember\" | \"ring-sky\" | \"target-ember\" | \"target-sky\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"lights-switch\" | \"notification\" | null | undefined;",
-      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"line\" | \"label\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
+      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"line\" | \"label\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"reading\" | \"card\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
       "    asChild?: boolean;",
       "}): React.JSX.Element;",
       "export { Button, buttonVariants };"
+    ],
+    "components/ui/command.d.ts": [
+      "import * as React from \"react\";",
+      "import { Command as CommandPrimitive } from \"cmdk\";",
+      "declare function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>): React.JSX.Element;",
+      "declare function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>): React.JSX.Element;",
+      "declare function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>): React.JSX.Element;",
+      "declare function CommandEmpty({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>): React.JSX.Element;",
+      "declare function CommandGroup({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>): React.JSX.Element;",
+      "declare function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>): React.JSX.Element;",
+      "export { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, };"
     ],
     "components/ui/input-otp.d.ts": [
       "import * as React from \"react\";",
@@ -2737,6 +2764,18 @@
       "declare function NativeSelectOption({ className, ...props }: React.ComponentProps<\"option\">): React.JSX.Element;",
       "declare function NativeSelectOptGroup({ className, ...props }: React.ComponentProps<\"optgroup\">): React.JSX.Element;",
       "export { NativeSelect, NativeSelectOptGroup, NativeSelectOption };"
+    ],
+    "components/ui/popover.d.ts": [
+      "import * as React from \"react\";",
+      "import { Popover as PopoverPrimitive } from \"radix-ui\";",
+      "declare function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>): React.JSX.Element;",
+      "declare function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>): React.JSX.Element;",
+      "declare function PopoverContent({ className, align, sideOffset, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>): React.JSX.Element;",
+      "declare function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>): React.JSX.Element;",
+      "declare function PopoverHeader({ className, ...props }: React.ComponentProps<\"div\">): React.JSX.Element;",
+      "declare function PopoverTitle({ className, ...props }: React.ComponentProps<\"h2\">): React.JSX.Element;",
+      "declare function PopoverDescription({ className, ...props }: React.ComponentProps<\"p\">): React.JSX.Element;",
+      "export { Popover, PopoverAnchor, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger, };"
     ],
     "components/ui/scroll-area.d.ts": [
       "import * as React from \"react\";",
@@ -3305,6 +3344,11 @@
       "import type { Language } from \"@meetsanctum/app-sdk/languages\";",
       "export declare function percent(language: Language, value: number): string;"
     ],
+    "pickers.d.ts": [
+      "export { ReadingPicker, type ReadingGroup, type ReadingOption, type ReadingPickerProps, } from \"./reading-picker\";",
+      "export { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, } from \"./components/ui/command\";",
+      "export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger, } from \"./components/ui/popover\";"
+    ],
     "presses.d.ts": [
       "import { type LivePress } from \"@meetsanctum/app-sdk\";",
       "import type { Language } from \"@meetsanctum/app-sdk/languages\";",
@@ -3338,6 +3382,92 @@
       "    id?: string;",
       "    children: string;",
       "}): import(\"react\").JSX.Element;"
+    ],
+    "reading-picker-words.d.ts": [
+      "export declare const readingPickerWords: {",
+      "    en: {",
+      "        choose: string;",
+      "        cancel: string;",
+      "        search: string;",
+      "        noResults: (query: string) => string;",
+      "        empty: string;",
+      "        checking: string;",
+      "        age: (ms: number) => string;",
+      "        outOfDate: string;",
+      "        outOfDateSpoken: string;",
+      "        chosen: string;",
+      "        field: (label: string, parts: string[]) => string;",
+      "    };",
+      "    de: {",
+      "        readonly choose: string;",
+      "        readonly cancel: string;",
+      "        readonly search: string;",
+      "        readonly noResults: (query: string) => string;",
+      "        readonly empty: string;",
+      "        readonly checking: string;",
+      "        readonly age: (ms: number) => string;",
+      "        readonly outOfDate: string;",
+      "        readonly outOfDateSpoken: string;",
+      "        readonly chosen: string;",
+      "        readonly field: (label: string, parts: string[]) => string;",
+      "    };",
+      "};"
+    ],
+    "reading-picker-words.de.d.ts": [
+      "import type { Words } from \"@meetsanctum/app-sdk/words\";",
+      "import type { en } from \"./reading-picker-words.en\";",
+      "export declare const de: Words<typeof en>;"
+    ],
+    "reading-picker-words.en.d.ts": [
+      "export declare const en: {",
+      "    choose: string;",
+      "    cancel: string;",
+      "    search: string;",
+      "    noResults: (query: string) => string;",
+      "    empty: string;",
+      "    checking: string;",
+      "    age: (ms: number) => string;",
+      "    outOfDate: string;",
+      "    outOfDateSpoken: string;",
+      "    chosen: string;",
+      "    field: (label: string, parts: string[]) => string;",
+      "};"
+    ],
+    "reading-picker.d.ts": [
+      "import { type ReactNode } from \"react\";",
+      "export type ReadingOption = {",
+      "    id: string;",
+      "    name: string;",
+      "    detail?: string;",
+      "    value?: string;",
+      "    at?: string;",
+      "    stale?: boolean;",
+      "    usedFor?: string;",
+      "    unavailable?: string;",
+      "};",
+      "export type ReadingGroup = {",
+      "    heading?: string;",
+      "    options: readonly ReadingOption[];",
+      "};",
+      "export type ReadingPickerProps = {",
+      "    id?: string;",
+      "    label: string;",
+      "    value: string | null;",
+      "    onChange: (id: string | null) => void;",
+      "    groups: readonly ReadingGroup[];",
+      "    none?: {",
+      "        label: string;",
+      "        detail: string;",
+      "    };",
+      "    disabled?: boolean;",
+      "    invalid?: boolean;",
+      "    \"aria-describedby\"?: string;",
+      "    searchThreshold?: number;",
+      "    noResults?: (query: string) => string;",
+      "    empty?: string;",
+      "    emptyAction?: ReactNode;",
+      "};",
+      "export declare function ReadingPicker(props: ReadingPickerProps): import(\"react\").JSX.Element;"
     ],
     "reduce-effects.d.ts": [
       "export declare const isEffectsReduced: () => boolean;",

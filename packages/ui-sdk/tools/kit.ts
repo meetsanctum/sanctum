@@ -11,8 +11,8 @@ import { iconModules, lucideDir, lucideIcons, sdkModule } from "./icons.js";
 // The kit: React, React DOM, React's JSX runtime and ui-sdk, as the modules
 // every app page imports, served by the core from its own image so every app
 // shares one look and one set of fixes. It comes in parts, so a page loads
-// what it uses: React, ui-sdk without its icons or charts, its charts, and
-// one module per icon. kit.json says what it is and which module answers
+// what it uses: React, ui-sdk without its icons, charts or pickers, its
+// charts, its pickers, and one module per icon. kit.json says what it is and which module answers
 // which import.
 
 /** The kit's bridge with the shell, which a client must speak to show its pages. */
@@ -45,6 +45,9 @@ const require = createRequire(import.meta.url);
 /** ui-sdk's charts, a module of their own so a page that charts nothing loads none of them. */
 export const chartsModule = `${sdkModule}/charts`;
 
+/** ui-sdk's pickers, a module of their own so a page that picks nothing loads none of cmdk or the popover. */
+export const pickersModule = `${sdkModule}/pickers`;
+
 /** Which module of the kit answers each import a page makes. */
 export const kitImports: Readonly<Record<string, string>> = {
   react: "react.js",
@@ -53,6 +56,7 @@ export const kitImports: Readonly<Record<string, string>> = {
   "react-dom/client": "react-dom-client.js",
   [sdkModule]: "ui-sdk.js",
   [chartsModule]: "charts.js",
+  [pickersModule]: "pickers.js",
   [iconModules]: "icons/",
 };
 
@@ -164,6 +168,9 @@ function kitModules(files: ReadonlySet<string>): Plugin {
       if (what === "charts") {
         return `export * from "${join(sdkRoot, "src/charts/index.ts")}";`;
       }
+      if (what === "pickers") {
+        return `export * from "${join(sdkRoot, "src/pickers.ts")}";`;
+      }
       if (what.startsWith("icon:")) {
         const file = what.slice("icon:".length);
         if (!files.has(file)) throw new Error(`No icon ${file}`);
@@ -186,6 +193,7 @@ export async function buildKit(
     "react-dom-client": `${virtual}react-dom/client`,
     "ui-sdk": `${virtual}ui-sdk`,
     charts: `${virtual}charts`,
+    pickers: `${virtual}pickers`,
   };
   for (const file of files) input[`icons/${file}`] = `${virtual}icon:${file}`;
   const waveLicence = readFileSync(

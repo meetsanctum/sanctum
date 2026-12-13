@@ -3,6 +3,10 @@ import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
 import { SearchIcon } from "lucide-react";
 
+// shadcn's Command (cmdk) with Sanctum's changes: its search icon is hidden
+// from screen readers, which hear the field's own name, and a search field
+// takes the 16 px text a phone needs to keep from zooming in on it.
+
 function Command({
   className,
   ...props
@@ -32,7 +36,7 @@ function CommandInput({
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+          "h-full w-full bg-transparent text-base outline-hidden md:text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
         {...props}
