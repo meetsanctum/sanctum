@@ -640,3 +640,44 @@ it.each([899999, 900000, 960000, null])(
       ]);
   },
 );
+
+it.each(["flow", "back", "outside"] as const)(
+  "preserves the reporting interval when the original %s probe is restored",
+  async (field) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
+    const data = initial();
+    data.canReadSensors = true;
+    data.settings.distribution = "floor";
+    const binding = { device: "pipes", capability: field, intervalMinutes: 5 };
+    data.settings[field] = binding;
+    data.sensors = [
+      {
+        ...binding,
+        intervalMinutes: null,
+        name: "Pipe temperature",
+        available: true,
+        at: "2026-12-12T11:44:00Z",
+        value: 28.6,
+      },
+    ];
+    const { el, call, render, press, select } = mount(data);
+    await render();
+    await press("Settings");
+    const label = {
+      flow: "Flow",
+      back: "Return",
+      outside: "Outside temperature",
+    }[field];
+    await select(label, field === "outside" ? "none" : "");
+    await select(label, JSON.stringify([binding.device, binding.capability]));
+    expect(displayed(el, field)).toEqual(["Pipe temperature", "Out of date"]);
+    await press("Save");
+    expect(call).toHaveBeenCalledWith("energy.update", {
+      revision: 7,
+      change: { type: "setup", settings: data.settings },
+    });
+    expect(el.querySelector("form")).toBeNull();
+    expect(el.textContent).toContain("Out of date");
+  },
+);

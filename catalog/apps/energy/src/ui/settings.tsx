@@ -159,13 +159,16 @@ export function Settings({
         options={choices}
         onChange={(id) => {
           const sensor = data.sensors.find((p) => key(p) === id);
+          const original = data.settings[field];
           patch({
             [field]: sensor
-              ? {
-                  device: sensor.device,
-                  capability: sensor.capability,
-                  intervalMinutes: null,
-                }
+              ? original && typeof original === "object" && key(original) === id
+                ? original
+                : {
+                    device: sensor.device,
+                    capability: sensor.capability,
+                    intervalMinutes: null,
+                  }
               : id || null,
           });
         }}

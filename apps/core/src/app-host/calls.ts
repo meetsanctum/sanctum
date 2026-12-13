@@ -627,8 +627,7 @@ export function createCoreCalls(options: {
     // has in its frame already: it needs no permission.
     async homeClock() {
       open();
-      const { timeZone, hourCycle } = options.places.clock();
-      const language = options.places.list().home.language ?? "en";
+      const { timeZone, hourCycle, language } = options.places.clock();
       return { timeZone, hourCycle, language };
     },
 
