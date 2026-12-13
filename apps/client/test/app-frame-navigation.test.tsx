@@ -160,6 +160,15 @@ it("opens the selected speaker and keeps its detail open when the frame asks for
 });
 
 it("edits just the chosen light in the regular detail and returns changes to the page", async () => {
+  // The regular detail mounts the light's history charts when it reopens.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const { iframe, port, said } = await connect();
   await send(port, { type: "ready" });
   await send(port, { type: "bar", title: app.name, actions: [], revision: 1 });
