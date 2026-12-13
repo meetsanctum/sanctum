@@ -349,8 +349,8 @@ function MoodEditor(props: {
   const canUndoPreset = undo?.action === "preset";
   const undoButton = undo && (
     <Button
-      variant={canUndoPreset ? "ghost" : "outline"}
-      size={canUndoPreset ? "bar" : "back"}
+      variant="outline"
+      size="back"
       aria-label={words.undo}
       title={words.undo}
       aria-description={
@@ -371,9 +371,7 @@ function MoodEditor(props: {
       }}
     >
       <icons.Undo2 aria-hidden="true" />
-      {!canUndoPreset && (
-        <span className="hidden @min-[23rem]:inline">{words.undo}</span>
-      )}
+      <span className="hidden @min-[23rem]:inline">{words.undo}</span>
     </Button>
   );
   return (

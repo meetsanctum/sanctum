@@ -277,7 +277,8 @@ describe("the mood editor", () => {
     );
     expect(chevron()).toBeNull();
     expect(button("Browse presets")?.nextElementSibling).toBe(button("Undo"));
-    expect(button("Undo")?.textContent).toBe("");
+    expect(button("Undo")?.dataset.variant).toBe("outline");
+    expect(button("Undo")?.textContent).toBe("Undo");
     expect(button("Undo")?.querySelector("svg")).toBeTruthy();
     await press("Browse presets");
     expect(button("Aurora")?.getAttribute("aria-pressed")).toBe("true");
