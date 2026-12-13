@@ -7,6 +7,7 @@ CREATE TABLE `outside_choice` (
 	`capability_id` text,
 	`removed_name` text,
 	`weather_history_kept` integer DEFAULT true NOT NULL,
+	`weather_history_from` integer,
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint

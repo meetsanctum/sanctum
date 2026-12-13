@@ -1,1 +1,0 @@
-ALTER TABLE `outside_choice` ADD `weather_history_from` integer;

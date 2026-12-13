@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "02aa62bd-b3fe-418f-b43c-d4c6d1979cb6",
+  "id": "a27847c9-925a-4497-8c7c-3a8ab3ca6fd7",
   "prevId": "8a757448-0920-4cb5-a0d0-2ce61dd4827c",
   "tables": {
     "activity": {
@@ -2670,6 +2670,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": true
+        },
+        "weather_history_from": {
+          "name": "weather_history_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "updated_at": {
           "name": "updated_at",
