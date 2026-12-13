@@ -14,7 +14,7 @@ const cli = async (...args: string[]) =>
 
 // An isolated bridge stands in for the wired interface. No household network,
 // host socket, device or existing controller is used.
-it("keeps the controller identity and closes a live private WebSocket on revocation", async () => {
+it("exchanges LAN traffic, keeps the controller identity and closes a live private WebSocket on revocation", async () => {
   const tag = randomBytes(4).toString("hex");
   vi.stubEnv("SANCTUM_STACK", "test-matter-" + tag);
   const parent = "test" + tag;
@@ -55,7 +55,9 @@ it("keeps the controller identity and closes a live private WebSocket on revocat
   const service = stacked("sanctum-matter-server");
   const holder = stacked("sanctum-service-matter-server-holder");
   const client = service + "-client";
+  const carrier = service + "-carrier";
   const peer = service + "-peer";
+  const probe = service + "-probe";
   const helper = service + ":test";
   const docker = createDockerClient();
   const dataDir = await mkdtemp(join(tmpdir(), "sanctum-matter-"));
@@ -83,7 +85,7 @@ it("keeps the controller identity and closes a live private WebSocket on revocat
       "--network",
       parent,
       "--name",
-      peer,
+      carrier,
       helper,
       "sleep",
       "600",
@@ -154,6 +156,109 @@ it("keeps the controller identity and closes a live private WebSocket on revocat
       return cli("logs", client);
     }
     const identity = await start();
+    await cli(
+      "run",
+      "--detach",
+      "--network",
+      lan.network,
+      "--ip",
+      "192.168.219.33",
+      "--ip6",
+      subnet + "33",
+      "--name",
+      peer,
+      helper,
+      "node",
+      "-e",
+      `
+      const dgram = require("node:dgram");
+      let ready = 0;
+      for (const type of ["udp4", "udp6"]) {
+        const udp = dgram.createSocket({ type, ipv6Only: type === "udp6" });
+        udp.bind(45678, () => { if (++ready === 4) console.log("ready"); });
+        udp.on("message", (message, remote) => {
+          console.log(type + ":" + remote.address + ":" + message);
+          udp.send("reply:" + message, remote.port, remote.address);
+        });
+        const group = type === "udp4" ? "224.0.0.251" : "ff02::fb";
+        const iface = type === "udp4" ? "192.168.219.33" : "::%eth0";
+        const target = type === "udp4" ? group : group + "%eth0";
+        const mdns = dgram.createSocket({ type, reuseAddr: true, ipv6Only: type === "udp6" });
+        mdns.bind(5353, () => {
+          mdns.addMembership(group, iface);
+          mdns.setMulticastInterface(iface);
+          if (++ready === 4) console.log("ready");
+        });
+        mdns.on("message", message => {
+          if (String(message) === "mdns-" + type + "-${tag}") {
+            mdns.send("reply:" + message, 5353, target);
+          }
+        });
+      }
+      `,
+    );
+    await expect
+      .poll(() => cli("logs", peer), { timeout: 6000 })
+      .toContain("ready");
+    // The probe shares the controller's filtered namespace. Every reply
+    // must cross the macvlan link; the private socket cannot satisfy it.
+    expect(
+      await cli(
+        "run",
+        "--rm",
+        "--name",
+        probe,
+        "--network",
+        "container:" + holder,
+        helper,
+        "node",
+        "-e",
+        `
+        const dgram = require("node:dgram");
+        const pending = new Set(["udp4", "udp6", "mdns-udp4", "mdns-udp6"]);
+        setTimeout(() => {
+          console.error("Missing replies: " + [...pending]);
+          process.exit(1);
+        }, 8000);
+        function received(key, message) {
+          if (String(message) !== "reply:" + key + "-${tag}") return;
+          pending.delete(key);
+          if (!pending.size) {
+            console.log("IPv4, IPv6 and mDNS replies received");
+            process.exit(0);
+          }
+        }
+        for (const type of ["udp4", "udp6"]) {
+          const address = type === "udp4" ? "192.168.219.33" : "${subnet}33";
+          const local = type === "udp4" ? "192.168.219.22" : "${subnet}22";
+          const udp = dgram.createSocket({ type, ipv6Only: type === "udp6" });
+          udp.on("message", (message, remote) => {
+            if (remote.address === address) received(type, message);
+          });
+          udp.bind(0, local, () => {
+            const send = () => udp.send(type + "-${tag}", 45678, address);
+            send();
+            setInterval(send, 200);
+          });
+          const group = type === "udp4" ? "224.0.0.251" : "ff02::fb";
+          const iface = type === "udp4" ? local : "::%eth0";
+          const target = type === "udp4" ? group : group + "%eth0";
+          const mdns = dgram.createSocket({ type, reuseAddr: true, ipv6Only: type === "udp6" });
+          mdns.on("message", message => received("mdns-" + type, message));
+          mdns.bind(5353, () => {
+            mdns.addMembership(group, iface);
+            mdns.setMulticastInterface(iface);
+            const send = () => mdns.send("mdns-" + type + "-${tag}", 5353, target);
+            send();
+            setInterval(send, 200);
+          });
+        }
+        `,
+      ),
+    ).toBe("IPv4, IPv6 and mDNS replies received");
+    const traffic = await cli("logs", peer);
+    expect(traffic).toContain("udp4:192.168.219.22:udp4-" + tag);
+    expect(traffic).toContain("udp6:" + subnet + "22:udp6-" + tag);
     await services.release(name, lan.app);
     await expect.poll(() => cli("logs", client)).toBe(identity + "\nclosed");
     expect(services.status(name).state).toBe("off");
@@ -164,7 +269,7 @@ it("keeps the controller identity and closes a live private WebSocket on revocat
   } finally {
     serviceDefinitions.splice(0, serviceDefinitions.length, ...previous);
     vi.unstubAllEnvs();
-    for (const container of [client, service, holder, peer])
+    for (const container of [client, service, holder, probe, peer, carrier])
       await cli("rm", "-f", "-v", container).catch(() => {});
     for (const volume of [socket.volume, ...definition.dataVolumes!])
       await cli("volume", "rm", volume).catch(() => {});

@@ -41,6 +41,7 @@ afterEach(async () => {
 
 async function setup(config = setting) {
   const definition = matterServer(config);
+  definition.lan!.app = "sanctum.example";
   const previous = serviceDefinitions.splice(
     0,
     serviceDefinitions.length,
@@ -92,7 +93,7 @@ async function setup(config = setting) {
 it("accepts only its owner with every scope and waits for a configured link", async () => {
   const { services, docker, lan, ask } = await setup("invalid");
   await expect(
-    services.need(name, "sanctum.example", lan.scopes),
+    services.need(name, "sanctum.other", lan.scopes),
   ).rejects.toThrow();
   await expect(services.need(name, lan.app, ["udp", "ipv6"])).rejects.toThrow();
   expect(services.status(name).state).toBe("off");
@@ -207,7 +208,7 @@ it("mounts only the socket read-only for the registered app declaring every requ
     Target: lan.socket!.path,
     ReadOnly: true,
   });
-  expect(await run("sanctum.example", permissions)).not.toContainEqual(mount);
+  expect(await run("sanctum.other", permissions)).not.toContainEqual(mount);
   expect(await run(lan.app, permissions)).toContainEqual(mount);
   expect(await run(lan.app, permissions.slice(0, -1))).not.toContainEqual(
     mount,
