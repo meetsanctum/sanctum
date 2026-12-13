@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 
+import { realStack } from "./real-stack.js";
 import { createDockerClient } from "../src/docker.js";
 
 const run = promisify(exec);
@@ -35,7 +36,6 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
       },
     }),
   );
-  const { nodeImage } = await import("../src/apps/containers.js");
   const { stacked } = await import("../src/stack.js");
   const { createOperations } = await import("../src/operations.js");
   const { createServices } = await import("../src/services/services.js");
@@ -57,6 +57,8 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
   const client = service + "-client";
   const carrier = service + "-carrier";
   const peer = service + "-peer";
+  const other = service + "-other";
+  const remote = "fd55:" + tag.slice(0, 4) + ":" + tag.slice(4) + "::";
   const probe = service + "-probe";
   const helper = service + ":test";
   const docker = createDockerClient();
@@ -70,14 +72,7 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
       "com.docker.network.bridge.name=" + parent,
       parent,
     );
-    await new Promise<void>((resolve, reject) => {
-      const build = exec(
-        "docker",
-        ["build", "--quiet", "-t", helper, "-"],
-        (e) => (e ? reject(e) : resolve()),
-      );
-      build.stdin!.end(`FROM ${nodeImage}\nRUN apk add --no-cache nftables\n`);
-    });
+    await realStack("test-matter").build("apps/manager/Dockerfile", helper);
     // A bridge without a live port has no carrier.
     await cli(
       "run",
@@ -155,7 +150,19 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
         .toMatch(/^\d+$/);
       return cli("logs", client);
     }
+    expect(await services.matterDiagnostics()).toEqual({
+      service: "off",
+      network: "inactive",
+    });
     const identity = await start();
+    expect(await services.matterDiagnostics()).toEqual({
+      service: "running",
+      network: "checked",
+      ipv6: "configured",
+      multicast: { ipv4: "quiet", ipv6: "quiet" },
+      thread: "unknown",
+      routes: null,
+    });
     await cli(
       "run",
       "--detach",
@@ -172,6 +179,27 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
       "-e",
       `
       const dgram = require("node:dgram");
+      const dns = require("dns-packet");
+      const instance = "plug._matter._tcp.local";
+      const records = {
+        type:"response", flags:dns.AUTHORITATIVE_ANSWER,
+        answers:[
+          {name:"_matter._tcp.local",type:"PTR",ttl:120,data:instance},
+          {name:"_meshcop._udp.local",type:"PTR",ttl:120,data:"router._meshcop._udp.local"},
+        ],
+        additionals:[
+          {name:instance,type:"SRV",ttl:120,data:{target:"device.local",port:5540}},
+          {name:"device.local",type:"AAAA",ttl:120,data:"${subnet}33"},
+          // A reflected record from a subnet beyond the controller's grant.
+          {name:"device.local",type:"AAAA",ttl:120,data:"${remote}33"},
+        ]
+      };
+      let answer = dns.encode(records);
+      process.on("SIGUSR2", () => {
+        records.answers.pop();
+        answer = dns.encode(records);
+        console.log("without Thread");
+      });
       let ready = 0;
       for (const type of ["udp4", "udp6"]) {
         const udp = dgram.createSocket({ type, ipv6Only: type === "udp6" });
@@ -192,6 +220,8 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
         mdns.on("message", message => {
           if (String(message) === "mdns-" + type + "-${tag}") {
             mdns.send("reply:" + message, 5353, target);
+          } else if (message.length > 12 && message.includes("_meshcop") && !(message[2] & 128)) {
+            mdns.send(answer,5353,target);
           }
         });
       }
@@ -200,6 +230,17 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
     await expect
       .poll(() => cli("logs", peer), { timeout: 6000 })
       .toContain("ready");
+    // This peer also advertises its address on a second, isolated subnet.
+    await cli(
+      "network",
+      "create",
+      "--internal",
+      "--ipv6",
+      "--subnet",
+      remote + "/64",
+      other,
+    );
+    await cli("network", "connect", "--ip6", remote + "33", other, peer);
     // The probe shares the controller's filtered namespace. Every reply
     // must cross the macvlan link; the private socket cannot satisfy it.
     expect(
@@ -259,7 +300,63 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
     const traffic = await cli("logs", peer);
     expect(traffic).toContain("udp4:192.168.219.22:udp4-" + tag);
     expect(traffic).toContain("udp6:" + subnet + "22:udp6-" + tag);
+    expect(await services.matterDiagnostics()).toEqual({
+      service: "running",
+      network: "checked",
+      ipv6: "configured",
+      multicast: { ipv4: "observed", ipv6: "observed" },
+      thread: "seen",
+      routes: { selected: 1, outsideNetwork: 1, unreachable: 0 },
+    });
+    const adjust = (...args: string[]) =>
+      cli(
+        "run",
+        "--rm",
+        "--network",
+        "container:" + holder,
+        "--cap-add",
+        "NET_ADMIN",
+        helper,
+        ...args,
+      );
+    await cli("kill", "--signal", "USR2", peer);
+    await expect.poll(() => cli("logs", peer)).toContain("without Thread");
+    await adjust("ip", "-6", "route", "add", "unreachable", subnet + "33/128");
+    expect(await services.matterDiagnostics()).toMatchObject({
+      ipv6: "configured",
+      thread: "not-seen",
+      routes: { selected: 0, outsideNetwork: 1, unreachable: 1 },
+    });
+    await adjust(
+      "nft",
+      "insert",
+      "rule",
+      "inet",
+      "sanctum",
+      "output",
+      "udp",
+      "dport",
+      "5353",
+      "drop",
+    );
+    expect(await services.matterDiagnostics()).toMatchObject({
+      service: "running",
+      network: "checked",
+      ipv6: "configured",
+      multicast: { ipv4: "blocked", ipv6: "blocked" },
+      thread: "unknown",
+      routes: null,
+    });
+    await adjust("ip", "-6", "addr", "del", subnet + "22/64", "dev", "eth0");
+    expect(await services.matterDiagnostics()).toMatchObject({
+      ipv6: "missing",
+      routes: null,
+    });
     await services.release(name, lan.app);
+    expect(await services.matterDiagnostics()).toEqual({
+      service: "off",
+      network: "inactive",
+    });
     await expect.poll(() => cli("logs", client)).toBe(identity + "\nclosed");
     expect(services.status(name).state).toBe("off");
     await expect(cli("inspect", service)).rejects.toThrow();
@@ -273,7 +370,7 @@ it("exchanges LAN traffic, keeps the controller identity and closes a live priva
       await cli("rm", "-f", "-v", container).catch(() => {});
     for (const volume of [socket.volume, ...definition.dataVolumes!])
       await cli("volume", "rm", volume).catch(() => {});
-    for (const network of [lan.network, parent])
+    for (const network of [lan.network, other, parent])
       await cli("network", "rm", network).catch(() => {});
     await cli("image", "rm", helper).catch(() => {});
     await rm(dataDir, { recursive: true, force: true });

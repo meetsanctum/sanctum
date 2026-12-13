@@ -42,6 +42,18 @@ async function manager() {
 }
 
 describe("the services API", () => {
+  it("reports an inactive controller without starting it or granting access", async () => {
+    const { server, services, docker } = await manager();
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/services/matter-server/diagnostics",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ service: "off", network: "inactive" });
+    expect(services.wanted().size).toBe(0);
+    expect(docker.containers.size).toBe(0);
+  });
+
   it("accepts only a registry service's named owner and exact network grants on the scoped route", async () => {
     const { server, services } = await manager();
     const url = "/api/services/example/apps/sanctum.example";

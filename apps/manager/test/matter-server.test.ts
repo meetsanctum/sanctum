@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough, Readable } from "node:stream";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
@@ -102,6 +104,10 @@ it("accepts only its owner with every scope and waits for a configured link", as
   expect(services.status(name)).toMatchObject({
     state: "waiting",
     problem: expect.stringContaining("SANCTUM_MATTER_LAN"),
+  });
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "waiting",
+    network: "unconfigured",
   });
   expect(docker.networks.size).toBe(0);
   expect(docker.containers.size).toBe(0);
@@ -213,4 +219,194 @@ it("mounts only the socket read-only for the registered app declaring every requ
   expect(await run(lan.app, permissions.slice(0, -1))).not.toContainEqual(
     mount,
   );
+});
+
+it("reports a controller failure independently of unavailable diagnostics and skips a restarted holder", async () => {
+  const { services, docker, ask, store } = await setup();
+  await ask();
+  await services.reconcile();
+  docker.container(service)!.health = "unhealthy";
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "failed",
+    network: "unavailable",
+  });
+  docker.container(service)!.health = "healthy";
+  docker.container(holder)!.startedAt = new Date(0);
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "running",
+    network: "inactive",
+  });
+  await store.update((draft) => {
+    draft.serviceLan![name] = ["udp", "ipv6"];
+  });
+  expect((await services.matterDiagnostics()).network).toBe("inactive");
+});
+
+it("shares a check and discards its reply when the grants change", async () => {
+  const { services, docker, ask, store } = await setup();
+  await ask();
+  await services.reconcile();
+  const output = new PassThrough();
+  const start = vi.fn(async () => output);
+  const exec = vi.fn(async () => ({ start }));
+  const get = docker.getContainer.bind(docker);
+  const id = docker.container(holder)!.id;
+  vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+    key === id ? Object.assign(get(key), { exec }) : get(key),
+  );
+  const first = services.matterDiagnostics();
+  const second = services.matterDiagnostics();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(exec).toHaveBeenCalledOnce();
+  await store.update((draft) => {
+    draft.serviceLan![name] = ["udp", "ipv6"];
+  });
+  output.end(
+    JSON.stringify({
+      ipv6: "configured",
+      multicast: { ipv4: "quiet", ipv6: "quiet" },
+      thread: "unknown",
+      routes: null,
+    }),
+  );
+  expect((await first).network).toBe("inactive");
+  expect((await second).network).toBe("inactive");
+  await services.matterDiagnostics();
+  expect(exec).toHaveBeenCalledOnce();
+});
+
+const diagnosticReport = {
+  ipv6: "configured",
+  multicast: { ipv4: "quiet", ipv6: "quiet" },
+  thread: "unknown",
+  routes: null,
+};
+
+it("keeps a valid diagnostic report when the runtime writes a warning", async () => {
+  const { services, docker, ask } = await setup();
+  await ask();
+  await services.reconcile();
+  const exec = vi.fn(async ({ Cmd }: { Cmd: string[] }) => ({
+    start: async () => {
+      expect(Cmd.slice(-6)).toEqual([
+        "timeout",
+        "5",
+        "node",
+        "matter-probe.ts",
+        "fd42::42",
+        "fd42::/64",
+      ]);
+      // Run the wrapper with a local probe, combining both streams as a TTY does.
+      const [command, ...args] = Cmd.slice(0, -6).concat(
+        process.execPath,
+        "-e",
+        `process.stderr.write("ExperimentalWarning: Type stripping\\n");
+         process.stdout.write(${JSON.stringify(JSON.stringify(diagnosticReport))});`,
+      );
+      const result = spawnSync(command!, args, {
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      return Readable.from([result.stdout, result.stderr]);
+    },
+  }));
+  const get = docker.getContainer.bind(docker);
+  const id = docker.container(holder)!.id;
+  vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+    key === id ? Object.assign(get(key), { exec }) : get(key),
+  );
+
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "running",
+    network: "checked",
+    ...diagnosticReport,
+  });
+});
+
+it.each([
+  { target: holder, change: "restarts" },
+  { target: holder, change: "is replaced" },
+  { target: service, change: "restarts" },
+  { target: service, change: "is replaced" },
+])(
+  "discards an active check when $target $change",
+  async ({ target, change }) => {
+    const { services, docker, ask } = await setup();
+    await ask();
+    await services.reconcile();
+    const output = new PassThrough();
+    const start = vi.fn(async () => output);
+    const get = docker.getContainer.bind(docker);
+    const id = docker.container(holder)!.id;
+    vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+      key === id
+        ? Object.assign(get(key), { exec: async () => ({ start }) })
+        : get(key),
+    );
+    const pending = services.matterDiagnostics();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+
+    const container = docker.container(target)!;
+    if (change === "restarts") {
+      container.startedAt = new Date(container.startedAt!.getTime() + 1000);
+    } else {
+      await docker.getContainer(container.id).remove();
+      const replacement = docker.run(container.options);
+      replacement.startedAt = container.startedAt;
+    }
+    output.end(JSON.stringify(diagnosticReport));
+
+    expect(await pending).toEqual({ service: "running", network: "inactive" });
+  },
+);
+
+it.each([
+  { response: "{", problem: "malformed JSON" },
+  {
+    response:
+      "ExperimentalWarning: Type stripping\n" +
+      JSON.stringify(diagnosticReport),
+    problem: "a warning before the report on stdout",
+  },
+  {
+    response: JSON.stringify({ ...diagnosticReport, ipv6: "invalid" }),
+    problem: "an invalid report field",
+  },
+  {
+    response: JSON.stringify(diagnosticReport).padEnd(1025, " "),
+    problem: "output exceeding 1024 characters",
+  },
+])("recovers after rejecting $problem", async ({ response }) => {
+  const { services, docker, ask } = await setup();
+  await ask();
+  await services.reconcile();
+  const invalid = new PassThrough();
+  const valid = new PassThrough();
+  const start = vi
+    .fn()
+    .mockResolvedValueOnce(invalid)
+    .mockResolvedValueOnce(valid);
+  const get = docker.getContainer.bind(docker);
+  const id = docker.container(holder)!.id;
+  vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+    key === id
+      ? Object.assign(get(key), { exec: async () => ({ start }) })
+      : get(key),
+  );
+  const first = services.matterDiagnostics();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+  invalid.write(response.slice(0, 512));
+  invalid.end(response.slice(512));
+  expect(await first).toEqual({ service: "running", network: "unavailable" });
+
+  const second = services.matterDiagnostics();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+  valid.end(JSON.stringify(diagnosticReport));
+  expect(await second).toEqual({
+    service: "running",
+    network: "checked",
+    ...diagnosticReport,
+  });
 });

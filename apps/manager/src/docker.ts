@@ -84,6 +84,9 @@ export type ContainerCreateOptions = {
 };
 
 export type DockerContainerLike = {
+  exec?: (
+    options: Docker.ExecCreateOptions,
+  ) => Promise<Pick<Docker.Exec, "start">>;
   inspect: () => Promise<ContainerInfo>;
   start: () => Promise<unknown>;
   stop: (options?: { t?: number }) => Promise<unknown>;

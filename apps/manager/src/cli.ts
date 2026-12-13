@@ -121,6 +121,13 @@ function services(args: string[]) {
   if (action === undefined) {
     return callServices("GET", "services");
   }
+  if (
+    action === "diagnostics" &&
+    service === "matter-server" &&
+    args.length === 2
+  ) {
+    return callServices("GET", "services/matter-server/diagnostics");
+  }
   if ((action === "need" || action === "release") && service && app) {
     return callServices(
       action === "need" ? "PUT" : "DELETE",
@@ -198,6 +205,7 @@ async function main(
     [
       "Usage: cli.js update [version] | status | health | ca | core-health",
       "       cli.js services [need|release <service> <app>]",
+      "       cli.js services diagnostics matter-server",
       "       cli.js coordinator [choose <path> [adapter]]",
     ].join("\n"),
   );

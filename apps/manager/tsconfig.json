@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "vitest.docker.config.ts"]
+  "include": ["matter-probe.ts", "src", "test", "vitest.docker.config.ts"]
 }
