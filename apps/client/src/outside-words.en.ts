@@ -8,6 +8,9 @@ export const en = {
   forecast: "Forecast for where the home is",
   /** Weather's row while nobody has chosen, which the home follows. */
   forecastDefault: "Forecast for where the home is · default",
+  /** With more than one forecast, the place each is for. */
+  forecastFor: (place: string) => `Forecast for ${place}`,
+  forecastForDefault: (place: string) => `Forecast for ${place} · default`,
   needsLocation: "Weather needs to know where the home is. Set it above.",
   noRoom: "No room",
   none: "None",

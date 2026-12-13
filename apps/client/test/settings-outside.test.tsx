@@ -118,8 +118,9 @@ beforeEach(() => {
     },
     weather: [
       {
+        // Weather names its forecast after the place: here, the home.
         ...weatherSource,
-        name: "Weather",
+        name: "Lake house",
         temperatureC: 4.5,
         observedAt: minutesAgo(10),
       },
@@ -196,6 +197,37 @@ describe("the outside temperature in Settings → Household", () => {
     expect(picker().textContent).toContain("4.5");
     expect(keepHistory()?.getAttribute("aria-checked")).toBe("true");
     expect(button("Save").disabled).toBe(true);
+  });
+
+  it("calls Weather Weather, not by the place its forecast is for", async () => {
+    await render();
+    expect(picker().textContent).toContain("Weather");
+    expect(picker().textContent).not.toContain("Lake house");
+    expect(picker().getAttribute("aria-label")).toMatch(
+      /^Outside temperature: Weather, /,
+    );
+
+    // With two forecasts, the place tells them apart.
+    outside.weather.push({
+      app: "sanctum.example",
+      key: "forecast",
+      name: "Ferienhaus",
+      temperatureC: 9,
+      observedAt: minutesAgo(5),
+    });
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render();
+    await press(picker());
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].map((each) => each.getAttribute("aria-label"));
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Weather, Forecast for Lake house · default/),
+        expect.stringMatching(/^Weather, Forecast for Ferienhaus/),
+      ]),
+    );
   });
 
   it("saves a sensor, which keeps its own history", async () => {

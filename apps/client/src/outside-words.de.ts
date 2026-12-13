@@ -11,6 +11,8 @@ export const de: Words<typeof en> = {
   sensorsHeading: "Temperatursensoren",
   forecast: "Vorhersage für den Ort des Zuhauses",
   forecastDefault: "Vorhersage für den Ort des Zuhauses · Standard",
+  forecastFor: (place) => `Vorhersage für ${place}`,
+  forecastForDefault: (place) => `Vorhersage für ${place} · Standard`,
   needsLocation: "Wetter muss wissen, wo das Zuhause ist. Gib es oben an.",
   noRoom: "Kein Raum",
   none: "Keine",

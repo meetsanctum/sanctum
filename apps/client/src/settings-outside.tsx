@@ -182,17 +182,25 @@ export function OutsideField(props: {
     (props.places?.rooms ?? []).map((room, index) => [room.id, index]),
   );
   const following = settings.chosen === null;
+  // Weather is called Weather, never by the forecast's own name, which is
+  // the place it is for: often the home's name. Only with more than one
+  // forecast does the place tell them apart.
+  const places = settings.weather.length > 1;
   const weather: ReadingOption[] = settings.weather.map((choice) => {
     const id = optionIdOf({
       kind: "weather",
       app: choice.app,
       key: choice.key,
     });
+    const isDefault = following && id === shownChoice(settings);
     return {
       id,
-      name: choice.name,
-      detail:
-        following && id === shownChoice(settings)
+      name: words.weatherHeading,
+      detail: places
+        ? isDefault
+          ? words.forecastForDefault(choice.name)
+          : words.forecastFor(choice.name)
+        : isDefault
           ? words.forecastDefault
           : words.forecast,
       value: shown(choice.temperatureC),
