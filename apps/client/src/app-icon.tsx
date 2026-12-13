@@ -20,6 +20,7 @@ import {
   Tv,
   Utensils,
   Workflow,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -46,6 +47,7 @@ const glyphs: Record<string, LucideIcon> = {
   tv: Tv,
   utensils: Utensils,
   workflow: Workflow,
+  zap: Zap,
 };
 
 export const plainIcon = { glyph: "app-window", color: "graphite" } as const;

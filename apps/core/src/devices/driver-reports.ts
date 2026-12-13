@@ -333,6 +333,7 @@ export function createDriverReports(
               .set({
                 observed: null,
                 readingError,
+                ...(capability.kind === "sensor" && { reportedAt: at }),
                 ...(capability.observed !== null && { changedAt: at }),
                 updatedAt: at,
               })
@@ -359,6 +360,7 @@ export function createDriverReports(
               ...settled,
               awaiting: settled.awaiting ?? null,
               readingError,
+              ...(capability.kind === "sensor" && { reportedAt: at }),
               ...(changedFields(capability, observed) && { changedAt: at }),
               updatedAt: at,
             })

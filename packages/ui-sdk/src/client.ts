@@ -5,6 +5,7 @@ import {
   knownParts,
   modelsUsePermission,
   registerPermission,
+  sensorHistoryPermission,
   standardEntityTypes,
 } from "@meetsanctum/app-sdk";
 import { capturePresses, type PressCaptureListener } from "./presses";
@@ -275,6 +276,15 @@ export function createAppClient(
       return bridge.live.subscribe({
         refresh: () => listener.refresh?.(),
         message(message) {
+          if (message.type === "history.kept") {
+            // Clear charts without disclosing the identity of a device outside the app's view.
+            if (
+              access.held.includes(sensorHistoryPermission) &&
+              access.kinds.reads.has("sensor")
+            )
+              listener.refresh?.();
+            return;
+          }
           if (message.type === "places") {
             if (access.readsPlaces) listener.message?.(message);
             return;

@@ -54,6 +54,7 @@ export function fakeCore(app: AppDefinition) {
     permissionsRevision: async () => 0,
     people: absent,
     places: absent,
+    historyStatistics: absent,
     devices: absent,
     device: absent,
     command: absent,

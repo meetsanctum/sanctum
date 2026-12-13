@@ -2,8 +2,17 @@ import type { Availability, CapabilityKind } from "./devices.js";
 
 // A device's history: what each of its capabilities reported over time, as
 // the core records it, and roll-ups of it every 5 minutes and every hour.
-// These are the answers of the core's history routes, which clients read;
-// apps do not read history.
+// Clients read the history routes. Apps use the same roll-ups through
+// their context, with separate permission to read past values.
+export const sensorHistoryPermission = "history.read:sensor";
+
+export type StatisticsQuery = {
+  device: string;
+  capability: string;
+  period: HistoryPeriod;
+  from: string;
+  to: string;
+};
 
 /** What a capability was, from `at` until the next change. */
 export type HistoryState<State = Record<string, unknown>> = {

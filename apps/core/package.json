@@ -43,6 +43,7 @@
   "devDependencies": {
     "@meetsanctum/app-testkit": "workspace:*",
     "@meetsanctum/assistant": "workspace:*",
+    "@meetsanctum/energy": "workspace:*",
     "@meetsanctum/mcp": "workspace:*",
     "@meetsanctum/moods": "workspace:*",
     "@meetsanctum/natural-light": "workspace:*",

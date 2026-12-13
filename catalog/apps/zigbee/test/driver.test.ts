@@ -605,6 +605,7 @@ describe("re-registering a device", () => {
           permissionsRevision: absent,
           people: absent,
           places: absent,
+          historyStatistics: absent,
           devices: absent,
           device: absent,
           command: absent,

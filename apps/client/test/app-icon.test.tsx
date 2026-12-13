@@ -18,6 +18,7 @@ it.each(["unknown-glyph", "constructor"])(
 describe("approved app artwork", () => {
   it.each([
     ["apple-home-devices.webp", "apple-home-devices"],
+    ["energy.webp", "energy"],
     ["esphome.webp", "esphome"],
     ["ollama.webp", "ollama"],
     ["shelly.webp", "shelly"],

@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797109913466,
+      "tag": "0000_installation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797110244785,
+      "tag": "0001_outdoor",
+      "breakpoints": true
+    }
+  ]
+}

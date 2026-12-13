@@ -42,3 +42,9 @@ export {
   type WeekRangeChartProps,
   type WeekRangeFormat,
 } from "./week-ranges";
+export {
+  ComparisonChart,
+  type ComparisonLine,
+  type ComparisonPanel,
+  type ComparisonChartProps,
+} from "./comparison";

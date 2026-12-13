@@ -1,0 +1,1 @@
+ALTER TABLE `device_capabilities` ADD `reported_at` integer;

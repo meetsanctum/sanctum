@@ -107,6 +107,10 @@ type Fixed = {
 };
 
 const fixed: Record<string, Fixed> = {
+  "history.read:sensor": {
+    words: (words) => words.sensorHistory,
+    icon: "history",
+  },
   "places.read": { words: (words) => words.places, icon: "door-closed" },
   "places.location": { words: (words) => words.location, icon: "map-pin" },
   "people.read": { words: (words) => words.people, icon: "users" },
