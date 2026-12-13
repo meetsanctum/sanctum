@@ -199,7 +199,7 @@ function Age(props: { stale?: boolean; children: ReactNode }) {
 }
 
 const rowLook =
-  "grid min-h-14 data-[disabled=true]:opacity-100 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg px-3 py-2 text-[15px] leading-5 data-[selected=true]:bg-foreground/8 group-has-[:focus-visible]/reading:data-[selected=true]:ring-2 group-has-[:focus-visible]/reading:data-[selected=true]:ring-ring/50 @max-[19rem]:grid-cols-[20px_minmax(0,1fr)] [&_svg:not([class*='size-'])]:size-5";
+  "grid min-h-14 data-[disabled=true]:opacity-100 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg px-3 py-2 text-[0.9375rem] leading-5 data-[selected=true]:bg-foreground/8 group-has-[:focus-visible]/reading:data-[selected=true]:ring-2 group-has-[:focus-visible]/reading:data-[selected=true]:ring-ring/50 @max-[19rem]:grid-cols-[20px_minmax(0,1fr)] [&_svg:not([class*='size-'])]:size-5";
 
 function OptionRow(props: {
   option: ReadingOption;
@@ -250,7 +250,7 @@ function OptionRow(props: {
             {option.unavailable ??
               (option.detail && marked(option.detail, props.typed))}
             {option.usedFor && !option.unavailable && (
-              <span className="ms-1.5 inline-block rounded-xs bg-foreground/10 px-1.5 text-[11px] leading-4 font-semibold text-foreground/85">
+              <span className="ms-1.5 inline-block rounded-xs bg-foreground/10 px-1.5 text-[0.6875rem] leading-4 font-semibold text-foreground/85">
                 {option.usedFor}
               </span>
             )}
@@ -375,7 +375,7 @@ export function ReadingPicker(props: ReadingPickerProps) {
       <span className="min-w-0 flex-1">
         {current ? (
           <>
-            <span className="line-clamp-2 text-[15px] leading-5 break-words">
+            <span className="line-clamp-2 text-[0.9375rem] leading-5 break-words">
               {current.name}
             </span>
             {(current.unavailable ?? current.detail) && (
@@ -386,7 +386,7 @@ export function ReadingPicker(props: ReadingPickerProps) {
           </>
         ) : props.value === null && props.none ? (
           <>
-            <span className="block text-[15px] leading-5">
+            <span className="block text-[0.9375rem] leading-5">
               {props.none.label}
             </span>
             <span className="block text-xs leading-4 text-muted-foreground">
@@ -394,14 +394,16 @@ export function ReadingPicker(props: ReadingPickerProps) {
             </span>
           </>
         ) : (
-          <span className="text-[15px] leading-5 text-muted-foreground">
+          <span className="text-[0.9375rem] leading-5 text-muted-foreground">
             {words.choose}
           </span>
         )}
       </span>
       {current && reading && !current.unavailable && (
         <span className="shrink-0 text-end tabular-nums">
-          <span className="block text-[15px] leading-5">{reading.value}</span>
+          <span className="block text-[0.9375rem] leading-5">
+            {reading.value}
+          </span>
           <span className="block text-xs leading-4">
             <Age stale={current.stale && current.value !== undefined}>
               {reading.age}
@@ -558,7 +560,7 @@ export function ReadingPicker(props: ReadingPickerProps) {
           className="fixed inset-x-0 z-50 flex flex-col overflow-hidden rounded-t-xl bg-card text-foreground shadow-[0_0_0_1px_var(--hairline)] outline-none data-open:animate-in data-open:fade-in-0 motion-safe:data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 motion-safe:data-closed:slide-out-to-bottom-6"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 ps-4 pe-1 pt-1">
-            <DialogPrimitive.Title className="m-0 min-w-0 text-[17px] leading-[22px] font-semibold">
+            <DialogPrimitive.Title className="m-0 min-w-0 text-[1.0625rem] leading-[1.375rem] font-semibold">
               {props.label}
             </DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
