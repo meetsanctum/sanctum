@@ -186,6 +186,30 @@ it("enforces local UDP and mDNS before startup and closes a live service on revo
       service,
     );
     expect(mode).toMatch(/^container:/);
+    const serviceAddress = await cli(
+      "inspect",
+      "-f",
+      `{{(index .NetworkSettings.Networks "${network}").GlobalIPv6Address}}`,
+      mode.slice("container:".length),
+    );
+    for (const [source, message] of [
+      [peer, "approved-incoming"],
+      [other, "unapproved-incoming"],
+    ] as const) {
+      await cli(
+        "exec",
+        source,
+        "node",
+        "-e",
+        `
+      const udp=require('node:dgram').createSocket('udp6');
+      udp.send('${message}',40000,'${serviceAddress}',()=>udp.close());
+    `,
+      );
+    }
+    await expect
+      .poll(() => cli("logs", service), { timeout: 6000 })
+      .toContain("approved-incoming");
     const script = `
       const udp=require('node:dgram').createSocket('udp6');
       udp.bind(0,()=>{
@@ -200,7 +224,10 @@ it("enforces local UDP and mDNS before startup and closes a live service on revo
       tcp.on("error",()=>process.exit(1));
     `;
     await cli("exec", service, "node", "-e", script);
-    expect(await cli("logs", peer)).toContain("discover");
+    await expect
+      .poll(() => cli("logs", peer), { timeout: 6000 })
+      .toContain("discover");
+    expect(await cli("logs", service)).not.toContain("unapproved-incoming");
     expect(await cli("logs", peer)).not.toContain("wrong-group-port");
     expect(await cli("logs", other)).toBe("ready\ncontrol");
     await services.release(name, app);

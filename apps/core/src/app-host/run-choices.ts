@@ -180,9 +180,10 @@ export function createAppRunChoices(options: {
       if (!failed) return;
       takingPermissions.delete(entry);
       if (installed.get(entry.app.id) === entry) {
-        const removed = [...revoke].filter((name) => !entry.services.has(name));
-        if (removed.length) {
-          for (const name of removed) requestGranted(entry, name);
+        if (revoke.size) {
+          // A failed confirmation can still remove the manager's demand.
+          for (const name of revoke) entry.services.delete(name);
+          for (const name of revoke) requestGranted(entry, name);
           await reconcile(entry, { restartFor: "its changed services" });
         }
       }

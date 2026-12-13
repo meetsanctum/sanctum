@@ -129,7 +129,7 @@ function setup(names = ["example"]) {
   };
 }
 
-it("restores successfully revoked services only after every revocation settles", async () => {
+it("restores service demand after successful and unconfirmed revocations settle", async () => {
   const { entry, held, need, revoke, policyWait, lan, reconcile, choices } =
     setup(["example", "other"]);
   const late = deferred();
@@ -137,22 +137,26 @@ it("restores successfully revoked services only after every revocation settles",
     if (name === "example") {
       await late.promise;
       held.delete(name);
-    } else throw new Error("unconfirmed");
+    } else {
+      held.delete(name);
+      throw new Error("unconfirmed");
+    }
   });
   const changing = choices.beforeOff(entry, "lan:ipv6:example");
   const failed = expect(changing).rejects.toThrow("unavailable");
   policyWait.resolve();
   await vi.waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
+  expect(held.has("other")).toBe(false);
+  expect(entry.services.has("other")).toBe(true);
   expect(need).not.toHaveBeenCalled();
   late.resolve();
   await failed;
   expect(entry.granted).toContain("lan:ipv6:example");
   expect([...held].sort()).toEqual(["example", "other"]);
   expect([...entry.services.keys()].sort()).toEqual(["example", "other"]);
-  expect(need).toHaveBeenCalledExactlyOnceWith("example", entry.app.id, [
-    "udp",
-    "ipv6",
-  ]);
+  expect(need).toHaveBeenCalledTimes(2);
+  for (const name of ["example", "other"])
+    expect(need).toHaveBeenCalledWith(name, entry.app.id, ["udp", "ipv6"]);
   expect(reconcile).toHaveBeenCalledWith(entry, {
     restartFor: "its changed services",
   });
