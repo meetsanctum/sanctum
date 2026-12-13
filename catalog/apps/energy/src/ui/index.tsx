@@ -18,13 +18,17 @@ import { RecordOil } from "./record";
 function Main() {
   const { language, words: w } = useWords(energyWords);
   const client = useAppClient();
-  const [page, open] = useState<"name" | "settings" | "reading" | "delivery">(
-    "name",
-  );
+  const [page, setPage] = useState<
+    "name" | "settings" | "reading" | "delivery"
+  >("name");
   const [refresh, refreshChart] = useState(0);
   const [data, set] = useState<Snapshot>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
+  function open(next: typeof page) {
+    fail(false);
+    setPage(next);
+  }
   const revision = useRef(0);
   const shown = useRef<Snapshot | undefined>(undefined);
   const load = useCallback(async () => {

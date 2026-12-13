@@ -4,6 +4,14 @@ import { expect, it, vi } from "vitest";
 import type { Entry } from "../../src/model";
 import { initial, mount } from "./support";
 
+function displayed(el: HTMLElement, name: string) {
+  const overlay = el
+    .querySelector(`select[name="${name}"]`)
+    ?.closest("label")
+    ?.querySelector('span[aria-hidden="true"]');
+  return overlay && [...overlay.children].map((part) => part.textContent);
+}
+
 it.each(["reading", "delivery"] as const)(
   "saves a %s from the main page with its current revision and reloads the tank",
   async (kind) => {
@@ -283,6 +291,8 @@ it("previews sensor changes without replacing the draft or accepting a newer rev
       .map((o) => o.textContent)
       .filter((v) => v?.startsWith("Pipe"));
   expect(selected()).toEqual(Array(3).fill("Pipe · 28.6°C"));
+  for (const name of ["flow", "back", "outside"])
+    expect(displayed(el, name)).toEqual(["Pipe", "28.6°C"]);
   await press("Save");
   expect(el.querySelector('[role="alert"]')?.textContent).toContain(
     "Choose separate flow and return sensors.",
@@ -297,6 +307,8 @@ it("previews sensor changes without replacing the draft or accepting a newer rev
   });
   await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
   expect(selected()).toEqual(Array(2).fill("Pipe · 29.2°C"));
+  for (const name of ["flow", "outside"])
+    expect(displayed(el, name)).toEqual(["Pipe", "29.2°C"]);
   call.mockRejectedValueOnce(new Error("conflict"));
   await press("Save");
   expect(call).toHaveBeenLastCalledWith(
@@ -357,6 +369,8 @@ it("clears failed preview readings, keeps choices and edits, and recovers on ref
     [pipe, "Pipe · 28.6°C"],
     [JSON.stringify(["garden", "temp"]), "Garden · 8.4°C"],
   ]);
+  expect(displayed(el, "flow")).toEqual(["Pipe", "28.6°C"]);
+  expect(displayed(el, "outside")).toEqual(["Weather", "5.1°C"]);
   call.mockRejectedValueOnce(new Error("preview unavailable"));
   await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
   expect(call).toHaveBeenLastCalledWith("energy.overview", {
@@ -370,6 +384,8 @@ it("clears failed preview readings, keeps choices and edits, and recovers on ref
     [JSON.stringify(["garden", "temp"]), "Garden · No reading"],
   ]);
   expectDraft();
+  expect(displayed(el, "flow")).toEqual(["Pipe", "No reading"]);
+  expect(displayed(el, "outside")).toEqual(["Weather", "No reading"]);
   expect(el.querySelector('[role="alert"]')).toBeNull();
   call.mockResolvedValueOnce({
     ...data,
@@ -384,6 +400,8 @@ it("clears failed preview readings, keeps choices and edits, and recovers on ref
     [JSON.stringify(["garden", "temp"]), "Garden · 29.2°C"],
   ]);
   expectDraft();
+  expect(displayed(el, "flow")).toEqual(["Pipe", "29.2°C"]);
+  expect(displayed(el, "outside")).toEqual(["Weather", "6.2°C"]);
 });
 
 it.each(["device", "entity"] as const)(
@@ -587,3 +605,38 @@ it("explains invalid numbers and avoids saving a hidden tank draft", async () =>
   await press("Save");
   expect(el.textContent).toContain("42%");
 });
+
+it.each([899999, 900000, 960000, null])(
+  "uses the configured reporting interval for sensor previews aged %s ms",
+  async (age) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
+    const data = initial();
+    data.canReadSensors = true;
+    data.settings.distribution = "floor";
+    const bindings = ["flow", "back", "outside"] as const;
+    for (const field of bindings) {
+      const binding = { device: field, capability: "temp", intervalMinutes: 5 };
+      data.settings[field] = binding;
+      data.sensors.push({
+        ...binding,
+        intervalMinutes: null,
+        name: field,
+        available: true,
+        at: age === null ? null : new Date(Date.now() - age).toISOString(),
+        value: 28.6,
+      });
+    }
+    const { el, render, press } = mount(data);
+    await render();
+    if (age !== null && age < 900000)
+      expect(el.textContent).not.toContain("Out of date");
+    else expect(el.textContent).toContain("Out of date");
+    await press("Settings");
+    for (const field of bindings)
+      expect(displayed(el, field)).toEqual([
+        field,
+        age !== null && age < 900000 ? "28.6°C" : "Out of date",
+      ]);
+  },
+);

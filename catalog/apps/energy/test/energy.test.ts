@@ -8,6 +8,7 @@ import { createTestStorage } from "@meetsanctum/app-testkit";
 import { it, expect, vi, afterEach } from "vitest";
 import app from "../src/index.js";
 import { type Entry, type Snapshot, type Setup, volume } from "../src/model.js";
+import { energyWords } from "../src/words.js";
 import { oil, consumption } from "../src/oil.js";
 
 const settings: Setup = {
@@ -404,3 +405,67 @@ it("keeps only current hourly observations, honours permissions and never uses f
     storage.close();
   }
 });
+
+it.each(["en", "de"] as const)(
+  "stores automatic equipment names in the home's %s language",
+  async (language) => {
+    const storage = createTestStorage({
+      migrationsFolder: fileURLToPath(
+        new URL("../migrations", import.meta.url),
+      ),
+    });
+    const ctx = createAppContext({
+      core: {
+        query: storage.query,
+        permissions: async () => [],
+        homeClock: async () => ({
+          timeZone: "Europe/Zurich",
+          hourCycle: "24h",
+          language,
+        }),
+      } as unknown as CoreCalls,
+      appId: app.id,
+      actor: { kind: "user", id: "person" },
+    });
+    const call = async (id: string, input: object) => {
+      const action = app.actions.find((a) => a.id === id) as ActionDefinition;
+      return action.output.parse(
+        await action.run(ctx, action.input.parse(input)),
+      );
+    };
+    const load = async () => (await call("energy.overview", {})) as Snapshot;
+    const w = energyWords[language];
+    const other = energyWords[language === "en" ? "de" : "en"];
+    try {
+      expect((await load()).settings.tankName).toBe(w.tank);
+      for (const [revision, words] of [other, w].entries()) {
+        await call("energy.update", {
+          revision,
+          change: {
+            type: "setup",
+            settings: {
+              ...settings,
+              sourceName: words.oil,
+              distributionName: words.floor,
+              tankName: words.tank,
+              batteryName: words.battery,
+            },
+          },
+        });
+        expect((await load()).settings).toMatchObject({
+          sourceName: w.oil,
+          distributionName: w.floor,
+          tankName: w.tank,
+          batteryName: w.battery,
+        });
+      }
+      await call("energy.update", {
+        revision: 2,
+        change: { type: "setup", settings },
+      });
+      expect((await load()).settings).toEqual(settings);
+    } finally {
+      storage.close();
+    }
+  },
+);

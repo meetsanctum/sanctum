@@ -27,6 +27,8 @@ import { oil } from "./oil.js";
 import { installation, ledger } from "./schema.js";
 import { energyWords, translated } from "./words.js";
 
+import { customName } from "./equipment.js";
+
 const sensorsPermission = readPermission("sensor");
 
 const home = 1;
@@ -208,8 +210,30 @@ const write = defineAction({
     await ctx.storage.db.transaction(async (tx) => {
       const state = await load(tx, clock.language);
       if (state.revision !== input.revision) conflict();
+      const w = energyWords[clock.language];
       const settings =
-        update.type === "setup" ? update.settings : state.settings;
+        update.type === "setup"
+          ? {
+              ...update.settings,
+              sourceName:
+                customName(
+                  update.settings.sourceName,
+                  "source",
+                  update.settings.source,
+                ) || w[update.settings.source ?? "source"],
+              distributionName:
+                customName(
+                  update.settings.distributionName,
+                  "distribution",
+                  update.settings.distribution,
+                ) || w[update.settings.distribution ?? "distribution"],
+              tankName:
+                customName(update.settings.tankName, "tank", "tank") || w.tank,
+              batteryName:
+                customName(update.settings.batteryName, "battery", "battery") ||
+                w.battery,
+            }
+          : state.settings;
       if (update.type === "setup") {
         if (settings.reserve >= settings.capacity) conflict();
         if (

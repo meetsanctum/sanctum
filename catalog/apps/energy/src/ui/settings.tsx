@@ -8,8 +8,9 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Setup, Snapshot } from "../model";
 import { energyWords } from "../words";
-import { customName, key } from "./equipment";
+import { customName, key } from "../equipment";
 import { Field, Select, note } from "./fields";
+import { staleReading } from "./readings";
 
 function draft(s: Setup) {
   return {
@@ -110,11 +111,23 @@ export function Settings({
     unit && value !== null
       ? formatTemperature(value, unit, { language })
       : w.noData;
-  const options = data.sensors.map((p): [string, string, string] => [
-    key(p),
-    p.name,
-    p.available ? temp(p.value) : w.unknown,
-  ]);
+  const now = Date.now();
+  const options = data.sensors.map((p): [string, string, string] => {
+    const binding = [s.flow, s.back, s.outside].find(
+      (part) => part && typeof part === "object" && key(part) === key(p),
+    );
+    const interval =
+      binding && typeof binding === "object" ? binding.intervalMinutes : null;
+    return [
+      key(p),
+      p.name,
+      !p.available
+        ? w.unknown
+        : staleReading(p, interval, now)
+          ? w.stale
+          : temp(p.value),
+    ];
+  });
   function probe(field: "flow" | "back" | "outside") {
     const selected = s[field];
     const choices: [string, string, string?][] = [...options];
@@ -126,7 +139,7 @@ export function Settings({
           w.weather,
           !weather
             ? w.noData
-            : Date.now() - Date.parse(weather.at) >= 7200000
+            : now - Date.parse(weather.at) >= 7200000
               ? w.stale
               : temp(weather.value),
         ],

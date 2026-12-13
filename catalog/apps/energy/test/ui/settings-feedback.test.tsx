@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { initial, mount } from "./support";
 
@@ -67,3 +68,24 @@ it("keeps the missing storage choice notice below its card", async () => {
   expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "center" });
   expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1);
 });
+
+it.each([false, true])(
+  "clears overview errors on entering Settings with sensor previews %s",
+  async (previews) => {
+    const data = initial();
+    data.canReadSensors = previews;
+    const { el, call, press, render, subscribe } = mount(data);
+    await render();
+    call.mockRejectedValueOnce(new Error("overview unavailable"));
+    await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    await press("Settings");
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.textContent).not.toContain("Couldn’t save Energy settings");
+    call.mockRejectedValueOnce(new Error("save unavailable"));
+    await press("Save");
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      "Couldn’t save Energy settings",
+    );
+  },
+);

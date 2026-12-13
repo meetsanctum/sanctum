@@ -15,10 +15,11 @@ import { useState, type ReactNode } from "react";
 import type { Snapshot, Binding } from "../model";
 import { oil, consumption, litres } from "../oil";
 import { energyWords } from "../words";
-import { customName, key } from "./equipment";
+import { customName, key } from "../equipment";
 import { note } from "./fields";
 import { TemperatureChart, DailyUse } from "./charts";
 import { Tank } from "./tank";
+import { staleReading } from "./readings";
 
 function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -33,10 +34,7 @@ export function measured(data: Snapshot, binding: Binding | null, now: number) {
     binding && data.sensors.find((item) => key(item) === key(binding));
   const interval = binding?.intervalMinutes;
   if (!sensor) return null;
-  const stale =
-    !sensor.available ||
-    (!!interval &&
-      (!sensor.at || now - Date.parse(sensor.at) >= interval * 180000));
+  const stale = staleReading(sensor, interval, now);
   return { ...sensor, stale };
 }
 function Temperatures({

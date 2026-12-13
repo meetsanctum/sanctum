@@ -1,5 +1,5 @@
-import type { Binding, Setup } from "../model";
-import { energyWords } from "../words";
+import type { Binding, Setup } from "./model.js";
+import { energyWords } from "./words.js";
 
 export const key = (part: Binding) =>
   JSON.stringify([part.device, part.capability]);

@@ -628,7 +628,8 @@ export function createCoreCalls(options: {
     async homeClock() {
       open();
       const { timeZone, hourCycle } = options.places.clock();
-      return { timeZone, hourCycle };
+      const language = options.places.list().home.language ?? "en";
+      return { timeZone, hourCycle, language };
     },
 
     // What the host has: nothing private, so it needs no permission.
