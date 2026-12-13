@@ -40,6 +40,7 @@ export async function startServer() {
     advertisements: [announcement],
     joined: false,
     loseReply: false,
+    readbackEvent: undefined as boolean | undefined,
     reject: false,
     emit(event: string, data: unknown) {
       for (const ws of wss.clients) ws.send(JSON.stringify({ event, data }));
@@ -54,7 +55,7 @@ export async function startServer() {
       await rm(dir, { recursive: true, force: true });
     },
   };
-  wss.on("connection", (socket) => {
+  wss.on("connection", (socket, request) => {
     socket.send(
       '{"schema_version":15,"min_supported_schema_version":11,"compressed_fabric_id":' +
         state.fabric +
@@ -97,7 +98,19 @@ export async function startServer() {
           attributes["3/6/0"] = args.command_name === "On";
           return reply(null);
         case "read_attribute":
-          return reply({ "3/6/0": attributes["3/6/0"] });
+          // Deliver the reply and following event in the same received batch.
+          request.socket.cork();
+          reply({ "3/6/0": attributes["3/6/0"] });
+          if (state.readbackEvent !== undefined) {
+            attributes["3/6/0"] = state.readbackEvent;
+            state.emit("attribute_updated", [
+              node.node_id,
+              "3/6/0",
+              state.readbackEvent,
+            ]);
+          }
+          request.socket.uncork();
+          return;
         case "remove_node":
           state.joined = false;
           state.emit("node_removed", node.node_id);

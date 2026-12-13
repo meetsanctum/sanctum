@@ -125,6 +125,7 @@ export function connect(
       command: string,
       args: Record<string, unknown> = {},
       timeout = 8000,
+      receive?: (result: unknown) => unknown,
     ): Promise<unknown> {
       if (closed || !fabric)
         return Promise.reject(new Error("Matter Server unavailable"));
@@ -135,7 +136,12 @@ export function connect(
         pending.set(message_id, {
           done(result) {
             clearTimeout(deadline);
-            resolve(result);
+            // Queue readbacks before the next frame's events are delivered.
+            try {
+              resolve(receive ? receive(result) : result);
+            } catch (error) {
+              reject(error);
+            }
           },
           fail(error) {
             clearTimeout(deadline);

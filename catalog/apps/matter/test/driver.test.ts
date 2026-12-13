@@ -1,10 +1,11 @@
 import { resolve } from "node:path";
+import type { AppContext } from "@meetsanctum/app-sdk";
 import {
   createDriverCore,
   describeDriver,
   type DriverCore,
 } from "@meetsanctum/app-testkit";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMatterApp } from "../src/index.js";
 import { candidates, nodeId } from "../src/protocol.js";
 import { announcement, code, startServer } from "./server.js";
@@ -42,9 +43,13 @@ describeDriver({
 
 describe("Sharing a plug", () => {
   let core: DriverCore;
+  let app: ReturnType<typeof createMatterApp>;
+  let options: { retryMs: number };
   beforeEach(async () => {
     await setup();
-    core = createDriverCore(createMatterApp({ retryMs: 20 }), {
+    options = { retryMs: 20 };
+    app = createMatterApp(options);
+    core = createDriverCore(app, {
       services,
       migrationsFolder,
     });
@@ -54,6 +59,7 @@ describe("Sharing a plug", () => {
     await core.stop();
     core.close();
     await server.stop();
+    vi.restoreAllMocks();
     expect(core.refused).toEqual([]);
   });
   it("uses the selected discriminator and reports changes from the plug", async () => {
@@ -103,12 +109,20 @@ describe("Sharing a plug", () => {
   });
   it("does not commission after cancellation, expiry or a closed sharing window", async () => {
     const key = await found(core);
-    expect(await (await core.startAdd(key)).cancel()).toMatchObject({
+    const cancelled = await core.startAdd(key);
+    expect(await cancelled.cancel()).toMatchObject({
       why: "cancelled",
     });
-    expect(await (await core.startAdd(key)).elapse(600000)).toMatchObject({
+    const late = (attempt: string) =>
+      app.driver!.add!({} as AppContext, { key, attempt, answers: { code } });
+    expect(await late(cancelled.id)).toEqual({
+      refused: { refusal: "changed" },
+    });
+    const expired = await core.startAdd(key);
+    expect(await expired.elapse(600000)).toMatchObject({
       why: "time",
     });
+    expect(await late(expired.id)).toEqual({ refused: { refusal: "changed" } });
     const attempt = await core.startAdd(key);
     server.advertisements = [];
     expect(await attempt.answer({ code })).toEqual({
@@ -141,6 +155,76 @@ describe("Sharing a plug", () => {
     expect(
       server.calls.filter((c) => c.command === "commission_on_network"),
     ).toHaveLength(1);
+  });
+  it.each([1000, 181000])(
+    "recovers a pending commission after restarting %i ms later",
+    async (delay) => {
+      const key = await found(core);
+      // Keep reconnection from recovering the in-memory record before stopping.
+      options.retryMs = 600000;
+      const now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      server.loseReply = true;
+      const attempt = await core.startAdd(key);
+      await attempt.answer({ code });
+      await core.stop();
+      expect(core.registered.has(key)).toBe(false);
+      clock.mockReturnValue(now + delay);
+
+      await core.start();
+
+      expect(core.registered.has(key)).toBe(true);
+      expect(core.latest(key, "switch")).toEqual({ on: false });
+      expect(
+        server.calls.filter((c) => c.command === "commission_on_network"),
+      ).toHaveLength(1);
+      await core.remove(key);
+      expect(server.joined).toBe(false);
+    },
+  );
+  it("applies a readback before a following switch event", async () => {
+    const key = await pair(core);
+    const before = core.reports.length;
+    server.readbackEvent = true;
+
+    await core.command(key, "switch", "switch", { on: false });
+    await core.until(
+      () => core.reports.length >= before + 2,
+      "readback and event",
+    );
+
+    expect(
+      core.reports.slice(before).map((report) => report.states.switch?.on),
+    ).toEqual([false, true]);
+    expect(core.latest(key, "switch")).toEqual({ on: true });
+  });
+  it("removes an unsupported membership recovered after a lost reply", async () => {
+    server.node.is_bridge = true;
+    server.loseReply = true;
+    const key = await found(core);
+    const attempt = await core.startAdd(key);
+    await attempt.answer({ code });
+
+    await core.until(
+      () =>
+        !server.joined &&
+        server.calls.filter(
+          (c) => c.command === "discover_commissionable_nodes",
+        ).length >= 3,
+      "unsupported membership removed and discovery resumed",
+    );
+
+    expect(server.calls).toContainEqual({
+      command: "remove_node",
+      args: { node_id: 7 },
+    });
+    expect(core.registered.size).toBe(0);
+    server.loseReply = false;
+    server.node.is_bridge = false;
+    server.advertisements = [announcement];
+    await core.stop();
+    await core.start();
+    await pair(core);
   });
   it("keeps the binding over restart and refuses a different controller with a nearby fabric id", async () => {
     const key = await pair(core);

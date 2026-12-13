@@ -1,7 +1,17 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lampsCore, openLive, radio, settled } from "./devices-support.js";
-import { get, post, sharedClient, type TestCore } from "./support.js";
+import { screens } from "./fixtures/apps/tvs/index.js";
+import { loadAppPackage } from "./runner-apps.js";
+import {
+  fixtureApps,
+  get,
+  post,
+  sharedClient,
+  type TestCore,
+} from "./support.js";
 
 // The devices a driver found and could add, and adding one, with the lamps
 // driver's pretend radio: it hears lamps nearby, one with a key on its label,
@@ -64,6 +74,40 @@ describe("found devices", () => {
       ),
     ).toHaveProperty("added");
   });
+
+  it.each(["removed", "replaced"])(
+    "protects later answers after the discovery entry is %s",
+    async (change) => {
+      screens.reset();
+      const tvs = await loadAppPackage(join(fixtureApps, "tvs"), "official");
+      const { core, maya } = await lampsCore({ apps: [tvs] });
+      const found = { key: "tv-1", name: "Living Room" };
+      await screens.sayFound([{ ...found, secureOnly: "tooOld" }]);
+      const actor = { kind: "user" as const, id: maya.person.id };
+      const who = { clientId: "secure" };
+      const body = {
+        driver: "sanctum.example",
+        key: found.key,
+        attempt: randomUUID(),
+      };
+      expect(await core.found.add(actor, who, body, true)).toMatchObject({
+        step: 1,
+        asks: [{ id: "firstCode" }],
+      });
+      await screens.sayFound(change === "removed" ? [] : [found]);
+      const answer = { ...body, step: 1, answers: { firstCode: "1234" } };
+
+      await expect(core.found.add(actor, who, answer)).rejects.toMatchObject({
+        code: "invalid_request",
+      });
+      expect(screens.calls).toEqual(["add tv-1"]);
+      expect(await core.found.add(actor, who, answer, true)).toMatchObject({
+        step: 2,
+        asks: [{ id: "secondCode" }],
+      });
+      expect(screens.calls).toEqual(["add tv-1", "add tv-1 firstCode"]);
+    },
+  );
 
   it("show what adding each asks, in its driver's words, leaving out those the home has", async () => {
     const { core, maya } = await lampsCore();

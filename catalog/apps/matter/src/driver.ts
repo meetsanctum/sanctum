@@ -153,21 +153,22 @@ export function createDriver(ctx: AppContext, options: Options) {
   async function recover(s: Session) {
     const attempt = pending;
     if (!attempt || busy || !current(s)) return;
-    if (
-      Date.now() - attempt.started >= attemptMs ||
-      attempt.fabric !== s.fabric
-    )
-      return clearPending();
+    if (attempt.fabric !== s.fabric) return clearPending();
     const added = [...s.nodes.values()].filter(
       (node) => !attempt.before.includes(node.node_id),
     );
     if (added.length === 1) {
       const node = added[0]!;
-      if (matches(attempt, node) && outlet(node) !== undefined) {
-        await finish(s, attempt, node);
+      if (matches(attempt, node)) {
+        if (outlet(node) !== undefined) await finish(s, attempt, node);
+        else {
+          await s.controller.call("remove_node", { node_id: node.node_id });
+          await clearPending();
+        }
         return;
       }
     }
+    if (Date.now() - attempt.started >= attemptMs) await clearPending();
   }
 
   async function event(s: Session, name: string, data: unknown) {
@@ -424,16 +425,23 @@ export function createDriver(ctx: AppContext, options: Options) {
         response_type: null,
       });
       const attribute_path = plug.endpoint + "/6/0";
-      const read = await s.controller.call("read_attribute", {
-        node_id: plug.node,
-        attribute_path,
-      });
-      if (!current(s) || !read || typeof read !== "object")
-        throw new Error("Plug unavailable");
-      const value = (read as Record<string, unknown>)[attribute_path];
-      if (typeof value !== "boolean") throw new Error("Missing switch state");
-      await enqueue(() =>
-        event(s, "attribute_updated", [plug.node, attribute_path, value]),
+      await s.controller.call(
+        "read_attribute",
+        { node_id: plug.node, attribute_path },
+        8000,
+        (read) =>
+          enqueue(async () => {
+            if (!current(s) || !read || typeof read !== "object")
+              throw new Error("Plug unavailable");
+            const value = (read as Record<string, unknown>)[attribute_path];
+            if (typeof value !== "boolean")
+              throw new Error("Missing switch state");
+            await event(s, "attribute_updated", [
+              plug.node,
+              attribute_path,
+              value,
+            ]);
+          }),
       );
     },
     async remove({ key, force }: DriverRemoval) {
