@@ -7,9 +7,9 @@ app overview at 3× density.
 
 Lossless WebP exports sit beside them. The shell's `AppIcon`
 (`apps/client/src/app-icon.tsx`) selects artwork by the manifest's glyph and
-colour. The artwork for Apple Home Devices, ESPHome, Ollama and Shelly also
-requires a matching app ID. When no artwork matches, the shell uses the
-standard line icon.
+colour. The artwork for Apple Home Devices, Energy, ESPHome, Ollama and
+Shelly also requires a matching app ID. When no artwork matches, the
+shell uses the standard line icon.
 
 | App                | Glyph                 | Colour   | Master                                                           |
 | ------------------ | --------------------- | -------- | ---------------------------------------------------------------- |
@@ -18,6 +18,7 @@ standard line icon.
 | Automations        | `sparkles`            | Blossom  | <img src="automations.png" width="64" height="64" alt="">        |
 | Weather            | `cloud-sun`           | Sky      | <img src="weather.png" width="64" height="64" alt="">            |
 | Natural Light      | `sun`                 | Sun      | <img src="natural-light.png" width="64" height="64" alt="">      |
+| Energy             | `zap`                 | Sun      | <img src="energy.png" width="64" height="64" alt="">             |
 | Zigbee             | `radio-tower`         | Graphite | <img src="zigbee.png" width="64" height="64" alt="">             |
 | Assistant          | `message-circle-more` | Iris     | <img src="assistant.png" width="64" height="64" alt="">          |
 | Apple Home Devices | `tv`                  | Graphite | <img src="apple-home-devices.png" width="64" height="64" alt=""> |
@@ -26,6 +27,7 @@ standard line icon.
 | Shelly             | `toggle-right`        | Graphite | <img src="shelly.png" width="64" height="64" alt="">             |
 
 Moods owns the colour swatches, Automations the two sparkles.
+Energy uses a white house with a Graphite lightning bolt on a Sun tile.
 Apple Home Devices uses a pineapple with a play symbol, ESPHome a chip,
 and Ollama an original llama mascot for its local AI models.
 Shelly uses a white scallop with a Graphite power symbol on a blue tile.

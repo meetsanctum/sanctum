@@ -3,7 +3,7 @@ import { describeDriver } from "@meetsanctum/app-testkit";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { deviceViewOf } from "../src/app-host/calls.js";
+import { deviceViewOf } from "../src/app-host/app-access.js";
 import lampsDriver from "./fixtures/apps/lamps/index.js";
 import {
   lampsCore,

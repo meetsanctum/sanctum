@@ -51,6 +51,7 @@ export const coreCallMethods = [
   "people",
   "places",
   "location",
+  "historyStatistics",
   "devices",
   "device",
   "command",

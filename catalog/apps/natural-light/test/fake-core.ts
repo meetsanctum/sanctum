@@ -232,6 +232,9 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
         holds("places.location");
         return state.location;
       },
+      async historyStatistics() {
+        throw new Error("No sensor history");
+      },
       async devices() {
         holds("devices.control:light");
         await state.beforeDevices?.();

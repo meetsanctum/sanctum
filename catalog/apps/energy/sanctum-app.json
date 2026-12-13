@@ -1,0 +1,1135 @@
+{
+  "id": "sanctum.energy",
+  "name": {
+    "en": "Energy",
+    "de": "Energie"
+  },
+  "version": "0.1.0",
+  "core": "^2.3.0",
+  "protocol": 53,
+  "summary": {
+    "en": "Track heating temperatures, oil levels, costs and when to order.",
+    "de": "Heiztemperaturen, Ölstand, Kosten und Bestellzeitpunkt im Blick."
+  },
+  "runtime": {
+    "memory": 128,
+    "data": 256
+  },
+  "migrations": "migrations",
+  "driver": null,
+  "permissions": [
+    {
+      "id": "devices.read:sensor",
+      "reason": {
+        "en": "Show flow, return and outdoor temperatures from your sensors.",
+        "de": "Um Vorlauf, Rücklauf und Aussentemperatur von deinen Sensoren anzuzeigen."
+      },
+      "needed": false,
+      "asked": null,
+      "startsOn": true
+    },
+    {
+      "id": "history.read:sensor",
+      "reason": {
+        "en": "Compare past flow, return and outside temperatures.",
+        "de": "Um frühere Vorlauf-, Rücklauf- und Aussentemperaturen zu vergleichen."
+      },
+      "needed": false,
+      "asked": null,
+      "startsOn": true
+    },
+    {
+      "id": "entities.read:weather.forecast",
+      "reason": {
+        "en": "Show the outside temperature for your home.",
+        "de": "Um die Aussentemperatur für dein Zuhause anzuzeigen."
+      },
+      "needed": false,
+      "asked": null,
+      "startsOn": true
+    }
+  ],
+  "icon": {
+    "glyph": "zap",
+    "color": "sun"
+  },
+  "pages": [
+    "main"
+  ],
+  "settings": null,
+  "actions": [
+    {
+      "id": "energy.overview",
+      "title": {
+        "en": "Read energy and heating",
+        "de": "Energie und Heizung abfragen"
+      },
+      "tier": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "weatherHistory": {
+            "type": "boolean"
+          }
+        }
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "oil",
+                      "pump"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sourceName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "distribution": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "floor",
+                      "radiators"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "distributionName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "flow": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "device": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "capability": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "intervalMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1440
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "device",
+                      "capability",
+                      "intervalMinutes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "back": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "device": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "capability": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "intervalMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1440
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "device",
+                      "capability",
+                      "intervalMinutes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outside": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "weather",
+                      "none"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "device": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "capability": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "intervalMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1440
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "device",
+                      "capability",
+                      "intervalMinutes"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "storage": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "tank",
+                      "battery"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tankName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "capacity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "reserve": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 999999
+              },
+              "lead": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "CHF",
+                  "EUR",
+                  "GBP",
+                  "USD"
+                ]
+              },
+              "batteryName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "batteryCapacity": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "charge": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "source",
+              "sourceName",
+              "distribution",
+              "distributionName",
+              "flow",
+              "back",
+              "outside",
+              "storage",
+              "tankName",
+              "capacity",
+              "reserve",
+              "lead",
+              "currency",
+              "batteryName",
+              "batteryCapacity",
+              "charge"
+            ],
+            "additionalProperties": false
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "reading"
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "level": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unit": {
+                              "type": "string",
+                              "const": "litres"
+                            },
+                            "value": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1000000
+                            }
+                          },
+                          "required": [
+                            "unit",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "unit": {
+                              "type": "string",
+                              "const": "percent"
+                            },
+                            "value": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            }
+                          },
+                          "required": [
+                            "unit",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "resolution": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "correction": {
+                      "type": "boolean"
+                    },
+                    "unitCost": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "date",
+                    "level",
+                    "resolution",
+                    "correction",
+                    "unitCost"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "delivery"
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "litres": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000
+                    },
+                    "invoiceCents": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000000000
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "date",
+                    "litres",
+                    "invoiceCents"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "sensors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "capability": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "intervalMinutes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1440
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "available": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "device",
+                "capability",
+                "intervalMinutes",
+                "name",
+                "value",
+                "at",
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "weatherHistory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "at",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "at",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canReadHistory": {
+            "type": "boolean"
+          },
+          "canReadSensors": {
+            "type": "boolean"
+          },
+          "canReadWeather": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "today",
+          "revision",
+          "settings",
+          "entries",
+          "sensors",
+          "weatherHistory",
+          "weather",
+          "canReadHistory",
+          "canReadSensors",
+          "canReadWeather"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "energy.update",
+      "title": {
+        "en": "Update energy settings or record oil",
+        "de": "Energieeinstellungen ändern oder Heizöl erfassen"
+      },
+      "tier": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "change": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "setup"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "oil",
+                              "pump"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "sourceName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "distribution": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "floor",
+                              "radiators"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "distributionName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "flow": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "capability": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "intervalMinutes": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1440
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "capability",
+                              "intervalMinutes"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "back": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "capability": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "intervalMinutes": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1440
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "capability",
+                              "intervalMinutes"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "outside": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "weather",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "capability": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "intervalMinutes": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1440
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "capability",
+                              "intervalMinutes"
+                            ]
+                          }
+                        ]
+                      },
+                      "storage": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "tank",
+                              "battery"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tankName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "capacity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000
+                      },
+                      "reserve": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 999999
+                      },
+                      "lead": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 90
+                      },
+                      "currency": {
+                        "type": "string",
+                        "enum": [
+                          "CHF",
+                          "EUR",
+                          "GBP",
+                          "USD"
+                        ]
+                      },
+                      "batteryName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "batteryCapacity": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      },
+                      "charge": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "sourceName",
+                      "distribution",
+                      "distributionName",
+                      "flow",
+                      "back",
+                      "outside",
+                      "storage",
+                      "tankName",
+                      "capacity",
+                      "reserve",
+                      "lead",
+                      "currency",
+                      "batteryName",
+                      "batteryCapacity",
+                      "charge"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "settings"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "record"
+                  },
+                  "entry": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "reading"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "level": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "unit": {
+                                    "type": "string",
+                                    "const": "litres"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1000000
+                                  }
+                                },
+                                "required": [
+                                  "unit",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "unit": {
+                                    "type": "string",
+                                    "const": "percent"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "unit",
+                                  "value"
+                                ]
+                              }
+                            ]
+                          },
+                          "resolution": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          },
+                          "correction": {
+                            "type": "boolean"
+                          },
+                          "unitCost": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "date",
+                          "level",
+                          "resolution",
+                          "correction",
+                          "unitCost"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "delivery"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "litres": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "invoiceCents": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000000000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "date",
+                          "litres",
+                          "invoiceCents"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "entry"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "revision",
+          "change"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "energy.observe",
+      "title": {
+        "en": "Record the current outdoor temperature",
+        "de": "Aktuelle Aussentemperatur erfassen"
+      },
+      "tier": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "energy.history",
+      "title": {
+        "en": "Temperature history",
+        "de": "Temperaturverlauf"
+      },
+      "tier": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ]
+          }
+        },
+        "required": [
+          "period"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "flow": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "back": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "outside": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "disabled": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "flow",
+                "back",
+                "outside"
+              ]
+            }
+          }
+        },
+        "required": [
+          "times",
+          "flow",
+          "back",
+          "outside",
+          "disabled"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    }
+  ],
+  "events": [],
+  "provides": {
+    "entities": [],
+    "widgets": [],
+    "roomSections": [],
+    "devicePages": [],
+    "triggers": [],
+    "conditions": [],
+    "steps": []
+  }
+}

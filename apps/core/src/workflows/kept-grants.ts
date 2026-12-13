@@ -11,7 +11,7 @@ import {
   type WorkflowProblem,
 } from "@meetsanctum/app-sdk";
 
-import { deviceKinds, entityTypes } from "../app-host/calls.js";
+import { deviceKinds, entityTypes } from "../app-host/app-access.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import { deviceCommandOf } from "./core-pieces.js";

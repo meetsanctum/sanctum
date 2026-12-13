@@ -6,6 +6,7 @@ import type { CapabilityKind } from "./devices.js";
 const lanDetail = "Only the devices it found";
 
 export const en = {
+  sensorHistory: "Read past sensor readings",
   /** Seeing devices of each capability kind. */
   reads: {
     light: { title: "See your lights" },

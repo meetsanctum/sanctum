@@ -159,6 +159,9 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     fetch: unused,
     people: unused,
     places: async () => structuredClone(state.places),
+    async historyStatistics() {
+      throw new Error("No sensor history");
+    },
     async devices() {
       state.deviceReads += 1;
       if (state.failDeviceReads > 0) {

@@ -152,6 +152,10 @@
       "BandSpan",
       "ChartFormat",
       "ChartScale",
+      "ComparisonChart",
+      "ComparisonChartProps",
+      "ComparisonLine",
+      "ComparisonPanel",
       "DayBandChart",
       "DayBandChartProps",
       "DayBandMarks",
@@ -2441,6 +2445,32 @@
       "};",
       "export declare function DayBandChart<Span extends BandSpan>(props: DayBandChartProps<Span>): import(\"react\").JSX.Element;"
     ],
+    "charts/comparison.d.ts": [
+      "import type { ChartFormat } from \"./line\";",
+      "type Shape = \"circle\" | \"square\" | \"diamond\";",
+      "export type ComparisonLine = {",
+      "    name: string;",
+      "    shape: Shape;",
+      "    colour: string;",
+      "    values: readonly (number | null)[];",
+      "};",
+      "export type ComparisonPanel = {",
+      "    series: readonly ComparisonLine[];",
+      "    format: ChartFormat;",
+      "    height: number;",
+      "};",
+      "export type ComparisonChartProps = {",
+      "    label: string;",
+      "    times: readonly number[];",
+      "    panels: readonly ComparisonPanel[];",
+      "    tick: (time: number) => string;",
+      "    about: (time: number) => string;",
+      "    unknown: string;",
+      "    width?: number;",
+      "};",
+      "export declare function ComparisonChart({ label, times, panels, tick, about, unknown, width: given, }: ComparisonChartProps): import(\"react\").JSX.Element;",
+      "export {};"
+    ],
     "charts/days-line.d.ts": [
       "import type { ChartFormat } from \"./line\";",
       "import { type ChartScale } from \"./scale\";",
@@ -2474,7 +2504,8 @@
       "export type { DaysLineChartProps, LineSeries } from \"./days-line\";",
       "export { evenScaleOf, type ChartScale } from \"./scale\";",
       "export { WeekColumnsChart, type WeekColumn, type WeekColumnsChartProps, } from \"./week-columns\";",
-      "export { WeekRangeChart, type WeekRange, type WeekRangeChartProps, type WeekRangeFormat, } from \"./week-ranges\";"
+      "export { WeekRangeChart, type WeekRange, type WeekRangeChartProps, type WeekRangeFormat, } from \"./week-ranges\";",
+      "export { ComparisonChart, type ComparisonLine, type ComparisonPanel, type ComparisonChartProps, } from \"./comparison\";"
     ],
     "charts/line.d.ts": [
       "import { type DaysLineChartProps } from \"./days-line\";",

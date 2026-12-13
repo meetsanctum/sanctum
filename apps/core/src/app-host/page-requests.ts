@@ -7,7 +7,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { viewOf, type View } from "../devices/views.js";
-import { deviceKinds, deviceViewOf, entityTypes } from "./calls.js";
+import { deviceKinds, deviceViewOf, entityTypes } from "./app-access.js";
 import { ActionCallError } from "./errors.js";
 import type { AppHost } from "./host.js";
 

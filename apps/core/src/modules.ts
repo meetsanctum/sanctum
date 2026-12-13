@@ -1,3 +1,4 @@
+import type { ModuleManager } from "./module-manager.js";
 import {
   answersTo,
   modelsUsePermission,
@@ -5,13 +6,9 @@ import {
   sunTimesSchema,
   sunType,
 } from "@meetsanctum/app-sdk";
-
 import { createActivity } from "./activity/activity.js";
 import { createAppWords } from "./activity/app-words.js";
-import {
-  createManagerAuditCopy,
-  type ManagerAudit,
-} from "./activity/manager-audit.js";
+import { createManagerAuditCopy } from "./activity/manager-audit.js";
 import { assembleActivityViews } from "./activity/assembly.js";
 import { assembleAgentTools, createAgentAccess } from "./agents/assembly.js";
 import type { AgentCommandLimits } from "./agents/limits.js";
@@ -24,15 +21,12 @@ import { createAppList } from "./app-host/app-list.js";
 import { createGate } from "./app-host/gate.js";
 import type { createAppHost } from "./app-host/host.js";
 import { publicInternet } from "./app-host/public-internet.js";
-import type { ServiceManager } from "./app-host/services.js";
-import type { AppContainerManager } from "./app-host/supervisor.js";
 import type { ApartPackage } from "./app-host/loader.js";
 import { createRoomWaits } from "./app-host/room-waits.js";
 import {
   assembleAppUpdates,
   type AppUpdateOptions,
 } from "./app-host/update-assembly.js";
-import type { AppUpdateManager } from "./app-host/updates.js";
 import { createSealer } from "./app-host/secrets.js";
 import { createAuth, loginRule } from "./auth/auth.js";
 import { createScreenLanguages } from "./auth/screen-languages.js";
@@ -48,10 +42,7 @@ import { createFirmware } from "./devices/firmware.js";
 import { createAsking } from "./devices/asking.js";
 import { createProblems } from "./devices/problems.js";
 import { createFound } from "./devices/found.js";
-import {
-  createSightings,
-  type SightingsManager,
-} from "./discovery/sightings.js";
+import { createSightings } from "./discovery/sightings.js";
 import { createHolds } from "./devices/holds.js";
 import { createLights } from "./devices/lights.js";
 import { createMotion } from "./devices/motion.js";
@@ -66,13 +57,12 @@ import { createModels } from "./models/models.js";
 import { createTurns } from "./models/turns.js";
 import type { ModelFetchers } from "./models/endpoints.js";
 import { createLiveUpdates } from "./live-updates.js";
-import type { ManagerClient } from "./manager.js";
 import { createPages } from "./pages/pages.js";
 import { createPeople, type People } from "./people/people.js";
 import { createPins } from "./pins/pins.js";
 import { createPlaces } from "./places/places.js";
-import { assembleSystem, type SystemManager } from "./system/assembly.js";
-import { createDisplays, type DisplaysManager } from "./display/displays.js";
+import { assembleSystem } from "./system/assembly.js";
+import { createDisplays } from "./display/displays.js";
 import type { SunDays } from "./workflows/jobs.js";
 import { createWorkflows } from "./workflows/workflows.js";
 
@@ -95,39 +85,7 @@ export async function createModules(
     dataDir: string;
     // The core's own version.
     version: string;
-    manager: ServiceManager &
-      AppContainerManager &
-      AppUpdateManager &
-      SystemManager &
-      Pick<ManagerClient, "hostResources" | "serviceUrl"> & {
-        // The manager's audit after an entry (activity/manager-audit.ts);
-        // tests may leave it out.
-        audit?: (after: number) => Promise<ManagerAudit>;
-        // What it found on the home's network (discovery/sightings.ts); tests
-        // may leave it out.
-        discovery?: SightingsManager["discovery"];
-        // Deleting a removed app's data, and a service's (deleting.ts); tests
-        // may leave them out.
-        deleteAppData?: ManagerClient["deleteAppData"];
-        eraseServiceData?: ManagerClient["eraseServiceData"];
-        // The Zigbee sticks plugged in (hardware-offers.ts); tests may leave
-        // it out.
-        zigbeeSticks?: ManagerClient["zigbeeSticks"];
-        // What it staged for this image; tests may leave it out.
-        stagedApps?: ManagerClient["stagedApps"];
-        // What's left for another app, and holding what an add needs
-        // (adding.ts); tests may leave them out.
-        appCapacity?: ManagerClient["appCapacity"];
-        reserveForApp?: ManagerClient["reserveForApp"];
-        releaseAppReservation?: ManagerClient["releaseAppReservation"];
-        // Wall displays on or off (display/displays.ts); tests may leave it
-        // out.
-        setDisplays?: DisplaysManager["setDisplays"];
-        // Running the speech service for the core itself (speech/speech.ts);
-        // tests may leave them out.
-        wantServiceForCore?: ManagerClient["wantServiceForCore"];
-        releaseServiceForCore?: ManagerClient["releaseServiceForCore"];
-      };
+    manager: ModuleManager;
     // Where smart speakers fetch announcements; none, and nothing is said
     // out loud, in a core that doesn't listen.
     speaker?: { host: string; port: number; publishedPort: number };
@@ -559,6 +517,7 @@ export async function createModules(
     people,
     places,
     devices,
+    deviceHistory: history,
     presses: () => presses,
     onEvent: (event) => eventBus.publish({ name: "app.emitted", ...event }),
     pairing: () => pairing,
