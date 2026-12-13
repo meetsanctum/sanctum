@@ -1,9 +1,10 @@
-import type { DeviceInfo } from "@meetsanctum/app-sdk";
+import type { DeviceInfo, OutsideTemperature } from "@meetsanctum/app-sdk";
 
 import type { Devices } from "../devices/devices.js";
 import { viewOf, type View } from "../devices/views.js";
 import type { Entities } from "../entities/entities.js";
 import type { People } from "../people/people.js";
+import type { Outside } from "../outside/outside.js";
 import type { PlacesModule } from "../places/places.js";
 
 // What an app apart reads while its start hook runs: the home as it was when
@@ -16,6 +17,7 @@ import type { PlacesModule } from "../places/places.js";
 type Live = {
   people: Pick<People, "list">;
   places: Pick<PlacesModule, "list" | "location" | "clock">;
+  outside?: Pick<Outside, "temperature">;
   devices: Devices;
   entities: Entities;
 };
@@ -23,6 +25,7 @@ type Live = {
 export function createReadSnapshot({
   people,
   places,
+  outside,
   devices,
   entities,
 }: Live) {
@@ -32,6 +35,7 @@ export function createReadSnapshot({
         people: ReturnType<People["list"]>;
         places: ReturnType<PlacesModule["list"]>;
         location: ReturnType<PlacesModule["location"]>;
+        outside: OutsideTemperature | null;
         clock: ReturnType<PlacesModule["clock"]>;
         devices: DeviceInfo[];
         deviceKeys: ReadonlyMap<string, ReadonlyMap<string, string>>;
@@ -41,6 +45,7 @@ export function createReadSnapshot({
     people: people.list(),
     places: places.list(),
     location: places.location(),
+    outside: outside?.temperature() ?? null,
     clock: places.clock(),
     devices: listedDevices,
     deviceKeys: new Map(
@@ -61,6 +66,9 @@ export function createReadSnapshot({
       list: () => held?.places ?? places.list(),
       location: () => (held ? held.location : places.location()),
       clock: () => held?.clock ?? places.clock(),
+    },
+    outside: outside && {
+      temperature: () => (held ? held.outside : outside.temperature()),
     },
     devices: {
       ...devices,

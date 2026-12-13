@@ -14,6 +14,7 @@ import type { Devices } from "../devices/devices.js";
 import type { Presses } from "../devices/presses.js";
 import type { Entities } from "../entities/entities.js";
 import type { People } from "../people/people.js";
+import type { Outside } from "../outside/outside.js";
 import type { PlacesModule } from "../places/places.js";
 import { stopLimitMs, uninstallLimitMs } from "./apart.js";
 import { appStateOf } from "./app-info.js";
@@ -49,6 +50,7 @@ export function createAppLifecycle(options: {
   contexts: AppContexts;
   people: Pick<People, "list">;
   places: Pick<PlacesModule, "list" | "location" | "clock">;
+  outside?: Pick<Outside, "temperature">;
   devices: Devices;
   entities: Entities;
   presses: () => Pick<Presses, "endCaptures">;

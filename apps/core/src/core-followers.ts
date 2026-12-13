@@ -14,6 +14,7 @@ import type { Motion } from "./devices/motion.js";
 import type { Pairing } from "./devices/pairing.js";
 import type { EventBus, EventBusFollower } from "./event-bus.js";
 import type { History } from "./history/history.js";
+import type { Outside } from "./outside/outside.js";
 import type { createLiveUpdates } from "./live-updates.js";
 import type { NotificationBar } from "./notification-bar/notification-bar.js";
 import type { Speech } from "./speech/speech.js";
@@ -38,6 +39,7 @@ export function setCoreFollowers(
     learning,
     listening,
     live,
+    outside,
     motion,
     notificationBar,
     pairing,
@@ -57,8 +59,9 @@ export function setCoreFollowers(
     listening: { deviceChanged(change: DeviceChange): void };
     live: Pick<
       ReturnType<typeof createLiveUpdates>,
-      "device" | "press" | "places" | "entity" | "language"
+      "device" | "press" | "places" | "entity" | "language" | "outside"
     >;
+    outside: Pick<Outside, "deviceChanged" | "entityChanged">;
     motion: Pick<Motion, "follower">;
     notificationBar: Pick<NotificationBar, "deviceChanged">;
     pairing: Pick<Pairing, "removed" | "refresh">;
@@ -109,6 +112,7 @@ export function setCoreFollowers(
         "places.changed": ({ after }) => live.places(after),
         "entity.changed": (change) => live.entity(change),
         "entity.renamed": (change) => live.entity(change),
+        "outside.changed": ({ after }) => live.outside(after),
       },
     ],
     // A machine's cycle, from what its plug draws, before anything that
@@ -136,6 +140,15 @@ export function setCoreFollowers(
         "places.changed": ({ before, after }) => {
           if (before.home.language !== after.home.language) live.language();
         },
+      },
+    ],
+    // The outside temperature from the forecast or the sensor it comes from,
+    // and none once that sensor is removed.
+    [
+      "outside temperature",
+      {
+        "device.changed": (change) => outside.deviceChanged(change),
+        "entity.changed": (change) => outside.entityChanged(change),
       },
     ],
     ["events for apps", apps.eventsForApps],

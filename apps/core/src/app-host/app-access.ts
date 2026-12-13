@@ -3,6 +3,7 @@ import {
   controlPermission,
   entityReadPermission,
   peopleReadPermission,
+  outsideReadPermission,
   placesLocationPermission,
   placesReadPermission,
   readPermission,
@@ -69,6 +70,9 @@ export function followRefusal(
   }
   if (noun === "location" && !permissions.includes(placesLocationPermission)) {
     return `does not hold ${placesLocationPermission}`;
+  }
+  if (noun === "outside" && !permissions.includes(outsideReadPermission)) {
+    return `does not hold ${outsideReadPermission}`;
   }
   if (noun === "person" && !permissions.includes(peopleReadPermission)) {
     return `does not hold ${peopleReadPermission}`;

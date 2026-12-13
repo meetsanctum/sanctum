@@ -1,6 +1,7 @@
 import type { DeviceInfo } from "./devices.js";
 import type { EntityInfo } from "./entities.js";
 import type { PersonInfo } from "./people.js";
+import type { OutsideTemperature } from "./outside.js";
 import type { Floor, HomeLocation, Places, Room, Zone } from "./places.js";
 import type { AppSettings } from "./settings.js";
 
@@ -64,6 +65,17 @@ export type LocationEvent = {
   before: HomeLocation | null;
 };
 
+/**
+ * The home's outside temperature changed: its value, its source, or whether
+ * it is out of date, not each minute it ages; null where there's none then.
+ * Needs `outside.read`.
+ */
+export type OutsideEvent = {
+  name: "outside.changed";
+  temperature: OutsideTemperature | null;
+  before: OutsideTemperature | null;
+};
+
 /** Someone joined the household, changed or left it; needs `people.read`. */
 export type PersonEvent = Lifecycle<"person", PersonInfo>;
 
@@ -102,6 +114,7 @@ export type CoreEvent =
   | DevicePressedEvent
   | PlaceEvent
   | LocationEvent
+  | OutsideEvent
   | PersonEvent
   | EntityEvent
   | PermissionsEvent
@@ -116,6 +129,7 @@ export const coreEventNames = [
   "place.changed",
   "place.removed",
   "location.changed",
+  "outside.changed",
   "person.added",
   "person.changed",
   "person.removed",

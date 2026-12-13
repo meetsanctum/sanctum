@@ -45,6 +45,11 @@ export const en = {
   } satisfies Record<CapabilityKind, { title: string; detail?: string }>,
   places: "See your rooms",
   location: "Know where your home is",
+  outside: {
+    title: "Read the outside temperature",
+    detail: "From Weather or a sensor outside",
+  },
+  outsideHistory: "Read past outside temperatures",
   people: "See who lives here",
   activity: "See what happened at home",
   history: "See what your devices reported",

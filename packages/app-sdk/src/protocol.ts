@@ -52,6 +52,8 @@ export const coreCallMethods = [
   "places",
   "location",
   "historyStatistics",
+  "outsideTemperature",
+  "outsideHistory",
   "devices",
   "device",
   "command",

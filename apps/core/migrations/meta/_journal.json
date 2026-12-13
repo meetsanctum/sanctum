@@ -540,6 +540,13 @@
       "when": 1797117208175,
       "tag": "0076_capability_report_time",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797182661964,
+      "tag": "0077_outside_temperature",
+      "breakpoints": true
     }
   ]
 }

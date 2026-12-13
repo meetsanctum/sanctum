@@ -116,6 +116,7 @@ export * from "./people.js";
 export * from "./permission-words.js";
 export * from "./permissions.js";
 export * from "./pins.js";
+export * from "./outside.js";
 export * from "./places.js";
 export * from "./room-sections.js";
 export * from "./schema-words.js";

@@ -92,6 +92,8 @@ export const de: Words<typeof en> = {
     media: "Abspielen, Pause, Lautstärke und Stummschalten, sie auch sehen",
     thermostats: "Heizen, Kühlen und ihre Temperaturen, sie auch sehen",
     sensors: "Etwa Temperatur und Luftfeuchtigkeit",
+    outside:
+      "Vom Wetter oder einem Sensor, wie in den Haushalt-Einstellungen gewählt",
     tellsWhosHome: "Verrät, wer gerade zu Hause ist",
     activity: (peopleTitle) =>
       `Das Aktivitätsprotokoll, mit Namen nur, wenn „${peopleTitle}“ an ist`,

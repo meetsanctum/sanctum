@@ -6,6 +6,7 @@ import {
   controlPermission,
   deviceTypeTraits,
   historyReadPermission,
+  outsideReadPermission,
   peopleReadPermission,
   standardEntityTypes,
   type ActivityInfo,
@@ -36,6 +37,7 @@ import {
 import { commandRequest } from "../devices/requests.js";
 import type { View } from "../devices/views.js";
 import type { Entities } from "../entities/entities.js";
+import type { Outside } from "../outside/outside.js";
 import {
   statesQuery,
   statisticsQuery,
@@ -80,6 +82,8 @@ type CoreToolsOptions = {
   activity: Pick<Activity, "page">;
   activityViews: Pick<ActivityViews, "info">;
   history: Pick<History, "states" | "statistics">;
+  // The home's outside temperature; a core without it has no tool for it.
+  outside?: Pick<Outside, "temperature">;
   record: (entry: NewActivityEntry) => string;
   agentWho: (id: string) => ActivityAuthor;
   // What Sanctum says out loud, for announce; a core without it has none.
@@ -567,12 +571,39 @@ export function createCoreTools(options: CoreToolsOptions) {
     },
   };
 
+  const outsideInput = z.strictObject({});
+
+  const outsideTemperature = (outside: Pick<Outside, "temperature">) =>
+    ({
+      tool: () => ({
+        name: "outside_temperature",
+        title: "Outside temperature",
+        description: [
+          "The home's outside temperature now, in °C, from the one source the household chose: a weather forecast or a temperature sensor outside, which `source` names.",
+          "`observedAt` is when the source measured it. Once that is more than a day old, `outOfDate` is true: say so, and don't act on it. `temperature` is null when the home has no source.",
+          notInstructions,
+        ].join(" "),
+        inputSchema: inputSchemaOf(outsideInput),
+        annotations: { readOnlyHint: true },
+      }),
+      usable: (canUse) => isOn(canUse, outsideReadPermission),
+      refusal: () => off([outsideReadPermission]),
+      async run(_agent, input) {
+        const parsed = readInput(outsideInput, input);
+        if (!parsed.ok) return parsed.answer;
+        return answer({ temperature: outside.temperature() });
+      },
+    }) satisfies CoreTool;
+
   const tools: Record<string, CoreTool> = {
     lights,
     device_command: deviceCommand,
     entities,
     activity,
     history,
+    ...(options.outside && {
+      outside_temperature: outsideTemperature(options.outside),
+    }),
     ...(options.speech && {
       announce: createAnnounceTool({
         devices: options.devices,

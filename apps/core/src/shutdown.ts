@@ -10,6 +10,7 @@ import type { Cycles } from "./devices/cycles.js";
 import type { createFirmware } from "./devices/firmware.js";
 import type { NotificationBar } from "./notification-bar/notification-bar.js";
 import type { createHistory } from "./history/history.js";
+import type { Outside } from "./outside/outside.js";
 import type { createHolds } from "./devices/holds.js";
 import type { createManagerAuditCopy } from "./activity/manager-audit.js";
 import type { createModels } from "./models/models.js";
@@ -41,6 +42,7 @@ export function assembleShutdown({
   eventBus,
   blobs,
   history,
+  outside,
   pairing,
   notificationBar,
 }: {
@@ -75,6 +77,7 @@ export function assembleShutdown({
   eventBus: Pick<ReturnType<typeof createEventBus>, "close">;
   blobs: Pick<ReturnType<typeof createBlobs>, "close">;
   history: Pick<ReturnType<typeof createHistory>, "close">;
+  outside: Pick<Outside, "close">;
   pairing: Pick<ReturnType<typeof createPairing>, "stop">;
   notificationBar: Pick<NotificationBar, "close">;
 }) {
@@ -110,6 +113,7 @@ export function assembleShutdown({
     ["stop devices", () => devices.close()],
     ["stop firmware", () => firmware.close()],
     ["stop machines' cycles", () => cycles.close()],
+    ["stop following the outside temperature", () => outside.close()],
     ["stop the notification bar", () => notificationBar.close()],
     ["close the bus", () => eventBus.close()],
     ["let drivers' pictures go", () => blobs.close()],

@@ -397,6 +397,10 @@ export function createCore(
       ],
       ["start history", () => modules!.history.start({ ticking })],
       [
+        "start the outside temperature",
+        () => modules!.outside.start({ ticking }),
+      ],
+      [
         "start the activity log",
         () => {
           if (replaced.recordsStarts === false) return;
