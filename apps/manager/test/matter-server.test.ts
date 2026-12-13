@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
@@ -281,6 +282,49 @@ const diagnosticReport = {
   routes: null,
 };
 
+it("keeps a valid diagnostic report when the runtime writes a warning", async () => {
+  const { services, docker, ask } = await setup();
+  await ask();
+  await services.reconcile();
+  const exec = vi.fn(async ({ Cmd }: { Cmd: string[] }) => ({
+    start: async () => {
+      expect(Cmd.slice(-6)).toEqual([
+        "timeout",
+        "5",
+        "node",
+        "matter-probe.ts",
+        "fd42::42",
+        "fd42::/64",
+      ]);
+      // Run the wrapper with a local probe, combining both streams as a TTY does.
+      const [command, ...args] = Cmd.slice(0, -6).concat(
+        process.execPath,
+        "-e",
+        `process.stderr.write("ExperimentalWarning: Type stripping\\n");
+         process.stdout.write(${JSON.stringify(JSON.stringify(diagnosticReport))});`,
+      );
+      const result = spawnSync(command!, args, {
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      return Readable.from([result.stdout, result.stderr]);
+    },
+  }));
+  const get = docker.getContainer.bind(docker);
+  const id = docker.container(holder)!.id;
+  vi.spyOn(docker, "getContainer").mockImplementation((key) =>
+    key === id ? Object.assign(get(key), { exec }) : get(key),
+  );
+
+  expect(await services.matterDiagnostics()).toEqual({
+    service: "running",
+    network: "checked",
+    ...diagnosticReport,
+  });
+});
+
 it.each([
   { target: holder, change: "restarts" },
   { target: holder, change: "is replaced" },
@@ -320,6 +364,12 @@ it.each([
 
 it.each([
   { response: "{", problem: "malformed JSON" },
+  {
+    response:
+      "ExperimentalWarning: Type stripping\n" +
+      JSON.stringify(diagnosticReport),
+    problem: "a warning before the report on stdout",
+  },
   {
     response: JSON.stringify({ ...diagnosticReport, ipv6: "invalid" }),
     problem: "an invalid report field",

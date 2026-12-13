@@ -32,6 +32,10 @@ async function probe(docker: DockerClientLike, id: string, link: Macvlan) {
   if (!holder.exec) throw new Error("Missing service diagnostics");
   const command = await holder.exec({
     Cmd: [
+      "sh",
+      "-c",
+      'exec "$@" 2>/dev/null',
+      "sh",
       "timeout",
       "5",
       "node",
