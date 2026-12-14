@@ -29,6 +29,7 @@ export function BatterySheet(props: {
   };
   const capacity = (
     <Question
+      key="capacity"
       label={w.batteryCapacity}
       hint={w.batteryHint}
       htmlFor="energy-battery-capacity"
@@ -51,7 +52,12 @@ export function BatterySheet(props: {
     </Question>
   );
   const charge = (
-    <Question label={w.charge} hint={w.chargeHint} htmlFor="energy-charge">
+    <Question
+      key="charge"
+      label={w.charge}
+      hint={w.chargeHint}
+      htmlFor="energy-charge"
+    >
       <Input
         id="energy-charge"
         name="charge"
@@ -104,7 +110,7 @@ export function BatterySheet(props: {
             onBlur={(e) => {
               const name = e.target.value.trim();
               if (name !== customName(saved.batteryName, "battery", "battery"))
-                change({ batteryName: name });
+                change({ batteryName: name || w.battery });
             }}
           />
         </div>

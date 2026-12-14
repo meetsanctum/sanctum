@@ -6,10 +6,6 @@ import type { Setup } from "../model";
 
 export type Part = "heating" | "tank" | "battery";
 
-export function tracked(s: Setup, part: Part) {
-  return part === "heating" ? s.distribution !== null : s.storage === part;
-}
-
 /** The parts that can still be added beside what is tracked. */
 export function addable(s: Setup): Part[] {
   return (["heating", "tank", "battery"] as const).filter((part) =>

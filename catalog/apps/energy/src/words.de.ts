@@ -126,11 +126,6 @@ export const de: Words<typeof en> = {
   trackHint:
     "Beginne mit einem. Die anderen kannst du jederzeit auf dieser Seite hinzufügen.",
   heating: "Heizung",
-  electricity: "Strom",
-  homeUse: "Hausverbrauch",
-  solar: "Solarstrom",
-  ev: "Elektroauto laden",
-  soon: "Demnächst",
   setUp: "Einrichten",
   add: "Hinzufügen",
   alsoTrack: "Ebenfalls erfassen",
@@ -141,7 +136,6 @@ export const de: Words<typeof en> = {
   done: "Fertig",
   heatQuestion: "Womit heizt du?",
   reachQuestion: "Wie gelangt die Wärme in die Räume?",
-  moreSoon: "Weitere folgen demnächst.",
   pipesQuestion: "Welche Sensoren sind an den Leitungen?",
   swapped:
     "Der Vorlauf ist kühler als der Rücklauf. Die Sensoren sind vielleicht vertauscht.",

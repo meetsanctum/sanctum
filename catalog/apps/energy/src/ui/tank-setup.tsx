@@ -178,7 +178,7 @@ export function TankSheet(props: {
             onBlur={(e) => {
               const name = e.target.value.trim();
               if (name !== customName(saved.tankName, "tank", "tank"))
-                change({ tankName: name });
+                change({ tankName: name || w.tank });
             }}
           />
         </div>

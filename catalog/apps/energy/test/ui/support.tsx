@@ -73,6 +73,8 @@ export function mount(data = initial(), currency: "CHF" | "EUR" = "CHF") {
     if (action === "energy.overview") return data;
     if (action === "energy.history") return history();
     if (action !== "energy.update") throw new Error(action);
+    if ((input as { revision: number }).revision !== data.revision)
+      throw new Error("Energy changed before this save");
     const update = change.parse((input as { change: unknown }).change);
     data = {
       ...data,

@@ -36,7 +36,7 @@ async function choose(name: string, value: string) {
   });
 }
 
-it("asks what to track in groups, with electricity coming soon and no Settings", async () => {
+it("asks what to track in groups without a Settings page", async () => {
   const { el, render } = mount(empty());
   await render();
   expect(el.querySelector("h2")?.textContent).toBe(
@@ -45,15 +45,7 @@ it("asks what to track in groups, with electricity coming soon and no Settings",
   expect([...el.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
     "Heating",
     "Storage",
-    "Electricity",
   ]);
-  const soon = [...el.querySelectorAll('[aria-disabled="true"]')];
-  expect(soon.map((row) => row.textContent)).toEqual([
-    "Home useComing soon",
-    "Solar powerComing soon",
-    "EV chargingComing soon",
-  ]);
-  expect(soon.some((row) => row.querySelector("button"))).toBe(false);
   expect(
     [...document.querySelectorAll("button")].map((b) => b.textContent),
   ).not.toContain("Settings");
@@ -97,7 +89,6 @@ it("adds heating in two steps and offers the rest in place", async () => {
   expect(el.textContent).toContain("Also track");
   expect([...el.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
     "Storage",
-    "Electricity",
   ]);
 });
 
@@ -141,15 +132,193 @@ it("adds an oil tank with its first reading in the home's currency", async () =>
   expect(dialog()).toBeNull();
 });
 
+it.each([
+  { charge: "65", savedCharge: 65 },
+  { charge: "", savedCharge: null },
+])(
+  "adds a battery with charge $savedCharge after saving inputs on blur",
+  async ({ charge, savedCharge }) => {
+    const data = empty();
+    data.settings.batteryCapacity = 13.5;
+    const { call, press, render } = mount(data);
+    await render();
+    await press("Set up Battery");
+    await type("batteryCapacity", "20.5", true);
+    await press("Next");
+    expect(
+      dialog()!.querySelector<HTMLInputElement>('input[name="charge"]')!.value,
+    ).toBe("");
+    await type("charge", "65", true);
+    if (charge === "") await type("charge", "", true);
+    await press("Back");
+    expect(
+      dialog()!.querySelector<HTMLInputElement>(
+        'input[name="batteryCapacity"]',
+      )!.value,
+    ).toBe("20.5");
+    await press("Next");
+    expect(
+      dialog()!.querySelector<HTMLInputElement>('input[name="charge"]')!.value,
+    ).toBe(charge);
+    expect(
+      call.mock.calls.filter(([id]) => id === "energy.update"),
+    ).toHaveLength(0);
+    await press("Add battery");
+    expect(
+      call.mock.calls
+        .filter(([id]) => id === "energy.update")
+        .map(([, input]) => input),
+    ).toMatchObject([
+      {
+        revision: 0,
+        change: {
+          type: "setup",
+          settings: {
+            storage: "battery",
+            batteryCapacity: 20.5,
+            charge: savedCharge,
+          },
+        },
+      },
+    ]);
+    expect(dialog()).toBeNull();
+  },
+);
+
+it("keeps tank setup open when its first reading fails and saves one reading on retry", async () => {
+  const { call, press, render } = mount(empty());
+  const backend = call.getMockImplementation()!;
+  let rejectReading = true;
+  call.mockImplementation(async (action, input) => {
+    if (
+      action === "energy.update" &&
+      (input as { change: { type: string } }).change.type === "record" &&
+      rejectReading
+    ) {
+      rejectReading = false;
+      throw new Error("Reading could not be saved");
+    }
+    return backend(action, input);
+  });
+  await render();
+  await press("Set up Oil tank");
+  await type("today", "1200");
+  await press("Next");
+  await press("Add oil tank");
+  expect(dialog()).not.toBeNull();
+  expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(
+    "Couldn’t save the change. Try again.",
+  );
+  expect(((await backend("energy.overview", {})) as Snapshot).entries).toEqual(
+    [],
+  );
+  await press("Add oil tank");
+  const updates = call.mock.calls.filter(([id]) => id === "energy.update");
+  expect(
+    updates.map(([, input]) => (input as { revision: number }).revision),
+  ).toEqual([0, 1, 1, 2]);
+  expect(updates.at(-1)![1]).toMatchObject({
+    revision: 2,
+    change: { type: "record" },
+  });
+  const saved = (await backend("energy.overview", {})) as Snapshot;
+  expect(saved.entries).toEqual([
+    {
+      kind: "reading",
+      date: "2026-12-12",
+      level: { unit: "litres", value: 1200 },
+      resolution: 0.1,
+      correction: false,
+      unitCost: null,
+    },
+  ]);
+  expect(dialog()).toBeNull();
+});
+
+it("rejects a stale sheet draft after another client changes the tank", async () => {
+  const data = initial();
+  const { call, subscribe, press, render } = mount(data);
+  await render();
+  await press("Edit Oil tank");
+  data.revision = 8;
+  data.settings = { ...data.settings, reserve: 400 };
+  await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
+  await press("Increase Delivery time (days)");
+  expect(
+    call.mock.calls
+      .filter(([id]) => id === "energy.update")
+      .map(([, input]) => input),
+  ).toMatchObject([
+    { revision: 7, change: { settings: { reserve: 300, lead: 15 } } },
+  ]);
+  expect(dialog()!.querySelector('[role="alert"]')).not.toBeNull();
+  expect(data.settings.reserve).toBe(400);
+  await press("Done");
+  await press("Edit Oil tank");
+  await press("Increase Delivery time (days)");
+  expect(
+    call.mock.calls.filter(([id]) => id === "energy.update").at(-1)![1],
+  ).toMatchObject({
+    revision: 8,
+    change: { settings: { reserve: 400, lead: 15 } },
+  });
+  expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+});
+
+it.each([
+  { part: "Heating", field: "distributionName", defaultName: "Floor heating" },
+  { part: "Oil tank", field: "tankName", defaultName: "Oil tank" },
+  { part: "Battery", field: "batteryName", defaultName: "Battery" },
+])(
+  "restores the default $part name when a custom name is cleared",
+  async ({ part, field, defaultName }) => {
+    const data = initial();
+    data.settings.distribution = "floor";
+    data.settings.distributionName = "Living room";
+    if (part === "Battery") {
+      data.settings.storage = "battery";
+      data.entries = [];
+    }
+    const { call, press, render } = mount(data);
+    await render();
+    await press("Edit " + part);
+    await type(field, "  ", true);
+    expect(
+      call.mock.calls.filter(([id]) => id === "energy.update").at(-1)![1],
+    ).toMatchObject({
+      revision: 7,
+      change: { settings: { [field]: defaultName } },
+    });
+    if (part === "Heating") await press("Radiators");
+    else if (part === "Oil tank") await press("Increase Delivery time (days)");
+    else await type("batteryCapacity", "20", true);
+    expect(
+      call.mock.calls.filter(([id]) => id === "energy.update").at(-1)![1],
+    ).toMatchObject({ revision: 8 });
+    expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+  },
+);
+
 it("saves edits as they are made and stops tracking only after asking", async () => {
   const { el, call, press, render } = mount();
   await render();
   await press("Edit Oil tank");
   expect(dialog()?.textContent).not.toContain("Step");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const update = call.getMockImplementation()!;
+  call.mockImplementationOnce(async (action, input) => {
+    await pending;
+    return update(action, input);
+  });
   await press("Increase Delivery time (days)");
   await press("Increase Delivery time (days)");
   const updates = () =>
     call.mock.calls.filter(([id]) => id === "energy.update");
+  expect(updates()).toHaveLength(1);
+  await act(async () => release());
   expect(updates().map(([, input]) => input)).toMatchObject([
     { revision: 7, change: { settings: { lead: 15 } } },
     { revision: 8, change: { settings: { lead: 16 } } },

@@ -41,8 +41,8 @@ function Tiles<T extends string>(props: {
           type="button"
           role="radio"
           variant="tile"
+          size="choice-tile"
           aria-checked={props.value === id}
-          className="h-auto min-h-20 flex-col items-start justify-between gap-3 rounded-lg p-3 text-[15px]"
           onClick={() => props.pick(id)}
         >
           <Icon aria-hidden className="size-6" />
@@ -191,7 +191,7 @@ export function HeatingSheet(props: {
   ];
   const system = (
     <>
-      <Question label={w.heatQuestion} hint={w.moreSoon}>
+      <Question label={w.heatQuestion}>
         <Tiles
           label={w.heatSource}
           value={s.source}
@@ -268,7 +268,10 @@ export function HeatingSheet(props: {
                   saved.distribution,
                 )
               )
-                change({ distributionName: name || "" });
+                change({
+                  distributionName:
+                    name || (s.distribution ? w[s.distribution] : w.heating),
+                });
             }}
           />
         </div>
@@ -319,9 +322,6 @@ export function HeatingSheet(props: {
             choices={sources}
             pick={(source) => change({ source })}
           />
-          <p className="m-0 -mt-3 text-[13px] text-muted-foreground">
-            {w.moreSoon}
-          </p>
           <Question label={w.reachQuestion}>
             <Tiles
               label={w.heatDistribution}

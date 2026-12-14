@@ -13,7 +13,7 @@ import { energyWords } from "../words";
 import { Overview } from "./overview";
 import { RecordOil } from "./record";
 import { PartList, SetupSheet, type Apply, type Opened } from "./setup";
-import { addable } from "./parts";
+import { addable, type Part } from "./parts";
 
 // Energy's page: what is tracked, with each part set up and edited in its
 // own sheet over it, and the tank's readings and deliveries recorded on a
@@ -36,6 +36,11 @@ function Main() {
   }
   const revision = useRef(0);
   const shown = useRef<Snapshot | undefined>(undefined);
+  const draftRevision = useRef(0);
+  function setup(part: Part, editing: boolean) {
+    draftRevision.current = shown.current!.revision;
+    openSheet({ part, editing });
+  }
   // Changes made in a sheet go one at a time, each on the revision the one
   // before it made, so saving as you go never trips over itself.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -96,13 +101,15 @@ function Main() {
   }, [page, client, load, heatingOpen]);
   async function call(change: Change) {
     const current = shown.current!;
+    const expected = draftRevision.current;
     const result = (await client.call("energy.update", {
-      revision: current.revision,
+      revision: expected,
       change,
     })) as { revision?: number } | undefined;
+    draftRevision.current = result?.revision ?? expected + 1;
     const next: Snapshot = {
       ...current,
-      revision: result?.revision ?? current.revision + 1,
+      revision: draftRevision.current,
       ...(change.type === "setup"
         ? { settings: change.settings }
         : { entries: [...current.entries, change.entry] }),
@@ -219,7 +226,7 @@ function Main() {
             <PartList
               settings={data.settings}
               start
-              open={(part) => openSheet({ part, editing: false })}
+              open={(part) => setup(part, false)}
             />
           ) : (
             <>
@@ -227,12 +234,12 @@ function Main() {
                 refresh={refresh}
                 data={data}
                 open={open}
-                edit={(part) => openSheet({ part, editing: true })}
+                edit={(part) => setup(part, true)}
               />
               <PartList
                 settings={data.settings}
                 start={false}
-                open={(part) => openSheet({ part, editing: false })}
+                open={(part) => setup(part, false)}
               />
             </>
           )}
