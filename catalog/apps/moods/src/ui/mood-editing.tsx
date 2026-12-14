@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 
@@ -108,23 +109,20 @@ export function previewAppearance(lights: readonly MoodLight[]) {
 }
 
 /**
- * The room as the mood lights it, heading the editor. It follows every
- * change; the room's name sits in its corner over a fade, which keeps it
- * readable on the lightest moods.
+ * The room as the mood lights it, heading the mood's editor and a scheduled
+ * mood's. It follows every change; the room's name sits in its corner over
+ * a fade, which keeps it readable on the lightest moods.
  */
 export function MoodPreview({
   room,
-  lights,
+  look,
 }: {
   room: Room;
-  lights: readonly MoodLight[];
+  look: Omit<ComponentProps<typeof RoomIllustration>, "artwork">;
 }) {
   return (
     <div className="relative flex h-28 shrink-0 items-end overflow-hidden rounded-lg bg-(--carbon) text-white sm:h-33 md:h-44">
-      <RoomIllustration
-        artwork={artworkOf(room)}
-        {...previewAppearance(lights)}
-      />
+      <RoomIllustration artwork={artworkOf(room)} {...look} />
       <span
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/60 to-transparent md:h-20"

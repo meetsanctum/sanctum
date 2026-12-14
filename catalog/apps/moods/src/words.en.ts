@@ -111,7 +111,6 @@ export const en = {
   cancel: "Cancel",
   save: "Save",
   done: "Done",
-  keepIt: "Keep it",
   aMood: "A mood",
   aLight: "A light",
   lights: "Lights",
@@ -287,7 +286,6 @@ export const en = {
   // A scheduled mood's editor.
   scheduledMood: "Scheduled mood",
   when: "When",
-  everyDayIn: (room: string) => `Every day, in ${room}`,
   from: "From",
   to: "To",
   /** A start another scheduled mood holds, when its mood is gone. */
