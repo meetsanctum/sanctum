@@ -145,6 +145,7 @@ function Editor(props: {
   });
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
   // What didn't happen, and what to do.
   const [error, setError] = useState<{ title: string; reason: string }>();
   const others = schedule.scheduled.filter((each) => each.id !== editing?.id);
@@ -375,6 +376,7 @@ function Editor(props: {
         {editing && (
           <>
             <Button
+              ref={removeButton}
               variant="destructive"
               onClick={() => setConfirming(true)}
               disabled={busy}
@@ -394,6 +396,10 @@ function Editor(props: {
               <DialogContent
                 role="alertdialog"
                 aria-describedby={undefined}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  removeButton.current?.focus();
+                }}
                 className="flex w-[22rem] flex-col gap-5 p-5"
               >
                 <DialogTitle className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere">

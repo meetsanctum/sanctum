@@ -18,6 +18,19 @@ import type { RoomSchedule } from "../../src/ui/schedules";
 import { MoodsProvider } from "../../src/ui/state";
 import { fakeClient } from "./support";
 
+vi.mock("@meetsanctum/ui-sdk", async (importOriginal) => {
+  const sdk = await importOriginal<typeof import("@meetsanctum/ui-sdk")>();
+  return {
+    ...sdk,
+    RoomIllustration: ({
+      colours,
+      dim,
+    }: Parameters<typeof sdk.RoomIllustration>[0]) => (
+      <canvas data-look={JSON.stringify({ colours, dim })} />
+    ),
+  };
+});
+
 // A room's schedule and how its lights turn on, on Moods' page for the
 // room, the editor of a scheduled mood, and Moods' main page with every
 // room. It is 15:20 on 30 October, in UTC, the home's time zone, and the
@@ -87,9 +100,27 @@ const mood = (id: string, name: string, icon: Mood["icon"]): Mood => ({
 });
 const morning = mood("morning", "Morning", "sunrise");
 const focus = mood("focus", "Focus", "briefcase");
-const library = mood("library", "Library", "book-open");
+const library: Mood = {
+  ...mood("library", "Library", "book-open"),
+  lights: [
+    {
+      device: "lamp",
+      capability: "light",
+      state: { on: true, brightness: 10, colorTemperature: 400 },
+    },
+  ],
+};
 const evening = mood("evening", "Evening", "sunset");
-const night = mood("night", "Night", "moon");
+const night: Mood = {
+  ...mood("night", "Night", "moon"),
+  lights: [
+    {
+      device: "lamp",
+      capability: "light",
+      state: { on: true, brightness: 80, colorTemperature: 200 },
+    },
+  ],
+};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -383,6 +414,52 @@ describe("a scheduled mood's editor", () => {
     ]);
     expect(back).toHaveBeenCalledTimes(1);
   });
+
+  it("updates the room preview to the selected mood's colours and brightness", async () => {
+    await show(ScheduledMoodPage, { room: "office" });
+    const preview = () =>
+      JSON.parse(container.querySelector("canvas")!.dataset.look!);
+
+    expect(preview()).toEqual({
+      colours: [{ colorTemperature: 400 }],
+      dim: true,
+    });
+
+    await press(row("Night"));
+
+    expect(preview()).toEqual({ colours: [{ colorTemperature: 200 }] });
+  });
+
+  it.each(["Cancel", "Escape"])(
+    "keeps the scheduled mood and returns focus after %s",
+    async (action) => {
+      await show(ScheduledMoodPage, { room: "office", id: "s3" });
+      const opener = row("Remove from the schedule")!;
+      opener.focus();
+      await press(opener);
+      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+      expect(document.activeElement).toBe(inAlert("Cancel"));
+
+      if (action === "Escape") {
+        await act(async () => {
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+          );
+        });
+      } else {
+        await press(inAlert("Cancel"));
+      }
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(calls("moods.unscheduleMood")).toEqual([]);
+      expect(back).not.toHaveBeenCalled();
+      expect(container.querySelector("h1")?.textContent).toBe("Scheduled mood");
+      expect(document.activeElement).toBe(opener);
+    },
+  );
 
   it("changes one already scheduled, and takes it off the schedule once asked", async () => {
     await show(ScheduledMoodPage, { room: "office", id: "s3" });
