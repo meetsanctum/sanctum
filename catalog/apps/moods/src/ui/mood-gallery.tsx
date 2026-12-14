@@ -112,8 +112,6 @@ export function MoodGallery({
       <div
         ref={list}
         tabIndex={-1}
-        aria-label={words.moodGallery}
-        role="group"
         className="flex min-w-0 flex-col gap-6 outline-none"
       >
         {collections.length ? (
