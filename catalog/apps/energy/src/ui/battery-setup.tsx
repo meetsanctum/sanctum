@@ -20,7 +20,7 @@ export function BatterySheet(props: {
 }) {
   const { words: w } = useWords(energyWords);
   const saved = props.data.settings;
-  const [s, set] = useState<Setup>(() => ({ ...saved, storage: "battery" }));
+  const [s, set] = useState<Setup>(() => ({ ...saved, battery: true }));
   const [step, go] = useState<1 | 2>(1);
   const change = (next: Partial<Setup>) => {
     const draft = { ...s, ...next };

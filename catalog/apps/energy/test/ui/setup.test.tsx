@@ -8,7 +8,12 @@ function empty(): Snapshot {
   const data = initial();
   data.entries = [];
   data.revision = 0;
-  data.settings = { ...data.settings, source: null, storage: null };
+  data.settings = {
+    ...data.settings,
+    source: null,
+    tank: false,
+    battery: false,
+  };
   return data;
 }
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
@@ -117,7 +122,8 @@ it("adds an oil tank with its first reading in the home's currency", async () =>
     change: {
       type: "setup",
       settings: {
-        storage: "tank",
+        tank: true,
+        battery: false,
         capacity: 3000,
         reserve: 400,
         currency: "EUR",
@@ -183,7 +189,7 @@ it.each([
         change: {
           type: "setup",
           settings: {
-            storage: "battery",
+            battery: true,
             batteryCapacity: 20.5,
             charge: savedCharge,
           },
@@ -367,7 +373,8 @@ it.each([
     data.settings.distribution = "floor";
     data.settings.distributionName = "Living room";
     if (part === "Battery") {
-      data.settings.storage = "battery";
+      data.settings.tank = false;
+      data.settings.battery = true;
       data.entries = [];
     }
     const { call, press, render } = mount(data);
@@ -429,10 +436,27 @@ it("saves edits as they are made and stops tracking only after asking", async ()
   await act(async () => stops.at(-1)!.click());
   expect(updates().at(-1)![1]).toMatchObject({
     revision: 9,
-    change: { settings: { storage: null, lead: 16 } },
+    change: { settings: { tank: false, lead: 16 } },
   });
   expect(dialog()).toBeNull();
   expect(el.querySelector("h2")?.textContent).toBe(
     "What would you like to track?",
   );
+});
+
+it("tracks a battery beside an oil tank", async () => {
+  const { el, call, press, render } = mount();
+  await render();
+  expect([...el.querySelectorAll("h3")].map((h) => h.textContent)).toContain(
+    "Storage",
+  );
+  await press("Add Battery");
+  await press("Next");
+  await press("Add battery");
+  const update = call.mock.calls.filter(([id]) => id === "energy.update")[0]!;
+  expect(update[1]).toMatchObject({
+    change: { settings: { tank: true, battery: true } },
+  });
+  expect(el.querySelector('[role="meter"]')).not.toBeNull();
+  expect(el.querySelector("#battery")?.textContent).toBe("Home");
 });

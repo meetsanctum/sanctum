@@ -35,7 +35,7 @@ export function TankSheet(props: {
   const locked = props.data.entries.length > 0;
   const [s, set] = useState<Setup>(() => ({
     ...saved,
-    storage: "tank",
+    tank: true,
     currency: locked ? saved.currency : (home ?? saved.currency),
   }));
   const [step, go] = useState<1 | 2>(1);

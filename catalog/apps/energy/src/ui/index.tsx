@@ -184,7 +184,7 @@ function Main() {
     : null;
   const canDeliver =
     data &&
-    data.settings.storage === "tank" &&
+    data.settings.tank &&
     amount !== null &&
     amount < data.settings.capacity;
   const empty = data && addable(data.settings).length === 3;

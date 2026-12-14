@@ -26,7 +26,7 @@ export function SetupSheet(props: {
   return <BatterySheet {...sheet} />;
 }
 
-// What can be tracked, in three groups: the heating, storage (an oil tank or
+// What can be tracked, in three groups: the heating, storage (an oil tank and
 // a battery) and electricity, whose parts are coming soon and dimmed. On an
 // empty Energy it asks what to track; under the overview it offers what is
 // not tracked yet, in place.

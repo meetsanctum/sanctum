@@ -189,11 +189,11 @@ export function Overview({
           edit={() => edit("heating")}
         />
       )}
-      {s.storage === "battery" && (
+      {s.battery && (
         <PageSection
           id="battery"
-          title={w.storage}
-          hint={w.battery}
+          title={s.batteryName}
+          hint={s.batteryName === w.battery ? undefined : w.battery}
           action={<EditButton label={w.battery} edit={() => edit("battery")} />}
         >
           <Detail
@@ -211,7 +211,7 @@ export function Overview({
           />
         </PageSection>
       )}
-      {s.storage === "tank" && (
+      {s.tank && (
         <>
           <div className="grid min-w-0 gap-6 md:grid-cols-2 md:gap-4">
             <PageSection
