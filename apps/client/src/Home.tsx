@@ -575,6 +575,7 @@ function HomeScreen(
     // How the household reads things, for the shell's pages and apps' alike.
     <Household
       temperatureUnit={devicesSummary.temperatureUnit}
+      currency={devicesSummary.currency}
       timeZone={devicesSummary.timeZone}
       hourCycle={devicesSummary.hourCycle}
     >

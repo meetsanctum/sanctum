@@ -217,6 +217,7 @@ describe("natural light's page", () => {
         name: "Home",
         timeZone: "Europe/Zurich",
         temperatureUnit: "celsius",
+        currency: "CHF",
         hourCycle: "24h",
         language: "en",
       },

@@ -145,12 +145,12 @@ describe("the catalog's apps, from their packages", () => {
       revision: setup.revision,
       change: {
         type: "setup",
-        settings: { ...setup.settings, storage: "tank" },
+        settings: { ...setup.settings, tank: true },
       },
     });
     expect(configure.statusCode).toBe(200);
     expect((await energy()).json()).toMatchObject({
-      settings: { storage: "tank" },
+      settings: { tank: true },
       revision: 1,
     });
 

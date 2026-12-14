@@ -9,7 +9,7 @@ export const key = (part: Binding) =>
 export function customName(
   name: string,
   section: "source" | "distribution" | "tank" | "battery",
-  type: Setup["source"] | Setup["distribution"] | Setup["storage"],
+  type: Setup["source"] | Setup["distribution"] | "tank" | "battery",
 ) {
   return Object.values(energyWords).some(
     (words) => name === words[section] || (type && name === words[type]),

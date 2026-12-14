@@ -102,6 +102,8 @@ export const en = {
     temperatureUnit: "Temperature unit",
     temperatureUnitHint:
       "How the home shows temperatures: in rooms, sensors and Weather.",
+    currency: "Currency",
+    currencyHint: "What the home counts money in, such as what energy costs.",
     hours: "24-hour time",
     hoursHint:
       "How the home writes times, as 14:30 or 2:30 PM: on every screen and device.",

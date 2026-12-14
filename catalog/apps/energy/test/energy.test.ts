@@ -19,7 +19,8 @@ const settings: Setup = {
   outside: "weather",
   flow: null,
   back: null,
-  storage: "tank",
+  tank: true,
+  battery: false,
   capacity: 4000,
   reserve: 300,
   lead: 14,
@@ -308,7 +309,7 @@ it("persists the home's setup and ledger across calls, refusing conflicts and ov
       });
       expect(await load()).toEqual(locked);
     }
-    await save(4, { ...settings, storage: "battery", charge: 65 });
+    await save(4, { ...settings, tank: false, battery: true, charge: 65 });
     await save(5, settings);
     const result = await load();
     expect(result.revision).toBe(6);
@@ -469,3 +470,19 @@ it.each(["en", "de"] as const)(
     }
   },
 );
+
+it("reads a setup saved with one storage as the tank and battery flags", async () => {
+  const { stored } = await import("../src/model.js");
+  const { tank, battery, ...rest } = settings;
+  expect(stored({ ...rest, storage: "battery" } as never)).toMatchObject({
+    tank: false,
+    battery: true,
+  });
+  expect(stored({ ...rest, storage: "tank" } as never)).toMatchObject({
+    tank: true,
+    battery: false,
+  });
+  expect(stored(settings)).toBe(settings);
+  void tank;
+  void battery;
+});

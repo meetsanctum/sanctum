@@ -4,7 +4,7 @@
     "en": "Energy",
     "de": "Energie"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "core": "^2.3.0",
   "protocol": 54,
   "summary": {
@@ -256,19 +256,11 @@
                   }
                 ]
               },
-              "storage": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "tank",
-                      "battery"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+              "tank": {
+                "type": "boolean"
+              },
+              "battery": {
+                "type": "boolean"
               },
               "tankName": {
                 "type": "string",
@@ -330,7 +322,8 @@
               "flow",
               "back",
               "outside",
-              "storage",
+              "tank",
+              "battery",
               "tankName",
               "capacity",
               "reserve",
@@ -778,19 +771,11 @@
                           }
                         ]
                       },
-                      "storage": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "tank",
-                              "battery"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                      "tank": {
+                        "type": "boolean"
+                      },
+                      "battery": {
+                        "type": "boolean"
                       },
                       "tankName": {
                         "type": "string",
@@ -852,7 +837,8 @@
                       "flow",
                       "back",
                       "outside",
-                      "storage",
+                      "tank",
+                      "battery",
                       "tankName",
                       "capacity",
                       "reserve",

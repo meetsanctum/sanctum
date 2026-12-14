@@ -1,5 +1,6 @@
 import type {
   AppInfo,
+  Currency,
   DeviceInfo,
   LightCommand,
   LightState,
@@ -33,6 +34,8 @@ export type FrameContext = {
   effects?: "regular" | "reduced";
   motion?: "regular" | "reduced";
   temperatureUnit: TemperatureUnit | null;
+  /** The home's currency; a shell that doesn't say leaves it unknown. */
+  currency?: Currency | null;
   timeZone: string | null;
   /** How the home writes a time of day; a shell that doesn't say counts 24 hours. */
   hourCycle?: HourCycle | null;

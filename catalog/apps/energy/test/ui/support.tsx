@@ -1,5 +1,6 @@
 import {
   AppScope,
+  CurrencyProvider,
   LanguageProvider,
   TemperatureUnitProvider,
 } from "@meetsanctum/ui-sdk";
@@ -32,7 +33,8 @@ export const initial = (): Snapshot => ({
     outside: "none",
     flow: null,
     back: null,
-    storage: "tank",
+    tank: true,
+    battery: false,
     tankName: "Cellar",
     capacity: 4000,
     reserve: 300,
@@ -66,12 +68,14 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-export function mount(data = initial()) {
+export function mount(data = initial(), currency: "CHF" | "EUR" = "CHF") {
   const history = vi.fn<() => Promise<TemperatureHistory>>();
   const call = vi.fn(async (action: string, input: unknown) => {
     if (action === "energy.overview") return data;
     if (action === "energy.history") return history();
     if (action !== "energy.update") throw new Error(action);
+    if ((input as { revision: number }).revision !== data.revision)
+      throw new Error("Energy changed before this save");
     const update = change.parse((input as { change: unknown }).change);
     data = {
       ...data,
@@ -80,7 +84,7 @@ export function mount(data = initial()) {
         ? { settings: update.settings }
         : { entries: [...data.entries, update.entry] }),
     };
-    return {};
+    return { revision: data.revision };
   });
   const subscribe = vi.fn<Client["subscribe"]>(() => () => {});
   const client = { call, subscribe } as unknown as Client;
@@ -93,7 +97,7 @@ export function mount(data = initial()) {
   };
   const Main = ui.pages.main!;
   const press = async (text: string) => {
-    const button = [...el.querySelectorAll("button")].find(
+    const button = [...document.querySelectorAll("button")].find(
       (b) => b.textContent === text || b.getAttribute("aria-label") === text,
     );
     expect(button).toBeDefined();
@@ -134,18 +138,20 @@ export function mount(data = initial()) {
       root.render(
         <LanguageProvider language="en">
           <TemperatureUnitProvider unit="celsius">
-            <AppScope client={client}>
-              <Main
-                params={{}}
-                open={() => {}}
-                back={() => {}}
-                openSettings={() => {}}
-                openDevice={() => {}}
-                openHousehold={() => {}}
-                openAiModels={() => {}}
-                addDevices={() => {}}
-              />
-            </AppScope>
+            <CurrencyProvider currency={currency}>
+              <AppScope client={client}>
+                <Main
+                  params={{}}
+                  open={() => {}}
+                  back={() => {}}
+                  openSettings={() => {}}
+                  openDevice={() => {}}
+                  openHousehold={() => {}}
+                  openAiModels={() => {}}
+                  addDevices={() => {}}
+                />
+              </AppScope>
+            </CurrencyProvider>
           </TemperatureUnitProvider>
         </LanguageProvider>,
       ),

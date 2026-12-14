@@ -86,6 +86,7 @@ const places = {
     name: "Home",
     timeZone: "UTC",
     temperatureUnit: "celsius" as const,
+    currency: "CHF" as const,
     hourCycle: "24h" as const,
     language: "en" as const,
   },

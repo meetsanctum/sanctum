@@ -30,6 +30,7 @@ export * from "./segmented-control";
 export { useShowFailed } from "./show-failed";
 export * from "./swipe-pages";
 export * from "./temperature-unit";
+export * from "./currency";
 export * from "./tile-icons";
 export * from "./tile-menu";
 export * from "./tile-sections";

@@ -14,6 +14,7 @@
       "ContactOpen",
       "ContactShownAs",
       "CoreBridge",
+      "CurrencyProvider",
       "DevicePageProps",
       "DeviceSections",
       "DeviceTile",
@@ -133,6 +134,7 @@
       "tileIconOf",
       "useAppClient",
       "useAppSettings",
+      "useCurrency",
       "useHomeClock",
       "useLanguage",
       "usePhone",
@@ -2723,7 +2725,7 @@
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
       "    variant?: \"destructive\" | \"link\" | \"tile\" | \"option\" | \"row\" | \"status\" | \"default\" | \"ring\" | \"outline\" | \"ghost\" | \"tile-chip\" | \"glass\" | \"bare\" | \"bare-current\" | \"ring-ember\" | \"ring-sky\" | \"target-ember\" | \"target-sky\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"lights-switch\" | \"notification\" | null | undefined;",
-      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"line\" | \"label\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"icon-round\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"reading\" | \"card\" | \"scene-menu\" | \"sheet-row\" | null | undefined;",
+      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"line\" | \"label\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"choice-tile\" | \"icon-sm\" | \"icon-lg\" | \"icon-round\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"reading\" | \"card\" | \"scene-menu\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
       "    asChild?: boolean;",
@@ -2850,6 +2852,15 @@
       "export type ContactShownAs = \"door\" | \"window\";",
       "export declare function contactIcon(shownAs: ContactShownAs | null | undefined, open: boolean): LucideIcon;"
     ],
+    "currency.d.ts": [
+      "import type { Currency } from \"@meetsanctum/app-sdk\";",
+      "import { type ReactNode } from \"react\";",
+      "export declare function CurrencyProvider(props: {",
+      "    currency: Currency | undefined;",
+      "    children: ReactNode;",
+      "}): import(\"react\").JSX.Element;",
+      "export declare function useCurrency(): Currency | undefined;"
+    ],
     "device-tile.d.ts": [
       "import { type LucideIcon } from \"lucide-react\";",
       "import type { Tile } from \"./tiles\";",
@@ -2867,7 +2878,7 @@
       "export declare function whenPainted(done: () => void, capMs?: number): () => void;"
     ],
     "frame/protocol.d.ts": [
-      "import type { AppInfo, DeviceInfo, LightCommand, LightState, LiveMessage, LivePress, TemperatureUnit } from \"@meetsanctum/app-sdk\";",
+      "import type { AppInfo, Currency, DeviceInfo, LightCommand, LightState, LiveMessage, LivePress, TemperatureUnit } from \"@meetsanctum/app-sdk\";",
       "import type { HourCycle } from \"@meetsanctum/app-sdk/clock\";",
       "import type { Language } from \"@meetsanctum/app-sdk/languages\";",
       "import type { PageParams } from \"../app-ui\";",
@@ -2886,6 +2897,7 @@
       "    effects?: \"regular\" | \"reduced\";",
       "    motion?: \"regular\" | \"reduced\";",
       "    temperatureUnit: TemperatureUnit | null;",
+      "    currency?: Currency | null;",
       "    timeZone: string | null;",
       "    hourCycle?: HourCycle | null;",
       "    language?: Language;",
@@ -3072,6 +3084,7 @@
       "export { useShowFailed } from \"./show-failed\";",
       "export * from \"./swipe-pages\";",
       "export * from \"./temperature-unit\";",
+      "export * from \"./currency\";",
       "export * from \"./tile-icons\";",
       "export * from \"./tile-menu\";",
       "export * from \"./tile-sections\";",

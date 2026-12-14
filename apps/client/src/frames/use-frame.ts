@@ -34,7 +34,7 @@ export type FramePhase =
 
 export type FrameHousehold = Pick<
   Places["home"],
-  "temperatureUnit" | "timeZone" | "hourCycle"
+  "temperatureUnit" | "currency" | "timeZone" | "hourCycle"
 >;
 
 const loaderAfterMs = 400;
@@ -59,7 +59,7 @@ export function useFrame(options: {
   on?: (event: FrameEvent) => void;
 }) {
   const { app, mode, household } = options;
-  const { temperatureUnit, timeZone, hourCycle } = household ?? {};
+  const { temperatureUnit, currency, timeZone, hourCycle } = household ?? {};
   const reducedEffects = useReducedEffects();
   const reducedMotion = useReducedMotion();
   const language = useLanguage();
@@ -67,6 +67,7 @@ export function useFrame(options: {
     () => ({
       mode,
       temperatureUnit: temperatureUnit ?? null,
+      currency: currency ?? null,
       timeZone: timeZone ?? null,
       hourCycle: hourCycle ?? null,
       language,
@@ -77,6 +78,7 @@ export function useFrame(options: {
     [
       mode,
       temperatureUnit,
+      currency,
       timeZone,
       hourCycle,
       language,

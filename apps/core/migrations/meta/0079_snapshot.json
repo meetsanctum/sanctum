@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4144abfd-7522-4f22-b1d2-5f1aa9e406be",
+  "id": "c79a0ca8-e2df-4ec7-8f9f-3e6884cfb5d6",
   "prevId": "6baaa5a5-f086-4a7f-8b96-7e63ef4651b0",
   "tables": {
     "activity": {
@@ -3000,6 +3000,14 @@
           "autoincrement": false,
           "default": "'celsius'"
         },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'CHF'"
+        },
         "hour_cycle": {
           "name": "hour_cycle",
           "type": "text",
@@ -3045,6 +3053,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "artwork": {
+          "name": "artwork",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "floor_id": {

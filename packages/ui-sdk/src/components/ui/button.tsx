@@ -175,6 +175,9 @@ const buttonVariants = cva(
         // A small switch in a line of them, such as a room's lights button
         // or a mood's Preview.
         chip: "h-9 gap-1.5 px-3 text-[13px] has-data-[icon=inline-start]:ps-2.5",
+        // A setup choice with its icon above its name.
+        "choice-tile":
+          "h-auto min-h-20 flex-col items-start justify-between gap-3 rounded-lg p-3 text-[15px]",
         // A row's ⋮ menu and a dialog's close: 32 px with 10 px corners,
         // pressable in the 44 px around it.
         "icon-sm":

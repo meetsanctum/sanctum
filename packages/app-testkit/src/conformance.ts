@@ -51,6 +51,7 @@ function emptyHome(manifest: StaticManifest): PeerCalls {
         timeZone: "UTC",
         temperatureUnit: "celsius",
         hourCycle: "24h",
+        currency: "CHF",
         language: "en",
       },
       floors: [],
