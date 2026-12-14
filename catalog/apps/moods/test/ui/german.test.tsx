@@ -246,8 +246,11 @@ describe("Moods' pages in German", () => {
     await act(async () =>
       (labelled("Stimmungsgalerie") as HTMLButtonElement).click(),
     );
-    const gallery = document.querySelector('[role="dialog"]');
-    const shown = gallery?.textContent ?? "";
+    const gallery = document.querySelector(
+      'section[aria-label="Stimmungsgalerie"]',
+    );
+    // The gallery's name and Use mood are in its top bar, over it.
+    const shown = container.textContent ?? "";
     expect(shown).toContain("Stimmungsgalerie");
     expect(shown).toContain("Stimmung verwenden");
     expect(shown).toContain("Entspannung");

@@ -1,4 +1,4 @@
-import type { Room, LightCommand } from "@meetsanctum/app-sdk";
+import type { Room, LightCommand, TileColour } from "@meetsanctum/app-sdk";
 import {
   icons,
   Card,
@@ -9,6 +9,7 @@ import {
   NativeSelectOption,
   Button,
   Input,
+  glowOf,
   type PageProps,
   tileIconOf,
   useWords,
@@ -20,8 +21,10 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type CSSProperties,
 } from "react";
 
+import { moodColours } from "../moods/colours.js";
 import { moodIcons, type MoodIcon } from "../moods/icons.js";
 import { keyOf, lightKey } from "../moods/light-states.js";
 import { lightsOf, smartDefinition, type CatalogMood } from "../moods/smart.js";
@@ -41,8 +44,7 @@ import {
   type Mood,
 } from "./mood-draft";
 import {
-  MoodPreview,
-  previewAppearance,
+  controlWidth,
   PreviewSwitch,
   EditorFooter,
   EditorHeader,
@@ -56,42 +58,60 @@ import { useMoodsApp } from "./state";
 
 // A new mood starts with the room's current lights. Presets replace the
 // draft's light settings. Only an explicit preview drives the real lights.
-// One column at every size: the room as the mood lights it, the name, the
-// Mood gallery, Preview mood, the lights, then Delete.
+// The page's whole width, as every Moods page: the mood's tile, where its
+// icon and name are changed, glowing as the mood lights the room; the Mood
+// gallery and Preview mood; brightness; the lights as Home's tiles; then
+// Delete. Controls are two tiles wide (controlWidth), never wider.
 
 function MoodName(props: {
   name: string;
   icon: MoodIcon;
+  look: { colours?: readonly TileColour[]; dim?: boolean };
   onName: (name: string) => void;
   onIcon: (icon: MoodIcon) => void;
 }) {
   const { words } = useWords(moodsWords);
   const [choosing, setChoosing] = useState(false);
   const Icon = tileIconOf[props.icon];
+  const { colours, dim } = props.look;
+  const glow = useMemo(() => glowOf(colours, dim), [colours, dim]);
   return (
-    <div className="flex min-w-0 items-center gap-1 rounded-lg bg-foreground/8 p-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50">
-      <Button
-        type="button"
-        variant="tile"
-        size="icon-lg"
-        aria-label={words.icon}
-        aria-description={words.icons[props.icon]}
-        aria-haspopup="dialog"
-        aria-expanded={choosing}
-        onClick={() => setChoosing(true)}
+    <div className={`flex flex-col gap-1.5 ${controlWidth}`}>
+      <div
+        data-glow={glow ? "" : undefined}
+        style={glow ? ({ "--glow": glow } as CSSProperties) : undefined}
+        className="flex h-16 min-w-0 items-center gap-3 rounded-lg bg-(--tile) px-3 text-(--tile-ink) has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 data-glow:[background:var(--glow),var(--tile-glow,rgb(34_35_38/36%))]"
       >
-        <Icon aria-hidden="true" className="size-5" />
-      </Button>
-      <Input
-        id="mood-name"
-        aria-label={words.moodName}
-        required
-        value={props.name}
-        maxLength={120}
-        placeholder={words.namePlaceholder}
-        onChange={(event) => props.onName(event.target.value)}
-        className="h-10 min-w-0 flex-1 border-0 bg-transparent text-[15px] font-medium shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
-      />
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={words.icon}
+          aria-description={words.icons[props.icon]}
+          aria-haspopup="dialog"
+          aria-expanded={choosing}
+          onClick={() => setChoosing(true)}
+          className="size-10 shrink-0 rounded-full bg-(--tile-chip) ring-1 ring-foreground/20"
+        >
+          <Icon aria-hidden="true" className="size-[18px]" />
+        </Button>
+        <Input
+          id="mood-name"
+          aria-label={words.moodName}
+          aria-describedby="mood-name-hint"
+          required
+          value={props.name}
+          maxLength={120}
+          placeholder={words.namePlaceholder}
+          onChange={(event) => props.onName(event.target.value)}
+          className="h-10 min-w-0 flex-1 border-0 bg-background/45 text-[15px] font-semibold shadow-none ring-1 ring-foreground/15 focus-visible:ring-0 md:text-[15px] dark:bg-background/45"
+        />
+      </div>
+      <p
+        id="mood-name-hint"
+        className="m-0 text-[13px] leading-[18px] text-muted-foreground"
+      >
+        {words.nameHint}
+      </p>
       {choosing && (
         <IconPicker
           value={props.icon}
@@ -211,6 +231,13 @@ function MoodEditor(props: {
   const [includeChanged, setIncludeChanged] = useState(false);
   const [browsing, setBrowsing] = useState<{ selection?: CatalogMood }>();
   const galleryButton = useRef<HTMLButtonElement>(null);
+  // Back from the gallery, focus returns to its button.
+  const returning = useRef(false);
+  useEffect(() => {
+    if (browsing || !returning.current) return;
+    returning.current = false;
+    galleryButton.current?.focus();
+  }, [browsing]);
   // Keep the original ratios across successive drags, even after dimming to 1%.
   const [balance, setBalance] = useState<Draft>();
   const [sliding, setSliding] = useState<number>();
@@ -310,13 +337,35 @@ function MoodEditor(props: {
   const appearance =
     sliding === undefined ? moodLights : moodLightsOf(shown, lights, source);
   const presetName = definition && words.smart.moods[definition.id];
+  const closeGallery = () => {
+    returning.current = true;
+    setBrowsing(undefined);
+  };
+  const useGallery = () => {
+    if (selected && staged !== draft) {
+      setBalance(undefined);
+      setDraft(staged);
+      setPreset(selected.id);
+      if (!trimmed) {
+        setName(words.smart.moods[selected.id]);
+        if (!pickedIcon) setIcon(selected.icon);
+      }
+    }
+    closeGallery();
+  };
   return (
     <>
       <EditorHeader
         title={mood ? mood.name : words.newMood}
         editing={editing}
         canSave={canSave}
-        paused={!!browsing}
+        gallery={
+          browsing && {
+            canUse: staged !== draft,
+            onCancel: closeGallery,
+            onUse: useGallery,
+          }
+        }
         onSave={() =>
           void editing.save(() =>
             moods.save(
@@ -340,179 +389,171 @@ function MoodEditor(props: {
           )
         }
       />
-      <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-3 md:gap-4">
-        <MoodPreview room={room} look={previewAppearance(appearance)} />
-        {!source && props.chooseRoom && (
-          <Card className="flex-row items-center gap-3 py-1 ps-2.5 pe-1">
-            <label
-              htmlFor="mood-room"
-              className="min-w-0 flex-1 text-[15px] leading-5 font-medium"
-            >
-              {words.room}
-            </label>
-            <NativeSelect
-              id="mood-room"
-              value={room.id}
-              disabled={editing.previewing || editing.busy}
-              onChange={(e) =>
-                props.onRoom(e.target.value, { name, icon, pickedIcon })
-              }
-            >
-              {props.rooms.map((r) => (
-                <NativeSelectOption key={r.id} value={r.id}>
-                  {r.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Card>
-        )}
-        <MoodName
-          name={name}
-          icon={icon}
-          onName={setName}
-          onIcon={(value) => {
-            setIcon(value);
-            setPickedIcon(true);
-          }}
-        />
-        <Card className="@container">
-          <Button
-            variant="row"
-            size="row"
-            className="min-w-0"
-            disabled={editing.busy}
-            aria-haspopup="dialog"
-            aria-label={words.moodGallery}
-            ref={galleryButton}
-            aria-describedby={presetName ? "preset-name" : undefined}
-            onClick={() => {
-              setBrowsing({ selection: based ? undefined : definition });
-              editing.setConfirming(false);
-            }}
-          >
-            <icons.LayoutGrid
-              aria-hidden="true"
-              className="size-5 shrink-0 text-muted-foreground"
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-5 font-medium wrap-anywhere">
-              {words.moodGallery}
-              {presetName && (
-                <span
-                  id="preset-name"
-                  className="text-[13px] leading-[18px] font-normal text-muted-foreground"
-                >
-                  {based ? words.basedOn(presetName) : presetName}
-                </span>
-              )}
-            </span>
-            <icons.ChevronRight
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-          </Button>
-        </Card>
-        <PreviewSwitch editing={editing} />
-        <section className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="mood-brightness" className="m-0 text-[15px] font-medium">
-              {words.moodBrightness}
-            </h2>
-            <span className="text-right text-sm text-muted-foreground tabular-nums">
-              {percentage}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <icons.SunDim
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <Slider
-              aria-labelledby="mood-brightness"
-              aria-valuetext={percentage}
-              aria-description={words.brightnessHelp}
-              onPointerDownCapture={() => {
-                dragging.current = true;
-              }}
-              onPointerUp={() => {
-                dragging.current = false;
-                setSliding(undefined);
-              }}
-              onPointerCancel={() => {
-                dragging.current = false;
-                setSliding(undefined);
-              }}
-              className="min-h-11 min-w-0 flex-1"
-              min={level ? 1 : 0}
-              max={100}
-              step={1}
-              value={[sliding ?? level]}
-              disabled={!level || editing.busy}
-              onValueChange={([value]) => {
-                if (dragging.current) setSliding(value);
-              }}
-              onValueCommit={([value]) => {
-                setSliding(undefined);
-                if (value !== undefined && value !== level) {
-                  setBalance(balance ?? draft);
-                  setDraft(scaleBrightness(draft, lights, value, balance));
-                }
-              }}
-            />
-            <icons.Sun
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-          </div>
-        </section>
-        <section className="@container flex min-w-0 flex-col gap-2">
-          <h2 className="m-0 text-[15px] font-medium">{words.lights}</h2>
-          <DraftLights
-            openDevice={props.openDevice}
-            tiles={tiles}
-            draft={shown}
-            update={update}
-          />
-        </section>
-        <Card>
-          <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
-            <span className="min-w-0 text-[15px] leading-5 font-medium wrap-anywhere">
-              {words.includeLaterLights}
-            </span>
-            <Switch
-              aria-label={words.includeLaterLights}
-              checked={include}
-              onCheckedChange={(value) => {
-                setInclude(value);
-                setIncludeChanged(true);
-              }}
-              disabled={editing.busy}
-            />
-          </label>
-        </Card>
-        <EditorFooter editing={editing} mood={mood} />
-      </div>
-      {browsing && (
+      {browsing ? (
         <MoodGallery
-          returnFocus={() => galleryButton.current?.focus()}
-          room={room}
           selected={selected}
-          canUse={staged !== draft}
           editing={editing}
           onChoose={(selection) => setBrowsing({ selection })}
-          onCancel={() => setBrowsing(undefined)}
-          onUse={() => {
-            if (selected && staged !== draft) {
-              setBalance(undefined);
-              setDraft(staged);
-              setPreset(selected.id);
-              if (!trimmed) {
-                setName(words.smart.moods[selected.id]);
-                if (!pickedIcon) setIcon(selected.icon);
-              }
-            }
-            setBrowsing(undefined);
-          }}
+          onCancel={closeGallery}
         />
+      ) : (
+        <div className="flex w-full min-w-0 flex-col gap-8">
+          <section className="flex min-w-0 flex-col gap-2.5">
+            {!source && props.chooseRoom && (
+              <Card
+                className={`flex-row items-center gap-3 py-1 ps-2.5 pe-1 ${controlWidth}`}
+              >
+                <label
+                  htmlFor="mood-room"
+                  className="min-w-0 flex-1 text-[15px] leading-5 font-medium"
+                >
+                  {words.room}
+                </label>
+                <NativeSelect
+                  id="mood-room"
+                  value={room.id}
+                  disabled={editing.previewing || editing.busy}
+                  onChange={(e) =>
+                    props.onRoom(e.target.value, { name, icon, pickedIcon })
+                  }
+                >
+                  {props.rooms.map((r) => (
+                    <NativeSelectOption key={r.id} value={r.id}>
+                      {r.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Card>
+            )}
+            <MoodName
+              name={name}
+              icon={icon}
+              look={moodColours(appearance.map((light) => light.state))}
+              onName={setName}
+              onIcon={(value) => {
+                setIcon(value);
+                setPickedIcon(true);
+              }}
+            />
+          </section>
+          <section className="flex min-w-0 flex-col gap-2.5">
+            <Card className={`@container ${controlWidth}`}>
+              <Button
+                variant="row"
+                size="row"
+                className="min-w-0"
+                disabled={editing.busy}
+                aria-haspopup="dialog"
+                aria-label={words.moodGallery}
+                ref={galleryButton}
+                aria-describedby={presetName ? "preset-name" : undefined}
+                onClick={() => {
+                  setBrowsing({ selection: based ? undefined : definition });
+                  editing.setConfirming(false);
+                }}
+              >
+                <icons.LayoutGrid
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-muted-foreground"
+                />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-5 font-medium wrap-anywhere">
+                  {words.moodGallery}
+                  {presetName && (
+                    <span
+                      id="preset-name"
+                      className="text-[13px] leading-[18px] font-normal text-muted-foreground"
+                    >
+                      {based ? words.basedOn(presetName) : presetName}
+                    </span>
+                  )}
+                </span>
+                <icons.ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Button>
+            </Card>
+            <PreviewSwitch editing={editing} className={controlWidth} />
+          </section>
+          <section className={`flex flex-col gap-1 ${controlWidth}`}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="mood-brightness" className="m-0 text-[15px] font-medium">
+                {words.moodBrightness}
+              </h2>
+              <span className="text-right text-sm text-muted-foreground tabular-nums">
+                {percentage}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <icons.SunDim
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+              <Slider
+                aria-labelledby="mood-brightness"
+                aria-valuetext={percentage}
+                aria-description={words.brightnessHelp}
+                onPointerDownCapture={() => {
+                  dragging.current = true;
+                }}
+                onPointerUp={() => {
+                  dragging.current = false;
+                  setSliding(undefined);
+                }}
+                onPointerCancel={() => {
+                  dragging.current = false;
+                  setSliding(undefined);
+                }}
+                className="min-h-11 min-w-0 flex-1"
+                min={level ? 1 : 0}
+                max={100}
+                step={1}
+                value={[sliding ?? level]}
+                disabled={!level || editing.busy}
+                onValueChange={([value]) => {
+                  if (dragging.current) setSliding(value);
+                }}
+                onValueCommit={([value]) => {
+                  setSliding(undefined);
+                  if (value !== undefined && value !== level) {
+                    setBalance(balance ?? draft);
+                    setDraft(scaleBrightness(draft, lights, value, balance));
+                  }
+                }}
+              />
+              <icons.Sun
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </div>
+          </section>
+          <section className="flex min-w-0 flex-col gap-2.5">
+            <h2 className="m-0 text-[15px] font-medium">{words.lights}</h2>
+            <DraftLights
+              openDevice={props.openDevice}
+              tiles={tiles}
+              draft={shown}
+              update={update}
+            />
+            <Card className={controlWidth}>
+              <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
+                <span className="min-w-0 text-[15px] leading-5 font-medium wrap-anywhere">
+                  {words.includeLaterLights}
+                </span>
+                <Switch
+                  aria-label={words.includeLaterLights}
+                  checked={include}
+                  onCheckedChange={(value) => {
+                    setInclude(value);
+                    setIncludeChanged(true);
+                  }}
+                  disabled={editing.busy}
+                />
+              </label>
+            </Card>
+          </section>
+          <EditorFooter editing={editing} mood={mood} />
+        </div>
       )}
     </>
   );

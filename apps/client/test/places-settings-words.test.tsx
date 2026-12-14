@@ -66,12 +66,10 @@ function device(id: string, roomId: string | null) {
 
 describe("Settings → Rooms and Floors' words", () => {
   it("word every entry in German", () => {
-    // These labels have the same spelling in German and English.
+    // A name field and the count of a type German writes as English does.
     expect(
       untranslatedEntries(placesSettingsWords.en, placesSettingsWords.de, [
         "Name",
-        "Garage",
-        "Neutral",
       ]),
     ).toEqual([]);
   });

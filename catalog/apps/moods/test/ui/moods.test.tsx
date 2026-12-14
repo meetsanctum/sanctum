@@ -130,7 +130,7 @@ describe("the mood editor", () => {
       });
       await press("Bed");
       await press("Mood gallery");
-      await pressInDialog("Cancel");
+      await press("Cancel");
       expect(back).not.toHaveBeenCalled();
       await press("Save");
       expect(calls("moods.createMood")).toEqual([

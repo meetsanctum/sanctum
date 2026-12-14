@@ -187,18 +187,6 @@ describe("places", () => {
     }
   });
 
-  it("keeps a room's artwork across renames and accepts a neutral override", async () => {
-    const { core, maya, add } = await home();
-    const room = await add("rooms", { name: "Den", artwork: "kidsRoom" });
-    expect(room.artwork).toBe("kidsRoom");
-    const update = (change: object) =>
-      post(core, "/api/places/rooms/update", { id: room.id, ...change }, maya);
-    expect((await update({ name: "Kitchen" })).json().artwork).toBe("kidsRoom");
-    expect((await update({ artwork: "neutral" })).json().name).toBe("Kitchen");
-    expect(core.places.list().rooms[0]?.artwork).toBe("neutral");
-    expect((await update({ artwork: "unknown" })).statusCode).toBe(400);
-  });
-
   it("refuse what does not exist and what is malformed", async () => {
     const { core, maya, add } = await home();
     const room = await add("rooms", { name: "Bedroom" });

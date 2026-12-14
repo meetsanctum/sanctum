@@ -159,7 +159,6 @@ export const en = {
   duplicate: "Duplicate",
   copyOf: (mood: string) => `${mood} copy`,
   room: "Room",
-  firstMood: "Create your first mood",
   slotOnly: "Only during this time, when all the lights are off.",
   slotOff: "Only if motion turned them on and no one has changed them.",
   replaceMotion:
@@ -201,6 +200,7 @@ export const en = {
   deleteMood: "Delete mood",
   moodName: "Name",
   namePlaceholder: "Mood name",
+  nameHint: "How it shows on Home. Tap the icon to change it.",
   icon: "Icon",
   /** Each icon a mood may have, for a screen reader. */
   icons: {

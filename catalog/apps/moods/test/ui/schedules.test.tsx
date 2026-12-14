@@ -18,19 +18,6 @@ import type { RoomSchedule } from "../../src/ui/schedules";
 import { MoodsProvider } from "../../src/ui/state";
 import { fakeClient } from "./support";
 
-vi.mock("@meetsanctum/ui-sdk", async (importOriginal) => {
-  const sdk = await importOriginal<typeof import("@meetsanctum/ui-sdk")>();
-  return {
-    ...sdk,
-    RoomIllustration: ({
-      colours,
-      dim,
-    }: Parameters<typeof sdk.RoomIllustration>[0]) => (
-      <canvas data-look={JSON.stringify({ colours, dim })} />
-    ),
-  };
-});
-
 // A room's schedule and how its lights turn on, on Moods' page for the
 // room, the editor of a scheduled mood, and Moods' main page with every
 // room. It is 15:20 on 30 October, in UTC, the home's time zone, and the
@@ -126,13 +113,16 @@ let root: Root;
 let container: HTMLDivElement;
 let client: ReturnType<typeof fakeClient>;
 let schedule: RoomSchedule;
+let noMoods = false;
 const open = vi.fn();
 const back = vi.fn();
 
 function answer(action: string, input: Record<string, unknown>) {
   switch (action) {
     case "moods.moods":
-      return Promise.resolve([morning, focus, library, evening, night]);
+      return Promise.resolve(
+        noMoods ? [] : [morning, focus, library, evening, night],
+      );
     case "moods.schedules":
       return Promise.resolve([
         schedule,
@@ -229,6 +219,7 @@ async function choose(select: HTMLSelectElement, value: string) {
 }
 
 beforeEach(() => {
+  noMoods = false;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubEnv("TZ", "America/Los_Angeles");
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -378,9 +369,7 @@ describe("a scheduled mood's editor", () => {
     expect(to?.value).toBe("1080");
     expect(from?.selectedOptions[0]?.textContent).toBe("5:00 PM");
     expect(to?.selectedOptions[0]?.textContent).toBe("6:00 PM");
-    const checked = container.querySelector(
-      '[role="radio"][aria-checked="true"]',
-    );
+    const checked = container.querySelector('button[aria-pressed="true"]');
     expect(checked?.textContent).toContain("Library");
     expect(container.textContent).toContain("1 hour");
   });
@@ -415,19 +404,22 @@ describe("a scheduled mood's editor", () => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
-  it("updates the room preview to the selected mood's colours and brightness", async () => {
+  it("shows the room's moods as their tiles, glowing, the chosen one White", async () => {
     await show(ScheduledMoodPage, { room: "office" });
-    const preview = () =>
-      JSON.parse(container.querySelector("canvas")!.dataset.look!);
+    const tile = (name: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+        (each) => each.textContent === name,
+      );
 
-    expect(preview()).toEqual({
-      colours: [{ colorTemperature: 400 }],
-      dim: true,
-    });
+    expect(tile("Library")?.dataset.look).toBe("on");
+    expect(tile("Night")?.dataset.look).toBe("off");
+    expect(tile("Night")?.hasAttribute("data-glow")).toBe(true);
+    expect(container.querySelector("canvas")).toBeNull();
 
     await press(row("Night"));
 
-    expect(preview()).toEqual({ colours: [{ colorTemperature: 200 }] });
+    expect(tile("Night")?.getAttribute("aria-pressed")).toBe("true");
+    expect(tile("Library")?.getAttribute("aria-pressed")).toBe("false");
   });
 
   it.each(["Cancel", "Escape"])(
@@ -601,10 +593,33 @@ describe("Moods' main page", () => {
 
     expect(row("Office")?.textContent).toBe("Office");
     expect(row("Focus until 17:00")).toBeDefined();
-    expect(container.querySelectorAll("canvas")).toHaveLength(5);
+    expect(
+      container.querySelectorAll('button[aria-label^="Run "][data-glow]'),
+    ).toHaveLength(5);
+    expect(container.querySelector("canvas")).toBeNull();
     expect(row("Kitchen")).toBeUndefined();
     await press(row("Office"));
     expect(open).toHaveBeenCalledWith("room", { placeId: "office" });
+  });
+
+  it("ends every room's tiles with New mood, also when it has none yet", async () => {
+    await show(MainPage, {});
+    const office = container.querySelector('section[aria-label="Office"]')!;
+    const tiles = [...office.querySelectorAll(".tile-grid > *")];
+    expect(tiles.at(-1)?.getAttribute("aria-label")).toBe("New mood in Office");
+    expect(
+      buttons().filter((each) => each.textContent === "New mood"),
+    ).toHaveLength(1);
+
+    noMoods = true;
+    await show(MainPage, {});
+    const empty = container.querySelector('section[aria-label="Office"]')!;
+    expect(
+      [...empty.querySelectorAll(".tile-grid > *")].map((each) =>
+        each.getAttribute("aria-label"),
+      ),
+    ).toEqual(["New mood in Office"]);
+    expect(container.textContent).not.toContain("Create your first mood");
   });
 
   it("creates and runs moods without opening room settings", async () => {

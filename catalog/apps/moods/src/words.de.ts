@@ -158,7 +158,6 @@ export const de: Words<typeof en> = {
   duplicate: "Duplizieren",
   copyOf: (mood) => `${mood} Kopie`,
   room: "Raum",
-  firstMood: "Erste Stimmung erstellen",
   slotOnly: "Nur in diesem Zeitraum, wenn alle Lichter aus sind.",
   slotOff:
     "Nur wenn Bewegung die Lichter eingeschaltet hat und niemand sie geändert hat.",
@@ -204,6 +203,8 @@ export const de: Words<typeof en> = {
   deleteMood: "Stimmung löschen",
   moodName: "Name",
   namePlaceholder: "Name der Stimmung",
+  nameHint:
+    "So erscheint sie auf „Zuhause“. Tippe auf das Symbol, um es zu ändern.",
   icon: "Symbol",
   icons: {
     sparkles: "Funkeln",

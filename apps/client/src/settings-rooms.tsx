@@ -5,12 +5,8 @@ import type {
   Places,
   Room,
   RoomRemoval,
-  RoomArtwork,
 } from "@meetsanctum/app-sdk";
-import { roomArtworks } from "@meetsanctum/app-sdk";
 import {
-  artworkOf,
-  RoomIllustration,
   Button,
   Input,
   Problem,
@@ -18,9 +14,6 @@ import {
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import {
-  Check,
-  ChevronUp,
-  Image,
   DoorOpen,
   EllipsisVertical,
   Layers,
@@ -123,8 +116,7 @@ export function removalWarning(
   return lines;
 }
 
-type Editing =
-  { action: "add" } | { action: "rename" | "artwork" | "remove"; room: Room };
+type Editing = { action: "add" } | { action: "rename" | "remove"; room: Room };
 
 type Change<T> = (current: T) => T;
 
@@ -323,7 +315,7 @@ const noFloor = "no-floor";
 function RoomMenu(props: {
   room: Room;
   floors: readonly Floor[];
-  onEdit: (action: "rename" | "artwork" | "remove") => void;
+  onEdit: (action: "rename" | "remove") => void;
   onFloor: (floorId: string | null) => void;
   onNewFloor: () => void;
 }) {
@@ -344,10 +336,6 @@ function RoomMenu(props: {
         <DropdownMenuItem onSelect={() => props.onEdit("rename")}>
           <Pencil />
           {words.rename}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => props.onEdit("artwork")}>
-          <Image />
-          {words.artwork}
         </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
@@ -410,9 +398,6 @@ function EditRoom(props: {
     };
   }, [props.editing]);
   const [name, setName] = useState("");
-  const [artwork, setArtwork] = useState<RoomArtwork>();
-  const [expanded, setExpanded] = useState(false);
-  const selected = artwork ?? artworkOf({ name });
   const [removal, setRemoval] = useState<RoomRemoval>();
   // What failed, said in the dialog; `retry` when what goes with a room
   // couldn't be worked out and can be asked again.
@@ -445,11 +430,7 @@ function EditRoom(props: {
 
   useEffect(() => {
     const opened = props.editing;
-    setName(opened && opened.action !== "add" ? opened.room.name : "");
-    setArtwork(
-      opened?.action === "artwork" ? artworkOf(opened.room) : undefined,
-    );
-    setExpanded(opened?.action === "artwork");
+    setName(opened?.action === "rename" ? opened.room.name : "");
     setRemoval(undefined);
     setProblem(undefined);
     setWorking(false);
@@ -467,13 +448,7 @@ function EditRoom(props: {
       if (editing.action === "add") {
         await coreJson("/api/places/rooms/add", {
           method: "POST",
-          json: { name: name.trim(), artwork: selected },
-        });
-        props.onSaved();
-      } else if (editing.action === "artwork") {
-        await coreJson("/api/places/rooms/update", {
-          method: "POST",
-          json: { id: editing.room.id, artwork: selected },
+          json: { name: name.trim() },
         });
         props.onSaved();
       } else if (editing.action === "rename") {
@@ -497,11 +472,9 @@ function EditRoom(props: {
         title:
           editing.action === "add"
             ? words.addFailed(name.trim())
-            : editing.action === "artwork"
-              ? words.artworkFailed
-              : editing.action === "rename"
-                ? words.notRenamed(editing.room.name)
-                : words.notRemoved(editing.room.name),
+            : editing.action === "rename"
+              ? words.notRenamed(editing.room.name)
+              : words.notRemoved(editing.room.name),
         reason: problemReason(language, error),
       });
     }
@@ -509,23 +482,19 @@ function EditRoom(props: {
 
   const warning = removal && removalWarning(language, removal);
   const title =
-    editing?.action === "artwork"
-      ? words.artwork
-      : editing?.action === "add"
-        ? words.addRoomTitle
-        : editing?.action === "rename"
-          ? words.renameRoomTitle
-          : words.removeTitle(editing?.room.name ?? "");
+    editing?.action === "add"
+      ? words.addRoomTitle
+      : editing?.action === "rename"
+        ? words.renameRoomTitle
+        : words.removeTitle(editing?.room.name ?? "");
   const description =
-    editing?.action === "artwork"
-      ? words.artworkAbout
-      : editing?.action === "add"
-        ? words.addRoomAbout
-        : editing?.action === "rename"
-          ? words.renameRoomAbout
-          : !removal && !problem
-            ? words.lookingAtRemoval
-            : words.roomRemovalAbout;
+    editing?.action === "add"
+      ? words.addRoomAbout
+      : editing?.action === "rename"
+        ? words.renameRoomAbout
+        : !removal && !problem
+          ? words.lookingAtRemoval
+          : words.roomRemovalAbout;
 
   return (
     <Dialog
@@ -534,27 +503,11 @@ function EditRoom(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent
-        lang={language}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
-      >
-        <form
-          onSubmit={submit}
-          className={
-            expanded
-              ? "flex max-h-[calc(100dvh-5rem)] flex-col gap-3 sm:gap-5"
-              : "flex flex-col gap-5"
-          }
-        >
+      <DialogContent lang={language}>
+        <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription
-              className={
-                expanded && editing?.action === "add" ? "sr-only" : undefined
-              }
-            >
-              {description}
-            </DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {editing?.action === "remove"
             ? warning &&
@@ -565,8 +518,7 @@ function EditRoom(props: {
                   ))}
                 </ul>
               )
-            : editing &&
-              editing.action !== "artwork" && (
+            : editing && (
                 <Input
                   aria-label={words.name}
                   value={name}
@@ -575,57 +527,6 @@ function EditRoom(props: {
                   autoFocus
                 />
               )}
-          {editing?.action === "add" && (
-            <Button
-              type="button"
-              variant="row"
-              size="row"
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {!expanded && (
-                <span className="relative h-11 w-20 shrink-0 overflow-hidden rounded-md">
-                  <RoomIllustration artwork={selected} />
-                </span>
-              )}
-              <span className="flex-1">{words.artwork}</span>
-              {expanded ? (
-                <ChevronUp aria-hidden="true" />
-              ) : (
-                <span className="max-w-[47%] text-muted-foreground">
-                  {words.illustrations[selected]}
-                </span>
-              )}
-            </Button>
-          )}
-          {expanded &&
-            (editing?.action === "artwork" || editing?.action === "add") && (
-              <div
-                role="group"
-                aria-label={words.artwork}
-                className="grid max-h-[min(44dvh,24rem)] min-h-28 grid-cols-2 gap-3 overflow-y-auto p-1"
-              >
-                {roomArtworks.map((key) => (
-                  <div className="h-24" key={key}>
-                    <Button
-                      type="button"
-                      variant="illustration"
-                      size="scene"
-                      aria-pressed={key === selected}
-                      onClick={() => setArtwork(key)}
-                    >
-                      <RoomIllustration artwork={key} />
-                      <span className="relative flex size-full items-end gap-1 bg-linear-to-t from-black/70 to-transparent p-2.5 text-sm">
-                        {key === selected && (
-                          <Check className="mb-0.5 size-4" aria-hidden="true" />
-                        )}
-                        {words.illustrations[key]}
-                      </span>
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
           {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
           {/* Asks again what goes with it, apart from Remove. */}
           {editing?.action === "remove" && problem?.retry && (
@@ -640,9 +541,7 @@ function EditRoom(props: {
               {words.tryAgain}
             </Button>
           )}
-          <DialogFooter
-            className={expanded ? "flex-row justify-end" : undefined}
-          >
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
               {words.cancel}
             </Button>
@@ -665,7 +564,7 @@ function EditRoom(props: {
             >
               {editing?.action === "add"
                 ? words.add
-                : editing?.action !== "remove"
+                : editing?.action === "rename"
                   ? words.save
                   : working
                     ? words.removing

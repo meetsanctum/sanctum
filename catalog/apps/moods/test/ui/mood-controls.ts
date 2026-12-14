@@ -14,8 +14,8 @@ export async function press(text: string) {
   });
 }
 
-// A button in the open dialog, such as the Mood gallery's Cancel, which
-// the page's own Cancel would otherwise shadow.
+// A button in the open dialog, such as an alert's Delete, which a button of
+// the page's own would otherwise shadow.
 export const inDialog = (text: string) =>
   [
     ...document.querySelectorAll(
@@ -40,8 +40,8 @@ export const presetName = () =>
 
 export async function choosePreset(name: string) {
   await press("Mood gallery");
-  await pressInDialog(name);
-  await pressInDialog("Use mood");
+  await press(name);
+  await press("Use mood");
 }
 
 // A tile, by the name it starts with.
