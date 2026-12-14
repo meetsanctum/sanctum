@@ -8,8 +8,9 @@ import { createDockerClient, isNotFound } from "../src/docker.js";
 
 const execFile = promisify(execFileCallback);
 
-// Use the English sample that ships in the model archive. The Wyoming client
-// reads the WAV format from the file and sends its PCM in short chunks.
+// Use the English and German samples that ship in the model archive, the two
+// languages the service hears. The Wyoming client reads the WAV format from
+// the file and sends its PCM in short chunks.
 const transcribe = `
 import asyncio
 import sys
@@ -24,7 +25,7 @@ async def main():
         with wave.open(sys.argv[2], "rb") as sample:
             rate = sample.getframerate()
             pcm = dict(rate=rate, width=sample.getsampwidth(), channels=sample.getnchannels())
-            await client.write_event(Transcribe(language="en").event())
+            await client.write_event(Transcribe(language=sys.argv[3]).event())
             await client.write_event(AudioStart(**pcm).event())
             while audio := sample.readframes(rate // 10):
                 await client.write_event(AudioChunk(audio=audio, **pcm).event())
@@ -74,24 +75,31 @@ it("starts the Parakeet service and transcribes speech without logging it", asyn
       { interval: 1_000, timeout: 600_000 },
     );
 
-    const { stdout } = await execFile(
-      "docker",
-      [
-        "exec",
-        name,
-        "/usr/src/.venv/bin/python3",
-        "-c",
-        transcribe,
-        parakeetUrl,
-        `/data/${parakeetModel}/test_wavs/en.wav`,
-      ],
-      { timeout: 30_000 },
-    );
-    const words = /ask not what your country can do for you/i;
-    expect(stdout).toMatch(words);
+    const samples = [
+      { language: "en", words: /ask not what your country can do for you/i },
+      { language: "de", words: /alles hat ein ende, nur die wurst hat zwei/i },
+    ];
+    for (const { language, words } of samples) {
+      const { stdout } = await execFile(
+        "docker",
+        [
+          "exec",
+          name,
+          "/usr/src/.venv/bin/python3",
+          "-c",
+          transcribe,
+          parakeetUrl,
+          `/data/${parakeetModel}/test_wavs/${language}.wav`,
+          language,
+        ],
+        { timeout: 30_000 },
+      );
+      expect(stdout).toMatch(words);
+    }
 
     const logs = await execFile("docker", ["logs", name]);
-    expect(logs.stdout + logs.stderr).not.toMatch(words);
+    const output = logs.stdout + logs.stderr;
+    for (const { words } of samples) expect(output).not.toMatch(words);
   } finally {
     vi.unstubAllEnvs();
     await removeIfPresent(() => container.remove({ force: true }));
