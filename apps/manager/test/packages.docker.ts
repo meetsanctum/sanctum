@@ -334,7 +334,7 @@ describe("the apps' packages on real images", () => {
   });
 
   it("answers through the apps' own copies of the SDK, their refusals included", async () => {
-    // Zigbee waits for Zigbee2MQTT, which has no stick here.
+    // Zigbee and Matter wait for services this stack does not configure.
     const states = await waitFor("every app to have started", async () => {
       const { body } = await call("/api/apps");
       const apps = (body as Array<{ id: string; state: string }>)
@@ -349,7 +349,9 @@ describe("the apps' packages on real images", () => {
       shipped
         .map(({ id }) => ({
           id,
-          state: id === "sanctum.zigbee" ? "waiting" : "running",
+          state: ["sanctum.zigbee", "sanctum.matter"].includes(id)
+            ? "waiting"
+            : "running",
         }))
         .sort((a, b) => a.id.localeCompare(b.id)),
     );
@@ -413,9 +415,10 @@ describe("the apps' packages on real images", () => {
 
     for (const { id, version, runtime, permissions } of shipped) {
       const folder = staged.apps[id]!.current.folder;
-      // The Zigbee driver waits for a broker the test keeps unreachable.
+      // These drivers wait for services the test keeps unreachable.
       const isWaiting = permissions.some(
-        ({ id }) => id === "services:zigbee2mqtt",
+        ({ id }) =>
+          id === "services:zigbee2mqtt" || id === "services:matter-server",
       );
       const started = await api("PUT", `/api/apps/${id}/container`, {
         folder,

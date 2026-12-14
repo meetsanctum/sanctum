@@ -24,13 +24,17 @@ export function createDriverFound(
     if (!driver?.add) {
       refuse(new Error(`${app.id} lists devices it found but cannot add`));
     }
-    found = parsed.data.map(({ shownAs, ...each }) => {
+    found = parsed.data.map(({ shownAs, secureOnly, ...each }) => {
       const asks = shownQuestions(driver, each.asks);
       if (asks.length !== each.asks.length) {
         refuse(new Error(`${app.id} asks something adding it doesn't declare`));
       }
       const refusals = shownRefusals(driver);
-      if (each.refusal !== null && !Object.hasOwn(refusals, each.refusal)) {
+      if (
+        [each.refusal, secureOnly].some(
+          (id) => id != null && !Object.hasOwn(refusals, id),
+        )
+      ) {
         refuse(
           new Error(
             `${app.id} lists ${each.key} with a refusal it doesn't declare`,

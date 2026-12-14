@@ -122,10 +122,8 @@ export function createFound(options: {
 }) {
   const { devices, drivers, record, asking } = options;
   // In each language their drivers have their words in.
-  const lists = new Map<
-    string,
-    { run: number; found: FoundDevice<Localized>[] }
-  >();
+  type Listed = FoundDevice<Localized> & { secureOnly?: string };
+  const lists = new Map<string, { run: number; found: Listed[] }>();
 
   function log(
     device: { name: string; id?: string },
@@ -165,7 +163,9 @@ export function createFound(options: {
     list(): FoundDevice<Localized>[] {
       return [...lists].flatMap(([driver, { run, found }]) =>
         drivers.run(driver) === run
-          ? found.filter((each) => devices.idFor(driver, each.key) === null)
+          ? found
+              .filter((each) => devices.idFor(driver, each.key) === null)
+              .map(({ secureOnly, ...device }) => device)
           : [],
       );
     },
@@ -184,7 +184,7 @@ export function createFound(options: {
       if (!lister.canAdd) {
         throw new Error(`${driver} lists devices it found but cannot add them`);
       }
-      const found = parsed.data.map((each): FoundDevice<Localized> => {
+      const found = parsed.data.map((each): Listed => {
         const asks = lister.questionsOf(each.asks);
         if (asks.length !== each.asks.length) {
           throw new Error(
@@ -192,8 +192,9 @@ export function createFound(options: {
           );
         }
         if (
-          each.refusal !== null &&
-          !Object.hasOwn(lister.refusals, each.refusal)
+          [each.refusal, each.secureOnly].some(
+            (id) => id != null && !Object.hasOwn(lister.refusals, id),
+          )
         ) {
           throw new Error(
             `${driver} lists ${each.key} with a refusal it doesn't declare`,
@@ -210,6 +211,7 @@ export function createFound(options: {
           help: lister.help,
           refusals: lister.refusals,
           refusal: each.refusal,
+          ...(each.secureOnly && { secureOnly: each.secureOnly }),
         };
       });
       lists.set(driver, { run: lister.run, found });
@@ -224,6 +226,7 @@ export function createFound(options: {
       actor: Actor,
       who: Asker,
       input: unknown,
+      secure = false,
     ): Promise<AddResult<Localized>> {
       const parsed = addRequest.safeParse(input);
       if (!parsed.success) {
@@ -238,6 +241,7 @@ export function createFound(options: {
           who.clientId,
           request,
           actor,
+          secure,
         );
         if (result === "gone") return addedOr(driver, key, "not_found");
         if (!("done" in result)) return result;
@@ -250,9 +254,12 @@ export function createFound(options: {
         const device = had ? devices.get(had) : null;
         if (device) return { added: device };
         const found = listed(driver, key);
-        if (found.refusal !== null) {
-          log(found, "refused", who, found.refusal);
-          return { refused: { refusal: found.refusal } };
+        // A later answer is bound to this same client and attempt. A
+        // display cannot start one that would ask for a protected secret.
+        const refusal = found.refusal ?? (!secure && found.secureOnly);
+        if (refusal) {
+          log(found, "refused", who, refusal);
+          return { refused: { refusal } };
         }
         const answers = answersTo(found.asks, request.answers ?? {});
         if (!answers) {
@@ -315,7 +322,7 @@ export function createFound(options: {
 
   // What adding a found device does for the attempt that asks once started.
   function flowOf(
-    found: FoundDevice<Localized>,
+    found: Listed,
     run: number,
     who: ActivityAuthor,
   ): AskingFlow<{ operation: "add"; done: AddDone }> {
@@ -326,6 +333,7 @@ export function createFound(options: {
       key,
       run,
       later: drivers.laterOf(driver),
+      requiresSecure: !!found.secureOnly,
       runNow: () => drivers.run(driver),
       call: (step, actor, hold, withinMs) =>
         drivers.add(driver, { key, ...step }, actor, hold, withinMs, run),
