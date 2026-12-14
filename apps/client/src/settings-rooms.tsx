@@ -503,7 +503,10 @@ function EditRoom(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent lang={language}>
+      <DialogContent
+        lang={language}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

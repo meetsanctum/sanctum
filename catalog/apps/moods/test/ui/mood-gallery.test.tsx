@@ -157,6 +157,25 @@ describe("the mood gallery", () => {
     ).toBe("No moods match “zzz”");
     await press("Clear search");
     expect(button("Aurora")).toBeDefined();
+    await type("candle");
+    search.focus();
+    const escape = () =>
+      act(async () => {
+        search.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+    await escape();
+    expect(search.value).toBe("");
+    expect(document.activeElement).toBe(search);
+    expect(
+      document.querySelector('section[aria-label="Mood gallery"]'),
+    ).not.toBeNull();
+    expect(button("Aurora")).toBeDefined();
+    await escape();
+    expect(
+      document.querySelector('section[aria-label="Mood gallery"]'),
+    ).toBeNull();
   });
 });
 

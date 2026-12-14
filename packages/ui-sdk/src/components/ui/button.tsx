@@ -55,6 +55,11 @@ const buttonVariants = cva(
           "text-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 [&[aria-haspopup][aria-expanded=true]]:bg-foreground/12",
           current,
         ),
+        // An icon chooser on a tile, with the tile's chip fill and hairline.
+        "tile-chip": cn(
+          "bg-(--tile-chip) text-foreground ring-1 ring-foreground/20 hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 [&[aria-haspopup][aria-expanded=true]]:bg-foreground/12",
+          current,
+        ),
         // The ink at 8% at rest, 12% under the pointer: the sidebar's pinned
         // apps, a mood's icons, choices on a device's glass.
         tile: cn(
@@ -77,6 +82,9 @@ const buttonVariants = cva(
         // 10% under the pointer, 16% while held: a player's controls, whose
         // icons say what they are without a circle around them.
         bare: "text-white hover:bg-white/10 hover:text-white active:bg-white/16",
+        // A tile's menu takes the ink around it.
+        "bare-current":
+          "text-current hover:bg-current/10 hover:text-current active:bg-current/15",
         // White in a hairline on a device's glass, with no fill at rest:
         // steps beside a larger control, such as a thermostat's − and +
         // under its dial.
@@ -172,6 +180,8 @@ const buttonVariants = cva(
         "icon-sm":
           "relative size-8 rounded-[min(var(--radius-md),10px)] after:absolute after:-inset-1.5 after:content-[''] in-data-[slot=button-group]:rounded-md",
         "icon-lg": "size-10",
+        "icon-round":
+          "size-10 gap-1.5 rounded-full px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         // The top bar's: 36 px with the sidebar's pins' 9 px corners and an
         // 18 px icon, pressable in the 44 px around it.
         bar: "relative size-9 rounded-sm before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-4.5",

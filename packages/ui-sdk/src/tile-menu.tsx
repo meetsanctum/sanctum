@@ -21,9 +21,8 @@ export function TileMenu(props: {
       <DropdownMenu.Trigger asChild>
         <Button
           type="button"
-          variant="bare"
+          variant="bare-current"
           size="scene-menu"
-          className="text-current hover:bg-current/10 hover:text-current active:bg-current/15"
           aria-label={props.label}
         >
           <EllipsisVertical aria-hidden="true" className="size-5" />

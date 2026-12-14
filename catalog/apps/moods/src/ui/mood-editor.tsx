@@ -84,13 +84,13 @@ function MoodName(props: {
       >
         <Button
           type="button"
-          variant="ghost"
+          variant="tile-chip"
+          size="icon-round"
           aria-label={words.icon}
           aria-description={words.icons[props.icon]}
           aria-haspopup="dialog"
           aria-expanded={choosing}
           onClick={() => setChoosing(true)}
-          className="size-10 shrink-0 rounded-full bg-(--tile-chip) ring-1 ring-foreground/20"
         >
           <Icon aria-hidden="true" className="size-[18px]" />
         </Button>
