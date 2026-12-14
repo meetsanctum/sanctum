@@ -3,7 +3,7 @@ import { Sun } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 
-import { artworkOf, SectionTile } from "../src/kit";
+import { SectionTile } from "../src/kit";
 
 // A section's tile, such as a mood's, glows in the colours the room's lights
 // take when it is pressed; one without colours is plain glass. Either is
@@ -56,20 +56,15 @@ it("draws a round behind its icon only where pressing it acts at once", () => {
   }
 });
 
-it("suggests artwork by room name and respects the household's choice", () => {
-  expect(artworkOf({ name: " Kitchen " })).toBe("kitchen");
-  expect(artworkOf({ name: "Gäste-WC" })).toBe("powderRoom");
-  expect(artworkOf({ name: "Kids’ room" })).toBe("kidsRoom");
-  expect(artworkOf({ name: "Upstairs nook" })).toBe("neutral");
-  expect(artworkOf({ name: "Kitchen", artwork: "neutral" })).toBe("neutral");
-});
-
-it("shows artwork on an idle mood and clears it while active", () => {
+it("glows in a mood's colours while idle, with no room drawn, and is White while active", () => {
+  const colours = [{ hue: 30, saturation: 80 }];
   const idle = render(
-    <SectionTile {...tile} artwork="pantry" active={false} />,
+    <SectionTile {...tile} colours={colours} active={false} />,
   );
-  expect(idle.querySelector("canvas")).not.toBeNull();
-  const active = render(<SectionTile {...tile} artwork="pantry" active />);
+  expect(idle.querySelector("canvas")).toBeNull();
+  expect(idle.hasAttribute("data-glow")).toBe(true);
+  expect(idle.getAttribute("data-look")).toBe("off");
+  const active = render(<SectionTile {...tile} colours={colours} active />);
   expect(active.querySelector("canvas")).toBeNull();
   expect(active.getAttribute("data-look")).toBe("on");
 });

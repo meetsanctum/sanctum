@@ -22,6 +22,7 @@ import { moodsWords } from "../words";
 import type { MotionChange, RoomMotion } from "./motion";
 import { motionWords } from "./motion-words";
 import { Squircle } from "./schedule-sections";
+import { controlWidth } from "./mood-editing";
 
 // A schedule slot can start on motion and optionally turn off after quiet.
 // Existing whole-room automations keep their separate on and off switches
@@ -148,7 +149,7 @@ export function MotionSection(props: {
     !props.scheduled ||
     (!unseen.motion && (lines.sensorless || lines.foot.bad || lines.multiple));
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${controlWidth}`}>
       <PageSection
         id="motion-heading"
         title={props.scheduled ? words.motion : words.legacyMotion}

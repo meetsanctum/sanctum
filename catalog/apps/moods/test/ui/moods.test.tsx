@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { glowOf } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -82,6 +83,38 @@ describe("a room's moods", () => {
 });
 
 describe("the mood editor", () => {
+  it("updates the name tile's glow as draft lights change colour, dim and turn off", async () => {
+    const rgb = lightDevice("lamp", "Lamp", { on: true, brightness: 40 });
+    const light = rgb.capabilities[0]!;
+    if (light.kind === "light") light.features.color = true;
+    page.data.devices = [rgb];
+    await show(MoodPage, { room: "office" });
+    const tile = document.querySelector("#mood-name")!.parentElement!;
+    const glow = () => tile.style.getPropertyValue("--glow");
+    expect(tile.hasAttribute("data-glow")).toBe(true);
+    expect(glow()).toBe(glowOf([{ colorTemperature: 370 }]));
+    const initial = glow();
+
+    await pressTile("Lamp");
+    const [, draft] = openDevice.mock.lastCall!;
+    await act(async () =>
+      draft!.onCommand({ on: true, hue: 220, saturation: 100 }),
+    );
+    const colour = [{ hue: 220, saturation: 100 }];
+    expect(glow()).toBe(glowOf(colour));
+    expect(glow()).not.toBe(initial);
+    const bright = glow();
+
+    await act(async () => draft!.onCommand({ brightness: 19 }));
+    expect(glow()).toBe(glowOf(colour, true));
+    expect(glow()).not.toBe(bright);
+
+    await press("Lamp");
+    expect(glow()).toBe("");
+    expect(tile.hasAttribute("data-glow")).toBe(false);
+    expect(calls("moods.previewMood")).toEqual([]);
+  });
+
   it("edits a tile's colour in the draft and preserves its brightness", async () => {
     const rgb = lightDevice("lamp", "Lamp", { on: true, brightness: 40 });
     const light = rgb.capabilities[0]!;
@@ -130,7 +163,7 @@ describe("the mood editor", () => {
       });
       await press("Bed");
       await press("Mood gallery");
-      await pressInDialog("Cancel");
+      await press("Cancel");
       expect(back).not.toHaveBeenCalled();
       await press("Save");
       expect(calls("moods.createMood")).toEqual([

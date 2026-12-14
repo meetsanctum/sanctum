@@ -3,9 +3,8 @@ import {
   icons,
   PageBar,
   type PageProps,
-  artworkOf,
-  RoomIllustration,
   Problem,
+  SectionTile,
   TileMenu,
   tileIconOf,
   useHomeClock,
@@ -69,40 +68,32 @@ export function MainPage(props: PageProps) {
   const rooms = (places?.rooms ?? []).filter(
     (room) => roomLights(language, devices, room.id).length,
   );
-  const first = rooms.length === 1 ? rooms[0] : undefined;
   return (
     <>
-      <PageBar
-        title={words.name}
-        titleLang={language}
-        actions={[
-          {
-            id: "new",
-            label: words.newMood,
-            primary: true,
-            disabled: !rooms.length,
-            onPress: () => props.open("mood", first ? { room: first.id } : {}),
-          },
-        ]}
-      />
+      <PageBar title={words.name} titleLang={language} />
       {places && !rooms.length && (
         <p className="m-0 px-2.5 py-2 text-[15px] leading-[22px] text-muted-foreground">
           {words.noRooms}
         </p>
       )}
-      {rooms.map((room) => (
-        <RoomGallery
-          key={room.id}
-          room={room}
-          open={props.open}
-          clock={clock}
-          minute={minuteOfDay(clock, now)}
-        />
-      ))}
+      <div className="flex flex-col gap-8">
+        {rooms.map((room) => (
+          <RoomGallery
+            key={room.id}
+            room={room}
+            open={props.open}
+            clock={clock}
+            minute={minuteOfDay(clock, now)}
+          />
+        ))}
+      </div>
     </>
   );
 }
 
+// A room's moods as Home's tiles, each running its mood and with its menu,
+// then New mood as the last tile, also when the room has none yet. The
+// room's name opens Moods' page for the room, as a room's name does on Home.
 function RoomGallery({
   room,
   open,
@@ -171,19 +162,17 @@ function RoomGallery({
   return (
     <section className="flex shrink-0 flex-col gap-2" aria-label={room.name}>
       <div className="flex min-w-0 items-center gap-2">
-        <h2 className="m-0 min-w-0 flex-1">
+        <h2 className="m-0 min-w-0 flex-1 text-[15px] leading-5 font-medium">
           <Button
             variant="ghost"
-            size="bar-wide"
-            className="-ms-2 max-w-full"
+            size="inline"
+            className="max-w-full"
             onClick={() => open("room", { placeId: room.id })}
           >
-            <span className="truncate text-xl font-semibold tracking-tight">
-              {room.name}
-            </span>
+            <span className="truncate">{room.name}</span>
             <icons.ChevronRight
-              className="size-4 text-muted-foreground"
               aria-hidden="true"
+              className="size-4 text-white/65"
             />
           </Button>
         </h2>
@@ -203,14 +192,6 @@ function RoomGallery({
             </span>
           </Button>
         )}
-        <Button
-          variant="tile"
-          size="bar"
-          aria-label={words.newIn(room.name)}
-          onClick={newMood}
-        >
-          <icons.Plus aria-hidden="true" />
-        </Button>
       </div>
       {current && (current.turnOn || current.turnOffAfter !== null) && (
         <span className="text-sm text-muted-foreground">
@@ -245,15 +226,8 @@ function RoomGallery({
           </Button>
         </div>
       )}
-      {moods.moods && !own.length && (
-        <Button variant="tile" size="card" onClick={newMood}>
-          <icons.Plus aria-hidden="true" />
-          {words.firstMood}
-        </Button>
-      )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3">
+      <div className="tile-grid auto-rows-(--cell)">
         {own.map((mood) => {
-          const Icon = tileIconOf[mood.icon];
           const active = mood.id === selected;
           const slot = schedule?.scheduled.find(
             (span) => span.moodId === mood.id,
@@ -261,36 +235,25 @@ function RoomGallery({
           return (
             <div
               key={mood.id}
-              className="relative aspect-[1.96] min-h-28 max-h-48 min-w-0"
+              className={
+                active
+                  ? "relative col-span-3 grid text-(--tile-on-ink)"
+                  : "relative col-span-3 grid text-(--tile-ink)"
+              }
             >
-              <Button
-                variant="illustration"
-                size="scene"
-                aria-pressed={active}
-                aria-label={words.runIn(mood.name, room.name)}
+              <SectionTile
+                icon={tileIconOf[mood.icon]}
+                name={mood.name}
+                {...coloursOf(mood, allLights)}
+                active={active}
+                label={words.runIn(mood.name, room.name)}
                 disabled={!lights.length || busy}
                 onClick={() => void run(mood.id)}
               >
-                <RoomIllustration
-                  artwork={artworkOf(room)}
-                  {...coloursOf(mood, allLights)}
-                />
-                <span className="relative flex size-full min-w-0 flex-col justify-between p-4">
-                  <span
-                    className={
-                      active
-                        ? "grid size-9 place-items-center rounded-full bg-white text-(--carbon)"
-                        : "grid size-9 place-items-center rounded-full bg-white/15"
-                    }
-                  >
-                    <Icon aria-hidden="true" className="size-[18px]" />
-                  </span>
-                  <span className="truncate text-lg leading-tight font-semibold tracking-tight">
-                    {mood.name}
-                  </span>
-                </span>
-              </Button>
-              <div className="absolute end-0.5 top-0.5">
+                {/* Room for the menu, which sits over the tile's end. */}
+                <span aria-hidden="true" className="w-6 shrink-0" />
+              </SectionTile>
+              <div className="absolute inset-y-0 end-0 grid place-items-center">
                 <TileMenu
                   label={words.moreIn(mood.name, room.name)}
                   items={[
@@ -332,6 +295,14 @@ function RoomGallery({
             </div>
           );
         })}
+        {moods.moods && (
+          <SectionTile
+            icon={icons.Plus}
+            name={words.newMood}
+            label={words.newIn(room.name)}
+            onClick={newMood}
+          />
+        )}
       </div>
     </section>
   );

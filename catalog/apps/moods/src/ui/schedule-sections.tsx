@@ -25,6 +25,7 @@ import {
   turnOnWords,
 } from "./schedule-words";
 import type { RoomSchedule } from "./schedules";
+import { controlWidth } from "./mood-editing";
 
 // The Schedule and Turning the lights on sections of Moods' page for a
 // room: the room's day as a bar, with a row for each scheduled mood and one
@@ -269,7 +270,7 @@ export function TurnOnSection(props: {
     clock,
   });
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${controlWidth}`}>
       <PageSection id="turn-on-heading" title={words.turningOn}>
         <div
           role="radiogroup"

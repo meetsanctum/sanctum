@@ -29,6 +29,16 @@ body {
   --glass-ink: var(--ink);
   --glass-secondary: var(--secondary);
   --glass-line: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 0 24px 24px;
+}
+
+/* Tiles are filled as cards, on the page and in a dialog, which sits
+   outside the page: an active tile is White, the ink as its fill. */
+.frame-page,
+[data-slot="dialog-content"] {
   --tile: var(--card);
   --tile-ink: var(--ink);
   --tile-secondary: var(--secondary);
@@ -36,10 +46,6 @@ body {
   --tile-glow: var(--card);
   --tile-on: var(--ink);
   --tile-on-ink: var(--background);
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 0 24px 24px;
 }
 
 /* App pages use filled cards, as they do in the shell: the kit's frosted

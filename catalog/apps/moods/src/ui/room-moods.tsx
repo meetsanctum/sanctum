@@ -1,5 +1,4 @@
 import {
-  artworkOf,
   PageBar,
   icons,
   SectionTile,
@@ -172,102 +171,103 @@ export function RoomMoodsPage(props: PageProps) {
         titleLang={language}
         actions={[{ id: "done", label: words.done, onPress: back }]}
       />
-      <section
-        aria-labelledby="moods-heading"
-        className="flex shrink-0 flex-col gap-2"
-      >
-        <h2
-          id="moods-heading"
-          className="m-0 text-[15px] leading-[22px] font-medium"
+      <div className="flex min-w-0 flex-col gap-8">
+        <section
+          aria-labelledby="moods-heading"
+          className="flex shrink-0 flex-col gap-2"
         >
-          {words.moods}
-        </h2>
-        <div className="grid auto-rows-(--cell) grid-cols-[repeat(auto-fill,var(--cell))] gap-(--cell-gap)">
-          {shown.map((mood) => (
-            <SectionTile
-              key={mood.id}
-              artwork={artworkOf(room)}
-              icon={tileIconOf[mood.icon]}
-              name={mood.name}
-              {...coloursOf(mood, lights)}
-              label={words.edit(mood.name)}
-              editing
-              dragging={moving?.id === mood.id}
-              tileRef={(element) => {
-                if (element) tiles.current.set(mood.id, element);
-                else tiles.current.delete(mood.id);
-              }}
-              onClick={(event) => {
-                // A drag that ends over the tile is not a tap. A click no
-                // pointer made (detail 0), as from a key, always is.
-                const moved = dragged.current;
-                dragged.current = false;
-                if (moved && event.detail > 0) return;
-                open("mood", { room: roomId, id: mood.id });
-              }}
-              {...editHandlers(mood)}
-            >
-              <icons.GripVertical
-                aria-hidden="true"
-                className="relative size-4 shrink-0 opacity-65"
-              />
-            </SectionTile>
-          ))}
-          {hasLights && (
-            <SectionTile
-              icon={icons.Plus}
-              name={words.newMood}
-              onClick={() => open("mood", { room: roomId })}
-            />
-          )}
-        </div>
-        {own.length > 1 && <p className="sr-only">{words.dragToMove}</p>}
-        {!hasLights && own.length === 0 && (
-          <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-            {words.noLights}
-          </p>
-        )}
-      </section>
-      {schedule && (
-        <>
-          <ScheduleSection
-            schedule={schedule}
-            moods={own}
-            now={now}
-            open={(id) =>
-              open("scheduled", id ? { room: roomId, id } : { room: roomId })
-            }
-          />
-          <TurnOnSection
-            schedule={schedule}
-            moods={own}
-            lightName={lightName}
-            now={now}
-            onChoose={turnOn}
-          />
-          {roomMotion &&
-            (roomMotion.turnOn || roomMotion.turnOffAfter !== null) &&
-            !schedule.scheduled.some((span) => span.motion) && (
-              <MotionSection
-                room={room}
-                devices={devices}
-                motion={roomMotion}
-                unseen={{
-                  motion: !client.app.permissions.includes(
-                    "devices.read:motion",
-                  ),
-                  light: !client.app.permissions.includes(
-                    "devices.read:sensor",
-                  ),
+          <h2
+            id="moods-heading"
+            className="m-0 text-[15px] leading-[22px] font-medium"
+          >
+            {words.moods}
+          </h2>
+          <div className="tile-grid auto-rows-(--cell)">
+            {shown.map((mood) => (
+              <SectionTile
+                key={mood.id}
+                icon={tileIconOf[mood.icon]}
+                name={mood.name}
+                {...coloursOf(mood, lights)}
+                label={words.edit(mood.name)}
+                editing
+                dragging={moving?.id === mood.id}
+                tileRef={(element) => {
+                  if (element) tiles.current.set(mood.id, element);
+                  else tiles.current.delete(mood.id);
                 }}
-                ask={(permissions) => client.ask(permissions)}
-                onChange={(change) =>
-                  void motion.change(roomId, change).catch(() => undefined)
-                }
+                onClick={(event) => {
+                  // A drag that ends over the tile is not a tap. A click no
+                  // pointer made (detail 0), as from a key, always is.
+                  const moved = dragged.current;
+                  dragged.current = false;
+                  if (moved && event.detail > 0) return;
+                  open("mood", { room: roomId, id: mood.id });
+                }}
+                {...editHandlers(mood)}
+              >
+                <icons.GripVertical
+                  aria-hidden="true"
+                  className="relative size-4 shrink-0 opacity-65"
+                />
+              </SectionTile>
+            ))}
+            {hasLights && (
+              <SectionTile
+                icon={icons.Plus}
+                name={words.newMood}
+                onClick={() => open("mood", { room: roomId })}
               />
             )}
-        </>
-      )}
+          </div>
+          {own.length > 1 && <p className="sr-only">{words.dragToMove}</p>}
+          {!hasLights && own.length === 0 && (
+            <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
+              {words.noLights}
+            </p>
+          )}
+        </section>
+        {schedule && (
+          <>
+            <ScheduleSection
+              schedule={schedule}
+              moods={own}
+              now={now}
+              open={(id) =>
+                open("scheduled", id ? { room: roomId, id } : { room: roomId })
+              }
+            />
+            <TurnOnSection
+              schedule={schedule}
+              moods={own}
+              lightName={lightName}
+              now={now}
+              onChoose={turnOn}
+            />
+            {roomMotion &&
+              (roomMotion.turnOn || roomMotion.turnOffAfter !== null) &&
+              !schedule.scheduled.some((span) => span.motion) && (
+                <MotionSection
+                  room={room}
+                  devices={devices}
+                  motion={roomMotion}
+                  unseen={{
+                    motion: !client.app.permissions.includes(
+                      "devices.read:motion",
+                    ),
+                    light: !client.app.permissions.includes(
+                      "devices.read:sensor",
+                    ),
+                  }}
+                  ask={(permissions) => client.ask(permissions)}
+                  onChange={(change) =>
+                    void motion.change(roomId, change).catch(() => undefined)
+                  }
+                />
+              )}
+          </>
+        )}
+      </div>
     </>
   );
 }

@@ -21,7 +21,7 @@ export function DraftLights(props: {
     });
   };
   return (
-    <div className="grid auto-rows-[max(var(--cell),4rem)] grid-cols-3 gap-(--cell-gap) @[19rem]:grid-cols-6">
+    <div className="tile-grid auto-rows-(--cell)">
       {props.tiles.map((tile) => (
         <DeviceTile
           key={tile.key}

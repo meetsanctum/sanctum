@@ -1,6 +1,5 @@
 import type { AppInfo, Floor, Room } from "@meetsanctum/app-sdk";
 import {
-  artworkOf,
   Button,
   DeviceTile,
   icons,
@@ -94,9 +93,7 @@ export function HomeRooms(props: {
   const shown = places.flatMap((place) => {
     const { room, own, onHome } = place;
     const lights = own.filter((tile) => tile.kind === "light");
-    const row = room
-      ? roomRowOf(props.apps, entities, room.id, lights, artworkOf(room))
-      : null;
+    const row = room ? roomRowOf(props.apps, entities, room.id, lights) : null;
     const lightsTile = room
       ? roomLightsTile(
           language,

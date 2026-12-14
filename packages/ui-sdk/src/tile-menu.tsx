@@ -4,7 +4,8 @@ import { DropdownMenu } from "radix-ui";
 import { Button } from "./components/ui/button";
 
 // A tile's menu is a sibling of its primary action, so opening it never
-// activates the tile. The menu takes focus and returns it on dismissal.
+// activates the tile. The menu takes focus and returns it on dismissal. Its
+// button takes the colour around it, the tile's ink.
 export function TileMenu(props: {
   label: string;
   items: readonly {
@@ -20,7 +21,7 @@ export function TileMenu(props: {
       <DropdownMenu.Trigger asChild>
         <Button
           type="button"
-          variant="bare"
+          variant="bare-current"
           size="scene-menu"
           aria-label={props.label}
         >

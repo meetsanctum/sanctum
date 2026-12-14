@@ -1,7 +1,4 @@
-import type { Room } from "@meetsanctum/app-sdk";
 import {
-  RoomIllustration,
-  artworkOf,
   Button,
   Card,
   Dialog,
@@ -21,11 +18,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type ReactNode,
 } from "react";
 
-import { moodColours } from "../moods/colours.js";
 import {
   keyOf,
   lightKey,
@@ -99,43 +94,22 @@ export function EditorDialog(props: {
   );
 }
 
-export function previewAppearance(lights: readonly MoodLight[]) {
-  const levels = lights.flatMap(({ state }) =>
-    state.on ? [state.brightness ?? 100] : [],
-  );
-  const brightness =
-    levels.reduce((sum, value) => sum + value, 0) / Math.max(1, levels.length);
-  return { brightness, ...moodColours(lights.map((l) => l.state)) };
-}
-
 /**
- * The room as the mood lights it, heading the mood's editor and a scheduled
- * mood's. It follows every change; the room's name sits in its corner over
- * a fade, which keeps it readable on the lightest moods.
+ * Two tiles wide: how wide a Moods page lets a control grow (a field, a
+ * switch's row, a slider, a card of choices), so none stretches across a
+ * wide page. On a phone, where tiles share the width, it is the page's.
  */
-export function MoodPreview({
-  room,
-  look,
-}: {
-  room: Room;
-  look: Omit<ComponentProps<typeof RoomIllustration>, "artwork">;
-}) {
-  return (
-    <div className="relative flex h-28 shrink-0 items-end overflow-hidden rounded-lg bg-(--carbon) text-white sm:h-33 md:h-44">
-      <RoomIllustration artwork={artworkOf(room)} {...look} />
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/60 to-transparent md:h-20"
-      />
-      <span className="relative min-w-0 truncate px-3 py-2.5 text-[15px] leading-5 font-semibold text-shadow-[0_1px_3px_rgb(0_0_0/65%)] reduce-effects:text-shadow-[0_1px_0_rgb(0_0_0/65%)] md:px-4 md:py-3">
-        {room.name}
-      </span>
-    </div>
-  );
-}
+export const controlWidth =
+  "w-full max-w-[calc(var(--cell)*6+var(--cell-gap)*5)]";
 
 /** The one Preview mood switch, the same setting in the editor and its gallery. */
-export function PreviewSwitch({ editing }: { editing: MoodEditing }) {
+export function PreviewSwitch({
+  editing,
+  className,
+}: {
+  editing: MoodEditing;
+  className?: string;
+}) {
   const { words } = useWords(moodsWords);
   const ids = useId();
   const unavailable = !editing.previewing && !editing.canPreview;
@@ -150,7 +124,7 @@ export function PreviewSwitch({ editing }: { editing: MoodEditing }) {
     <section
       ref={section}
       aria-labelledby={`${ids}-label`}
-      className="@container flex flex-col gap-2"
+      className={`@container flex flex-col gap-2 ${className ?? ""}`}
     >
       <Card>
         <label className="flex min-h-11 items-center justify-between gap-3 px-2.5 py-2">
@@ -414,33 +388,52 @@ export function EditorHeader(props: {
   canSave: boolean;
   onSave: () => void;
   /**
-   * The Mood gallery is open over the page: its own Cancel and Use mood
-   * answer for it, so the page's wait until it closes.
+   * The Mood gallery has the page: the bar is its own, its Cancel and Use
+   * mood in place of the editor's Cancel and Save.
    */
-  paused?: boolean;
+  gallery?: { canUse: boolean; onCancel: () => void; onUse: () => void };
 }) {
   const { language, words } = useWords(moodsWords);
-  const waiting = props.editing.busy || !!props.paused;
+  const { busy } = props.editing;
+  const { gallery } = props;
   return (
     <>
       <PageBar
-        title={props.title}
+        title={gallery ? words.moodGallery : props.title}
         titleLang={language}
-        actions={[
-          {
-            id: "cancel",
-            label: words.cancel,
-            disabled: waiting,
-            onPress: () => void props.editing.cancel(),
-          },
-          {
-            id: "save",
-            label: words.save,
-            primary: true,
-            disabled: waiting || !props.canSave,
-            onPress: props.onSave,
-          },
-        ]}
+        actions={
+          gallery
+            ? [
+                {
+                  id: "gallery-cancel",
+                  label: words.cancel,
+                  disabled: busy,
+                  onPress: gallery.onCancel,
+                },
+                {
+                  id: "use",
+                  label: words.useMood,
+                  primary: true,
+                  disabled: busy || !gallery.canUse,
+                  onPress: gallery.onUse,
+                },
+              ]
+            : [
+                {
+                  id: "cancel",
+                  label: words.cancel,
+                  disabled: busy,
+                  onPress: () => void props.editing.cancel(),
+                },
+                {
+                  id: "save",
+                  label: words.save,
+                  primary: true,
+                  disabled: busy || !props.canSave,
+                  onPress: props.onSave,
+                },
+              ]
+        }
       />
       {props.editing.saveError && (
         <Problem title={props.editing.saveError}>{words.checkMoods}</Problem>

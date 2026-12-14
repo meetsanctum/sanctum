@@ -3,7 +3,6 @@ import {
   currencies,
   homeLocationSchema,
   languageIds,
-  roomArtworks,
   temperatureUnits,
   type Floor,
   type HomeLocation,
@@ -72,23 +71,10 @@ export const floorChanges = z.object({
   name: name.optional(),
   level: level.optional(),
 });
-const artwork = z.enum(roomArtworks).optional();
-function roomOf({
-  artwork,
-  ...room
-}: Omit<Room, "artwork"> & { artwork: Room["artwork"] | null }): Room {
-  return artwork ? { ...room, artwork } : room;
-}
-
-export const newRoom = z.object({
-  name,
-  artwork,
-  floorId: id.nullable().default(null),
-});
+export const newRoom = z.object({ name, floorId: id.nullable().default(null) });
 export const roomChanges = z.object({
   id,
   name: name.optional(),
-  artwork,
   floorId: id.nullable().optional(),
 });
 export const newZone = z.object({ name, roomIds: roomIds.default([]) });
@@ -286,12 +272,7 @@ export function createPlaces(
       .from(floors)
       .prepare(),
     rooms: db
-      .select({
-        id: rooms.id,
-        name: rooms.name,
-        floorId: rooms.floorId,
-        artwork: rooms.artwork,
-      })
+      .select({ id: rooms.id, name: rooms.name, floorId: rooms.floorId })
       .from(rooms)
       .prepare(),
     zones: db.select({ id: zones.id, name: zones.name }).from(zones).prepare(),
@@ -305,7 +286,7 @@ export function createPlaces(
       floors: read.floors
         .all()
         .sort((a, b) => a.level - b.level || byName(a, b)),
-      rooms: read.rooms.all().map(roomOf).sort(byName),
+      rooms: read.rooms.all().sort(byName),
       zones: read.zones
         .all()
         .sort(byName)
@@ -673,17 +654,12 @@ export function createPlaces(
           .update(rooms)
           .set({ ...changes, updatedAt: now() })
           .where(eq(rooms.id, roomId))
-          .returning({
-            id: rooms.id,
-            name: rooms.name,
-            floorId: rooms.floorId,
-            artwork: rooms.artwork,
-          })
+          .returning({ id: rooms.id, name: rooms.name, floorId: rooms.floorId })
           .get();
         if (!updated) {
           throw notFound("room", roomId);
         }
-        return { subjectId: roomId, result: roomOf(updated) };
+        return { subjectId: roomId, result: updated };
       });
     },
 

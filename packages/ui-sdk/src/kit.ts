@@ -26,7 +26,6 @@ export * from "./reduce-effects";
 export * from "./reduce-motion";
 export * from "./section-button";
 export * from "./section-tile";
-export * from "./room-illustration";
 export * from "./segmented-control";
 export { useShowFailed } from "./show-failed";
 export * from "./swipe-pages";
