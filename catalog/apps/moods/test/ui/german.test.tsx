@@ -278,7 +278,8 @@ describe("Moods' pages in German", () => {
     expect(container.querySelector("h1")?.textContent).toBe(
       "Geplante Stimmung",
     );
-    expect(text()).toContain("WannJeden Tag, in Office");
+    expect(text()).toContain("StimmungRuhiger Hafen");
+    expect(text()).toContain("WannJeden Tag");
     expect(text()).toContain("2 Stunden 30 Minuten");
     expect(text()).toContain(
       "Um 06:30 startet Ruhiger Hafen, wenn eines der Lichter des Raums an ist. Bis 09:00 bringt das Einschalten der Lichter des Raums Ruhiger Hafen.",

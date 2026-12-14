@@ -112,7 +112,6 @@ export const de: Words<typeof en> = {
   cancel: "Abbrechen",
   save: "Sichern",
   done: "Fertig",
-  keepIt: "Behalten",
   aMood: "Eine Stimmung",
   aLight: "Ein Licht",
   lights: "Lichter",
@@ -283,7 +282,6 @@ export const de: Words<typeof en> = {
 
   scheduledMood: "Geplante Stimmung",
   when: "Wann",
-  everyDayIn: (room) => `Jeden Tag, in ${room}`,
   from: "Von",
   to: "Bis",
   taken: "Belegt",

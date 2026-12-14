@@ -42,6 +42,7 @@ import {
 } from "./mood-draft";
 import {
   MoodPreview,
+  previewAppearance,
   PreviewSwitch,
   EditorFooter,
   EditorHeader,
@@ -340,7 +341,7 @@ function MoodEditor(props: {
         }
       />
       <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-3 md:gap-4">
-        <MoodPreview room={room} lights={appearance} />
+        <MoodPreview room={room} look={previewAppearance(appearance)} />
         {!source && props.chooseRoom && (
           <Card className="flex-row items-center gap-3 py-1 ps-2.5 pe-1">
             <label

@@ -161,6 +161,12 @@ async function show(
 }
 
 const buttons = () => [...container.querySelectorAll("button")];
+const inAlert = (text: string) =>
+  [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button',
+    ),
+  ].find((each) => each.textContent === text);
 const row = (text: string) =>
   buttons().find((each) => each.textContent?.startsWith(text));
 // A row of the Schedule section, apart from the moods' tiles above it.
@@ -386,8 +392,11 @@ describe("a scheduled mood's editor", () => {
     expect(container.textContent).toContain("3 hours 30 minutes");
 
     await press(row("Remove from the schedule"));
-    expect(container.textContent).toContain("Take Evening off the schedule?");
-    await press(buttons().find((each) => each.textContent === "Remove"));
+    const alert = document.querySelector('[role="alertdialog"]');
+    expect(alert?.textContent).toContain("Take Evening off the schedule?");
+    // Focus starts on Cancel, so Return never removes it.
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    await press(inAlert("Remove"));
 
     expect(calls("moods.unscheduleMood")).toEqual([{ id: "s3" }]);
     expect(back).toHaveBeenCalledTimes(1);
@@ -415,10 +424,19 @@ describe("a scheduled mood's editor", () => {
     "explains a failed $action and keeps the editor open",
     async ({ id, action, label, title }) => {
       await show(ScheduledMoodPage, { room: "office", ...(id && { id }) });
-      if (id) await press(row("Remove from the schedule"));
-      const submit = () => buttons().find((each) => each.textContent === label);
+      const ask = async () => {
+        if (id) await press(row("Remove from the schedule"));
+      };
+      const submit = () =>
+        id
+          ? inAlert(label)
+          : buttons().find((each) => each.textContent === label);
+      await ask();
       client.call.mockRejectedValueOnce(new Error("conflict"));
       await press(submit());
+      // The alert closes so the problem shows on the page.
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      await ask();
 
       const alert = container.querySelector('[role="alert"]');
       expect(alert?.querySelector("[data-slot=alert-title]")?.textContent).toBe(
