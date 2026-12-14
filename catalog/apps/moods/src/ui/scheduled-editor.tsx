@@ -260,7 +260,7 @@ function Editor(props: {
                       {...coloursOf(each, lights)}
                     />
                     <span className="relative flex size-full min-w-0 items-end bg-linear-to-t from-black/60 to-transparent p-2.5">
-                      <span className="min-w-0 text-sm leading-tight font-semibold wrap-anywhere">
+                      <span className="line-clamp-2 min-w-0 text-sm leading-tight font-semibold wrap-anywhere">
                         {each.name}
                       </span>
                       <span className="sr-only">{timesOf(each.id)}</span>
