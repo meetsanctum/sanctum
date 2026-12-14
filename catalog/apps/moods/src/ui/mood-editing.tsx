@@ -109,7 +109,8 @@ export function previewAppearance(lights: readonly MoodLight[]) {
 
 /**
  * The room as the mood lights it, heading the editor. It follows every
- * change; the room's name sits in its corner with nothing over the picture.
+ * change; the room's name sits in its corner over a fade, which keeps it
+ * readable on the lightest moods.
  */
 export function MoodPreview({
   room,
@@ -123,6 +124,10 @@ export function MoodPreview({
       <RoomIllustration
         artwork={artworkOf(room)}
         {...previewAppearance(lights)}
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/60 to-transparent md:h-20"
       />
       <span className="relative min-w-0 truncate px-3 py-2.5 text-[15px] leading-5 font-semibold text-shadow-[0_1px_3px_rgb(0_0_0/65%)] reduce-effects:text-shadow-[0_1px_0_rgb(0_0_0/65%)] md:px-4 md:py-3">
         {room.name}
