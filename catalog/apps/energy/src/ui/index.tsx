@@ -7,7 +7,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { version } from "../../sanctum-app.json";
-import type { Change, Snapshot } from "../model";
+import type { Change, Setup, Snapshot } from "../model";
 import { oil } from "../oil";
 import { energyWords } from "../words";
 import { Overview } from "./overview";
@@ -37,7 +37,12 @@ function Main() {
   const revision = useRef(0);
   const shown = useRef<Snapshot | undefined>(undefined);
   const draftRevision = useRef(0);
+  const session = useRef(0);
+  const [sheetKey, resetSheet] = useState(0);
+  const savedSetup = useRef<Setup | undefined>(undefined);
   function setup(part: Part, editing: boolean) {
+    session.current++;
+    savedSetup.current = undefined;
     draftRevision.current = shown.current!.revision;
     openSheet({ part, editing });
   }
@@ -52,10 +57,15 @@ function Main() {
         weatherHistory: false,
         ...(heatingOpen && { previewWeather: true }),
       })) as Snapshot;
-      if (id !== revision.current) return;
+      if (
+        id !== revision.current ||
+        (shown.current && next.revision < shown.current.revision)
+      )
+        return;
       shown.current = next;
       set(next);
       fail(false);
+      return next;
     } catch {
       if (id === revision.current) fail(true);
     }
@@ -118,17 +128,34 @@ function Main() {
     set(next);
   }
   const apply: Apply = (settings, first) => {
+    const id = session.current;
     const run = queue.current.then(async () => {
+      if (id !== session.current) return false;
       wait(true);
       report(undefined);
       try {
-        await call({ type: "setup", settings });
-        if (first) await call({ type: "record", entry: first });
+        if (!first || savedSetup.current !== settings) {
+          await call({ type: "setup", settings });
+          if (first) savedSetup.current = settings;
+        }
+        if (first) {
+          await call({ type: "record", entry: first });
+          savedSetup.current = undefined;
+        }
         void load();
         return true;
       } catch {
         report(w.changeFailed);
-        void load();
+        const next = await load();
+        if (next && id === session.current) {
+          draftRevision.current = next.revision;
+          if (sheet?.editing) {
+            // A refreshed revision belongs to a refreshed draft, including
+            // any changes another client saved. Drop its queued old edits.
+            session.current++;
+            resetSheet((n) => n + 1);
+          }
+        }
         return false;
       } finally {
         wait(false);
@@ -247,13 +274,14 @@ function Main() {
       )}
       {data && sheet && !recording && (
         <SetupSheet
-          key={sheet.part + sheet.editing}
+          key={sheet.part + sheet.editing + sheetKey}
           opened={sheet}
           data={data}
           busy={busy}
           problem={problem}
           apply={apply}
           close={() => {
+            session.current++;
             report(undefined);
             openSheet(undefined);
           }}

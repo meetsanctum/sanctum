@@ -73,7 +73,11 @@ export function HeatingSheet(props: {
   const change = (next: Partial<Setup>) => {
     const draft = { ...s, ...next };
     set(draft);
-    if (props.editing) void props.apply(draft);
+    if (
+      props.editing &&
+      !(draft.flow && draft.back && key(draft.flow) === key(draft.back))
+    )
+      void props.apply(draft);
   };
   const now = Date.now();
   const temp = (value: number | null) =>

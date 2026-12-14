@@ -225,9 +225,15 @@ it("keeps tank setup open when its first reading fails and saves one reading on 
   const updates = call.mock.calls.filter(([id]) => id === "energy.update");
   expect(
     updates.map(([, input]) => (input as { revision: number }).revision),
-  ).toEqual([0, 1, 1, 2]);
+  ).toEqual([0, 1, 1]);
+  expect(
+    updates.filter(
+      ([, input]) =>
+        (input as { change: { type: string } }).change.type === "setup",
+    ),
+  ).toHaveLength(1);
   expect(updates.at(-1)![1]).toMatchObject({
-    revision: 2,
+    revision: 1,
     change: { type: "record" },
   });
   const saved = (await backend("energy.overview", {})) as Snapshot;
@@ -244,7 +250,7 @@ it("keeps tank setup open when its first reading fails and saves one reading on 
   expect(dialog()).toBeNull();
 });
 
-it("rejects a stale sheet draft after another client changes the tank", async () => {
+it("refreshes a stale sheet draft after a conflict so another edit can save", async () => {
   const data = initial();
   const { call, subscribe, press, render } = mount(data);
   await render();
@@ -262,8 +268,6 @@ it("rejects a stale sheet draft after another client changes the tank", async ()
   ]);
   expect(dialog()!.querySelector('[role="alert"]')).not.toBeNull();
   expect(data.settings.reserve).toBe(400);
-  await press("Done");
-  await press("Edit Oil tank");
   await press("Increase Delivery time (days)");
   expect(
     call.mock.calls.filter(([id]) => id === "energy.update").at(-1)![1],
@@ -272,6 +276,84 @@ it("rejects a stale sheet draft after another client changes the tank", async ()
     change: { settings: { reserve: 400, lead: 15 } },
   });
   expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("keeps a saved tank visible when an older load finishes before its first reading", async () => {
+  const data = empty();
+  const { el, call, subscribe, press, render } = mount(data);
+  const backend = call.getMockImplementation()!;
+  await render();
+  await press("Set up Oil tank");
+  await type("today", "1200");
+  await press("Next");
+  let finishLoad!: (data: Snapshot) => void;
+  const loading = new Promise<Snapshot>((resolve) => {
+    finishLoad = resolve;
+  });
+  call.mockImplementationOnce(() => loading);
+  await act(async () => subscribe.mock.calls.at(-1)![0].refresh?.());
+  let finishReading!: () => void;
+  const reading = new Promise<void>((resolve) => {
+    finishReading = resolve;
+  });
+  call.mockImplementation(async (action, input) => {
+    if (
+      action === "energy.update" &&
+      (input as { change: { type: string } }).change.type === "record"
+    )
+      await reading;
+    return backend(action, input);
+  });
+  await press("Add oil tank");
+  expect(el.querySelector("h2")?.textContent).not.toBe(
+    "What would you like to track?",
+  );
+  await act(async () => finishLoad(data));
+  expect(el.querySelector("h2")?.textContent).not.toBe(
+    "What would you like to track?",
+  );
+  expect(el.textContent).toContain("Cellar");
+  await act(async () => finishReading());
+  expect(dialog()).toBeNull();
+});
+
+it("keeps identical heating sensors in the draft until they are distinct", async () => {
+  const data = initial();
+  data.settings.distribution = "floor";
+  const flow = { device: "pipes", capability: "one", intervalMinutes: null };
+  const back = { ...flow, capability: "two" };
+  data.settings.flow = flow;
+  data.settings.back = back;
+  data.sensors = [flow, back].map((part, i) => ({
+    ...part,
+    name: i ? "Cool pipe" : "Hot pipe",
+    value: i ? 28 : 31,
+    at: new Date().toISOString(),
+    available: true,
+  }));
+  const { call, press, render } = mount(data);
+  await render();
+  await press("Edit Heating");
+  await choose("back", JSON.stringify(["pipes", "one"]));
+  expect(dialog()!.querySelector('[role="alert"]')).not.toBeNull();
+  await press("Radiators");
+  expect(call.mock.calls.filter(([id]) => id === "energy.update")).toHaveLength(
+    0,
+  );
+  await choose("flow", JSON.stringify(["pipes", "two"]));
+  expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+  expect(
+    call.mock.calls
+      .filter(([id]) => id === "energy.update")
+      .map(([, input]) => input),
+  ).toMatchObject([
+    {
+      revision: 7,
+      change: {
+        settings: { distribution: "radiators", flow: back, back: flow },
+      },
+    },
+  ]);
 });
 
 it.each([
