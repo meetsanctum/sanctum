@@ -281,7 +281,8 @@ function Main() {
           problem={problem}
           apply={apply}
           close={() => {
-            session.current++;
+            // Changes still queued save after the sheet closes: Done never
+            // drops what was just chosen.
             report(undefined);
             openSheet(undefined);
           }}
