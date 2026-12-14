@@ -180,8 +180,8 @@ const buttonVariants = cva(
         "icon-sm":
           "relative size-8 rounded-[min(var(--radius-md),10px)] after:absolute after:-inset-1.5 after:content-[''] in-data-[slot=button-group]:rounded-md",
         "icon-lg": "size-10",
-        "icon-round":
-          "size-10 gap-1.5 rounded-full px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        // A 40 px round for an icon alone, such as a tile's icon chooser.
+        "icon-round": "size-10 rounded-full",
         // The top bar's: 36 px with the sidebar's pins' 9 px corners and an
         // 18 px icon, pressable in the 44 px around it.
         bar: "relative size-9 rounded-sm before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-4.5",
