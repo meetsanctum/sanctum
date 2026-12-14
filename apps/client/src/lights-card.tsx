@@ -30,10 +30,10 @@ const saidForMs = 10_000;
 
 /**
  * What the home's lights are doing, as the card says it and Lights' item in
- * the sidebar: "2 on", "All off", "Offline" or "1 offline", or, while the
- * apps that bring them aren't running, what those apps are doing. A light that
- * does not answer may still be on, so while none that answers is on it says
- * how many do not, not "All off".
+ * the sidebar: "2 on" or "All off", counting only the lights that answer,
+ * since Attention already says which don't. Only while none answers does it
+ * say "Offline", or, while the apps that bring them aren't running, what
+ * those apps are doing.
  */
 export function lightsStatus(language: Language, tiles: readonly Tile[]) {
   let on = 0;
@@ -42,16 +42,14 @@ export function lightsStatus(language: Language, tiles: readonly Tile[]) {
     if (tile.disabled) offline++;
     else if (tile.on) on++;
   }
-  const words = placeWords[language];
+  const allOffline = tiles.length > 0 && offline === tiles.length;
   const value =
     on > 0
       ? tileWords[language].onCount(on)
-      : offline === tiles.length
+      : allOffline
         ? (appWordOf(language, tiles) ?? tileWords[language].offline)
-        : offline > 0
-          ? words.offlineCount(offline)
-          : words.allOff;
-  return { on, offline, value };
+        : placeWords[language].allOff;
+  return { on, allOffline, value };
 }
 
 export function LightsCard(props: {
