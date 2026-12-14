@@ -1,4 +1,4 @@
-import type { TemperatureUnit } from "@meetsanctum/app-sdk";
+import type { Currency, TemperatureUnit } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
@@ -22,6 +22,7 @@ export type DevicesSummary = {
   none: boolean;
   /** How the household reads things: units, time zone and hours. */
   temperatureUnit: TemperatureUnit | undefined;
+  currency: Currency | undefined;
   timeZone: string | undefined;
   hourCycle: HourCycle | undefined;
   fail: Devices["fail"];
@@ -37,6 +38,7 @@ export function HomeDevicesProvider(props: {
   const { loaded, fail, showAppWords } = devices;
   const none = devices.devices.length === 0;
   const temperatureUnit = devices.places?.home.temperatureUnit;
+  const currency = devices.places?.home.currency;
   const timeZone = devices.places?.home.timeZone;
   const hourCycle = devices.places?.home.hourCycle;
   const summary = useMemo(
@@ -44,12 +46,22 @@ export function HomeDevicesProvider(props: {
       loaded,
       none,
       temperatureUnit,
+      currency,
       timeZone,
       hourCycle,
       fail,
       showAppWords,
     }),
-    [loaded, none, temperatureUnit, timeZone, hourCycle, fail, showAppWords],
+    [
+      loaded,
+      none,
+      temperatureUnit,
+      currency,
+      timeZone,
+      hourCycle,
+      fail,
+      showAppWords,
+    ],
   );
   return (
     <SummaryContext.Provider value={summary}>

@@ -81,7 +81,7 @@ it("withholds a stale difference and removes outside weather when none is select
                 } as unknown as Parameters<typeof AppScope>[0]["client"]
               }
             >
-              <Overview data={data} open={() => {}} />
+              <Overview data={data} open={() => {}} edit={() => {}} />
             </AppScope>
           </TemperatureUnitProvider>
         </LanguageProvider>,

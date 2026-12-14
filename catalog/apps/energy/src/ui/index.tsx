@@ -1,7 +1,6 @@
 import {
   Button,
   PageBar,
-  Problem,
   defineAppUi,
   useAppClient,
   useWords,
@@ -12,93 +11,67 @@ import type { Change, Snapshot } from "../model";
 import { oil } from "../oil";
 import { energyWords } from "../words";
 import { Overview } from "./overview";
-import { Settings } from "./settings";
 import { RecordOil } from "./record";
+import { PartList, SetupSheet, type Apply, type Opened } from "./setup";
+import { addable } from "./parts";
+
+// Energy's page: what is tracked, with each part set up and edited in its
+// own sheet over it, and the tank's readings and deliveries recorded on a
+// page of their own. There is no Settings page: an empty Energy asks what to
+// track, and the overview offers the rest in place.
 
 function Main() {
   const { language, words: w } = useWords(energyWords);
   const client = useAppClient();
-  const [page, setPage] = useState<
-    "name" | "settings" | "reading" | "delivery"
-  >("name");
+  const [page, setPage] = useState<"name" | "reading" | "delivery">("name");
+  const [sheet, openSheet] = useState<Opened>();
   const [refresh, refreshChart] = useState(0);
   const [data, set] = useState<Snapshot>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
+  const [problem, report] = useState<string>();
   function open(next: typeof page) {
     fail(false);
     setPage(next);
   }
   const revision = useRef(0);
   const shown = useRef<Snapshot | undefined>(undefined);
+  // Changes made in a sheet go one at a time, each on the revision the one
+  // before it made, so saving as you go never trips over itself.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const heatingOpen = sheet?.part === "heating";
   const load = useCallback(async () => {
-    const preview = page === "settings";
     const id = ++revision.current;
     try {
       const next = (await client.call("energy.overview", {
         weatherHistory: false,
-        ...(preview && { previewWeather: true }),
+        ...(heatingOpen && { previewWeather: true }),
       })) as Snapshot;
-      if (id === revision.current) {
-        if (preview) {
-          // Only refresh readings. Saving must still check the revision the edit began on.
-          if (shown.current)
-            shown.current = { ...shown.current, sensors: next.sensors };
-          set(
-            (current) =>
-              current && {
-                ...current,
-                sensors: next.sensors,
-                weather: next.weather,
-              },
-          );
-          return;
-        }
-        shown.current = next;
-        set(next);
-        fail(false);
-      }
-    } catch {
       if (id !== revision.current) return;
-      if (preview) {
-        // Keep the choices but don't show old readings as current.
-        set(
-          (current) =>
-            current && {
-              ...current,
-              weather: null,
-              sensors: current.sensors.map((sensor) => ({
-                ...sensor,
-                value: null,
-              })),
-            },
-        );
-      } else fail(true);
+      shown.current = next;
+      set(next);
+      fail(false);
+    } catch {
+      if (id === revision.current) fail(true);
     }
-  }, [client, page]);
+  }, [client, heatingOpen]);
   useEffect(() => {
-    if (page !== "name" && page !== "settings") return;
-    const preview = page === "settings";
-    if (
-      !preview ||
-      shown.current?.canReadSensors ||
-      (shown.current?.canReadWeather &&
-        shown.current.settings.outside !== "weather")
-    )
-      void load();
+    if (page !== "name") return;
+    void load();
     const stop = client.subscribe({
       refresh: () => {
         refreshChart((n) => n + 1);
         void load();
       },
       message: (m) => {
-        const settings = shown.current?.settings;
-        if (!settings) return;
+        const current = shown.current;
+        if (!current) return;
+        const s = current.settings;
         if (
           m.type === "device" &&
-          ((preview &&
-            shown.current?.sensors.some((sensor) => sensor.device === m.id)) ||
-            [settings.flow, settings.back, settings.outside].some(
+          ((heatingOpen &&
+            current.sensors.some((sensor) => sensor.device === m.id)) ||
+            [s.flow, s.back, s.outside].some(
               (part) =>
                 part && typeof part === "object" && part.device === m.id,
             ))
@@ -106,7 +79,7 @@ function Main() {
           void load();
         if (
           m.type === "entity" &&
-          (preview || settings.outside === "weather") &&
+          (heatingOpen || s.outside === "weather") &&
           (m.entity?.type === "weather.forecast" ||
             m.was === "weather.forecast")
         )
@@ -120,15 +93,50 @@ function Main() {
       stop();
       clearInterval(timer);
     };
-  }, [page, client, load]);
-  async function save(change: Change) {
+  }, [page, client, load, heatingOpen]);
+  async function call(change: Change) {
+    const current = shown.current!;
+    const result = (await client.call("energy.update", {
+      revision: current.revision,
+      change,
+    })) as { revision?: number } | undefined;
+    const next: Snapshot = {
+      ...current,
+      revision: result?.revision ?? current.revision + 1,
+      ...(change.type === "setup"
+        ? { settings: change.settings }
+        : { entries: [...current.entries, change.entry] }),
+    };
+    shown.current = next;
+    set(next);
+  }
+  const apply: Apply = (settings, first) => {
+    const run = queue.current.then(async () => {
+      wait(true);
+      report(undefined);
+      try {
+        await call({ type: "setup", settings });
+        if (first) await call({ type: "record", entry: first });
+        void load();
+        return true;
+      } catch {
+        report(w.changeFailed);
+        void load();
+        return false;
+      } finally {
+        wait(false);
+      }
+    });
+    queue.current = run;
+    return run;
+  };
+  async function record(change: Change) {
     if (!data || busy) return;
     wait(true);
     fail(false);
     try {
       await client.call("energy.update", { revision: data.revision, change });
       set(undefined);
-      fail(false);
       open("name");
     } catch {
       fail(true);
@@ -136,13 +144,7 @@ function Main() {
       wait(false);
     }
   }
-  useEffect(() => {
-    if (error && page === "settings")
-      document
-        .getElementById("energy-save-error")
-        ?.scrollIntoView?.({ block: "nearest" });
-  }, [error, page]);
-  const editing = page !== "name";
+  const recording = page !== "name";
   const amount = data
     ? oil(data.settings, data.entries, data.today).amount
     : null;
@@ -151,22 +153,20 @@ function Main() {
     data.settings.storage === "tank" &&
     amount !== null &&
     amount < data.settings.capacity;
+  const empty = data && addable(data.settings).length === 3;
   return (
     <>
       <PageBar
         title={w[page]}
         titleLang={language}
         actions={
-          editing
+          recording
             ? [
                 {
                   id: "cancel",
                   label: w.cancel,
                   disabled: busy,
-                  onPress: () => {
-                    fail(false);
-                    open("name");
-                  },
+                  onPress: () => open("name"),
                 },
                 {
                   id: "save",
@@ -179,36 +179,22 @@ function Main() {
                       ?.requestSubmit(),
                 },
               ]
-            : data
+            : canDeliver
               ? [
                   {
-                    id: "settings",
-                    label: w.settings,
-                    onPress: () => open("settings"),
+                    id: "delivery",
+                    label: w.delivery,
+                    primary: true,
+                    onPress: () => open("delivery"),
                   },
-                  ...(canDeliver
-                    ? [
-                        {
-                          id: "delivery",
-                          label: w.delivery,
-                          primary: true,
-                          onPress: () => open("delivery"),
-                        },
-                      ]
-                    : []),
                 ]
               : []
         }
       />
-      {error && page === "settings" && (
-        <div id="energy-save-error">
-          <Problem title={w.notSaved}>{w.saveHelp}</Problem>
-        </div>
-      )}
-      {error && page !== "settings" && (
+      {error && (
         <div role="alert">
-          {editing ? w.invalid : w.failed}{" "}
-          {!editing && (
+          {recording ? w.invalid : w.failed}{" "}
+          {!recording && (
             <Button variant="link" size="label" onClick={load}>
               {w.retry}
             </Button>
@@ -222,22 +208,49 @@ function Main() {
           lang={language}
           onChange={error ? () => fail(false) : undefined}
         >
-          {page === "name" ? (
-            <Overview refresh={refresh} data={data} open={open} />
-          ) : page === "settings" ? (
-            <Settings
-              data={data}
-              save={(settings) => void save({ type: "setup", settings })}
-            />
-          ) : (
+          {recording ? (
             <RecordOil
               data={data}
               amount={amount}
               delivery={page === "delivery"}
-              save={(entry) => void save({ type: "record", entry })}
+              save={(entry) => void record({ type: "record", entry })}
             />
+          ) : empty ? (
+            <PartList
+              settings={data.settings}
+              start
+              open={(part) => openSheet({ part, editing: false })}
+            />
+          ) : (
+            <>
+              <Overview
+                refresh={refresh}
+                data={data}
+                open={open}
+                edit={(part) => openSheet({ part, editing: true })}
+              />
+              <PartList
+                settings={data.settings}
+                start={false}
+                open={(part) => openSheet({ part, editing: false })}
+              />
+            </>
           )}
         </div>
+      )}
+      {data && sheet && !recording && (
+        <SetupSheet
+          key={sheet.part + sheet.editing}
+          opened={sheet}
+          data={data}
+          busy={busy}
+          problem={problem}
+          apply={apply}
+          close={() => {
+            report(undefined);
+            openSheet(undefined);
+          }}
+        />
       )}
     </>
   );

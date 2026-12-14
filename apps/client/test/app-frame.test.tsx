@@ -215,10 +215,11 @@ describe("an app's page in its frame", () => {
     }
   });
 
-  it("sends the home's zone and hours, so the page writes times as the home does", async () => {
+  it("sends the home's zone and hours and currency, so the page writes times as the home does", async () => {
     await show({
       household: {
         temperatureUnit: "celsius",
+        currency: "EUR",
         timeZone: "Europe/Zurich",
         hourCycle: "12h",
       },
@@ -230,7 +231,11 @@ describe("an app's page in its frame", () => {
       await vi.waitFor(() =>
         expect(said[0]).toMatchObject({
           type: "setup",
-          context: { timeZone: "Europe/Zurich", hourCycle: "12h" },
+          context: {
+            timeZone: "Europe/Zurich",
+            hourCycle: "12h",
+            currency: "EUR",
+          },
         }),
       );
     } finally {
@@ -263,6 +268,7 @@ describe("an app's page in its frame", () => {
             effects: "regular",
             motion: "reduced",
             temperatureUnit: null,
+            currency: null,
             timeZone: null,
             hourCycle: null,
             language: "en",
@@ -281,6 +287,7 @@ describe("an app's page in its frame", () => {
             effects: "regular",
             motion: "regular",
             temperatureUnit: null,
+            currency: null,
             timeZone: null,
             hourCycle: null,
             language: "en",

@@ -95,6 +95,8 @@ export const de: Words<typeof en> = {
     temperatureUnit: "Temperatureinheit",
     temperatureUnitHint:
       "Wie das Zuhause Temperaturen zeigt: in Räumen, bei Sensoren und in Wetter.",
+    currency: "Währung",
+    currencyHint: "Worin das Zuhause Geld rechnet, etwa was Energie kostet.",
     hours: "24-Stunden-Format",
     hoursHint:
       "Wie das Zuhause Uhrzeiten schreibt, als 14:30 oder 2:30 PM: auf jedem Bildschirm und Gerät.",

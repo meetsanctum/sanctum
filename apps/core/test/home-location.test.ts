@@ -101,6 +101,7 @@ describe("the home's location", () => {
       timeZone: null,
       coordinates: null,
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     });
@@ -110,6 +111,7 @@ describe("the home's location", () => {
       name: "Home",
       ...atZurich,
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     });
@@ -118,6 +120,7 @@ describe("the home's location", () => {
       name: "Lake house",
       ...atZurich,
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     });
@@ -129,6 +132,7 @@ describe("the home's location", () => {
       timeZone: "Europe/Zurich",
       coordinates: null,
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     });
@@ -229,6 +233,7 @@ describe("the home's location", () => {
       name: "Home",
       timeZone: "Europe/Zurich",
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     });
@@ -325,6 +330,7 @@ describe("the location suggestion", () => {
       timeZone: null,
       coordinates: null,
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     });

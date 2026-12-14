@@ -93,6 +93,7 @@ export function placesSnapshot(): Places {
       name: "Our home",
       timeZone: "UTC",
       temperatureUnit: "celsius",
+      currency: "CHF",
       hourCycle: "24h",
       language: "en",
     },

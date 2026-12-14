@@ -1,5 +1,6 @@
 import {
   compare,
+  currencies,
   homeLocationSchema,
   languageIds,
   roomArtworks,
@@ -56,6 +57,7 @@ export const homeChanges = z
     timeZone: timeZone.nullable().optional(),
     coordinates: coordinates.nullable().optional(),
     temperatureUnit: z.enum(temperatureUnits).optional(),
+    currency: z.enum(currencies).optional(),
     hourCycle: z.enum(hourCycles).optional(),
     language: z.enum(languageIds).optional(),
   })
@@ -251,12 +253,13 @@ export function createPlaces(
 
   // The home's name; the time zone its days run in: the one the household
   // set, or the host's while there is none, as the home clock counts it;
-  // how it shows temperatures; and how it writes times.
+  // how it shows temperatures; the currency it counts money in; and how it writes times.
   function homeOf(row: typeof home.$inferSelect | undefined): Places["home"] {
     return {
       name: row?.name ?? defaultHomeName,
       timeZone: clockOf(row).timeZone,
       temperatureUnit: row?.temperatureUnit ?? "celsius",
+      currency: row?.currency ?? "CHF",
       hourCycle: row?.hourCycle ?? "24h",
       language: row?.language ?? "en",
     };
@@ -406,6 +409,7 @@ export function createPlaces(
       timeZone: row?.timeZone ?? null,
       coordinates: row ? coordinatesOf(row) : null,
       temperatureUnit: row?.temperatureUnit ?? "celsius",
+      currency: row?.currency ?? "CHF",
       hourCycle: row?.hourCycle ?? "24h",
       language: row?.language ?? "en",
     };
@@ -537,6 +541,9 @@ export function createPlaces(
           ...(changes.temperatureUnit === undefined
             ? {}
             : { temperatureUnit: changes.temperatureUnit }),
+          ...(changes.currency === undefined
+            ? {}
+            : { currency: changes.currency }),
           ...(changes.hourCycle === undefined
             ? {}
             : { hourCycle: changes.hourCycle }),

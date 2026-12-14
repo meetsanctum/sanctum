@@ -1,8 +1,10 @@
 import {
+  currencies,
   languageIds,
   languages,
   speechLanguage,
   temperatureUnits,
+  type Currency,
   type DeviceInfo,
   type HomeLocation,
   type Language,
@@ -78,6 +80,7 @@ type HomeInfo = {
   timeZone: string | null;
   coordinates: Coordinates | null;
   temperatureUnit: TemperatureUnit;
+  currency: Currency;
   hourCycle: HourCycle;
   language: Language;
 };
@@ -91,6 +94,19 @@ const timeZones =
     : [];
 const deviceTimeZone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+
+// A currency by its name in the words' language, with its code: "Swiss
+// Franc (CHF)"; the code alone where this device can't name it.
+function currencyName(currency: Currency, language: string) {
+  try {
+    const name = new Intl.DisplayNames([language], { type: "currency" }).of(
+      currency,
+    );
+    return name && name !== currency ? `${name} (${currency})` : currency;
+  } catch {
+    return currency;
+  }
+}
 
 const label = "text-[13px] leading-[18px] font-medium text-muted-foreground";
 const field =
@@ -133,6 +149,7 @@ type Draft = {
   elevation: string;
   timeZone: string;
   temperatureUnit: TemperatureUnit;
+  currency: Currency;
   hourCycle: HourCycle;
   language: Language;
 };
@@ -151,6 +168,7 @@ const draftOf = (home: HomeInfo): Draft => ({
   // Until someone sets one, the host's applies, so none is filled in.
   timeZone: home.timeZone ?? "",
   temperatureUnit: home.temperatureUnit,
+  currency: home.currency,
   hourCycle: home.hourCycle,
   language: home.language,
 });
@@ -260,6 +278,7 @@ function HomeForm(props: {
     ...(draft.temperatureUnit !== home.temperatureUnit && {
       temperatureUnit: draft.temperatureUnit,
     }),
+    ...(draft.currency !== home.currency && { currency: draft.currency }),
     ...(draft.hourCycle !== home.hourCycle && { hourCycle: draft.hourCycle }),
     ...(draft.language !== home.language && { language: draft.language }),
   };
@@ -486,6 +505,29 @@ function HomeForm(props: {
         />
         <span id={`${unitName}-hint`} className={label}>
           {words.temperatureUnitHint}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${ids}-currency`} className={label}>
+          {words.currency}
+        </label>
+        <NativeSelect
+          id={`${ids}-currency`}
+          aria-describedby={`${ids}-currency-hint`}
+          className="w-56"
+          value={draft.currency}
+          onChange={(event) =>
+            change("currency")(event.currentTarget.value as Currency)
+          }
+        >
+          {currencies.map((currency) => (
+            <NativeSelectOption key={currency} value={currency}>
+              {currencyName(currency, language)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <span id={`${ids}-currency-hint`} className={label}>
+          {words.currencyHint}
         </span>
       </div>
       {outsideLoadError && (

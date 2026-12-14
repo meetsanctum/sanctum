@@ -37,6 +37,7 @@ const home = {
   timeZone: "Europe/Zurich",
   coordinates: { latitude: 47.3769, longitude: 8.5417, elevation: 408 },
   temperatureUnit: "celsius",
+  currency: "CHF",
   hourCycle: "24h",
   language: "en",
 };

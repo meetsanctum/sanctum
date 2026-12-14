@@ -17,6 +17,7 @@ import { oil, consumption, litres } from "../oil";
 import { energyWords } from "../words";
 import { customName, key } from "../equipment";
 import { note } from "./fields";
+import type { Part } from "./parts";
 import { TemperatureChart, DailyUse } from "./charts";
 import { Tank } from "./tank";
 import { staleReading } from "./readings";
@@ -74,12 +75,7 @@ function Temperatures({
       id="heat"
       title={s.distribution ? w[s.distribution] : w.sensors}
       hint={customName(s.distributionName, "distribution", s.distribution)}
-      action={
-        <Button variant="outline" size="sm" onClick={edit}>
-          <icons.Pencil aria-hidden />
-          {w.edit}
-        </Button>
-      }
+      action={<EditButton label={w.heating} edit={edit} />}
     >
       <TemperatureChart refresh={refresh} data={data}>
         <div className="grid min-w-0 flex-1 basis-80 grid-cols-3 gap-1 py-1">
@@ -141,14 +137,31 @@ function Temperatures({
   );
 }
 
+function EditButton(props: { label: string; edit: () => void }) {
+  const { words: w } = useWords(energyWords);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={w.edit + " " + props.label}
+      onClick={props.edit}
+    >
+      <icons.Pencil aria-hidden />
+      {w.edit}
+    </Button>
+  );
+}
+
 export function Overview({
   data,
   open,
+  edit,
   refresh,
 }: {
   refresh?: number;
   data: Snapshot;
-  open: (page: "settings" | "reading" | "delivery") => void;
+  open: (page: "reading" | "delivery") => void;
+  edit: (part: Part) => void;
 }) {
   const { words: w, language } = useWords(energyWords);
   const s = data.settings;
@@ -169,23 +182,20 @@ export function Overview({
   const usage = consumption(info.usage, Number(period), data.today);
   return (
     <>
-      {!s.distribution && !s.storage && (
-        <PageSection title={w.setup} id="welcome">
-          <p className={note}>{w.intro}</p>
-          <div className="p-2">
-            <Button onClick={() => open("settings")}>{w.setup}</Button>
-          </div>
-        </PageSection>
-      )}
       {s.distribution && (
         <Temperatures
           refresh={refresh}
           data={data}
-          edit={() => open("settings")}
+          edit={() => edit("heating")}
         />
       )}
       {s.storage === "battery" && (
-        <PageSection id="battery" title={w.storage} hint={w.battery}>
+        <PageSection
+          id="battery"
+          title={w.storage}
+          hint={w.battery}
+          action={<EditButton label={w.battery} edit={() => edit("battery")} />}
+        >
           <Detail
             label={s.batteryName}
             value={
@@ -209,13 +219,16 @@ export function Overview({
               title={s.tankName}
               hint={s.tankName === w.tank ? undefined : w.tank}
               action={
-                <Button
-                  variant="link"
-                  size="label"
-                  onClick={() => open("reading")}
-                >
-                  {w.reading}
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="link"
+                    size="label"
+                    onClick={() => open("reading")}
+                  >
+                    {w.reading}
+                  </Button>
+                  <EditButton label={w.tank} edit={() => edit("tank")} />
+                </div>
               }
             >
               {amount === null ? (
