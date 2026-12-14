@@ -640,12 +640,8 @@ describe("the sidebar's categories", () => {
       contactSensor("back", "Back door", "hall", false),
     ];
     await show("category", "lights");
-    const labels = [...container.querySelectorAll("nav button")].map((each) =>
-      each.getAttribute("aria-label"),
-    );
-    expect(labels).toEqual(
-      expect.arrayContaining(["Lights, 1 offline", "Security, 1 closed"]),
-    );
+    // A light that doesn't answer is Attention's to say, not Lights'.
+    expect(categories().slice(0, 2)).toEqual(["Lights", "Security1 closed"]);
   });
 });
 

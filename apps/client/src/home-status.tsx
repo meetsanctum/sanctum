@@ -205,8 +205,8 @@ export function categoryStatus(
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {
-      const { on, offline, value } = lightsStatus(language, own);
-      if (on > 0 || offline > 0) return said(value);
+      const { on, allOffline, value } = lightsStatus(language, own);
+      if (on > 0 || allOffline) return said(value);
       return unknownPowerStatus(language, own) ?? atRest?.(value);
     }
     case "environment": {
