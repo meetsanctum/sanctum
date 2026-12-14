@@ -276,11 +276,7 @@ function Editor(props: {
             })}
           </div>
         </section>
-        <PageSection
-          id="when-heading"
-          title={words.when}
-          hint={words.everyDay}
-        >
+        <PageSection id="when-heading" title={words.when} hint={words.everyDay}>
           <div className="flex flex-wrap gap-3 px-2.5 pt-1.5 pb-1">
             <label className="flex min-w-32 flex-1 flex-col gap-1.5">
               <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
