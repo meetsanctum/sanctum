@@ -46,6 +46,7 @@ const forecast: EntityInfo = {
 export const context = {
   mode: "day" as const,
   temperatureUnit: null,
+  currency: null,
   timeZone: null,
 };
 

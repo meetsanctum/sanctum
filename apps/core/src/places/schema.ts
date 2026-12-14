@@ -1,4 +1,5 @@
 import type {
+  Currency,
   Language,
   RoomArtwork,
   TemperatureUnit,
@@ -41,6 +42,8 @@ export const home = sqliteTable("home", {
     .$type<TemperatureUnit>()
     .notNull()
     .default("celsius"),
+  // The currency the home counts money in.
+  currency: text("currency").$type<Currency>().notNull().default("CHF"),
   // The home's preference for displaying times in 24 hours or 12.
   hourCycle: text("hour_cycle").$type<HourCycle>().notNull().default("24h"),
   // The home's one language for speech, which Sanctum's Assistant sets:

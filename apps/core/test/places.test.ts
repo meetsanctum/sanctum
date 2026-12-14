@@ -38,6 +38,7 @@ describe("places", () => {
         name: "Home",
         timeZone: "UTC",
         temperatureUnit: "celsius",
+        currency: "CHF",
         hourCycle: "24h",
         language: "en",
       },
@@ -75,6 +76,7 @@ describe("places", () => {
         name: "Linden Street",
         timeZone: "UTC",
         temperatureUnit: "celsius",
+        currency: "CHF",
         hourCycle: "24h",
         language: "en",
       },
@@ -105,6 +107,43 @@ describe("places", () => {
     expect(entries(core)[0]).toMatchObject({
       personId: maya.person.id,
       clientId: maya.client.id,
+    });
+  });
+
+  it("keeps the home's currency through a name-only update", async () => {
+    const { core, maya } = await home();
+    const saved = await post(
+      core,
+      "/api/places/home/update",
+      { currency: "EUR" },
+      maya,
+    );
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ currency: "EUR" });
+    expect((await get(core, "/api/places/home", maya)).json()).toMatchObject({
+      currency: "EUR",
+    });
+    expect((await get(core, "/api/places", maya)).json()).toMatchObject({
+      home: { currency: "EUR" },
+    });
+
+    const renamed = await post(
+      core,
+      "/api/places/home/update",
+      { name: "Lake house" },
+      maya,
+    );
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json()).toMatchObject({
+      name: "Lake house",
+      currency: "EUR",
+    });
+    expect((await get(core, "/api/places/home", maya)).json()).toMatchObject({
+      name: "Lake house",
+      currency: "EUR",
+    });
+    expect((await get(core, "/api/places", maya)).json()).toMatchObject({
+      home: { name: "Lake house", currency: "EUR" },
     });
   });
 

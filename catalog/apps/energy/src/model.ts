@@ -15,7 +15,8 @@ export const setup = z.object({
   flow: binding.nullable(),
   back: binding.nullable(),
   outside: z.union([z.enum(["weather", "none"]), binding]),
-  storage: z.enum(["tank", "battery"]).nullable(),
+  tank: z.boolean(),
+  battery: z.boolean(),
   tankName: name,
   capacity: z.number().int().min(1).max(1000000),
   reserve: z.number().int().min(0).max(999999),
@@ -26,6 +27,16 @@ export const setup = z.object({
   charge: z.number().min(0).max(100).nullable(),
 });
 export type Setup = z.infer<typeof setup>;
+
+/**
+ * A stored setup as the current shape. Setups saved before the oil tank and
+ * the battery were tracked independently held one `storage` instead.
+ */
+export function stored(raw: Setup & { storage?: "tank" | "battery" | null }) {
+  if (typeof raw.tank === "boolean") return raw;
+  const { storage, ...rest } = raw;
+  return { ...rest, tank: storage === "tank", battery: storage === "battery" };
+}
 export type Binding = z.infer<typeof binding>;
 
 export const volume = z.discriminatedUnion("unit", [

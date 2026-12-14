@@ -30,6 +30,7 @@ const zurichHome = {
   timeZone: "Europe/Zurich",
   coordinates: { latitude: 47.3769, longitude: 8.5417, elevation: 408 },
   temperatureUnit: "celsius",
+  currency: "CHF",
   hourCycle: "24h",
   language: "en",
 };
@@ -70,6 +71,7 @@ beforeEach(() => {
             name: "Lake house",
             timeZone: "UTC",
             temperatureUnit: "celsius",
+            currency: "CHF",
             hourCycle: "24h",
           },
           floors: [],
@@ -258,6 +260,31 @@ describe("Settings → Household", () => {
     await act(async () => button("Save").click());
 
     expect(saved).toEqual([{ temperatureUnit: "fahrenheit" }]);
+  });
+
+  it("saves the currency the home counts money in", async () => {
+    await act(async () => root.render(<HouseholdSection />));
+    const currency = container.querySelector<HTMLSelectElement>(
+      'select[id$="-currency"]',
+    )!;
+    expect(currency.value).toBe("CHF");
+    expect([...currency.options].map((option) => option.value)).toEqual([
+      "CHF",
+      "EUR",
+      "GBP",
+      "USD",
+    ]);
+    expect(button("Save").disabled).toBe(true);
+
+    await act(async () => {
+      currency.value = "EUR";
+      currency.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(button("Save").disabled).toBe(false);
+    await act(async () => button("Save").click());
+
+    expect(saved).toEqual([{ currency: "EUR" }]);
+    expect(currency.value).toBe("EUR");
   });
 
   it("saves 12-hour time for the whole home", async () => {

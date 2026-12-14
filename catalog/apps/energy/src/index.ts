@@ -12,6 +12,7 @@ import { z } from "zod";
 import {
   change,
   snapshot,
+  stored,
   type Sensor,
   type Setup,
   type Entry,
@@ -43,7 +44,8 @@ function initial(language: "en" | "de"): Setup {
     flow: null,
     back: null,
     outside: "weather",
-    storage: null,
+    tank: false,
+    battery: false,
     tankName: w.tank,
     capacity: 4000,
     reserve: 300,
@@ -69,7 +71,7 @@ async function load(
     .where(eq(ledger.tankId, tankId))
     .orderBy(ledger.id);
   return {
-    settings: row?.settings ?? initial(language),
+    settings: row ? stored(row.settings) : initial(language),
     revision: row?.revision ?? 0,
     entries: records.map((r) => r.event),
   };
@@ -178,7 +180,7 @@ function validateRecord(
   today: string,
 ) {
   if (
-    settings.storage !== "tank" ||
+    !settings.tank ||
     next.date > today ||
     next.date < (entries.at(-1)?.date ?? "") ||
     next.date < "1900-01-01"
@@ -281,7 +283,7 @@ export default defineApp({
   id: "sanctum.energy",
   name: translated((w) => w.name),
   summary: translated((w) => w.summary),
-  version: "0.1.0",
+  version: "0.2.0",
   core: "^2.3.0",
   icon: { glyph: "zap", color: "sun" },
   pages: ["main"],

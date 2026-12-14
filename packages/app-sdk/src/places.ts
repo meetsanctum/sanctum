@@ -73,11 +73,20 @@ export type Zone = {
 export const temperatureUnits = ["celsius", "fahrenheit"] as const;
 export type TemperatureUnit = (typeof temperatureUnits)[number];
 
+/**
+ * The currency the home counts money in, such as what energy costs, which
+ * the household sets in Settings → Household: Swiss francs until someone
+ * changes it.
+ */
+export const currencies = ["CHF", "EUR", "GBP", "USD"] as const;
+export type Currency = (typeof currencies)[number];
+
 export type Places = {
   /**
    * The home's name; the time zone its days run in: the one someone set,
    * or the host's while there is none, as the core's own times use; the
    * unit it shows temperatures in, Celsius until someone changes it; and
+   * the currency it counts money in, Swiss francs until someone changes it;
    * whether it writes times in 24 hours or 12, 24 until someone changes it;
    * and its language, English until someone changes it. It stands apart
    * from where the home is, which needs `places.location`.
@@ -86,6 +95,7 @@ export type Places = {
     name: string;
     timeZone: string;
     temperatureUnit: TemperatureUnit;
+    currency: Currency;
     hourCycle: HourCycle;
     /** Older cores may omit this. Use English when absent. */
     language?: Language;

@@ -1,0 +1,1 @@
+ALTER TABLE `home` ADD `currency` text DEFAULT 'CHF' NOT NULL;

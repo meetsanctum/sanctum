@@ -29,9 +29,10 @@ import { roomRemoval } from "./room-removal.js";
 //   GET  /api/places/home                 { name, timeZone, coordinates:
 //                                         { latitude, longitude,
 //                                         elevation }, temperatureUnit,
-//                                         hourCycle, language }
+//                                         currency, hourCycle, language }
 //   POST /api/places/home/update          { name?, timeZone?, coordinates?,
-//                                         temperatureUnit?, hourCycle?,
+//                                         temperatureUnit?, currency?,
+//                                         hourCycle?,
 //                                         language? };
 //                                         null takes one away, and
 //                                         coordinates need a time zone;

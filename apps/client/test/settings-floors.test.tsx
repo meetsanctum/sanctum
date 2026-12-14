@@ -39,6 +39,7 @@ const home = {
   name: "Home",
   timeZone: "UTC",
   temperatureUnit: "celsius",
+  currency: "CHF",
   hourCycle: "24h",
   language: "en",
 } as const;

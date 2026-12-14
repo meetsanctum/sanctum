@@ -70,6 +70,7 @@ const home: Places = {
     name: "Office",
     timeZone: "Europe/Zurich",
     temperatureUnit: "celsius",
+    currency: "CHF",
     hourCycle: "24h",
     language: "en",
   },

@@ -15,6 +15,7 @@ import type { PressCaptureListener } from "../presses";
 import { HomeTimeZoneProvider } from "../home-clock";
 import { LanguageProvider } from "../language";
 import { PageBarSink, type PageBarAction } from "../page-bar";
+import { CurrencyProvider } from "../currency";
 import { TemperatureUnitProvider } from "../temperature-unit";
 import { whenPainted } from "./painted";
 import {
@@ -402,43 +403,45 @@ function Framed(props: {
       <TemperatureUnitProvider
         unit={shown.context.temperatureUnit ?? undefined}
       >
-        <HomeTimeZoneProvider
-          timeZone={shown.context.timeZone}
-          hourCycle={shown.context.hourCycle}
-        >
-          <LanguageProvider
-            language={shown.context.language ?? "en"}
-            pseudo={shown.context.pseudo}
+        <CurrencyProvider currency={shown.context.currency ?? undefined}>
+          <HomeTimeZoneProvider
+            timeZone={shown.context.timeZone}
+            hourCycle={shown.context.hourCycle}
           >
-            <PageBarSink.Provider value={sayBar}>
-              <Provider>
-                {DevicePage && device ? (
-                  <main className="frame-device">
-                    <DevicePage device={device} />
-                  </main>
-                ) : AppPage ? (
-                  <main className="frame-page">
-                    <AppPage
-                      key={`${shown.page}:${shown.generation}`}
-                      params={shown.params}
-                      open={(page, params = {}) =>
-                        send({ type: "open", page, params })
-                      }
-                      back={() => send({ type: "back" })}
-                      openSettings={() => send({ type: "openSettings" })}
-                      openHousehold={() => send({ type: "openHousehold" })}
-                      openAiModels={() => send({ type: "openAiModels" })}
-                      openDevice={props.openDevice}
-                      addDevices={(returnParams) =>
-                        send({ type: "addDevices", returnParams })
-                      }
-                    />
-                  </main>
-                ) : null}
-              </Provider>
-            </PageBarSink.Provider>
-          </LanguageProvider>
-        </HomeTimeZoneProvider>
+            <LanguageProvider
+              language={shown.context.language ?? "en"}
+              pseudo={shown.context.pseudo}
+            >
+              <PageBarSink.Provider value={sayBar}>
+                <Provider>
+                  {DevicePage && device ? (
+                    <main className="frame-device">
+                      <DevicePage device={device} />
+                    </main>
+                  ) : AppPage ? (
+                    <main className="frame-page">
+                      <AppPage
+                        key={`${shown.page}:${shown.generation}`}
+                        params={shown.params}
+                        open={(page, params = {}) =>
+                          send({ type: "open", page, params })
+                        }
+                        back={() => send({ type: "back" })}
+                        openSettings={() => send({ type: "openSettings" })}
+                        openHousehold={() => send({ type: "openHousehold" })}
+                        openAiModels={() => send({ type: "openAiModels" })}
+                        openDevice={props.openDevice}
+                        addDevices={(returnParams) =>
+                          send({ type: "addDevices", returnParams })
+                        }
+                      />
+                    </main>
+                  ) : null}
+                </Provider>
+              </PageBarSink.Provider>
+            </LanguageProvider>
+          </HomeTimeZoneProvider>
+        </CurrencyProvider>
       </TemperatureUnitProvider>
     </AppScope>
   );
