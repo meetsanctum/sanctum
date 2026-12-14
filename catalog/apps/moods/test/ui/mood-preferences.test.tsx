@@ -134,7 +134,7 @@ it.each([true, false])(
   async (include) => {
     const { call, state, save, addDevice } = await editor();
     const toggle = container.querySelector<HTMLButtonElement>(
-      '[role="switch"][aria-label="Include new lights"]',
+      '[role="switch"][aria-label="Include lights added later"]',
     )!;
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     await act(async () => toggle.click());

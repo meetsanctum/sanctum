@@ -139,28 +139,19 @@ export const en = {
   roomMoods: (room: string) => `${room} moods`,
   moods: "Moods",
   edit: (mood: string) => `Edit ${mood}`,
-  presets: "Presets",
-  browsePresets: "Browse presets",
-  searchPresets: (count: number) => `Search ${count} presets`,
-  collection: "Collection",
-  allCollections: "All collections",
-  noPresets: "No matching presets",
+  moodGallery: "Mood gallery",
+  /** The gallery row's detail once a light has changed after choosing. */
+  basedOn: (mood: string) => `Based on ${mood}`,
+  searchMoods: (count: number) => `Search ${count} moods`,
+  noMoods: (search: string) => `No moods match “${search}”`,
   clearSearch: "Clear search",
-  tryPreset: (name: string, room: string) =>
-    `Try ${name} on the lights in ${room}.`,
-  showingPreset: (name: string, room: string) =>
-    `Showing ${name} on the lights in ${room}.`,
-  thisMood: "this mood",
-  undo: "Undo",
+  useMood: "Use mood",
   moodBrightness: "Mood brightness",
   allLightsOff: "All lights off",
   noDimmers: "No dimmable lights on",
   brightnessHelp:
     "Sets the brightest light and keeps the others in proportion. Lights that are off stay off.",
-  includeNewLights: "Include new lights",
-  automaticLights: (room: string) =>
-    `Lights added to ${room} join the next time this mood runs.`,
-  fixedLights: "Only lights already in this mood are included.",
+  includeLaterLights: "Include lights added later",
   scheduleWithMotion:
     "Scheduled moods change lights that are already on. Moods with motion wait for movement while the lights are off.",
   newIn: (room: string) => `New mood in ${room}`,
@@ -168,7 +159,7 @@ export const en = {
   moreIn: (mood: string, room: string) => `Options for ${mood} in ${room}`,
   duplicate: "Duplicate",
   copyOf: (mood: string) => `${mood} copy`,
-  chooseRoom: "Choose a room",
+  room: "Room",
   firstMood: "Create your first mood",
   slotOnly: "Only during this time, when all the lights are off.",
   slotOff: "Only if motion turned them on and no one has changed them.",
@@ -248,7 +239,6 @@ export const en = {
   off: "Off",
   on: "On",
   offline: "Offline",
-  colour: "Colour",
 
   // A room's schedule.
   schedule: "Schedule",

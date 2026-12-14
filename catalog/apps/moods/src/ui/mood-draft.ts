@@ -278,6 +278,11 @@ export function restoreLights(
 
 // A mood's lights in one form, whatever their order. A light off and one
 // left out are the same: running the mood turns both off.
+/** Whether both set every light the same way. */
+export function sameLights(a: readonly MoodLight[], b: readonly MoodLight[]) {
+  return signature(a) === signature(b);
+}
+
 function signature(lights: readonly MoodLight[]) {
   return JSON.stringify(
     lights
@@ -311,23 +316,12 @@ export function changes(
   );
 }
 
-/**
- * What a tile says of a draft light: its level, and its colour or colour
- * temperature.
- */
+/** What a tile says of a draft light: its level. Its colour shows on the tile. */
 export function draftStatus({ language, words }: Said, state: MoodLightState) {
   if (!state.on) return words.off;
-  const parts = [
-    state.brightness === undefined
-      ? words.on
-      : number(language, state.brightness / 100, { style: "percent" }),
-  ];
-  if (state.hue !== undefined) parts.push(words.colour);
-  else if (state.colorTemperature !== undefined) {
-    const kelvin = Math.round(1_000_000 / state.colorTemperature);
-    parts.push(`${number(language, kelvin, { useGrouping: false })} K`);
-  }
-  return parts.join(" · ");
+  return state.brightness === undefined
+    ? words.on
+    : number(language, state.brightness / 100, { style: "percent" });
 }
 
 /** A room's light in the editor, as a tile showing what the draft sets it to. */
