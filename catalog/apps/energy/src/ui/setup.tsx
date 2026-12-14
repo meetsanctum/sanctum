@@ -26,9 +26,10 @@ export function SetupSheet(props: {
   return <BatterySheet {...sheet} />;
 }
 
-// What can be tracked: the heating and storage (an oil tank or a battery).
-// On an empty Energy it asks what to track; under the overview it offers
-// what is not tracked yet, in place.
+// What can be tracked, in three groups: the heating, storage (an oil tank or
+// a battery) and electricity, whose parts are coming soon and dimmed. On an
+// empty Energy it asks what to track; under the overview it offers what is
+// not tracked yet, in place.
 
 const glyphs = {
   heating: icons.Heater,
@@ -40,12 +41,26 @@ function Row(props: {
   icon: icons.LucideIcon;
   title: string;
   children: React.ReactNode;
+  soon?: boolean;
 }) {
   const Icon = props.icon;
   return (
-    <div className="flex min-h-12 items-center gap-3 px-2.5 py-1.5">
-      <Icon aria-hidden className="size-6 shrink-0" />
-      <span className="min-w-0 grow text-[15px]">{props.title}</span>
+    <div
+      aria-disabled={props.soon || undefined}
+      className="flex min-h-12 items-center gap-3 px-2.5 py-1.5"
+    >
+      <Icon
+        aria-hidden
+        className={"size-6 shrink-0" + (props.soon ? " opacity-45" : "")}
+      />
+      <span
+        className={
+          "min-w-0 grow text-[15px]" +
+          (props.soon ? " text-muted-foreground" : "")
+        }
+      >
+        {props.title}
+      </span>
       {props.children}
     </div>
   );
@@ -82,6 +97,23 @@ export function PartList(props: {
       "energy-storage",
       w.storage,
       free.filter((part) => part !== "heating").map(add),
+    ],
+    [
+      "energy-electricity",
+      w.electricity,
+      (
+        [
+          [icons.Zap, w.homeUse],
+          [icons.Sun, w.solar],
+          [icons.EvCharger, w.ev],
+        ] as const
+      ).map(([icon, title]) => (
+        <Row key={title} icon={icon} title={title} soon>
+          <span className="shrink-0 text-sm text-muted-foreground">
+            {w.soon}
+          </span>
+        </Row>
+      )),
     ],
   ];
   return (

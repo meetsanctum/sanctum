@@ -36,7 +36,7 @@ async function choose(name: string, value: string) {
   });
 }
 
-it("asks what to track in groups without a Settings page", async () => {
+it("asks what to track in groups, with electricity coming soon and no Settings", async () => {
   const { el, render } = mount(empty());
   await render();
   expect(el.querySelector("h2")?.textContent).toBe(
@@ -45,7 +45,15 @@ it("asks what to track in groups without a Settings page", async () => {
   expect([...el.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
     "Heating",
     "Storage",
+    "Electricity",
   ]);
+  const soon = [...el.querySelectorAll('[aria-disabled="true"]')];
+  expect(soon.map((row) => row.textContent)).toEqual([
+    "Home useComing soon",
+    "Solar powerComing soon",
+    "EV chargingComing soon",
+  ]);
+  expect(soon.some((row) => row.querySelector("button"))).toBe(false);
   expect(
     [...document.querySelectorAll("button")].map((b) => b.textContent),
   ).not.toContain("Settings");
@@ -89,6 +97,7 @@ it("adds heating in two steps and offers the rest in place", async () => {
   expect(el.textContent).toContain("Also track");
   expect([...el.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
     "Storage",
+    "Electricity",
   ]);
 });
 

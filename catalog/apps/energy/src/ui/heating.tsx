@@ -191,7 +191,7 @@ export function HeatingSheet(props: {
   ];
   const system = (
     <>
-      <Question label={w.heatQuestion}>
+      <Question label={w.heatQuestion} hint={w.moreSoon}>
         <Tiles
           label={w.heatSource}
           value={s.source}
@@ -322,6 +322,9 @@ export function HeatingSheet(props: {
             choices={sources}
             pick={(source) => change({ source })}
           />
+          <p className="m-0 -mt-3 text-[13px] text-muted-foreground">
+            {w.moreSoon}
+          </p>
           <Question label={w.reachQuestion}>
             <Tiles
               label={w.heatDistribution}
