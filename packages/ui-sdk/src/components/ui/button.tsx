@@ -39,9 +39,6 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        illustration:
-          "relative isolate overflow-hidden bg-(--carbon) text-white motion-safe:active:scale-[0.98] aria-checked:ring-2 aria-checked:ring-primary aria-pressed:ring-2 aria-pressed:ring-primary",
-
         // Electric blue with White text: a page's one primary action.
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
         // The mode's background in a hairline: the other actions, and Done.
@@ -56,6 +53,11 @@ const buttonVariants = cva(
         // is open: the top bar's buttons, rows' ⋮ menus, the sidebar.
         ghost: cn(
           "text-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 [&[aria-haspopup][aria-expanded=true]]:bg-foreground/12",
+          current,
+        ),
+        // An icon chooser on a tile, with the tile's chip fill and hairline.
+        "tile-chip": cn(
+          "bg-(--tile-chip) text-foreground ring-1 ring-foreground/20 hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 [&[aria-haspopup][aria-expanded=true]]:bg-foreground/12",
           current,
         ),
         // The ink at 8% at rest, 12% under the pointer: the sidebar's pinned
@@ -80,6 +82,9 @@ const buttonVariants = cva(
         // 10% under the pointer, 16% while held: a player's controls, whose
         // icons say what they are without a circle around them.
         bare: "text-white hover:bg-white/10 hover:text-white active:bg-white/16",
+        // A tile's menu takes the ink around it.
+        "bare-current":
+          "text-current hover:bg-current/10 hover:text-current active:bg-current/15",
         // White in a hairline on a device's glass, with no fill at rest:
         // steps beside a larger control, such as a thermostat's − and +
         // under its dial.
@@ -178,6 +183,8 @@ const buttonVariants = cva(
         "icon-sm":
           "relative size-8 rounded-[min(var(--radius-md),10px)] after:absolute after:-inset-1.5 after:content-[''] in-data-[slot=button-group]:rounded-md",
         "icon-lg": "size-10",
+        // A 40 px round for an icon alone, such as a tile's icon chooser.
+        "icon-round": "size-10 rounded-full",
         // The top bar's: 36 px with the sidebar's pins' 9 px corners and an
         // 18 px icon, pressable in the 44 px around it.
         bar: "relative size-9 rounded-sm before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-4.5",
@@ -273,8 +280,6 @@ const buttonVariants = cva(
         // A small card among others, its icon with its words, which lay
         // themselves out, such as a place in Settings to start from.
         card: cardSize,
-        scene:
-          "w-full h-full justify-start rounded-lg border-0 text-left whitespace-normal",
         "scene-menu": "size-11 rounded-md",
         "sheet-row": `${cardSize} min-h-18 gap-4 p-4`,
         // A card of its own, its words centred over what it leads to.

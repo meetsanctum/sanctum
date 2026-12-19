@@ -1,9 +1,4 @@
-import type {
-  Currency,
-  Language,
-  RoomArtwork,
-  TemperatureUnit,
-} from "@meetsanctum/app-sdk";
+import type { Currency, Language, TemperatureUnit } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
 import {
   index,
@@ -68,7 +63,6 @@ export const rooms = sqliteTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     // Removing a floor keeps its rooms, on no floor.
-    artwork: text("artwork").$type<RoomArtwork>(),
     floorId: text("floor_id").references(() => floors.id, {
       onDelete: "set null",
     }),

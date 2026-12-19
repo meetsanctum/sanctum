@@ -1,4 +1,4 @@
-import type { RoomArtwork, TileColour } from "@meetsanctum/app-sdk";
+import type { TileColour } from "@meetsanctum/app-sdk";
 import type { LucideIcon } from "lucide-react";
 import {
   useMemo,
@@ -10,7 +10,6 @@ import {
 } from "react";
 
 import { useShowFailed } from "./show-failed";
-import { RoomIllustration } from "./room-illustration";
 import { glowOf } from "./tiles";
 
 /**
@@ -35,7 +34,6 @@ export function SectionTile(props: {
   colours?: readonly TileColour[];
   /** Whether its colours are faint, as a dim mood's are. */
   dim?: boolean;
-  artwork?: RoomArtwork;
   label?: string;
   editing?: boolean;
   dragging?: boolean;
@@ -65,7 +63,6 @@ export function SectionTile(props: {
       aria-pressed={props.active}
       disabled={props.disabled}
       data-look={props.active ? "on" : "off"}
-      data-illustrated={props.artwork && !props.active ? "" : undefined}
       data-glow={glow ? "" : undefined}
       style={glow ? ({ "--glow": glow } as CSSProperties) : undefined}
       data-editing={props.editing ? "" : undefined}
@@ -76,16 +73,8 @@ export function SectionTile(props: {
       onPointerUp={props.onPointerUp}
       onPointerCancel={props.onPointerCancel}
       onKeyDown={props.onKeyDown}
-      className="group relative col-span-3 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg px-3.5 py-3 bg-(--tile) text-left text-(--tile-ink) data-illustrated:text-white frosted transition-[opacity,transform] duration-150 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 data-dragging:scale-[1.03] data-dragging:opacity-80 data-editing:[touch-action:none] data-[look=on]:bg-(--tile-on) data-[look=on]:text-(--tile-on-ink) data-glow:data-[look=off]:[background:var(--glow),var(--tile-glow,rgb(34_35_38/36%))] motion-reduce:transition-none [touch-action:pan-y]"
+      className="group relative col-span-3 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg px-3.5 py-3 bg-(--tile) text-left text-(--tile-ink) frosted transition-[opacity,transform] duration-150 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 data-dragging:scale-[1.03] data-dragging:opacity-80 data-editing:[touch-action:none] data-[look=on]:bg-(--tile-on) data-[look=on]:text-(--tile-on-ink) data-glow:data-[look=off]:[background:var(--glow),var(--tile-glow,rgb(34_35_38/36%))] motion-reduce:transition-none [touch-action:pan-y]"
     >
-      {props.artwork && !props.active && (
-        <RoomIllustration
-          artwork={props.artwork}
-          colours={colours}
-          dim={dim}
-          compact
-        />
-      )}
       <span
         ref={wash}
         aria-hidden="true"
@@ -97,10 +86,10 @@ export function SectionTile(props: {
       >
         <Icon aria-hidden="true" className="size-[18px]" />
       </span>
-      <span className="relative flex min-w-0 flex-1 flex-col gap-px leading-tight group-data-illustrated:text-shadow-[0_1px_3px_rgb(0_0_0/85%)] reduce-effects:text-shadow-none">
+      <span className="relative flex min-w-0 flex-1 flex-col gap-px leading-tight">
         <span className="truncate text-sm font-medium">{props.name}</span>
         {props.status && (
-          <span className="truncate text-[13px] font-medium text-(--tile-secondary) group-data-illustrated:text-white/90 group-data-[look=on]:text-(--tile-on-ink)/65">
+          <span className="truncate text-[13px] font-medium text-(--tile-secondary) group-data-[look=on]:text-(--tile-on-ink)/65">
             {props.status}
           </span>
         )}

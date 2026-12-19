@@ -1,5 +1,5 @@
 {
-  "version": "0.1.106",
+  "version": "0.2.1",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -62,7 +62,6 @@
       "PressCaptureListener",
       "PressGroup",
       "Problem",
-      "RoomIllustration",
       "RunWidgetAction",
       "ScrollArea",
       "SectionButton",
@@ -92,7 +91,6 @@
       "WindowOpen",
       "Words",
       "WordsByLanguage",
-      "artworkOf",
       "buttonLabel",
       "buttonVariants",
       "capturePresses",
@@ -2726,8 +2724,8 @@
       "import * as React from \"react\";",
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
-      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"option\" | \"row\" | \"status\" | \"default\" | \"ring\" | \"illustration\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"ring-ember\" | \"ring-sky\" | \"target-ember\" | \"target-sky\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"lights-switch\" | \"notification\" | null | undefined;",
-      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"line\" | \"label\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"choice-tile\" | \"icon-sm\" | \"icon-lg\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"reading\" | \"card\" | \"scene\" | \"scene-menu\" | \"sheet-row\" | null | undefined;",
+      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"option\" | \"row\" | \"status\" | \"default\" | \"ring\" | \"outline\" | \"ghost\" | \"tile-chip\" | \"glass\" | \"bare\" | \"bare-current\" | \"ring-ember\" | \"ring-sky\" | \"target-ember\" | \"target-sky\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"lights-switch\" | \"notification\" | null | undefined;",
+      "    size?: \"app\" | \"target\" | \"tile\" | \"heading\" | \"option\" | \"row\" | \"status\" | \"round\" | \"inline\" | \"step\" | \"bar\" | \"default\" | \"line\" | \"label\" | \"back\" | \"choice\" | \"notification-row\" | \"lights-switch\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"choice-tile\" | \"icon-sm\" | \"icon-lg\" | \"icon-round\" | \"bar-wide\" | \"item\" | \"fold\" | \"line-wide\" | \"answer\" | \"prompt\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"reading\" | \"card\" | \"scene-menu\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
       "    asChild?: boolean;",
@@ -3082,7 +3080,6 @@
       "export * from \"./reduce-motion\";",
       "export * from \"./section-button\";",
       "export * from \"./section-tile\";",
-      "export * from \"./room-illustration\";",
       "export * from \"./segmented-control\";",
       "export { useShowFailed } from \"./show-failed\";",
       "export * from \"./swipe-pages\";",
@@ -3525,146 +3522,6 @@
       "export declare const isMotionReduced: () => boolean;",
       "export declare function useReducedMotion(): boolean;"
     ],
-    "room-artwork/bathroom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function bathroom(brush: Brushes): void;"
-    ],
-    "room-artwork/bedroom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function bedroom(brush: Brushes): void;"
-    ],
-    "room-artwork/brushes.d.ts": [
-      "type Paint = string | CanvasGradient;",
-      "type Stop = string | [number, string];",
-      "export declare function brushes(g: CanvasRenderingContext2D, hues: number[][], power: number[]): {",
-      "    light: (i: number, f?: number) => number[];",
-      "    air: number[];",
-      "    glowTone: (i: number, f?: number) => number[];",
-      "    tone: (f: number, t?: number[]) => string;",
-      "    shade: (i: number, f: number) => string;",
-      "    shine: (i: number, f: number) => string;",
-      "    shadow: (f: number) => string;",
-      "    linen: (f: number) => string;",
-      "    base: number[];",
-      "    rect: (x: number, y: number, w: number, h: number, paint: Paint, r?: number) => void;",
-      "    path: (data: string, fill: Paint | null, stroke?: Paint | null, w?: number) => void;",
-      "    ellipse: (x: number, y: number, w: number, h: number, paint: Paint, rot?: number) => void;",
-      "    stops: (gr: CanvasGradient, arr: Stop[]) => CanvasGradient;",
-      "    down: (y: number, h: number, ...arr: Stop[]) => CanvasGradient;",
-      "    across: (x: number, w: number, ...arr: Stop[]) => CanvasGradient;",
-      "    spot: (x: number, y: number, w: number, h: number, col: number[], p?: number) => void;",
-      "    move: (x: number, y: number, s: number, fn: () => void, rot?: number) => void;",
-      "    glow: (i: number, x: number, y: number, w: number, h: number, intensity: number, cream?: number) => void;",
-      "    plant: (x: number, y: number, s: number, dir?: number) => void;",
-      "    print: (x: number, y: number, w: number, h: number) => void;",
-      "    pillow: (x: number, y: number, s: number, rot: number, lightness: number, bed?: boolean) => void;",
-      "    dome: (x: number, y: number, r: number, lit: boolean) => void;",
-      "    line: (x: number, y: number, X: number, Y: number, w: number, ink: Paint) => void;",
-      "    circle: (x: number, y: number, r: number, p: Paint) => void;",
-      "    ring: (x: number, y: number, r: number, w: number, p: Paint) => void;",
-      "    rod: (x: number, y: number, h: number, w?: number) => void;",
-      "    bulb: (x: number, y: number, r?: number, i?: number) => void;",
-      "    globe: (x: number, y: number, r?: number) => void;",
-      "    sconce: (x: number, y: number) => void;",
-      "    wall: (floor?: number, lit?: boolean) => void;",
-      "    slats: (x: number, w: number, h?: number) => void;",
-      "    rug: (x: number, y: number, w: number, h: number) => void;",
-      "    windowView: (x: number, y: number, w: number, h: number) => void;",
-      "    shelf: (x: number, y: number, w: number, h: number, n?: number) => void;",
-      "    vase: (x: number, y: number, s?: number) => void;",
-      "    arch: (x: number, y: number, w: number, h: number, ink: Paint) => void;",
-      "    a: number;",
-      "    c: number;",
-      "    black: number[];",
-      "    white: number[];",
-      "    g: CanvasRenderingContext2D;",
-      "    color: (v: number[], a?: number) => string;",
-      "    hues: number[][];",
-      "    W: number;",
-      "    H: number;",
-      "};",
-      "export type Brushes = ReturnType<typeof brushes>;",
-      "export {};"
-    ],
-    "room-artwork/diningRoom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function diningRoom(brush: Brushes): void;"
-    ],
-    "room-artwork/garage.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function garage(brush: Brushes): void;"
-    ],
-    "room-artwork/gym.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function gym(brush: Brushes): void;"
-    ],
-    "room-artwork/hallway.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function hallway(brush: Brushes): void;"
-    ],
-    "room-artwork/kidsRoom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function kidsRoom(brush: Brushes): void;"
-    ],
-    "room-artwork/kitchen.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function kitchen(brush: Brushes): void;"
-    ],
-    "room-artwork/laundry.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function laundry(brush: Brushes): void;"
-    ],
-    "room-artwork/library.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function library(brush: Brushes): void;"
-    ],
-    "room-artwork/livingRoom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function livingRoom(brush: Brushes): void;"
-    ],
-    "room-artwork/neutral.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function neutral(brush: Brushes): void;"
-    ],
-    "room-artwork/nursery.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function nursery(brush: Brushes): void;"
-    ],
-    "room-artwork/office.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function office(brush: Brushes): void;"
-    ],
-    "room-artwork/outside.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function outside(brush: Brushes, terrace: boolean): void;"
-    ],
-    "room-artwork/playroom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function playroom(brush: Brushes): void;"
-    ],
-    "room-artwork/powderRoom.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function powderRoom(brush: Brushes): void;"
-    ],
-    "room-artwork/scenes.d.ts": [
-      "import type { RoomArtwork } from \"@meetsanctum/app-sdk\";",
-      "export declare function paintRoom(g: CanvasRenderingContext2D, artwork: RoomArtwork, hues: number[][], power: number[]): string;"
-    ],
-    "room-artwork/shelves.d.ts": [
-      "import type { Brushes } from \"./brushes\";",
-      "export declare function shelves(brush: Brushes, pantry: boolean): void;"
-    ],
-    "room-illustration.d.ts": [
-      "import type { Room, RoomArtwork, TileColour } from \"@meetsanctum/app-sdk\";",
-      "export declare function artworkOf(room: Pick<Room, \"name\" | \"artwork\">): RoomArtwork;",
-      "export declare function RoomIllustration({ artwork, colours, dim, compact, brightness, }: {",
-      "    artwork: RoomArtwork;",
-      "    colours?: readonly TileColour[];",
-      "    dim?: boolean;",
-      "    compact?: boolean;",
-      "    brightness?: number;",
-      "}): import(\"react\").JSX.Element;"
-    ],
     "section-button.d.ts": [
       "import type { LucideIcon } from \"lucide-react\";",
       "import type { MouseEvent } from \"react\";",
@@ -3680,7 +3537,7 @@
       "}): import(\"react\").JSX.Element;"
     ],
     "section-tile.d.ts": [
-      "import type { RoomArtwork, TileColour } from \"@meetsanctum/app-sdk\";",
+      "import type { TileColour } from \"@meetsanctum/app-sdk\";",
       "import type { LucideIcon } from \"lucide-react\";",
       "import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from \"react\";",
       "export declare function SectionTile(props: {",
@@ -3691,7 +3548,6 @@
       "    active?: boolean;",
       "    colours?: readonly TileColour[];",
       "    dim?: boolean;",
-      "    artwork?: RoomArtwork;",
       "    label?: string;",
       "    editing?: boolean;",
       "    dragging?: boolean;",

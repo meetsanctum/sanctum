@@ -9,9 +9,7 @@ import {
   brighten,
   button,
   choosePreset,
-  inDialog,
   presetName,
-  pressInDialog,
   press,
   typeName,
 } from "./mood-controls";
@@ -21,14 +19,14 @@ const page = moodPageTest();
 const { show, calls, report, back } = page;
 
 describe("the mood gallery", () => {
-  it("keeps each preview switch's label and description in its own section", async () => {
+  it("keeps the gallery's preview switch's label and description in its own section", async () => {
     page.data.devices = [];
     await show(MoodPage, { room: "office" });
     await press("Mood gallery");
     const switches = document.querySelectorAll(
       '[role="switch"][aria-label="Preview mood"]',
     );
-    expect(switches).toHaveLength(2);
+    expect(switches).toHaveLength(1);
     for (const control of switches) {
       const section = control.closest("section")!;
       const labelId = section.getAttribute("aria-labelledby")!;
@@ -56,8 +54,8 @@ describe("the mood gallery", () => {
       const opener = button("Mood gallery")!;
       opener.focus();
       await press("Mood gallery");
-      await pressInDialog("Aurora");
-      inDialog("Aurora")!.focus();
+      await press("Aurora");
+      button("Aurora")!.focus();
       expect(document.activeElement).not.toBe(opener);
       if (action === "Escape") {
         await act(async () => {
@@ -66,17 +64,20 @@ describe("the mood gallery", () => {
           );
         });
       } else {
-        await pressInDialog(action);
+        await press(action);
       }
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
-      expect(document.activeElement).toBe(opener);
+      expect(
+        document.querySelector('section[aria-label="Mood gallery"]'),
+      ).toBeNull();
+      // The editor comes back under the bar, its Mood gallery focused.
+      expect(document.activeElement).toBe(button("Mood gallery"));
     },
   );
 
-  it("stages illustrated presets without turning on the room, and Cancel leaves the draft", async () => {
+  it("stages presets without turning on the room, and Cancel leaves the draft", async () => {
     await show(MoodPage, { room: "office" });
     expect(
       button("Include lights added later")?.getAttribute("aria-checked"),
@@ -84,22 +85,28 @@ describe("the mood gallery", () => {
     await press("Include lights added later");
     expect(presetName()).toBeUndefined();
     await press("Mood gallery");
-    const gallery = document.querySelector('[role="dialog"]')!;
+    const gallery = document.querySelector(
+      'section[aria-label="Mood gallery"]',
+    )!;
     expect(
-      gallery.querySelectorAll("button[aria-pressed] canvas"),
+      gallery.querySelectorAll("button[aria-pressed][data-glow]"),
     ).toHaveLength(smartDefinitions.length);
+    expect(gallery.querySelector("canvas")).toBeNull();
     expect(gallery.querySelectorAll("h3")).toHaveLength(smartCatalog.length);
-    expect(inDialog("Use mood")?.disabled).toBe(true);
-    await pressInDialog("Aurora");
-    expect(inDialog("Aurora")?.getAttribute("aria-pressed")).toBe("true");
-    expect(inDialog("Use mood")?.disabled).toBe(false);
-    expect(button("Lamp, 40%")).toBeDefined();
-    // The gallery answers for itself: the page's Cancel and Save wait.
-    expect(button("Save")?.disabled).toBe(true);
-    expect(button("Cancel")?.disabled).toBe(true);
-    await pressInDialog("Use mood");
+    expect(button("Use mood")?.disabled).toBe(true);
+    await press("Aurora");
+    expect(button("Aurora")?.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Use mood")?.disabled).toBe(false);
+    // The gallery has the page: its bar has Cancel and Use mood, no Save,
+    // and the editor's lights wait under it.
+    expect(document.querySelector("h1")?.textContent).toBe("Mood gallery");
+    expect(button("Save")).toBeUndefined();
+    expect(button("Lamp, 40%")).toBeUndefined();
+    await press("Use mood");
     expect(button("Save")?.disabled).toBe(false);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(
+      document.querySelector('section[aria-label="Mood gallery"]'),
+    ).toBeNull();
     expect(presetName()).toBe("Aurora");
     expect(button("Desk")?.getAttribute("aria-pressed")).toBe("false");
     expect(button("Lamp, 70%")).toBeDefined();
@@ -107,11 +114,13 @@ describe("the mood gallery", () => {
       button("Include lights added later")?.getAttribute("aria-checked"),
     ).toBe("false");
     await press("Mood gallery");
-    expect(inDialog("Aurora")?.getAttribute("aria-pressed")).toBe("true");
-    expect(inDialog("Use mood")?.disabled).toBe(true);
-    await pressInDialog("Library");
-    await pressInDialog("Cancel");
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(button("Aurora")?.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Use mood")?.disabled).toBe(true);
+    await press("Library");
+    await press("Cancel");
+    expect(
+      document.querySelector('section[aria-label="Mood gallery"]'),
+    ).toBeNull();
     expect(presetName()).toBe("Aurora");
     expect(button("Lamp, 70%")).toBeDefined();
     expect(back).not.toHaveBeenCalled();
@@ -122,7 +131,7 @@ describe("the mood gallery", () => {
     await show(MoodPage, { room: "office" });
     await press("Mood gallery");
     const search = document.querySelector<HTMLInputElement>(
-      '[role="dialog"] input[type="search"]',
+      'section[aria-label="Mood gallery"] input[type="search"]',
     )!;
     expect(search.getAttribute("aria-label")).toBe(
       `Search ${smartDefinitions.length} moods`,
@@ -138,14 +147,35 @@ describe("the mood gallery", () => {
       });
     };
     await type("candle");
-    expect(inDialog("Candlelight")).toBeDefined();
-    expect(inDialog("Aurora")).toBeUndefined();
+    expect(button("Candlelight")).toBeDefined();
+    expect(button("Aurora")).toBeUndefined();
     await type("zzz");
     expect(
-      document.querySelector('[role="dialog"] [role="status"]')?.textContent,
+      document.querySelector(
+        'section[aria-label="Mood gallery"] [role="status"]',
+      )?.textContent,
     ).toBe("No moods match “zzz”");
-    await pressInDialog("Clear search");
-    expect(inDialog("Aurora")).toBeDefined();
+    await press("Clear search");
+    expect(button("Aurora")).toBeDefined();
+    await type("candle");
+    search.focus();
+    const escape = () =>
+      act(async () => {
+        search.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+    await escape();
+    expect(search.value).toBe("");
+    expect(document.activeElement).toBe(search);
+    expect(
+      document.querySelector('section[aria-label="Mood gallery"]'),
+    ).not.toBeNull();
+    expect(button("Aurora")).toBeDefined();
+    await escape();
+    expect(
+      document.querySelector('section[aria-label="Mood gallery"]'),
+    ).toBeNull();
   });
 });
 
@@ -162,11 +192,13 @@ describe("presets", () => {
     await press("moon");
     await press("Mood gallery");
     expect(
-      document.querySelector('[role="dialog"] [aria-pressed="true"]'),
+      document.querySelector(
+        'section[aria-label="Mood gallery"] [aria-pressed="true"]',
+      ),
     ).toBeNull();
-    expect(inDialog("Use mood")?.disabled).toBe(true);
-    await pressInDialog("Library");
-    await pressInDialog("Use mood");
+    expect(button("Use mood")?.disabled).toBe(true);
+    await press("Library");
+    await press("Use mood");
     expect(presetName()).toBe("Library");
     expect(button("Lamp, 50%")).toBeDefined();
     await press("Save");
@@ -193,16 +225,16 @@ describe("presets", () => {
   it("previews more than one choice in place and keeps preview on through Use mood", async () => {
     await show(MoodPage, { room: "office" });
     await press("Mood gallery");
-    await pressInDialog("Library");
-    await pressInDialog("Preview mood");
+    await press("Library");
+    await press("Preview mood");
     expect(calls("moods.previewMood").at(-1)).toMatchObject({
       lights: [{ state: { on: false } }, { state: { brightness: 50 } }],
     });
-    await pressInDialog("Candlelight");
+    await press("Candlelight");
     expect(calls("moods.previewMood").at(-1)).toMatchObject({
       lights: [{ state: { on: false } }, { state: { brightness: 32 } }],
     });
-    await pressInDialog("Use mood");
+    await press("Use mood");
     expect(calls("moods.previewMood")).toHaveLength(2);
     expect(button("Preview mood")?.getAttribute("aria-checked")).toBe("true");
     expect(calls("moods.createMood")).toEqual([]);
@@ -220,8 +252,8 @@ describe("presets", () => {
     await show(MoodPage, { room: "office", id: "work" });
     await press("Preview mood");
     await press("Mood gallery");
-    await pressInDialog("Library");
-    await pressInDialog("Cancel");
+    await press("Library");
+    await press("Cancel");
     expect(button("Preview mood")?.getAttribute("aria-checked")).toBe("true");
     expect(calls("moods.previewMood").at(-1)).toMatchObject({
       lights: work.lights,
@@ -237,14 +269,14 @@ describe("presets", () => {
     await show(MoodPage, { room: "office", id: "work" });
     await press("Preview mood");
     await press("Mood gallery");
-    await pressInDialog("Library");
+    await press("Library");
     // The report for the preview arrives before the one for its restore.
     await report(lightDevice("lamp", "Lamp", { on: true, brightness: 50 }));
-    await pressInDialog("Preview mood");
+    await press("Preview mood");
     expect(calls("moods.previewMood").at(-1)).toMatchObject({
       lights: putBack,
     });
-    await pressInDialog("Cancel");
+    await press("Cancel");
     expect(button("Preview mood")?.getAttribute("aria-checked")).toBe("false");
     const sent = calls("moods.previewMood").length;
     await press("Cancel");
