@@ -29,7 +29,7 @@ async function home(ca: Awaited<ReturnType<typeof testCa>>) {
     () => new Promise((resolve) => server.close(() => resolve(undefined))),
   );
   const { port } = server.address() as AddressInfo;
-  return { url: `https://127.0.0.1:${port}`, received };
+  return { url: `https://127.0.0.1:${port}`, received, server };
 }
 
 describe("a pinned request", () => {
@@ -60,6 +60,48 @@ describe("a pinned request", () => {
     // Again, now checked against the CA it kept.
     expect((await fetchHome(`${url}/again`)).status).toBe(200);
     expect(anchors).toHaveLength(1);
+  });
+
+  it("keeps even the headers back until the anchor is saved", async () => {
+    const ca = await testCa();
+    const { url, server } = await home(ca);
+    const connected = once(server, "secureConnection");
+    let bytes = 0;
+    const closed = new Promise<void>((resolve) => {
+      server.once("secureConnection", (socket) => {
+        socket.on("data", (chunk) => (bytes += chunk.length));
+        socket.once("close", () => resolve());
+      });
+    });
+    const fetchHome = pinnedFetch({ pin: ca.pin }, async () => {
+      await connected;
+      throw new Error("Could not save the anchor");
+    });
+
+    await expect(
+      fetchHome(url, {
+        method: "POST",
+        headers: { authorization: "Bearer client_1", expect: "100-continue" },
+        body: "hello",
+      }),
+    ).rejects.toThrow("Could not save the anchor");
+    await closed;
+    expect(bytes).toBe(0);
+  });
+
+  it("rejects a reply sent while the anchor is being saved", async () => {
+    const ca = await testCa();
+    const { url, server } = await home(ca);
+    const connected = once(server, "secureConnection");
+    const fetchHome = pinnedFetch({ pin: ca.pin }, async () => {
+      const [socket] = await connected;
+      socket.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+      await once(socket, "close");
+    });
+
+    await expect(fetchHome(url)).rejects.toThrow(
+      "The home replied before the request",
+    );
   });
 
   it("sends nothing to a computer whose CA hasn't the pin", async () => {
