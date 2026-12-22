@@ -79,10 +79,7 @@ export function pinnedFetch(
       rejectUnauthorized: false,
       ALPNProtocols: ["http/1.1"],
     });
-    // Keep socket errors handled between the handshake and HTTP request.
-    const handleSocketError = () => undefined;
-    socket.on("error", handleSocketError);
-    try {
+    return send(target, url, socket, async () => {
       await once(socket, "secureConnect", {
         signal: AbortSignal.any([target.signal, AbortSignal.timeout(5_000)]),
       });
@@ -98,35 +95,34 @@ export function pinnedFetch(
         await onAnchor?.(seen);
         anchor = seen;
       }
-      return await send(target, url, socket);
-    } catch (error) {
-      socket.destroy();
-      throw error;
-    } finally {
-      socket.off("error", handleSocketError);
-    }
+    });
   };
 }
 
-async function send(target: Request, url: URL, socket: TLSSocket) {
-  const body =
-    target.body === null ? undefined : Buffer.from(await target.arrayBuffer());
+function send(
+  target: Request,
+  url: URL,
+  socket: TLSSocket,
+  verify: () => Promise<void>,
+) {
   return new Promise<Response>((resolve, reject) => {
+    // Give HTTP the socket while it is still connecting. After the handshake
+    // Node can mistake an unread TLS session ticket for a pending HTTP reply.
     const outgoing = request(
       {
         method: target.method,
         host: url.hostname,
         port: url.port,
         path: url.pathname + url.search,
-        headers: {
-          ...Object.fromEntries(target.headers),
-          host: url.host,
-          ...(body && { "content-length": String(body.length) }),
-        },
         createConnection: () => socket,
         signal: target.signal,
       },
       (incoming) => {
+        if (!outgoing.writableEnded) {
+          outgoing.destroy();
+          reject(new Error("The home replied before the request"));
+          return;
+        }
         const headers = new Headers();
         for (const [name, value] of Object.entries(incoming.headers)) {
           for (const each of [value].flat()) {
@@ -161,6 +157,26 @@ async function send(target: Request, url: URL, socket: TLSSocket) {
       },
     );
     outgoing.once("error", reject);
-    outgoing.end(body);
+
+    // Even headers must wait for the pin: an Expect header passed to
+    // request() can cause Node to send them immediately.
+    async function write() {
+      await verify();
+      const body =
+        target.body === null
+          ? undefined
+          : Buffer.from(await target.arrayBuffer());
+      if (outgoing.destroyed) return;
+      for (const [name, value] of target.headers) {
+        outgoing.setHeader(name, value);
+      }
+      outgoing.setHeader("host", url.host);
+      if (body) outgoing.setHeader("content-length", body.length);
+      outgoing.end(body);
+    }
+    write().catch((error) => {
+      outgoing.destroy();
+      reject(error);
+    });
   });
 }
