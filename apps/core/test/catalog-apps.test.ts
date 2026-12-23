@@ -20,6 +20,7 @@ describe("the catalog's apps, from their packages", () => {
       "sanctum.assistant",
       "sanctum.energy",
       "sanctum.esphome",
+      "sanctum.matter",
       "sanctum.moods",
       "sanctum.natural-light",
       "sanctum.ollama",

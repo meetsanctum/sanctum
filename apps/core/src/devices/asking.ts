@@ -76,6 +76,8 @@ export type AskingFlow<Done extends Completion> = Device & {
   target: Extract<Target, { operation: Done["operation"] }>;
   /** The run of the driver it began with, where the call is tied to a run. */
   run: number | undefined;
+  /** Keep the original transport requirement even if the discovery list changes. */
+  requiresSecure?: boolean;
   /** The questions it may ask once started. */
   later: readonly DeviceQuestion<Localized>[];
   /** The driver's run now, or nothing while none takes calls. */
@@ -468,6 +470,7 @@ export function createAsking(options: {
       client: string,
       request: AskingStep,
       actor: Actor,
+      secure = false,
     ): Promise<DeviceAsking<Localized> | AttemptEnded | Completion | "gone"> {
       const key = targetOf(target);
       return turns.take(device, async (hold) => {
@@ -481,6 +484,8 @@ export function createAsking(options: {
         ) {
           return "gone";
         }
+        if (attempt.flow.requiresSecure && !secure)
+          throw new ActionCallError("invalid_request");
         if (request.step !== attempt.step) {
           throw new ActionCallError("conflict");
         }
