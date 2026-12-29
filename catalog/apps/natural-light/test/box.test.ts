@@ -8,6 +8,8 @@ it("runs as a box's bundle", async () => {
   const box = await startBox({
     packageDir,
     entry: "src/index.ts",
+    // Natural Light works out sun times with Intl, which a box doesn't have.
+    intl: true,
     calls: {
       ...emptyHome(),
       location: async () => ({

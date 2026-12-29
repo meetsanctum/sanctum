@@ -150,20 +150,4 @@ export type BoxCalls = {
 
   /** `url` against `base`, as the URL Standard parses it, or null. */
   parseUrl(url: string, base?: string): BoxUrl | null;
-
-  /**
-   * Resolves and validates Intl.DateTimeFormat options. An omitted time zone
-   * is UTC, as the engine's Date clock is. Fails for invalid locales or options.
-   */
-  dateTimeOptions(
-    locales: string | string[] | undefined,
-    options: Intl.DateTimeFormatOptions,
-  ): Intl.ResolvedDateTimeFormatOptions;
-
-  /** Formats an instant with those options, as Intl.DateTimeFormat does. */
-  formatDateTime(
-    locales: string | string[] | undefined,
-    options: Intl.DateTimeFormatOptions,
-    at: number,
-  ): { text: string; parts: Intl.DateTimeFormatPart[] };
 };

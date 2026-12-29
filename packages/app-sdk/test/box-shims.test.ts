@@ -25,58 +25,8 @@ const parts = (url: URL) => ({
   decodeUtf8: (bytes) => new TextDecoder().decode(bytes),
   parseUrl: (url, base) =>
     URL.canParse(url, base) ? parts(new URL(url, base)) : null,
-  dateTimeOptions: (locales, options) =>
-    new Intl.DateTimeFormat(locales, {
-      ...options,
-      timeZone: options.timeZone ?? "UTC",
-    }).resolvedOptions(),
-  formatDateTime: (locales, options, at) => {
-    const formatter = new Intl.DateTimeFormat(locales, options);
-    return { text: formatter.format(at), parts: formatter.formatToParts(at) };
-  },
 };
 const { BoxBuffer, BoxURL } = await import("../src/box-web.js");
-const { dateTimeFormat } = await import("../src/box-intl.js");
-
-describe("a box's date formatter", () => {
-  it.each(["UTC", "Europe/Zurich", "America/New_York", "Asia/Kathmandu"])(
-    "formats dates and clock changes in %s as Intl does",
-    (timeZone) => {
-      for (const locale of ["en-US", "de-CH"]) {
-        const options: Intl.DateTimeFormatOptions = {
-          timeZone,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23",
-        };
-        const formatter = dateTimeFormat(locale, options);
-        const native = new Intl.DateTimeFormat(locale, options);
-        const format = formatter.format;
-        for (const text of ["2026-03-29T01:00:00Z", "2026-10-25T01:00:00Z"]) {
-          const at = new Date(text);
-          expect(format(at)).toBe(native.format(at));
-          expect(formatter.formatToParts(at)).toEqual(native.formatToParts(at));
-        }
-        expect(formatter.resolvedOptions()).toEqual(native.resolvedOptions());
-      }
-    },
-  );
-
-  it("uses UTC by default and refuses invalid zones and instants", () => {
-    const formatter = dateTimeFormat();
-    expect(formatter.resolvedOptions().timeZone).toBe("UTC");
-    expect(() => formatter.format(NaN)).toThrow(RangeError);
-    expect(() => dateTimeFormat("en", { timeZone: "invalid" })).toThrow(
-      RangeError,
-    );
-    const resolved = formatter.resolvedOptions();
-    resolved.timeZone = "Europe/Zurich";
-    expect(formatter.resolvedOptions().timeZone).toBe("UTC");
-  });
-});
 
 describe("a box's Buffer", () => {
   it.each(["", "a", "ab", "abc", "abcd", "Zürich → 8°C", "\0\x7f"])(

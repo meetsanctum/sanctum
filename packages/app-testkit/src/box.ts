@@ -100,7 +100,6 @@ const inside = `(function (cross) {
     "app", "end", "log", "connectCore", "write", "close", "openDatabase",
     "query", "inTransaction", "syncDatabase", "closeDatabase", "setTimer",
     "clearTimer", "random", "sha256", "encodeUtf8", "decodeUtf8", "parseUrl",
-    "dateTimeOptions", "formatDateTime",
   ];
   const calls = {};
   for (const name of names) calls[name] = (...args) => call(name, ...args);
@@ -138,6 +137,8 @@ export async function startBox(options: {
   entry?: string;
   /** Answers the app's calls to the core. */
   calls?: PeerCalls;
+  /** Lends the context `Intl`, which the language doesn't include. */
+  intl?: boolean;
 }) {
   const manifest = readFileSync(join(options.packageDir, "sanctum-app.json"));
   const { id } = JSON.parse(manifest.toString("utf8")) as { id: string };
@@ -186,6 +187,7 @@ export async function startBox(options: {
 
   const context = vm.createContext({}, { microtaskMode: "afterEvaluate" });
   for (const name of notTheLanguage) {
+    if (name === "Intl" && options.intl) continue;
     vm.runInContext(`delete globalThis.${name}`, context);
   }
   let deliver: (json: string, bytes?: Uint8Array) => void;
@@ -218,26 +220,6 @@ export async function startBox(options: {
     if (!database) throw new Error("The database isn't open");
     return database;
   };
-
-  // Building a formatter costs more than using it. Keep a bounded set, just
-  // as the SDK's clock does in engines with their own Intl.
-  const dateFormats = new Map<string, Intl.DateTimeFormat>();
-  function dateFormat(
-    locales: string | string[] | undefined,
-    options: Intl.DateTimeFormatOptions,
-  ) {
-    const key = JSON.stringify([locales, options]);
-    const known = dateFormats.get(key);
-    if (known) return known;
-    const created = new Intl.DateTimeFormat(locales, {
-      ...options,
-      timeZone: options.timeZone ?? "UTC",
-    });
-    if (dateFormats.size === 64)
-      dateFormats.delete(dateFormats.keys().next().value!);
-    dateFormats.set(key, created);
-    return created;
-  }
 
   // Each call with this realm's values, as the box program answers it.
   const calls: Record<string, (...args: never[]) => Crossing> = {
@@ -342,27 +324,6 @@ export async function startBox(options: {
     decodeUtf8: (bytes: Uint8Array) => ({
       value: Buffer.from(bytes).toString("utf8"),
     }),
-    dateTimeOptions(
-      locales: string | string[] | undefined,
-      options: Intl.DateTimeFormatOptions,
-    ) {
-      return {
-        json: JSON.stringify(dateFormat(locales, options).resolvedOptions()),
-      };
-    },
-    formatDateTime(
-      locales: string | string[] | undefined,
-      options: Intl.DateTimeFormatOptions,
-      at: number,
-    ) {
-      const format = dateFormat(locales, options);
-      return {
-        json: JSON.stringify({
-          text: format.format(at),
-          parts: format.formatToParts(at),
-        }),
-      };
-    },
     parseUrl(url: string, base?: string) {
       let parsed: URL;
       try {

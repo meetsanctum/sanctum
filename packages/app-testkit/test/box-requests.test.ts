@@ -90,13 +90,11 @@ it("gives the box nothing of Node's", async () => {
       sanctumBox, sanctumBox.random, sanctumBox.random(4), sanctumBox.app(),
       sanctumBox.app().manifest, sanctumBox.encodeUtf8("a"),
       sanctumBox.sha256(new Uint8Array(1)), sanctumBox.parseUrl("http://a/"),
-      sanctumBox.dateTimeOptions("en", {}),
-      sanctumBox.formatDateTime("en", { timeZone: "UTC" }, 0),
     ];
     try { sanctumBox.query("SELECT 1", [], "all"); } catch (error) { made.push(error); }
     made.map((value) => value.constructor.constructor("return typeof process")());
   `) as string[];
-  expect(reached).toHaveLength(11);
+  expect(reached).toHaveLength(9);
   expect(new Set(reached)).toEqual(new Set(["undefined"]));
   const present = box.evaluate(`
     ["process", "require", "module", "Buffer", "setTimeout", "setImmediate",
@@ -126,50 +124,6 @@ it("copies incoming bytes without calling a replacement constructor", async () =
     // A ping sends another incoming socket buffer through the same bridge.
     await box.core.beat();
     expect(box.evaluate("intercepted.length")).toBe(0);
-  } finally {
-    await box.close();
-  }
-});
-
-it("formats dates across clock changes without native Intl", async () => {
-  const box = await startBox({ packageDir, calls: home });
-  try {
-    expect(await box.boot()).toEqual({ ok: true });
-    const options: Intl.DateTimeFormatOptions = {
-      timeZone: "Europe/Zurich",
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    };
-    for (const at of [
-      "2026-03-29T00:59:00Z",
-      "2026-03-29T01:00:00Z",
-      "2026-10-25T00:59:00Z",
-      "2026-10-25T01:00:00Z",
-    ]) {
-      const native = new Intl.DateTimeFormat("en-US", options);
-      const formatted = box.evaluate(`
-        (() => {
-          const format = new Intl.DateTimeFormat("en-US", ${JSON.stringify(options)});
-          const at = new Date(${JSON.stringify(at)});
-          return JSON.stringify({ text: format.format(at), parts: format.formatToParts(at) });
-        })()
-      `) as string;
-      expect(JSON.parse(formatted)).toEqual({
-        text: native.format(new Date(at)),
-        parts: native.formatToParts(new Date(at)),
-      });
-    }
-    expect(
-      box.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone"),
-    ).toBe("UTC");
-    expect(() =>
-      box.evaluate('new Intl.DateTimeFormat("en-US", { timeZone: "invalid" })'),
-    ).toThrow();
   } finally {
     await box.close();
   }
