@@ -49,7 +49,8 @@ fn a_read_with_a_time_limit_gives_up_and_can_be_tried_again() {
 
     let asked = Instant::now();
     // A clone keeps the limit.
-    let error = server.try_clone().unwrap().read(&mut byte).unwrap_err();
+    let mut clone = server.try_clone().unwrap();
+    let error = clone.read(&mut byte).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::TimedOut);
     assert!(asked.elapsed() >= limit / 2);
 
@@ -63,6 +64,11 @@ fn a_read_with_a_time_limit_gives_up_and_can_be_tried_again() {
         client.write_all(b"y").unwrap();
         client
     });
+    // Clearing the original's limit leaves the clone's unchanged.
+    assert_eq!(
+        clone.read(&mut byte).unwrap_err().kind(),
+        ErrorKind::TimedOut
+    );
     server.read_exact(&mut byte).unwrap();
     assert_eq!(&byte, b"y");
     writer.join().unwrap();
@@ -84,6 +90,22 @@ fn a_write_with_a_time_limit_gives_up_when_nothing_is_read() {
     let written = result.recv_timeout(SOON).expect("still writing");
 
     assert_eq!(written.unwrap_err().kind(), ErrorKind::TimedOut);
+}
+
+#[test]
+fn an_empty_write_returns_when_the_send_buffer_is_full() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    let _client = Stream::connect(folder.join("s")).unwrap();
+    let mut server = listener.accept().unwrap();
+    server
+        .set_timeout(Some(Duration::from_millis(100)))
+        .unwrap();
+    // More than the socket can hold, with nobody reading.
+    let error = server.write_all(&vec![0; 16 << 20]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::TimedOut);
+
+    assert_eq!(server.write(&[]).unwrap(), 0);
 }
 
 #[test]

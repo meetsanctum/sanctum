@@ -127,6 +127,9 @@ impl Write for Stream {
     /// Takes the whole buffer, waiting for room, as far as the limit and
     /// `close` let it.
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
         let deadline = self.deadline();
         let mut sent = 0;
         let cut_short = loop {

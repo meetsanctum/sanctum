@@ -90,11 +90,8 @@ impl Reports {
         let listener = Listener::bind(&socket).unwrap();
         let (sender, accepted) = mpsc::channel();
         thread::spawn(move || {
-            while let Ok(stream) = listener.accept() {
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let mut role = String::new();
-                reader.read_line(&mut role).unwrap();
-                if sender.send((role.trim().to_owned(), stream)).is_err() {
+            while let Ok(mut stream) = listener.accept() {
+                if sender.send((read_role(&mut stream), stream)).is_err() {
                     break;
                 }
             }
@@ -117,6 +114,20 @@ impl Reports {
             found[index] = Some(stream);
         }
         found.map(Option::unwrap)
+    }
+}
+
+/// The line a helper reports its role in, read a byte at a time: what the
+/// helper writes after it stays on the connection.
+fn read_role(stream: &mut Stream) -> String {
+    let mut role = Vec::new();
+    let mut byte = [0];
+    loop {
+        stream.read_exact(&mut byte).unwrap();
+        if byte == *b"\n" {
+            return String::from_utf8(role).unwrap();
+        }
+        role.push(byte[0]);
     }
 }
 
@@ -167,6 +178,25 @@ fn helper() {
             let _reader = start(program("reader", &socket).ends_with_input());
             report(&socket, &role);
             forever();
+        }
+        "input-parent" => {
+            let mut tree = start(program("input-child", &socket).input());
+            tree.stdin
+                .take()
+                .unwrap()
+                .write_all(b"piped input")
+                .unwrap();
+            report(&socket, &role);
+            forever();
+        }
+        "input-child" => {
+            let mut input = Vec::new();
+            std::io::stdin().read_to_end(&mut input).unwrap();
+            let mut connection = report(&socket, &role);
+            connection.write_all(&input).unwrap();
+            // EOF on standard input does not end this program.
+            connection.read_exact(&mut [0]).unwrap();
+            std::process::exit(0);
         }
         "parent" => {
             let ignore = env::var("HELPER_PASS").unwrap();
