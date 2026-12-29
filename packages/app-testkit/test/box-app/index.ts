@@ -20,6 +20,7 @@ async function* two() {
 }
 
 let holdStop = false;
+let late: ReturnType<typeof setTimeout> | undefined;
 
 export default defineApp({
   id: "sanctum.example",
@@ -78,14 +79,12 @@ export default defineApp({
       });
       await mine("transaction");
     });
-    // Set up outside any delivery, so it stays the start's. A test may stop
-    // the app before it fires, and the call is then refused.
-    setTimeout(
-      () => void ctx.devices.state("start:timer").catch(() => undefined),
-      20,
-    );
+    // Set up outside any delivery, so it stays the start's.
+    late = setTimeout(() => void ctx.devices.state("start:timer"), 20);
   },
   async stop(_ctx, { reason }) {
+    // A stopped app's calls to the core are refused.
+    clearTimeout(late);
     console.log(`stop:${reason}`);
     if (holdStop) await new Promise<void>(() => undefined);
     else await wait(10);
