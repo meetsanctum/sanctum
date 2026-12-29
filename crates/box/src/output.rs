@@ -11,7 +11,7 @@ use crate::Vital;
 use crate::ending::Ending;
 use crate::protocol::{Report, fitting};
 
-/// Bytes of log lines that wait to be written. More lines are lost.
+/// Bytes of log records that wait to be written. More lines are lost.
 const WAITING_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -32,8 +32,8 @@ impl Output {
             .spawn(move || {
                 let _vital = Vital;
                 for report in received {
-                    if let Report::Log { line, .. } = &report {
-                        written.fetch_sub(line.len(), Ordering::Relaxed);
+                    if let Report::Log { id, line } = &report {
+                        written.fetch_sub(log_bytes(id, line), Ordering::Relaxed);
                     }
                     // Nobody reads any more when this fails: the manager is
                     // gone, and the input is about to say so.
@@ -60,7 +60,7 @@ impl Output {
 
     pub fn log(&self, id: &str, line: String) {
         let line = fitting(line);
-        let length = line.len();
+        let length = log_bytes(id, &line);
         if self.waiting.fetch_add(length, Ordering::Relaxed) + length > WAITING_BYTES {
             self.waiting.fetch_sub(length, Ordering::Relaxed);
             return;
@@ -76,6 +76,11 @@ impl Output {
     }
 }
 
+/// Counts the strings and the record itself, including an empty log line.
+fn log_bytes(id: &str, line: &str) -> usize {
+    size_of::<Report>() + id.len() + line.len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,8 +90,8 @@ mod tests {
 
     impl Write for Slow {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            let _ = self.0.recv();
             let _ = self.1.send(bytes.len());
+            let _ = self.0.recv();
             Ok(bytes.len())
         }
 
@@ -109,7 +114,36 @@ mod tests {
         writing.join().unwrap();
         let lengths: Vec<_> = lengths.iter().collect();
         // One more than fits, as the first had been taken off already.
-        assert!((512..=514).contains(&lengths.len()), "{}", lengths.len());
+        let fits = WAITING_BYTES / log_bytes("a", &"x".repeat(8 * 1024));
+        assert!(
+            (fits + 1..=fits + 2).contains(&lengths.len()),
+            "{}",
+            lengths.len()
+        );
         assert!(lengths.last().unwrap() < &100);
+    }
+
+    #[test]
+    fn empty_logs_and_their_app_ids_count_toward_the_queue_limit() {
+        let (go, wait) = mpsc::channel();
+        let (written, lengths) = mpsc::channel();
+        let (output, writing) = Output::start(Slow(wait, written)).unwrap();
+        output.started("sanctum.example");
+        // The writer is blocked on this report while the log queue fills.
+        lengths.recv().unwrap();
+        let id = "a".repeat(128);
+        let cost = size_of::<Report>() + id.len();
+        let fits = WAITING_BYTES / cost;
+        for _ in 0..fits + 10 {
+            output.log(&id, String::new());
+        }
+        assert_eq!(output.waiting.load(Ordering::Relaxed), fits * cost);
+        let waiting = Arc::clone(&output.waiting);
+        output.ended(&id, Ending::failed("Sorry"));
+        drop(output);
+        drop(go);
+        writing.join().unwrap();
+        assert_eq!(lengths.iter().count(), fits + 1);
+        assert_eq!(waiting.load(Ordering::Relaxed), 0);
     }
 }

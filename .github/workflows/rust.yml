@@ -10,6 +10,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - crates/box/**
+      - crates/platform/engine/**
       - packages/app-sdk/src/box*
       - packages/app-testkit/src/**
       - packages/app-testkit/test/box-app/**
@@ -22,6 +23,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - crates/box/**
+      - crates/platform/engine/**
       - packages/app-sdk/src/box*
       - packages/app-testkit/src/**
       - packages/app-testkit/test/box-app/**
@@ -52,6 +54,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo build --release --locked --package sanctum-box
+      - run: cargo test --release --locked --package sanctum-box --bin sanctum-box boxes::tests::a_panic_ends_its_own_box_and_no_other
 
   # The engine apps run in is committed as WebAssembly. This makes it again
   # from its pinned sources and compiler, and fails if it comes out different.
@@ -62,8 +66,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: crates/box/engine/build.sh "$RUNNER_TEMP/engine"
-      - run: git diff --exit-code --stat -- crates/box/engine/engine.wasm
+      - run: crates/platform/engine/build.sh "$RUNNER_TEMP/engine"
+      - run: git diff --exit-code --stat -- crates/platform/engine/engine.wasm
 
   # Real apps' bundles in the box program.
   apps:

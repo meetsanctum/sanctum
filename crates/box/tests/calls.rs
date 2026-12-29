@@ -2,8 +2,6 @@
 
 mod support;
 
-use std::time::{Duration, Instant};
-
 use serde_json::json;
 use support::{APP, Program, evaluate};
 
@@ -298,10 +296,11 @@ fn the_clock_is_utc() {
 #[test]
 fn a_waiting_box_does_no_work_until_its_timer() {
     let mut program = Program::with(
-        "sanctumBox.listen(() => sanctumBox.log('\"ran\"')); sanctumBox.setTimer(300);",
+        "const since = Date.now();
+         sanctumBox.listen(() => sanctumBox.log(JSON.stringify(Date.now() - since)));
+         sanctumBox.setTimer(300);",
     );
     program.started(APP);
-    let since = Instant::now();
-    assert_eq!(program.answer(), "ran");
-    assert!(since.elapsed() > Duration::from_millis(200));
+    let elapsed = program.answer().as_u64().unwrap();
+    assert!(elapsed >= 200, "{elapsed} ms");
 }

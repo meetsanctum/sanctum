@@ -3,6 +3,8 @@
 
 #![allow(unsafe_code)]
 
+#[cfg(feature = "box-engine")]
+pub mod box_engine;
 pub mod data_folder;
 pub mod host;
 pub mod program;

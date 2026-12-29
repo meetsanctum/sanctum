@@ -16,7 +16,7 @@ use crate::sealed;
 /// The most boxes in one program.
 const BOXES: usize = 64;
 /// The stack of a box's thread: the engine's, and room for the calls it makes.
-const STACK: usize = crate::config::STACK + 512 * 1024;
+const STACK: usize = sanctum_platform::box_engine::STACK + 512 * 1024;
 
 pub struct Boxes(Arc<Shared>);
 

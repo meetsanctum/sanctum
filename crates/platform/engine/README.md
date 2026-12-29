@@ -8,7 +8,8 @@ system for a file, the environment or the network.
 
 [`build.sh`](build.sh) makes it from sources and a compiler it pins, and CI
 checks that it comes out the same. Run it after changing `shim.c`, and commit
-both. The box program's build then compiles it for the system it is built for.
+both. The platform crate's build then compiles and embeds it for the system
+the box program runs on.
 
 ## Licences
 

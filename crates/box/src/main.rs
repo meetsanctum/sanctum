@@ -5,9 +5,11 @@
 //! standard output what becomes of them. When the input closes, the manager
 //! has gone or wants this to end.
 
+#[cfg(not(panic = "unwind"))]
+compile_error!("The box program needs panic unwinding to isolate worker failures");
+
 mod boxes;
 mod calls;
-mod config;
 mod connection;
 mod ending;
 mod engine;

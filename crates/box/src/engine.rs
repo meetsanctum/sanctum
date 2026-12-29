@@ -5,10 +5,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use wasmtime::{InstancePre, Module, Result};
+use wasmtime::{InstancePre, Result};
 
+use crate::Vital;
 use crate::calls::{self, Host};
-use crate::{Vital, config};
 
 /// How often a turn under way is looked at.
 const TICK: Duration = Duration::from_millis(50);
@@ -21,22 +21,13 @@ pub struct Engine {
 
 impl Engine {
     pub fn load() -> Result<Self> {
-        let engine = wasmtime::Engine::new(&config::config())?;
-        let module = compiled(&engine)?;
+        let (engine, module) = sanctum_platform::box_engine::load()?;
         let ready = calls::linker(&engine)?.instantiate_pre(&module)?;
         Ok(Self {
             ready,
             ticks: Ticks::start(engine)?,
         })
     }
-}
-
-#[allow(unsafe_code)]
-fn compiled(engine: &wasmtime::Engine) -> Result<Module> {
-    const COMPILED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/engine.cwasm"));
-    // SAFETY: this must be what Wasmtime compiled, unchanged. build.rs did, and
-    // it has been part of this program since.
-    unsafe { Module::deserialize(engine, COMPILED) }
 }
 
 /// Moves Wasmtime's clock while any box is in a turn, and rests otherwise.

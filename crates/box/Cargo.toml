@@ -9,16 +9,13 @@ publish.workspace = true
 
 [dependencies]
 getrandom.workspace = true
-sanctum-platform.workspace = true
+sanctum-platform = { workspace = true, features = ["box-engine"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 url.workspace = true
-# Without a compiler: build.rs has compiled the engine.
+# Without a compiler: the platform build has compiled the engine.
 wasmtime = { workspace = true, features = ["runtime", "std"] }
-
-[build-dependencies]
-wasmtime = { workspace = true, features = ["cranelift", "runtime", "std"] }
 
 [lints]
 workspace = true

@@ -1,15 +1,22 @@
 //! Compiles the engine from WebAssembly to the target's own code, so that the
 //! program needs no compiler. `engine/build.sh` makes `engine.wasm`.
 
+#[cfg(feature = "box-engine")]
 use std::path::Path;
+#[cfg(feature = "box-engine")]
 use std::{env, fs};
 
-#[path = "src/config.rs"]
+#[cfg(feature = "box-engine")]
+#[path = "src/box_engine_config.rs"]
 mod config;
 
+#[cfg(not(feature = "box-engine"))]
+fn main() {}
+
+#[cfg(feature = "box-engine")]
 fn main() {
     println!("cargo::rerun-if-changed=engine/engine.wasm");
-    println!("cargo::rerun-if-changed=src/config.rs");
+    println!("cargo::rerun-if-changed=src/box_engine_config.rs");
     let mut config = config::config();
     config.cranelift_opt_level(wasmtime::OptLevel::SpeedAndSize);
     // Named even when it is this computer: without a name the code would use

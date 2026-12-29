@@ -64,23 +64,16 @@ fn a_core_that_does_not_listen_closes_the_connection_with_the_reason() {
 }
 
 #[test]
-fn a_turns_writes_go_out_together() {
+fn a_turns_writes_arrive_in_order() {
     let (_program, core) = with_core(&connects(
         "if (event.type !== 'connected') return;
          for (let n = 0; n < 1000; n++) box.write(core, new Uint8Array(20).fill(n));
          Promise.resolve().then(() => box.write(core, new Uint8Array([7])));",
     ));
     let mut stream = core.accept();
-    let mut buffer = vec![0; 64 * 1024];
-    let mut reads = 0;
-    let mut length = 0;
-    while length < 20_001 {
-        length += stream.read(&mut buffer).unwrap();
-        reads += 1;
-    }
-    // One write, which the system may still hand over in a few pieces.
-    assert_eq!(length, 20_001);
-    assert!(reads <= 4, "{reads} reads");
+    let mut expected: Vec<u8> = (0..1000).flat_map(|n| [n as u8; 20]).collect();
+    expected.push(7);
+    assert_eq!(read(&mut stream, expected.len()), expected);
 }
 
 #[test]

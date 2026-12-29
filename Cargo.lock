@@ -852,6 +852,7 @@ name = "sanctum-platform"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "wasmtime",
  "windows-sys 0.101.0",
 ]
 

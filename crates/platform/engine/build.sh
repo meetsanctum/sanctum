@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds engine.wasm: QuickJS-ng and shim.c, compiled to WebAssembly.
 #
-#   crates/box/engine/build.sh [folder]
+#   crates/platform/engine/build.sh [folder]
 #
 # The source and the compiler are pinned here by version and SHA-256. They are
 # downloaded into `folder`, target/engine without one, and kept there for the

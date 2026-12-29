@@ -296,16 +296,22 @@ fn there_is_nothing_but_the_language_and_our_calls() {
     for name in globals.as_array().unwrap() {
         assert!(!outside.contains(&name.as_str().unwrap()), "{name}");
     }
-    let tried = evaluate(
-        "const tries = [
-           () => import('fs'), () => import('./box.js'), () => import('data:text/javascript,1'),
-         ];
-         const seen = [];
-         for (const go of tries) go().then(() => seen.push('loaded'), () => {});
-         return [typeof new Function('return this')().process, seen.length,
-                 typeof eval('this').require];",
+    let mut program = Program::with(
+        "const box = sanctumBox; box.listen(() => {});
+         const tries = [import('fs'), import('./box.js'), import('data:text/javascript,1')];
+         Promise.allSettled(tries).then((results) => box.log(JSON.stringify([
+           typeof new Function('return this')().process,
+           results.map((result) => result.status), typeof eval('this').require,
+         ])));",
     );
-    assert_eq!(tried, json!(["undefined", 0, "undefined"]));
+    assert_eq!(
+        program.answer(),
+        json!([
+            "undefined",
+            ["rejected", "rejected", "rejected"],
+            "undefined"
+        ])
+    );
 }
 
 #[test]

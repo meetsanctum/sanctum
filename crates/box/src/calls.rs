@@ -438,3 +438,53 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
     })?;
     Ok(linker)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::TryRecvError;
+
+    #[test]
+    fn a_turns_writes_are_one_queued_batch_per_connection() {
+        let (output, writing) = Output::start(std::io::sink()).unwrap();
+        let mut host = Host::new(
+            Start {
+                id: "sanctum.example".into(),
+                package: "unused".into(),
+                core: "unused".into(),
+                memory_mb: 64,
+            },
+            Vec::new(),
+            output,
+            Arc::new(Inbox::default()),
+            Arc::new(Connections::default()),
+        );
+        let (connection, sent) = Connection::queued();
+        host.links.insert(
+            1,
+            Link {
+                connection,
+                is_open: true,
+                written: Vec::new(),
+            },
+        );
+        let mut expected = Vec::new();
+        for n in 0..1000 {
+            let bytes = [n as u8; 20];
+            host.write(Some(1), &bytes).unwrap();
+            expected.extend_from_slice(&bytes);
+        }
+        assert_eq!(sent.try_recv(), Err(TryRecvError::Empty));
+        host.send_written();
+        assert_eq!(sent.try_recv().unwrap(), expected);
+        assert_eq!(sent.try_recv(), Err(TryRecvError::Empty));
+        host.send_written();
+        assert_eq!(sent.try_recv(), Err(TryRecvError::Empty));
+        host.write(Some(1), &[7]).unwrap();
+        host.send_written();
+        assert_eq!(sent.try_recv().unwrap(), [7]);
+        assert_eq!(sent.try_recv(), Err(TryRecvError::Empty));
+        drop(host);
+        writing.join().unwrap();
+    }
+}

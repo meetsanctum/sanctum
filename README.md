@@ -212,7 +212,7 @@ image, under the MIT licence, with NVIDIA's
 model under CC BY 4.0, which downloads the first time it starts.
 
 The box program in `crates/box` runs apps in
-[QuickJS-ng](crates/box/engine/README.md), under the MIT licence, compiled
+[QuickJS-ng](crates/platform/engine/README.md), under the MIT licence, compiled
 into a WebAssembly file kept beside its licences.
 
 The chimes a smart speaker plays when a request worked or failed are the

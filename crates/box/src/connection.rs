@@ -25,6 +25,12 @@ pub struct Connection {
 }
 
 impl Connection {
+    #[cfg(test)]
+    pub fn queued() -> (Self, Receiver<Vec<u8>>) {
+        let (outgoing, sent) = mpsc::channel();
+        (Self { outgoing }, sent)
+    }
+
     pub fn send(&self, bytes: Vec<u8>) {
         // Fails when the connection has gone, which the box is about to hear.
         let _ = self.outgoing.send(bytes);

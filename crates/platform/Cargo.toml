@@ -7,6 +7,15 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+box-engine = ["dep:wasmtime"]
+
+[dependencies]
+wasmtime = { workspace = true, optional = true, features = ["runtime", "std"] }
+
+[build-dependencies]
+wasmtime = { workspace = true, optional = true, features = ["cranelift", "runtime", "std"] }
+
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
