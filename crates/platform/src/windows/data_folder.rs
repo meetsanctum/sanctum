@@ -2,14 +2,17 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
+use windows_sys::Win32::Foundation::ERROR_ALREADY_EXISTS;
 use windows_sys::Win32::Security::Authorization::{
     GetNamedSecurityInfoW, SE_FILE_OBJECT, SetNamedSecurityInfoW,
 };
 use windows_sys::Win32::Security::{
     ACL, DACL_SECURITY_INFORMATION, EqualSid, GetSecurityDescriptorDacl,
-    GetSecurityDescriptorOwner, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID,
+    GetSecurityDescriptorOwner, IsWellKnownSid, OWNER_SECURITY_INFORMATION,
+    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
+    WinBuiltinAdministratorsSid,
 };
+use windows_sys::Win32::Storage::FileSystem::CreateDirectoryW;
 
 use super::{check, security, wide};
 
@@ -20,17 +23,31 @@ pub fn default_path() -> io::Result<PathBuf> {
 }
 
 pub fn create(path: &Path) -> io::Result<()> {
-    std::fs::create_dir_all(path)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
     // Files and folders inside inherit the same single entry.
     let descriptor = security::only_me("OICI")?;
-    check_owner(path, descriptor.0)?;
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor.0,
+        bInheritHandle: 0,
+    };
+    let name = wide(path.as_os_str());
+    // SAFETY: a zero-ended name and attributes that outlive the call.
+    if unsafe { CreateDirectoryW(name.as_ptr(), &attributes) } == 0 {
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() != Some(ERROR_ALREADY_EXISTS as i32) || !path.is_dir() {
+            return Err(error);
+        }
+        check_owner(path, descriptor.0)?;
+    }
     let (mut present, mut defaulted) = (0, 0);
     let mut dacl: *mut ACL = ptr::null_mut();
     // SAFETY: the descriptor is alive, and only the locals are written to.
     check(unsafe {
         GetSecurityDescriptorDacl(descriptor.0, &mut present, &mut dacl, &mut defaulted)
     })?;
-    let name = wide(path.as_os_str());
     // SAFETY: a zero-ended name, and a DACL inside the live descriptor.
     let error = unsafe {
         SetNamedSecurityInfoW(
@@ -73,8 +90,11 @@ fn check_owner(path: &Path, mine: PSECURITY_DESCRIPTOR) -> io::Result<()> {
         return Err(io::Error::from_raw_os_error(error as i32));
     }
     let _descriptor = security::Local(descriptor);
+    // Elevated tokens can make the Administrators group the default owner.
     // SAFETY: both SIDs belong to descriptors that are still alive.
-    if unsafe { EqualSid(owner, expected) } == 0 {
+    if unsafe {
+        EqualSid(owner, expected) == 0 && IsWellKnownSid(owner, WinBuiltinAdministratorsSid) == 0
+    } {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!("{} belongs to someone else", path.display()),
@@ -126,6 +146,21 @@ mod tests {
         assert_eq!(of_folder, mine);
         assert_eq!(of_file.matches('(').count(), 1, "{of_file}");
         assert_eq!(of_file.rsplit(';').next(), mine.rsplit(';').next());
+    }
+
+    #[test]
+    fn a_folder_created_with_the_default_owner_can_be_closed() {
+        let folder =
+            std::env::temp_dir().join(format!("sanctum-default-owner-{}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+
+        create(&folder).unwrap();
+
+        assert_eq!(
+            access(&folder),
+            entries(security::only_me("OICI").unwrap().0)
+        );
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

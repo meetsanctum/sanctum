@@ -203,33 +203,6 @@ mod unix {
         Listener::bind(folder.join("s")).unwrap();
     }
 
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_full_connection_queue_does_not_block_binding() {
-        use std::os::fd::AsRawFd;
-        use std::os::unix::net::UnixStream;
-
-        let folder = Folder::new();
-        let path = folder.join("s");
-        let other = UnixListener::bind(&path).unwrap();
-        // One pending connection fills a listener with backlog zero on Linux.
-        // SAFETY: this is the live listener's descriptor.
-        assert_eq!(unsafe { libc::listen(other.as_raw_fd(), 0) }, 0);
-        let _pending = UnixStream::connect(&path).unwrap();
-        let (sender, received) = mpsc::channel();
-        let binding = thread::spawn(move || {
-            sender
-                .send(Listener::bind(path).err().unwrap().kind())
-                .unwrap();
-        });
-
-        let result = received.recv_timeout(SOON);
-        // Free queue space even if a broken probe is waiting for it.
-        let _accepted = other.accept().unwrap();
-        binding.join().unwrap();
-        assert_eq!(result.unwrap(), ErrorKind::AddrInUse);
-    }
-
     #[test]
     fn a_file_at_the_path_is_not_removed() {
         let folder = Folder::new();

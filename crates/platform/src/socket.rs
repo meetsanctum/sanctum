@@ -51,6 +51,9 @@ impl Stream {
 
 impl Read for Stream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
         match self.0.read(buffer) {
             // The other end went without reading what was sent to it: Linux
             // says so where the others just end, after what it had sent.
