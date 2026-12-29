@@ -129,6 +129,22 @@ fn a_program_that_ends_with_its_input_needs_nothing_else_when_its_parent_is_kill
 }
 
 #[test]
+fn a_program_with_piped_input_is_guarded_when_its_parent_is_killed() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let mut parent = Killed(command("input-parent", &reports.socket).spawn().unwrap());
+    let [_parent, mut child] = reports.from(["input-parent", "input-child"]);
+    child.set_timeout(Some(SOON)).unwrap();
+    let mut input = [0; 11];
+    child.read_exact(&mut input).unwrap();
+    assert_eq!(&input, b"piped input");
+
+    parent.0.kill().unwrap();
+
+    assert_eq!(child.read(&mut [0]).unwrap(), 0);
+}
+
+#[test]
 fn a_program_tells_when_it_has_ended() {
     let folder = Folder::new();
     let (sender, told) = std::sync::mpsc::channel();
