@@ -78,8 +78,12 @@ export default defineApp({
       });
       await mine("transaction");
     });
-    // Set up outside any delivery, so it stays the start's.
-    setTimeout(() => void ctx.devices.state("start:timer"), 20);
+    // Set up outside any delivery, so it stays the start's. A test may stop
+    // the app before it fires, and the call is then refused.
+    setTimeout(
+      () => void ctx.devices.state("start:timer").catch(() => undefined),
+      20,
+    );
   },
   async stop(_ctx, { reason }) {
     console.log(`stop:${reason}`);
