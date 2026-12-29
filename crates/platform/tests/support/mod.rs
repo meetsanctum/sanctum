@@ -90,11 +90,8 @@ impl Reports {
         let listener = Listener::bind(&socket).unwrap();
         let (sender, accepted) = mpsc::channel();
         thread::spawn(move || {
-            while let Ok(stream) = listener.accept() {
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let mut role = String::new();
-                reader.read_line(&mut role).unwrap();
-                if sender.send((role.trim().to_owned(), stream)).is_err() {
+            while let Ok(mut stream) = listener.accept() {
+                if sender.send((read_role(&mut stream), stream)).is_err() {
                     break;
                 }
             }
@@ -117,6 +114,20 @@ impl Reports {
             found[index] = Some(stream);
         }
         found.map(Option::unwrap)
+    }
+}
+
+/// The line a helper reports its role in, read a byte at a time: what the
+/// helper writes after it stays on the connection.
+fn read_role(stream: &mut Stream) -> String {
+    let mut role = Vec::new();
+    let mut byte = [0];
+    loop {
+        stream.read_exact(&mut byte).unwrap();
+        if byte == *b"\n" {
+            return String::from_utf8(role).unwrap();
+        }
+        role.push(byte[0]);
     }
 }
 
