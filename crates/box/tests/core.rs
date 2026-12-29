@@ -181,20 +181,25 @@ fn every_box_gets_its_connections_where_few_files_may_be_open() {
     let mut program = Program::with_few_open_files();
     let core = Core::listen(&program);
     let ids: Vec<_> = (0..64).map(|n| format!("app{n}")).collect();
-    for id in &ids {
-        program.start(
-            id,
-            "const box = sanctumBox; let open = 0;
-             for (let n = 0; n < 4; n++) box.connectCore();
-             box.listen((event) => {
-               if (event.type !== 'connected') box.log(JSON.stringify(event));
-               else if (++open === 4) box.log('All open');
-             });",
-        );
-    }
-    let held: Vec<_> = (0..64 * 4).map(|_| core.accept()).collect();
-    for id in &ids {
-        assert_eq!(program.log(id), "All open", "{id}");
+    // All stay open until the end.
+    let mut held = Vec::new();
+    // In groups, as macOS refuses connections once 128 wait to be accepted.
+    for group in ids.chunks(16) {
+        for id in group {
+            program.start(
+                id,
+                "const box = sanctumBox; let open = 0;
+                 for (let n = 0; n < 4; n++) box.connectCore();
+                 box.listen((event) => {
+                   if (event.type !== 'connected') box.log(JSON.stringify(event));
+                   else if (++open === 4) box.log('All open');
+                 });",
+            );
+        }
+        for id in group {
+            assert_eq!(program.log(id), "All open", "{id}");
+        }
+        held.extend((0..group.len() * 4).map(|_| core.accept()));
     }
     drop(held);
 }
