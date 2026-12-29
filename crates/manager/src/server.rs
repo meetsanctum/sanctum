@@ -144,9 +144,21 @@ fn answer(mut stream: Stream, handler: &Handler) {
         Err(Refusal::Gone) => return,
     };
     // Whoever asked may have given up, which is theirs to notice.
-    let _ = stream
-        .set_timeout(Some(TRANSFER))
-        .and_then(|()| stream.write_all(&encode(&response)));
+    let _ = send(&mut stream, &encode(&response), Instant::now() + TRANSFER);
+}
+
+/// Writes all of `bytes` before `deadline`, however slowly they are taken.
+fn send(stream: &mut Stream, mut bytes: &[u8], deadline: Instant) -> io::Result<()> {
+    while !bytes.is_empty() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        stream.set_timeout(Some(left))?;
+        let sent = stream.write(bytes)?;
+        bytes = &bytes[sent..];
+    }
+    Ok(())
 }
 
 fn encode(response: &Response) -> Vec<u8> {
@@ -328,6 +340,21 @@ mod tests {
             answer.ends_with(r#"{"body":"body","path":"/a/b","query":"c=d"}"#),
             "{answer}"
         );
+    }
+
+    #[test]
+    fn an_answer_nobody_takes_is_given_up_at_its_time() {
+        let path = std::env::temp_dir().join(format!("sm{}-e", std::process::id()));
+        let listener = Listener::bind(&path).unwrap();
+        let _deaf = Stream::connect(&path).unwrap();
+        let mut answering = listener.accept().unwrap();
+        let asked = Instant::now();
+        let limit = Duration::from_millis(200);
+
+        let error = send(&mut answering, &vec![0; 16 << 20], asked + limit).unwrap_err();
+
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(asked.elapsed() < limit * 20);
     }
 
     #[test]
