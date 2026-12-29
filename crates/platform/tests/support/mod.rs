@@ -168,6 +168,25 @@ fn helper() {
             report(&socket, &role);
             forever();
         }
+        "input-parent" => {
+            let mut tree = start(program("input-child", &socket).input());
+            tree.stdin
+                .take()
+                .unwrap()
+                .write_all(b"piped input")
+                .unwrap();
+            report(&socket, &role);
+            forever();
+        }
+        "input-child" => {
+            let mut input = Vec::new();
+            std::io::stdin().read_to_end(&mut input).unwrap();
+            let mut connection = report(&socket, &role);
+            connection.write_all(&input).unwrap();
+            // EOF on standard input does not end this program.
+            connection.read_exact(&mut [0]).unwrap();
+            std::process::exit(0);
+        }
         "parent" => {
             let ignore = env::var("HELPER_PASS").unwrap();
             let _tree = start(program("child", &socket).env("HELPER_IGNORE", ignore));
