@@ -155,14 +155,16 @@ fn a_background_program_has_a_lower_priority() {
     let usual = priority(program("priority", &folder.join("unused")));
     let background = priority(program("priority", &folder.join("unused")).background());
 
-    // A niceness is higher the less a process is preferred; Windows names a
-    // class.
+    // These tests may themselves run below the usual priority, as on a build
+    // server, so what is checked is what was asked for.
+    //
+    // A niceness is higher the less a process is preferred.
     #[cfg(unix)]
-    assert!(background > usual, "{background} is not below {usual}");
+    assert_eq!(background, usual.max(10));
     #[cfg(windows)]
     {
         use windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS;
-        assert_ne!(usual, background);
+        let _ = usual;
         assert_eq!(background, i64::from(BELOW_NORMAL_PRIORITY_CLASS));
     }
 }

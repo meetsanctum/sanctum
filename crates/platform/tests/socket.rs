@@ -236,6 +236,36 @@ fn closing_ends_a_read_on_another_thread_and_both_ends_see_the_end() {
 }
 
 #[test]
+fn of_two_handles_reading_at_once_the_one_left_with_nothing_waits_on() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    let (mut client, server) = pair(&listener, &folder);
+    let (sender, read) = mpsc::channel();
+    for _ in 0..2 {
+        let mut reader = server.try_clone().unwrap();
+        let sender = sender.clone();
+        thread::spawn(move || {
+            let mut byte = [0];
+            while reader.read(&mut byte).unwrap() > 0 {
+                sender.send(Some(byte[0])).unwrap();
+            }
+            sender.send(None).unwrap();
+        });
+    }
+
+    // Either may be woken by each, and one of them takes it.
+    for sent in 0..100 {
+        client.write_all(&[sent]).unwrap();
+        assert_eq!(read.recv_timeout(SOON).unwrap(), Some(sent));
+    }
+    server.close().unwrap();
+
+    for _ in 0..2 {
+        assert_eq!(read.recv_timeout(SOON).unwrap(), None);
+    }
+}
+
+#[test]
 fn closing_ends_a_write_that_waits_for_room() {
     let folder = Folder::new();
     let listener = Listener::bind(folder.join("s")).unwrap();
