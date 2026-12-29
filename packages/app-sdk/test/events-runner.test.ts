@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { expect, it, vi } from "vitest";
 
 import { defineApp, type CoreEvent } from "../src/index.js";
@@ -43,6 +44,7 @@ function runnerHearing(handle: (name: string) => Promise<void>) {
     request: vi.fn().mockResolvedValue(undefined),
     log: vi.fn(),
     answer: vi.fn(),
+    delivering: new AsyncLocalStorage(),
   });
   const call = (id: string, body: CallBody, deadlineMs = 1_000) =>
     new Promise<Outcome>((resolve) => {

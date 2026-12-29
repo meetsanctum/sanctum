@@ -1,0 +1,153 @@
+// The calls a box offers: everything an app's bundle can reach outside its
+// JavaScript engine. A box is an engine with no files, environment or network
+// of its own. The box program puts these on the global `sanctumBox` before it
+// runs the bundle, which takes them and removes the global. It is the wall:
+// app code is part of the bundle, so the program checks every argument as if
+// anything could have sent it.
+//
+// Every call answers at once. What happens later comes to the listener given
+// to `listen`, one event at a time. Around that the box program:
+//
+// - runs the engine's waiting jobs after the bundle and after each event,
+//   until none is left, before the next event;
+// - treats what is thrown out of the listener or a job, and a rejected promise
+//   nothing handles, as the end of the box;
+// - gives the engine the clock behind `Date`, in UTC, and interrupts a turn
+//   that doesn't end.
+//
+// A failed call throws an Error whose message says why; a call whose comment
+// names no failure doesn't fail. Bytes cross as Uint8Arrays, both ways.
+
+/** A value in the database, as SQLite keeps it. */
+export type BoxValue = null | number | bigint | string | Uint8Array;
+
+/** A URL's parts, named and written as the URL Standard's getters. */
+export type BoxUrl = {
+  href: string;
+  origin: string;
+  protocol: string;
+  username: string;
+  password: string;
+  host: string;
+  hostname: string;
+  port: string;
+  pathname: string;
+  search: string;
+  hash: string;
+};
+
+export type BoxEvent =
+  /** A connection is open, and takes writes. */
+  | { type: "connected"; connection: number }
+  /** Bytes that arrived on it, cut anywhere. */
+  | { type: "data"; connection: number; bytes: Uint8Array }
+  /**
+   * It is over, or never opened: `error` says why when something failed.
+   * Nothing more arrives for it.
+   */
+  | { type: "closed"; connection: number; error?: string }
+  /** A timer ran out. */
+  | { type: "timer"; timer: number }
+  /** The box is to stop: the app's stop hook gets `withinMs`. */
+  | { type: "stop"; withinMs: number };
+
+export type BoxCalls = {
+  /**
+   * The app this box runs, and its package's sanctum-app.json as it is on
+   * disk.
+   */
+  app(): { id: string; manifest: Uint8Array };
+
+  /** Takes every later event. Called once, before anything else can happen. */
+  listen(listener: (event: BoxEvent) => void): void;
+
+  /**
+   * The box is over: 0 after a stop, else the failure `reason` says. Nothing
+   * arrives after this, and the program takes the box down. Connections and
+   * the database still open close with it.
+   */
+  end(code: number, reason: string): void;
+
+  /** A line for the box's own log. */
+  log(message: string): void;
+
+  /**
+   * Starts a connection to the core, answering with its id: a `connected`
+   * event follows, or `closed` when the core doesn't listen.
+   */
+  connectCore(): number;
+
+  /**
+   * Sends bytes on a connection, in order. What is written in one turn may go
+   * together as the turn ends. A connection that isn't open drops them.
+   */
+  write(connection: number, bytes: Uint8Array): void;
+
+  /**
+   * Closes a connection, once what was written has gone. No event follows.
+   */
+  close(connection: number): void;
+
+  /**
+   * Opens the app's own SQLite file, creating it on first use, in WAL mode with
+   * foreign keys on. `migrations` is the folder of Drizzle Kit's migrations,
+   * as a path within the app's package, which the program reads and applies as
+   * `migrateDatabase` does, refusing a folder that leads out of the package and
+   * a database whose history this build doesn't have. Fails when any of that
+   * does. `query`, `inTransaction` and `syncDatabase` fail while it isn't open.
+   */
+  openDatabase(migrations: string | null): void;
+
+  /**
+   * Runs one statement on it. `run` answers no rows, `get` the first row or
+   * none, `all` and `values` every row; a row is its columns' values in order.
+   * A statement that reads nothing answers no rows. Fails on a statement
+   * SQLite refuses, and on any that isn't a SELECT, INSERT, UPDATE, DELETE,
+   * REPLACE, WITH, VALUES, BEGIN, COMMIT, END, ROLLBACK, SAVEPOINT or RELEASE.
+   * A `null` or missing parameter is NULL.
+   */
+  query(
+    sql: string,
+    params: readonly BoxValue[],
+    method: "run" | "all" | "values" | "get",
+  ): { rows?: BoxValue[] | BoxValue[][] };
+
+  /** Whether a statement has left a transaction open. */
+  inTransaction(): boolean;
+
+  /**
+   * Checkpoints the write-ahead log into the database file and truncates it,
+   * so what was committed survives a power cut. Fails when the database is
+   * busy.
+   */
+  syncDatabase(): void;
+
+  /** Closes the database. Does nothing when it isn't open. */
+  closeDatabase(): void;
+
+  /**
+   * A `timer` event after at least `ms` milliseconds, once. Answers its id. A
+   * timer of 0 ms or less is due at once, after what is already waiting.
+   */
+  setTimer(ms: number): number;
+
+  /** A cleared timer sends no event. Clearing one that has run does nothing. */
+  clearTimer(timer: number): void;
+
+  /**
+   * `length` bytes from the system's secure source. Fails above 65536.
+   */
+  random(length: number): Uint8Array;
+
+  /** The SHA-256 of the bytes, as 32 bytes. */
+  sha256(bytes: Uint8Array): Uint8Array;
+
+  /** The text as UTF-8. */
+  encodeUtf8(text: string): Uint8Array;
+
+  /** Bytes that aren't UTF-8 decode as replacement characters. */
+  decodeUtf8(bytes: Uint8Array): string;
+
+  /** `url` against `base`, as the URL Standard parses it, or null. */
+  parseUrl(url: string, base?: string): BoxUrl | null;
+};

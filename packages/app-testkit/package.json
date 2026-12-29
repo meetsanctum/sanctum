@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./box": {
+      "types": "./dist/box.d.ts",
+      "default": "./dist/box.js"
     }
   },
   "scripts": {

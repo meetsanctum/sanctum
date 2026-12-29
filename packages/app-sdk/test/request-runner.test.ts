@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { expect, it, vi } from "vitest";
 
 import {
@@ -161,6 +162,7 @@ it("runs the Assistant's method and forwards its progress and reply without open
     request,
     log: vi.fn(),
     answer: vi.fn(),
+    delivering: new AsyncLocalStorage(),
   });
   const call = (id: string, body: CallBody) =>
     new Promise<Outcome>((resolve) => {
@@ -235,6 +237,7 @@ function startableRunner(
     request: vi.fn(),
     log: vi.fn(),
     answer: vi.fn(),
+    delivering: new AsyncLocalStorage(),
   });
   const call = (id: string, body: CallBody, deadlineMs = 1_000) =>
     new Promise<Outcome>((resolve) => {

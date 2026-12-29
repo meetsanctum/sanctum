@@ -18,7 +18,7 @@
     "sanctum-app.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && sanctum-pages build",
+    "build": "tsc -p tsconfig.build.json && sanctum-pages build && sanctum-app box",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json",
     "test": "vitest run && sanctum-app manifest --check",

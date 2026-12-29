@@ -38,8 +38,16 @@
       "default": "./dist/package.js"
     },
     "./runner-session": {
-      "types": "./dist/runner-session.d.ts",
-      "default": "./dist/runner-session.js"
+      "types": "./dist/node-session.d.ts",
+      "default": "./dist/node-session.js"
+    },
+    "./box-build": {
+      "types": "./dist/box-build.d.ts",
+      "default": "./dist/box-build.js"
+    },
+    "./box-calls": {
+      "types": "./dist/box-calls.d.ts",
+      "default": "./dist/box-calls.js"
     }
   },
   "bin": {
@@ -64,6 +72,8 @@
   "devDependencies": {
     "@meetsanctum/typescript-config": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3",
     "vitest": "^4.1.5"
   }
 }

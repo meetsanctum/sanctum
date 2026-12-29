@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 
 import {
@@ -39,7 +38,7 @@ import {
   type EventsAnswer,
   type Outcome,
 } from "./protocol.js";
-import type { AppStorage } from "./storage.js";
+import type { AppStorage } from "./storage-calls.js";
 
 // What a runner does with the calls the core makes: it runs the app's code,
 // one context per call. Each
@@ -51,6 +50,15 @@ type StorageCall = ReturnType<AppStorage["call"]>;
 type CallLifetime = Pick<StorageCall, "ended" | "end"> &
   Partial<Pick<StorageCall, "query">>;
 type Scope = { id: string; call: CallLifetime };
+
+/**
+ * A value that follows the code `run` calls, across its waits and whatever it
+ * sets off, as Node's AsyncLocalStorage keeps one.
+ */
+export type CallStore<T> = {
+  run<R>(value: T, work: () => R): R;
+  getStore(): T | undefined;
+};
 
 // The context from `start` until `stop`, which the app's handlers close over.
 type Running = {
@@ -123,7 +131,7 @@ async function outcomeOf(work: () => unknown): Promise<Outcome> {
 
 // Whether work settles within its time. It goes on after that either way.
 async function within(work: Promise<unknown>, ms: number) {
-  let timer: NodeJS.Timeout | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const settled = await Promise.race([
     work.then(() => true),
     new Promise<boolean>((done) => {
@@ -156,6 +164,8 @@ export function createCallHost(options: {
   ) => Promise<unknown>;
   answer: (call: string, outcome: Outcome) => void;
   log: (message: string) => void;
+  /** Where the delivery under way is kept, its own for each app. */
+  delivering: CallStore<Scope>;
 }) {
   const { app, storage } = options;
   const appId = app.id;
@@ -165,7 +175,7 @@ export function createCallHost(options: {
   // The delivery of a core's event that is under way, followed across awaits
   // and the work it sets off, so a handler that runs late can't reach into the
   // start context's call or the next delivery's.
-  const delivering = new AsyncLocalStorage<Scope>();
+  const { delivering } = options;
   let running: Running | undefined;
   let stopping: Promise<Outcome> | undefined;
   // The calls under way, which end with the connection they came on.
@@ -179,7 +189,7 @@ export function createCallHost(options: {
   // It went on through a lost core, with a resume to catch up, and waits for
   // the next core's start; one that doesn't come stops it.
   let suspended = false;
-  let resumeTimer: NodeJS.Timeout | undefined;
+  let resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Nothing reaches the app before `start` returns or its time runs out: calls
   // wait here, within their own time limit.
@@ -532,7 +542,7 @@ export function createCallHost(options: {
         return failureOf("The connection to the core has gone");
       const left = Math.min(eachMs, deadline - Date.now());
       if (left <= 0) break;
-      let timer: NodeJS.Timeout | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const outcome = await Promise.race([
         deliver(id, left, event, on),
         new Promise<undefined>((done) => {

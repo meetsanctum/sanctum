@@ -21,8 +21,9 @@ const packageJson = z.object({
   main: z.string().optional(),
 });
 
-// The package's main entry: exports["."], then main.
-function entryOf(manifest: z.output<typeof packageJson>) {
+/** The package's main entry: exports["."], then main. */
+export function packageEntry(input: unknown) {
+  const manifest = packageJson.parse(input);
   const root =
     typeof manifest.exports === "object" && "." in manifest.exports
       ? manifest.exports["."]
@@ -54,11 +55,11 @@ export async function loadPackagedApp(packageDir: string): Promise<{
   app: AppDefinition;
   migrationsFolder?: string;
 }> {
-  const packaged = packageJson.parse(
+  const entry = packageEntry(
     JSON.parse(await readFile(join(packageDir, "package.json"), "utf8")),
   );
   const loaded = (await import(
-    pathToFileURL(await inside(packageDir, entryOf(packaged))).href
+    pathToFileURL(await inside(packageDir, entry)).href
   )) as { default?: unknown };
   if (!loaded.default || typeof loaded.default !== "object") {
     throw new Error("Its entry has no app as its default export");
