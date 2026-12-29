@@ -13,7 +13,7 @@ use crate::addresses::{HostNetworks, Subnet};
 use crate::announce::Announcement;
 use crate::sighting::Sighting;
 use crate::worker::Config;
-use crate::{HomeNetwork, Options, interfaces};
+use crate::{HomeNetwork, Options};
 
 pub(super) const GROUP: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
 
@@ -35,7 +35,8 @@ pub(super) fn local() -> Option<Local> {
         .filter(|interface| interface.is_oper_up() && !interface.is_loopback())
         .filter_map(|interface| match interface.addr {
             if_addrs::IfAddr::V4(v4) if !v4.ip.is_link_local() => {
-                let physical = interfaces::is_physical(&interface.name, interface.index?);
+                let physical =
+                    sanctum_platform::network::is_physical(&interface.name, interface.index?);
                 let subnet = Subnet {
                     address: v4.ip,
                     netmask: v4.netmask,

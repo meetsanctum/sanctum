@@ -294,6 +294,41 @@ fn carries_on_when_a_network_appears_and_goes() {
 }
 
 #[test]
+fn answers_a_waiting_question_when_a_device_is_found() {
+    let Some(local) = local() else { return };
+    let socket = device(&local);
+    let finder = start(&local, None, &Lines::default());
+    let services = ["_example-wake._tcp"];
+    let first = finder.answer_within(Duration::ZERO, None, &services);
+    assert!(!questions(&socket, services[0], Instant::now(), Duration::from_secs(1)).is_empty());
+
+    let (done, answer) = flume::bounded(1);
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| {
+            done.send(finder.changed_since(Some(&first.after), &services))
+                .unwrap();
+        });
+        let before = answer.recv_timeout(Duration::from_millis(300));
+        socket
+            .send_to(
+                &response(services[0], "kitchen", Some(local.subnet.address)),
+                SocketAddrV4::new(GROUP, local.port),
+            )
+            .unwrap();
+        let found = answer.recv_timeout(Duration::from_secs(5));
+        finder.stop();
+        waiting.join().unwrap();
+
+        assert!(matches!(before, Err(flume::RecvTimeoutError::Timeout)));
+        let found = found.expect("a sighting wakes the waiting question");
+        assert!(!found.full);
+        assert_eq!(found.found.len(), 1);
+        assert_eq!(found.found[0].name, "kitchen");
+        assert_ne!(found.after, first.after);
+    });
+}
+
+#[test]
 fn answers_a_waiting_question_when_it_stops() {
     let Some(local) = local() else { return };
     let finder = start(&local, None, &Lines::default());

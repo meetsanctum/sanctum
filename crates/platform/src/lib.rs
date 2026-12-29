@@ -4,6 +4,7 @@
 #![allow(unsafe_code)]
 
 pub mod data_folder;
+pub mod network;
 pub mod program;
 pub mod socket;
 

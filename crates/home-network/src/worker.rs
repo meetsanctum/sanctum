@@ -92,7 +92,7 @@ pub(crate) struct Worker {
     registered: Option<String>,
     registered_at: Instant,
     searches: BTreeMap<String, Search>,
-    clock: Clock,
+    now: Duration,
     access: Access,
     networks: HostNetworks,
     look_at: Duration,
@@ -165,7 +165,12 @@ fn heard_of(resolved: &ResolvedService) -> Heard {
 impl Worker {
     /// A worker that asks for every service wanted, and announces what is to
     /// be announced.
-    pub fn new(shared: Arc<Shared>, log: Log, config: Arc<Config>) -> mdns_sd::Result<Self> {
+    pub fn new(
+        shared: Arc<Shared>,
+        log: Log,
+        config: Arc<Config>,
+        now: Duration,
+    ) -> mdns_sd::Result<Self> {
         let daemon = ServiceDaemon::new_with_port(config.port)?;
         let physical = config.physical.clone();
         retrying(|| daemon.disable_interface(IfKind::All))?;
@@ -195,16 +200,16 @@ impl Worker {
             registered: None,
             registered_at: Instant::now(),
             searches: BTreeMap::new(),
-            clock: Clock::new(Instant::now(), SystemTime::now()),
+            now,
             access: Access::default(),
-            look_at: LOOK_AT_NETWORKS,
+            look_at: now + LOOK_AT_NETWORKS,
             settle_at: None,
         };
         worker.want(services, Vec::new());
         Ok(worker)
     }
 
-    pub fn run(mut self, commands: &Receiver<Command>) -> Ended {
+    pub fn run(mut self, commands: &Receiver<Command>, clock: &mut Clock) -> Ended {
         if let Some(announcement) = &self.announcement {
             (self.log)(&format!(
                 "mDNS: announcing {} \"{}\"",
@@ -215,7 +220,7 @@ impl Worker {
         loop {
             self.step();
             let woke = self.wait(commands);
-            self.tick();
+            self.tick(clock);
             match woke {
                 Woke::Command(Command::Stop) => return Ended::Stopped,
                 Woke::Command(Command::Want { added, removed }) => self.want(added, removed),
@@ -236,17 +241,19 @@ impl Worker {
 
     // Moves the clock on. After sleep, everything is asked and announced
     // again, and the networks looked at.
-    fn tick(&mut self) {
-        if self.clock.tick(Instant::now(), SystemTime::now()) {
+    fn tick(&mut self, clock: &mut Clock) {
+        let slept = clock.tick(Instant::now(), SystemTime::now());
+        self.now = clock.now();
+        if slept {
             self.ask_at_once();
             self.announce();
-            self.look_at = self.clock.now();
+            self.look_at = self.now;
         }
     }
 
     // Does what is due.
     fn step(&mut self) {
-        let now = self.clock.now();
+        let now = self.now;
         if now >= self.look_at {
             self.look_at = now + LOOK_AT_NETWORKS;
             let networks = (self.config.networks)();
@@ -298,7 +305,7 @@ impl Worker {
             }
         }
         selector
-            .wait_timeout(due.saturating_sub(self.clock.now()))
+            .wait_timeout(due.saturating_sub(self.now))
             .unwrap_or(Woke::Due)
     }
 
@@ -312,7 +319,7 @@ impl Worker {
             if let Entry::Vacant(entry) = self.searches.entry(service) {
                 (self.log)(&format!("discovery: looking for {}", entry.key()));
                 entry.insert(Search {
-                    round: Round::starting(self.clock.now()),
+                    round: Round::starting(self.now),
                     events: None,
                     listen_at: None,
                 });
@@ -322,7 +329,7 @@ impl Worker {
 
     // Asks for a service, browsing afresh so that every answer is news.
     fn ask(&mut self, service: &str) {
-        let now = self.clock.now();
+        let now = self.now;
         let Some(search) = self.searches.get_mut(service) else {
             return;
         };
@@ -384,7 +391,7 @@ impl Worker {
         let Some(name) = instance_name(&resolved.fullname, service) else {
             return;
         };
-        let now = self.clock.now();
+        let now = self.now;
         self.shared
             .lock()
             .book
@@ -396,14 +403,14 @@ impl Worker {
         self.settle_at = None;
         let mut inner = self.shared.lock();
         let before = inner.book.seq();
-        inner.book.take(self.clock.now(), &self.networks);
+        inner.book.take(self.now, &self.networks);
         if inner.book.seq() != before {
             self.shared.news.notify_all();
         }
     }
 
     fn ask_at_once(&mut self) {
-        let now = self.clock.now();
+        let now = self.now;
         for search in self.searches.values_mut() {
             search.round = Round::starting(now);
         }
@@ -419,7 +426,7 @@ impl Worker {
             .collect();
         let reach = send_nothing(&from, self.config.port);
         let before = self.access.state();
-        let recovered = self.access.take(self.clock.now(), reach);
+        let recovered = self.access.take(self.now, reach);
         let state = self.access.state();
         if state != before {
             self.shared.lock().state = state;
@@ -502,6 +509,87 @@ impl Drop for Worker {
         }
         if let Ok(done) = retrying(|| self.daemon.shutdown()) {
             let _ = done.recv_timeout(patience);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Condvar, Mutex};
+
+    use super::*;
+    use crate::Inner;
+    use crate::book::Book;
+    use crate::sighting::Lost;
+
+    #[test]
+    fn retained_sightings_expire_after_a_worker_is_replaced() {
+        const SERVICE: &str = "_example-expire._tcp";
+        let networks = HostNetworks::default();
+        let mut clock = Clock::new(Instant::now(), SystemTime::now());
+        let advance = |clock: &mut Clock, seconds: u64| {
+            let (steady, wall) = (Instant::now(), SystemTime::now());
+            clock.tick(steady, wall);
+            for second in (10..=seconds).step_by(10) {
+                let passed = Duration::from_secs(second);
+                clock.tick(steady + passed, wall + passed);
+            }
+        };
+        advance(&mut clock, 24 * 60 * 60);
+        let mut book = Book::new();
+        book.want(&[SERVICE]);
+        book.hear(
+            SERVICE,
+            "kitchen",
+            Heard {
+                host: "kitchen.local".to_string(),
+                port: 8080,
+                addresses: vec!["192.168.1.40".parse().unwrap()],
+                txt: Some(crate::Txt(Vec::new())),
+            },
+            clock.now(),
+        );
+        book.take(clock.now(), &networks);
+        let after = book.answer(None).after;
+        let shared = Arc::new(Shared {
+            inner: Mutex::new(Inner {
+                book,
+                state: State::default(),
+                closed: false,
+                announcement: None,
+            }),
+            news: Condvar::new(),
+        });
+        let config = Arc::new(Config {
+            port: 0,
+            physical: Arc::new(|_, _| false),
+            networks: Box::new(move || networks.clone()),
+        });
+        // Each replacement asks afresh, with the same clock as its predecessor.
+        for (seconds, expired) in [(9 * 60, false), (60, true)] {
+            advance(&mut clock, seconds);
+            let mut worker = Worker::new(
+                shared.clone(),
+                Arc::new(|_| {}),
+                config.clone(),
+                clock.now(),
+            )
+            .unwrap();
+            worker.take();
+            let inner = shared.lock();
+            let answer = inner.book.answer(inner.book.position(Some(&after)));
+            assert_eq!(
+                answer.lost,
+                if expired {
+                    vec![Lost {
+                        service: SERVICE.to_string(),
+                        name: "kitchen".to_string(),
+                    }]
+                } else {
+                    Vec::new()
+                }
+            );
+            assert_eq!(inner.book.answer(None).found.len(), usize::from(!expired));
         }
     }
 }

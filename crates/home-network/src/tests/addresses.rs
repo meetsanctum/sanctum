@@ -2,7 +2,7 @@ use std::net::Ipv4Addr;
 
 use crate::addresses::{HostNetworks, Subnet, is_home_address};
 use crate::announce::{Announcement, SERVICE};
-use crate::interfaces::{host_networks, is_virtual_name};
+use crate::interfaces::host_networks;
 
 pub(crate) fn address(text: &str) -> Ipv4Addr {
     text.parse().unwrap()
@@ -119,26 +119,6 @@ fn announces_a_host_name_of_its_own() {
     };
     let info = announcement.info().unwrap();
     assert_eq!(info.get_hostname(), "sanctum-1f2e3d4c.local.");
-}
-
-#[test]
-fn leaves_loopback_vpns_and_containers_out_by_name() {
-    for name in [
-        "lo0",
-        "docker0",
-        "br-1a2b",
-        "veth12",
-        "utun3",
-        "awdl0",
-        "bridge100",
-        "tailscale0",
-        "wg0",
-    ] {
-        assert!(is_virtual_name(name), "{name}");
-    }
-    for name in ["en0", "en7", "eth0", "enp3s0", "wlan0", "wlp2s0"] {
-        assert!(!is_virtual_name(name), "{name}");
-    }
 }
 
 #[test]

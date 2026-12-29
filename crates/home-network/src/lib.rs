@@ -21,7 +21,7 @@ mod worker;
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 pub use access::State;
 pub use announce::{Announcement, SERVICE};
@@ -29,6 +29,7 @@ pub use book::Answer;
 pub use sighting::{Lost, Sighting, Txt, is_service_type};
 
 use book::Book;
+use schedule::Clock;
 use worker::{Command, Config, Worker};
 
 const WAIT: Duration = Duration::from_secs(30);
@@ -80,7 +81,7 @@ impl HomeNetwork {
     pub fn start(options: Options) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let config = Config {
             port: mdns_sd::MDNS_PORT,
-            physical: Arc::new(interfaces::is_physical),
+            physical: Arc::new(sanctum_platform::network::is_physical),
             networks: Box::new(interfaces::host_networks),
         };
         Self::start_on(config, options)
@@ -100,12 +101,13 @@ impl HomeNetwork {
             news: Condvar::new(),
         });
         let (config, log) = (Arc::new(config), options.log);
-        let first = Worker::new(shared.clone(), log.clone(), config.clone())?;
+        let clock = Clock::new(Instant::now(), SystemTime::now());
+        let first = Worker::new(shared.clone(), log.clone(), config.clone(), clock.now())?;
         let (commands, received) = flume::unbounded();
         let held = shared.clone();
         let worker = thread::Builder::new()
             .name("home-network".to_string())
-            .spawn(move || supervise::run(first, held, log, config, received))?;
+            .spawn(move || supervise::run(first, held, log, config, received, clock))?;
         Ok(Self {
             shared,
             commands,
@@ -167,7 +169,8 @@ impl HomeNetwork {
     /// home it serves. The announcement follows.
     pub fn report(&self, claimed: bool, home_id: Option<&str>) {
         let home_id = home_id.map(str::to_string);
-        if let Some(announcement) = &mut self.shared.lock().announcement {
+        let mut inner = self.shared.lock();
+        if let Some(announcement) = &mut inner.announcement {
             announcement.claimed = claimed;
             announcement.home_id.clone_from(&home_id);
         }

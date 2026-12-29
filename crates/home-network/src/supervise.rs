@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use flume::{Receiver, RecvTimeoutError};
 
+use crate::schedule::Clock;
 use crate::worker::{Command, Config, Ended, Worker};
 use crate::{Log, Shared};
 
@@ -22,6 +23,8 @@ pub(crate) fn run(
     log: Log,
     config: Arc<Config>,
     commands: Receiver<Command>,
+    // Sightings keep this clock's timestamps when a worker is replaced.
+    mut clock: Clock,
 ) {
     let mut next = Some(first);
     let mut wait = None;
@@ -31,9 +34,9 @@ pub(crate) fn run(
         let ended = panic::catch_unwind(AssertUnwindSafe(|| {
             let worker = match next.take() {
                 Some(worker) => worker,
-                None => Worker::new(shared.clone(), log.clone(), config.clone())?,
+                None => Worker::new(shared.clone(), log.clone(), config.clone(), clock.now())?,
             };
-            mdns_sd::Result::Ok(worker.run(&commands))
+            mdns_sd::Result::Ok(worker.run(&commands, &mut clock))
         }));
         if shared.lock().closed {
             return;
