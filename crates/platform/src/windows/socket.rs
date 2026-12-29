@@ -182,6 +182,9 @@ fn overlapped(handle: HANDLE, start: impl FnOnce(*mut OVERLAPPED) -> i32) -> io:
 
 impl Read for Stream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
         let pipe = self.0.as_raw_handle();
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
         let into = buffer.as_mut_ptr();

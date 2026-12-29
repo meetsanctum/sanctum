@@ -167,7 +167,7 @@ fn helper() {
         }
         "grandchild" => {
             ignore_stop_if_told(&role);
-            report(&socket, &role);
+            let _connection = report(&socket, &role);
             forever();
         }
         "listener" => {

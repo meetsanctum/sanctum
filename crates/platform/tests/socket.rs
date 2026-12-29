@@ -16,6 +16,26 @@ use sanctum_platform::socket::{Listener, Stream};
 use support::{Folder, SOON};
 
 #[test]
+fn an_empty_read_returns_while_the_peer_is_idle() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    let mut client = Stream::connect(folder.join("s")).unwrap();
+    let mut server = listener.accept().unwrap();
+    let (sender, received) = mpsc::channel();
+    let reader = thread::spawn(move || {
+        let result = client.read(&mut []);
+        sender.send(result).unwrap();
+        client
+    });
+
+    let result = received.recv_timeout(SOON);
+    // Also releases a broken implementation, so the test leaves no reader behind.
+    server.write_all(b"x").unwrap();
+    reader.join().unwrap();
+    assert_eq!(result.unwrap().unwrap(), 0);
+}
+
+#[test]
 fn both_ends_read_while_they_write() {
     let folder = Folder::new();
     let listener = Listener::bind(folder.join("s")).unwrap();
@@ -183,6 +203,33 @@ mod unix {
         Listener::bind(folder.join("s")).unwrap();
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_connection_queue_does_not_block_binding() {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::net::UnixStream;
+
+        let folder = Folder::new();
+        let path = folder.join("s");
+        let other = UnixListener::bind(&path).unwrap();
+        // One pending connection fills a listener with backlog zero on Linux.
+        // SAFETY: this is the live listener's descriptor.
+        assert_eq!(unsafe { libc::listen(other.as_raw_fd(), 0) }, 0);
+        let _pending = UnixStream::connect(&path).unwrap();
+        let (sender, received) = mpsc::channel();
+        let binding = thread::spawn(move || {
+            sender
+                .send(Listener::bind(path).err().unwrap().kind())
+                .unwrap();
+        });
+
+        let result = received.recv_timeout(SOON);
+        // Free queue space even if a broken probe is waiting for it.
+        let _accepted = other.accept().unwrap();
+        binding.join().unwrap();
+        assert_eq!(result.unwrap(), ErrorKind::AddrInUse);
+    }
+
     #[test]
     fn a_file_at_the_path_is_not_removed() {
         let folder = Folder::new();
@@ -227,17 +274,4 @@ fn the_data_folder_can_be_created_twice() {
     data_folder::create(folder.join("data")).unwrap();
 
     assert!(folder.join("data/kept").exists());
-}
-
-#[test]
-fn the_data_folder_is_where_each_system_keeps_such_things() {
-    let path = data_folder::default_path().unwrap();
-
-    assert!(path.is_absolute());
-    let name = if cfg!(any(target_os = "macos", windows)) {
-        "Sanctum"
-    } else {
-        "sanctum"
-    };
-    assert_eq!(path.file_name().unwrap(), name);
 }

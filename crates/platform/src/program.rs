@@ -90,15 +90,40 @@ impl Program {
                 ended: Condvar::new(),
             }),
         };
-        let shared = Arc::clone(&running.shared);
+        let pending = PendingChild {
+            child: Some(child),
+            shared: Arc::clone(&running.shared),
+        };
         thread::Builder::new()
             .name("program".into())
-            .spawn(move || watch(child, &shared))?;
+            .spawn(move || pending.watch())?;
         Ok(Started {
             running,
             stdout: stdout.expect("standard output is piped"),
             stderr: stderr.expect("standard error is piped"),
         })
+    }
+}
+
+/// Reaps the child if its watcher cannot start and the closure is dropped.
+struct PendingChild {
+    child: Option<Child>,
+    shared: Arc<Shared>,
+}
+
+impl PendingChild {
+    fn watch(mut self) {
+        let child = self.child.take().expect("the watcher has not started");
+        watch(child, &self.shared);
+    }
+}
+
+impl Drop for PendingChild {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            self.shared.lock().tree = None;
+            let _ = child.wait();
+        }
     }
 }
 
@@ -196,4 +221,41 @@ fn watch(mut child: Child, shared: &Shared) {
         Err(_) => Ending::Unknown,
     });
     shared.ended.notify_all();
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropping_an_unstarted_watcher_ends_and_reaps_its_child() {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "exec sleep 60"]);
+        let (tree, child) = sys::program::spawn(command).unwrap();
+        let id = child.id() as libc::pid_t;
+        let shared = Arc::new(Shared {
+            state: Mutex::new(State {
+                tree: Some(tree),
+                ending: None,
+            }),
+            ended: Condvar::new(),
+        });
+        let pending = PendingChild {
+            child: Some(child),
+            shared: Arc::clone(&shared),
+        };
+
+        // A failed thread spawn drops its closure without calling it.
+        let watcher = move || pending.watch();
+        drop(watcher);
+
+        assert!(shared.lock().tree.is_none());
+        let mut status = 0;
+        // SAFETY: waitpid writes only to the local status and does not block.
+        assert_eq!(unsafe { libc::waitpid(id, &mut status, libc::WNOHANG) }, -1);
+        assert_eq!(
+            io::Error::last_os_error().raw_os_error(),
+            Some(libc::ECHILD)
+        );
+    }
 }
