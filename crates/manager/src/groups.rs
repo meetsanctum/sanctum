@@ -4,9 +4,10 @@
 use std::io::Write;
 use std::process::ChildStdin;
 use std::sync::mpsc::{self, Sender};
-use std::thread;
 
 use serde::{Deserialize, Serialize};
+
+use crate::threads::vital;
 
 /// Which of the two programs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +90,7 @@ pub struct Input(Sender<String>);
 impl Input {
     pub fn new(mut stdin: ChildStdin) -> std::io::Result<Self> {
         let (sender, lines) = mpsc::channel::<String>();
-        thread::Builder::new().name("input".into()).spawn(move || {
+        vital("input", move || {
             for line in lines {
                 // It has ended, which is heard of separately.
                 if stdin.write_all(line.as_bytes()).is_err() {

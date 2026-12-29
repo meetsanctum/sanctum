@@ -10,9 +10,11 @@ mod logs;
 mod run;
 mod server;
 mod state;
+mod threads;
 
 pub use groups::{App, AppEvent, Priority};
 pub use run::{Handle, Manager, Settings, Timing};
+pub use threads::{Vital, vital};
 
 /// Says what the manager does, on standard error.
 macro_rules! say {

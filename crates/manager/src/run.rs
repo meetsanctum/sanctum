@@ -18,6 +18,7 @@ use crate::groups::{App, AppEvent, Command, Input, Priority, Said};
 use crate::keep::{Kept, Pipes, how};
 use crate::logs::Log;
 use crate::server::{self, Server};
+use crate::threads::Vital;
 use crate::{say, state};
 
 /// The variables a program needs to find the temporary folder, passed on as
@@ -254,7 +255,10 @@ impl Manager {
         let events = self.sender.clone();
         let ended = |which| {
             let events = events.clone();
+            // Held by the thread that watches the program.
+            let vital = Vital;
             move |serial, ending| {
+                let _vital = vital;
                 let _ = events.send(Event::Ended(which, serial, ending));
             }
         };

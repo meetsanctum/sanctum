@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 use sanctum_platform::socket::{Listener, Stream};
 
+use crate::threads::vital;
+
 /// How many requests are answered at once.
 const CONNECTIONS: usize = 32;
 const HEAD_BYTES: usize = 8 * 1024;
@@ -75,34 +77,32 @@ pub struct Server {
 pub fn serve(listener: Listener, path: &Path, handler: Arc<Handler>) -> io::Result<Server> {
     let closing = Arc::new(AtomicBool::new(false));
     let stop = Arc::clone(&closing);
-    let accepting = thread::Builder::new()
-        .name("server".into())
-        .spawn(move || {
-            let open = Arc::new(AtomicUsize::new(0));
-            loop {
-                let accepted = listener.accept();
-                if stop.load(Ordering::SeqCst) {
-                    return;
-                }
-                let Ok(stream) = accepted else {
-                    // Such as too many open files: not worth spinning over.
-                    thread::sleep(Duration::from_millis(100));
-                    continue;
-                };
-                // Past the limit, a connection is closed at once.
-                if open.load(Ordering::SeqCst) >= CONNECTIONS {
-                    continue;
-                }
-                let slot = Slot::take(&open);
-                let handler = Arc::clone(&handler);
-                let _ = thread::Builder::new()
-                    .name("request".into())
-                    .spawn(move || {
-                        let _slot = slot;
-                        answer(stream, &*handler);
-                    });
+    let accepting = vital("server", move || {
+        let open = Arc::new(AtomicUsize::new(0));
+        loop {
+            let accepted = listener.accept();
+            if stop.load(Ordering::SeqCst) {
+                return;
             }
-        })?;
+            let Ok(stream) = accepted else {
+                // Such as too many open files: not worth spinning over.
+                thread::sleep(Duration::from_millis(100));
+                continue;
+            };
+            // Past the limit, a connection is closed at once.
+            if open.load(Ordering::SeqCst) >= CONNECTIONS {
+                continue;
+            }
+            let slot = Slot::take(&open);
+            let handler = Arc::clone(&handler);
+            let _ = thread::Builder::new()
+                .name("request".into())
+                .spawn(move || {
+                    let _slot = slot;
+                    answer(stream, &*handler);
+                });
+        }
+    })?;
     Ok(Server {
         path: path.to_owned(),
         closing,

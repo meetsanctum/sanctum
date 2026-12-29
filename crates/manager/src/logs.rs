@@ -5,8 +5,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::thread;
 use std::time::Instant;
+
+use crate::threads::vital;
 
 /// How large a log grows before it is set aside.
 const FILE_BYTES: u64 = 5 * 1024 * 1024;
@@ -110,7 +111,7 @@ impl Log {
         mut each: impl FnMut(&Self, &[u8]) + Send + 'static,
     ) -> io::Result<()> {
         let following = Following::begin(self);
-        thread::Builder::new().name("log".into()).spawn(move || {
+        vital("output", move || {
             for_each_line(output, |line| each(&following.0, line));
         })?;
         Ok(())
@@ -148,6 +149,7 @@ fn for_each_line(from: impl Read, mut line: impl FnMut(&[u8])) {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
     use std::time::Duration;
 
     use super::*;

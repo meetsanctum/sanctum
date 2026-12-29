@@ -4,9 +4,8 @@ use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::thread;
 
-use sanctum_manager::{AppEvent, Manager, Settings, Timing};
+use sanctum_manager::{AppEvent, Manager, Settings, Timing, vital};
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
@@ -49,7 +48,7 @@ fn run(settings: &Settings) -> io::Result<()> {
     let mut requests = stop::listen()?;
     let manager = Manager::new(settings)?;
     let handle = manager.handle();
-    thread::Builder::new().name("stop".into()).spawn(move || {
+    vital("stop", move || {
         while requests.wait().is_ok() {
             handle.stop();
         }
