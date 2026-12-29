@@ -26,47 +26,105 @@ export const parakeetMemoryMb = 1_400;
 /** Every core but one. */
 const parakeetCpus = (hostCpus: number) => Math.max(1, hostCpus - 1);
 
-// Where the model's archive comes from, and the size and SHA-256 of the
-// archive this image uses. The space for extraction includes the model,
-// the sample WAVs and room for filesystem overhead.
-export const parakeetArchive = {
-  url: `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${parakeetModel}.tar.bz2`,
-  sha256: "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1",
-  bytes: 488_251_891,
-  unpackedSpaceBytes: 700 * 1024 * 1024,
+// Where the model's files come from: one revision of the repository their
+// makers publish them in, so what an address holds can't change under us,
+// with each file's size and SHA-256. The space the download needs includes
+// room for filesystem overhead. The sample WAVs are there to try it with.
+export const parakeetDownload = {
+  url: `https://huggingface.co/csukuangfj/${parakeetModel}/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0`,
+  files: [
+    {
+      path: "tokens.txt",
+      bytes: 93_939,
+      sha256:
+        "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+    },
+    {
+      path: "test_wavs/en.wav",
+      bytes: 184_608,
+      sha256:
+        "148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6",
+    },
+    {
+      path: "test_wavs/de.wav",
+      bytes: 121_388,
+      sha256:
+        "36d3c4845b9808a1656a2a2e92d884590e2db94389e6fe559643291ae0cd3710",
+    },
+    {
+      path: "joiner.int8.onnx",
+      bytes: 6_355_277,
+      sha256:
+        "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+    },
+    {
+      path: "decoder.int8.onnx",
+      bytes: 11_845_274,
+      sha256:
+        "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+    },
+    {
+      path: "encoder.int8.onnx",
+      bytes: 653_312_901,
+      sha256:
+        "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8",
+    },
+  ],
+  spaceBytes: 700 * 1024 * 1024,
 };
 
-/** How long starts stop at once after an archive that isn't the pinned one,
+/** How long starts stop at once after a file that isn't the pinned one,
  * so a bad download isn't fetched again at every restart while Status shows
  * the service failed. */
 const mismatchWaitS = 3_600;
 export const parakeetSetupProbe = "Parakeet model setup is in progress";
 
-// Fetches the model into the data volume when it isn't there yet, the way
-// the server would but checked against the pinned hash, then starts the
-// server, which finds the model in place. The download goes to a hidden file
-// beside the model and unpacks into a hidden folder that is renamed into
-// place, so an interrupted start leaves nothing the next one mistakes for the
-// model. An archive that isn't the pinned one leaves a marker with its time,
-// and starts within the wait after it stop before downloading. The server logs each transcript at INFO: its words stay out of the
+// Fetches the model into the data volume when it isn't there yet, each file
+// checked against its pinned hash, then starts the server, which finds the
+// model in place. The files go to a hidden folder that is renamed into place
+// once all of them are there, so an interrupted start leaves nothing the next
+// one mistakes for the model. A file that isn't the pinned one leaves a marker
+// with its pinned address and time, and starts within the wait after it stop
+// before downloading only for that same address.
+// The server logs each transcript at INFO: its words stay out of the
 // container's log, which Docker keeps on the host.
 export const parakeetStartScript = `
 import hashlib
+import json
 import logging
 import os
 import runpy
 import shutil
 import sys
-import tarfile
 import tempfile
 import time
 import urllib.request
 
-class ArchiveMismatch(Exception):
+class ModelMismatch(Exception):
     pass
 
 def option(name):
     return sys.argv[sys.argv.index(name) + 1]
+
+def fetch(url, path, size, expected):
+    print(f"Downloading {url}", file=sys.stderr, flush=True)
+    digest = hashlib.sha256()
+    received = 0
+    with open(path, "wb") as target:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            while block := response.read(min(1 << 20, size - received + 1)):
+                received += len(block)
+                if received > size:
+                    raise ModelMismatch(f"{url} exceeds {size} bytes")
+                digest.update(block)
+                target.write(block)
+    if received < size:
+        raise OSError(f"{url} download ended after {received} of {size} bytes")
+    found = digest.hexdigest()
+    if found != expected:
+        raise ModelMismatch(
+            f"{url} isn't the pinned file: expected SHA-256 {expected}, found {found}"
+        )
 
 def ensure_model():
     data = option("--data-dir")
@@ -74,9 +132,12 @@ def ensure_model():
     if os.path.isdir(os.path.join(data, model)):
         return
     marker = os.path.join(data, ".model-mismatch")
+    url = os.environ["SANCTUM_MODEL_URL"]
     wait = int(os.environ["SANCTUM_MODEL_MISMATCH_WAIT_S"])
     if os.path.exists(marker) and time.time() - os.path.getmtime(marker) < wait:
-        sys.exit("Waiting after a model archive that wasn't the pinned one")
+        with open(marker) as source:
+            if source.read() == url:
+                sys.exit("Waiting after a model file that wasn't the pinned one")
     for name in os.listdir(data):
         if name.startswith(".sanctum-"):
             path = os.path.join(data, name)
@@ -84,46 +145,28 @@ def ensure_model():
                 shutil.rmtree(path)
             else:
                 os.remove(path)
-    url = os.environ["SANCTUM_MODEL_URL"]
-    expected = os.environ["SANCTUM_MODEL_SHA256"]
-    archive_bytes = int(os.environ["SANCTUM_MODEL_ARCHIVE_BYTES"])
-    unpacked_space = int(os.environ["SANCTUM_MODEL_UNPACKED_SPACE_BYTES"])
-    if shutil.disk_usage(data).free < archive_bytes + unpacked_space:
-        sys.exit("Not enough disk space to download and unpack the Parakeet model")
+    files = json.loads(os.environ["SANCTUM_MODEL_FILES"])
+    if shutil.disk_usage(data).free < int(os.environ["SANCTUM_MODEL_SPACE_BYTES"]):
+        sys.exit("Not enough disk space to download the Parakeet model")
 
-    print(f"Downloading {url}", file=sys.stderr, flush=True)
-    digest = hashlib.sha256()
-    received = 0
-    with tempfile.TemporaryFile(dir=data, prefix=".sanctum-") as archive:
-        with urllib.request.urlopen(url, timeout=60) as response:
-            while block := response.read(min(1 << 20, archive_bytes - received + 1)):
-                received += len(block)
-                if received > archive_bytes:
-                    raise ArchiveMismatch(f"The model archive exceeds {archive_bytes} bytes")
-                digest.update(block)
-                archive.write(block)
-        found = digest.hexdigest()
-        if received != archive_bytes or found != expected:
-            raise ArchiveMismatch(
-                f"The model archive isn't the pinned one: expected SHA-256 {expected}, found {found}"
-            )
-        if shutil.disk_usage(data).free < unpacked_space:
-            sys.exit("Not enough disk space to unpack the Parakeet model")
-
-        archive.seek(0)
-        staging = tempfile.mkdtemp(dir=data, prefix=".sanctum-")
-        try:
-            with tarfile.open(fileobj=archive, mode="r:bz2") as tar:
-                tar.extractall(staging)
-            os.rename(os.path.join(staging, model), os.path.join(data, model))
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
+    staging = tempfile.mkdtemp(dir=data, prefix=".sanctum-")
+    try:
+        # A folder inside it, which has the usual permissions where the
+        # temporary one is its owner's alone.
+        folder = os.path.join(staging, model)
+        for file in files:
+            path = os.path.join(folder, file["path"])
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            fetch(f"{url}/{file['path']}", path, file["bytes"], file["sha256"])
+        os.rename(folder, os.path.join(data, model))
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 try:
     ensure_model()
-except ArchiveMismatch as error:
-    with open(os.path.join(option("--data-dir"), ".model-mismatch"), "w"):
-        pass
+except ModelMismatch as error:
+    with open(os.path.join(option("--data-dir"), ".model-mismatch"), "w") as marker:
+        marker.write(os.environ["SANCTUM_MODEL_URL"])
     sys.exit(str(error))
 
 logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)
@@ -148,10 +191,9 @@ export function parakeetSpec(host: { cpus: number }): ServiceSpec {
     entrypoint: [python, "-c", parakeetStartScript],
     env: [
       "TMPDIR=/tmp",
-      `SANCTUM_MODEL_URL=${parakeetArchive.url}`,
-      `SANCTUM_MODEL_SHA256=${parakeetArchive.sha256}`,
-      `SANCTUM_MODEL_ARCHIVE_BYTES=${parakeetArchive.bytes}`,
-      `SANCTUM_MODEL_UNPACKED_SPACE_BYTES=${parakeetArchive.unpackedSpaceBytes}`,
+      `SANCTUM_MODEL_URL=${parakeetDownload.url}`,
+      `SANCTUM_MODEL_FILES=${JSON.stringify(parakeetDownload.files)}`,
+      `SANCTUM_MODEL_SPACE_BYTES=${parakeetDownload.spaceBytes}`,
       `SANCTUM_MODEL_MISMATCH_WAIT_S=${mismatchWaitS}`,
     ],
     cmd: [

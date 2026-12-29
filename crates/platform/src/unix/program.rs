@@ -3,11 +3,18 @@
 //! the system closes it however this process ends, and the guard then ends the
 //! group. Neither system does that for a program's descendants by itself. A
 //! program that ends with its own input leads a group of its own instead.
+//!
+//! macOS can miss a process that is being forked as its group is signalled, so
+//! there a group is signalled until nobody else is left in it.
 
 use std::io::{self, Read};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, PoisonError};
+#[cfg(target_os = "macos")]
+use std::thread;
+#[cfg(target_os = "macos")]
+use std::time::{Duration, Instant};
 
 use crate::program::Ending;
 
@@ -21,7 +28,18 @@ pub struct How {
 }
 
 /// Ignores what asks a group to stop, says it is ready, waits, ends the group.
+#[cfg(not(target_os = "macos"))]
 const GUARD: &str = "trap '' HUP INT QUIT TERM; echo; read -r _; kill -s KILL 0";
+/// Ignores what asks a group to stop, says it is ready, waits, ends the group:
+/// first the others, for as long as `pkill`, which leaves out the shell running
+/// it, finds any, and at most twenty times.
+#[cfg(target_os = "macos")]
+const GUARD: &str = "trap '' HUP INT QUIT TERM; echo; read -r _; n=0; \
+    while [ $n -lt 20 ] && /usr/bin/pkill -KILL -g $$; do n=$((n+1)); done; kill -s KILL 0";
+
+/// How long at most to go on signalling a group that doesn't end.
+#[cfg(target_os = "macos")]
+const LINGERING: Duration = Duration::from_secs(1);
 
 /// macOS marks a new pipe close-on-exec only after making it, so a program
 /// started meanwhile on another thread could hold a guard's pipe open.
@@ -94,6 +112,20 @@ impl Tree {
         // In case the program left the group.
         // SAFETY: kill takes no pointers, and the id is still the program's.
         unsafe { libc::kill(self.program, libc::SIGKILL) };
+        #[cfg(target_os = "macos")]
+        kill_the_rest(self.guard.as_ref().map_or(self.program, Guard::group));
+    }
+}
+
+/// Signals `group` until there is nothing left in it to take the signal: macOS
+/// refuses one for a group of zombies alone. The group's leader must not have
+/// been reaped, which keeps its id from being another's.
+#[cfg(target_os = "macos")]
+fn kill_the_rest(group: libc::pid_t) {
+    let deadline = Instant::now() + LINGERING;
+    // SAFETY: kill takes no pointers; a negative id names the group.
+    while unsafe { libc::kill(-group, libc::SIGKILL) } == 0 && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(1));
     }
 }
 
