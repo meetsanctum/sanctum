@@ -1,7 +1,9 @@
 pub mod data_folder;
+pub mod host;
 pub mod program;
 mod security;
 pub mod socket;
+pub mod stop;
 
 use std::io;
 use std::os::windows::io::{FromRawHandle, OwnedHandle};

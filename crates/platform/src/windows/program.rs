@@ -18,22 +18,33 @@ use windows_sys::Win32::System::JobObjects::{
     SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NEW_PROCESS_GROUP, CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
-    WaitForSingleObject,
+    BELOW_NORMAL_PRIORITY_CLASS, CREATE_NEW_PROCESS_GROUP, CREATE_SUSPENDED, OpenThread,
+    ResumeThread, THREAD_SUSPEND_RESUME, WaitForSingleObject,
 };
 
 use super::{check, owned};
 use crate::program::Ending;
+
+/// What a program is started with beyond its command.
+pub struct How {
+    pub guarded: bool,
+    pub background: bool,
+}
 
 /// A program and its descendants. Dropping it ends them.
 pub struct Tree {
     job: OwnedHandle,
     program: OwnedHandle,
     id: u32,
+    /// False for a program that ends with its input.
+    asked: bool,
 }
 
 impl Tree {
     pub fn ask(&self) {
+        if !self.asked {
+            return;
+        }
         // SAFETY: an open process handle. Both calls take nothing else by
         // pointer. An id with no live process behind it could reach the
         // whole console, so only a running program is asked.
@@ -56,7 +67,7 @@ impl Drop for Tree {
     }
 }
 
-pub fn spawn(mut command: Command) -> io::Result<(Tree, Child)> {
+pub fn spawn(mut command: Command, how: How) -> io::Result<(Tree, Child)> {
     if !command
         .get_envs()
         .any(|(name, _)| name.eq_ignore_ascii_case("SystemRoot"))
@@ -65,15 +76,31 @@ pub fn spawn(mut command: Command) -> io::Result<(Tree, Child)> {
         command.env("SystemRoot", root);
     }
     let job = job()?;
+    // A job needs no guard: it ends however this program does. Children of a
+    // program below normal priority start below it too.
+    let priority = if how.background {
+        BELOW_NORMAL_PRIORITY_CLASS
+    } else {
+        0
+    };
     // Suspended, so that it can't start a process outside the job; in a group
     // of its own, so that it can be asked to stop without this process.
     let mut child = command
-        .creation_flags(CREATE_SUSPENDED | CREATE_NEW_PROCESS_GROUP)
+        .creation_flags(CREATE_SUSPENDED | CREATE_NEW_PROCESS_GROUP | priority)
         .spawn()?;
     match contain(&job, &child) {
         Ok(program) => {
             let id = child.id();
-            Ok((Tree { job, program, id }, child))
+            let asked = how.guarded;
+            Ok((
+                Tree {
+                    job,
+                    program,
+                    id,
+                    asked,
+                },
+                child,
+            ))
         }
         Err(error) => {
             let _ = child.kill();
