@@ -5,6 +5,7 @@ import {
   protocolVersion,
 } from "@meetsanctum/app-sdk/protocol";
 import { stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -26,6 +27,14 @@ import {
 useLink();
 
 describe("the core's end of an app's socket", () => {
+  it("says so when its socket's path is longer than the system takes", async () => {
+    const socket = join(dirname(socketPath), "a".repeat(200), "core.sock");
+
+    await expect(listening({ socket })).rejects.toThrow(
+      `The app's socket can't be made at ${socket}`,
+    );
+  });
+
   describe("what an app must say first", () => {
     it("welcomes the version it expects, then waits for it to be ready", async () => {
       await listening();
