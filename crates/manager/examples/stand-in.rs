@@ -1,0 +1,117 @@
+//! What the manager's tests run in place of the core and of the programs apps
+//! run in: with arguments it is Node running the core, without any it is a
+//! group's program.
+
+use std::io::{self, BufRead, Read, Write};
+use std::path::PathBuf;
+use std::thread;
+
+use sanctum_platform::socket::Stream;
+use serde_json::{Value, json};
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match arguments.last() {
+        Some(script) => core(&arguments, script),
+        None => group(),
+    }
+}
+
+/// The core's entry file is a script: the test's socket, then what to do.
+fn core(arguments: &[String], script: &str) {
+    let script = std::fs::read_to_string(script).unwrap();
+    let mut lines = script.lines();
+    let socket = lines.next().unwrap();
+    let behaviour = lines.next().unwrap();
+    let mut test = connect(socket, "core");
+    writeln!(test, "argument {}", arguments[0]).unwrap();
+    writeln!(
+        test,
+        "folder {}",
+        std::env::current_dir().unwrap().display()
+    )
+    .unwrap();
+    for (name, value) in std::env::vars() {
+        writeln!(test, "env {name}={value}").unwrap();
+    }
+    writeln!(test, "health {}", health()).unwrap();
+    writeln!(test, "ready").unwrap();
+    println!("the stand-in core says this");
+    eprintln!("and warns of that");
+    match behaviour {
+        "crash" => std::process::exit(3),
+        "ignore" => forever(),
+        _ => {
+            io::stdin().read_to_end(&mut Vec::new()).unwrap();
+            // More than a pipe holds, so that it is still on its way when
+            // this program ends.
+            for step in 0..5000 {
+                println!("stopping, step {step}");
+            }
+            println!("its input closed");
+        }
+    }
+}
+
+/// The status the manager answers to a request on its socket.
+fn health() -> String {
+    let address = std::env::var_os("CORE_MANAGER_SOCKET").unwrap();
+    let mut manager = Stream::connect(PathBuf::from(address)).unwrap();
+    manager
+        .write_all(b"GET /api/health HTTP/1.1\r\nhost: manager\r\n\r\n")
+        .unwrap();
+    let mut answer = String::new();
+    manager.read_to_string(&mut answer).unwrap();
+    answer[9..12].to_owned()
+}
+
+/// Speaks the groups' protocol. An app's id says what its start does, and it
+/// reaches "the core" at the test's socket, where one is given.
+fn group() {
+    // Said where the data folder asks for it, as the manager's own tests do.
+    let mut held = Vec::new();
+    if let Ok(socket) = std::fs::read_to_string("stand-in") {
+        held.push(connect(socket.trim(), "group"));
+    }
+    let mut hang = false;
+    for line in io::stdin().lock().lines() {
+        let command: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        if let Some(start) = command.get("start") {
+            let id = start["id"].as_str().unwrap();
+            match id {
+                "crash" => std::process::exit(5),
+                "hang" => hang = true,
+                _ => {}
+            }
+            held.push(connect(start["core"].as_str().unwrap(), id));
+            say(json!({ "started": { "id": id } }));
+            say(json!({ "log": { "id": id, "line": "up" } }));
+            println!("not a message");
+        } else if let Some(stop) = command.get("stop") {
+            let id = stop["id"].as_str().unwrap();
+            let reason = format!("stopped within {}", stop["withinMs"]);
+            say(json!({ "ended": { "id": id, "code": 0, "reason": reason } }));
+        }
+    }
+    if hang {
+        forever();
+    }
+}
+
+fn say(message: Value) {
+    println!("{message}");
+}
+
+/// Connects to the test and says who this is. The connection ends with the
+/// process.
+fn connect(socket: &str, role: &str) -> Stream {
+    let mut stream = Stream::connect(socket).unwrap();
+    writeln!(stream, "{role}").unwrap();
+    stream
+}
+
+fn forever() -> ! {
+    loop {
+        thread::park();
+    }
+}

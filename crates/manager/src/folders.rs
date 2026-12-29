@@ -1,0 +1,125 @@
+//! What the manager keeps, in one folder that only the person running it can
+//! read:
+//!
+//! ```text
+//! core/         the core's data: its database, the home's key, a file per app
+//! logs/         what the core and the programs apps run in say
+//! s/            where the core listens for apps
+//! manager.json  what the manager remembers, such as the host's id
+//! manager.sock  where it answers the core
+//! ```
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use sanctum_platform::{data_folder, socket};
+
+/// The longest app id the folder must leave room for in an app's socket path.
+const APP_ID_ROOM: usize = 28;
+
+/// The data folder and what's in it.
+pub struct Folders {
+    root: PathBuf,
+}
+
+impl Folders {
+    /// Makes the folder at `root`, closed to others, with what the manager and
+    /// the core need inside. Fails, saying so, if its path is too long for the
+    /// sockets the system makes in it.
+    pub fn create(root: &Path) -> io::Result<Self> {
+        let folders = Self {
+            root: std::path::absolute(root)?,
+        };
+        folders.check_length(socket::longest_path())?;
+        data_folder::create(&folders.root)?;
+        for folder in [folders.core(), folders.logs(), folders.sockets()] {
+            data_folder::create(folder)?;
+        }
+        Ok(folders)
+    }
+
+    fn check_length(&self, longest: Option<usize>) -> io::Result<()> {
+        let Some(longest) = longest else {
+            return Ok(());
+        };
+        let app = self
+            .sockets()
+            .join("a".repeat(APP_ID_ROOM))
+            .join("core.sock");
+        for path in [self.manager_socket(), app] {
+            let length = path.as_os_str().len();
+            if length > longest {
+                let room = longest - (length - self.root.as_os_str().len());
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!(
+                        "the data folder's path is too long for the sockets in it: \
+                         {} is {} bytes and may be {room} at most",
+                        self.root.display(),
+                        self.root.as_os_str().len(),
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The folder itself.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The core's data folder.
+    pub fn core(&self) -> PathBuf {
+        self.root.join("core")
+    }
+
+    /// Where the core finds apps' packages.
+    pub fn packages(&self) -> PathBuf {
+        self.root.join("packages")
+    }
+
+    /// The logs.
+    pub fn logs(&self) -> PathBuf {
+        self.root.join("logs")
+    }
+
+    /// Where the core listens for apps.
+    pub fn sockets(&self) -> PathBuf {
+        self.root.join("s")
+    }
+
+    /// Where the manager answers the core.
+    pub fn manager_socket(&self) -> PathBuf {
+        self.root.join("manager.sock")
+    }
+
+    /// The manager's own small file.
+    pub fn state_file(&self) -> PathBuf {
+        self.root.join("manager.json")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folders(root: &str) -> Folders {
+        Folders { root: root.into() }
+    }
+
+    #[test]
+    fn a_folder_too_long_for_its_sockets_is_refused_with_its_room() {
+        let usual = "/Users/seventeen-letters/Library/Application Support/Sanctum";
+        folders(usual).check_length(Some(103)).unwrap();
+
+        let long = format!("/{}", "a".repeat(80));
+        let error = folders(&long).check_length(Some(103)).unwrap_err();
+
+        assert!(
+            error.to_string().contains("81 bytes and may be 62 at most"),
+            "{error}"
+        );
+        folders(&long).check_length(None).unwrap();
+    }
+}

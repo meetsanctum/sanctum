@@ -1,0 +1,27 @@
+[package]
+name = "sanctum-manager"
+description = "Sanctum's manager: runs the core and the programs apps run in, and answers the core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sanctum"
+path = "src/main.rs"
+
+[dependencies]
+getrandom.workspace = true
+# The parser hyper uses. A server would bring an async runtime, or could not
+# serve a named pipe: the platform's sockets are read and written blocking.
+httparse.workspace = true
+sanctum-platform = { path = "../platform" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
