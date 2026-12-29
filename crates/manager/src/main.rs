@@ -5,7 +5,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use sanctum_manager::{AppEvent, Manager, Settings, Timing, vital};
+use sanctum_manager::{AppEvent, Manager, Settings, Timing, tell, vital};
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
@@ -54,11 +54,11 @@ fn run(settings: &Settings) -> io::Result<()> {
         }
     })?;
     manager.run(|event| match event {
-        AppEvent::Started { id } => eprintln!("sanctum: {id} started"),
+        AppEvent::Started { id } => tell(format_args!("{id} started")),
         AppEvent::Ended { id, code, reason } => {
             // Before the reason, which may run over several lines.
             let code = code.map_or(String::new(), |code| format!(" with exit code {code}"));
-            eprintln!("sanctum: {id} ended{code}: {reason}");
+            tell(format_args!("{id} ended{code}: {reason}"));
         }
     });
     Ok(())

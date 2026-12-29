@@ -571,6 +571,31 @@ fn asked_by_the_system_it_ends_everything_and_succeeds() {
 }
 
 #[test]
+fn it_stops_as_asked_when_nobody_reads_what_it_says_any_more() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let settings = settings(&folder, &reports, "wait");
+    let manager = arguments(&settings)
+        .into_iter()
+        .fold(Program::new(sanctum()), Program::arg)
+        .start()
+        .unwrap();
+    let running = reports.all(["core", "group", "group"]);
+
+    // As `tee` does when Ctrl-C ends it before the manager.
+    drop(manager.stderr);
+    let ending = manager.running.stop(SOON);
+
+    assert_eq!(ending, Ending::Code(0));
+    for process in running {
+        process.assert_gone();
+    }
+    // The core was asked to stop, and had the time to.
+    let log = std::fs::read_to_string(folder.data().join("logs/core.log")).unwrap();
+    assert!(log.contains("its input closed\n"), "{} bytes", log.len());
+}
+
+#[test]
 fn a_second_manager_on_the_folder_says_so_and_leaves_the_first_alone() {
     let folder = Folder::new();
     let reports = Reports::new(&folder);
