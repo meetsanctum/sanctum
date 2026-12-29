@@ -1,6 +1,6 @@
 [package]
 name = "sanctum-platform"
-description = "Local sockets, programs with their children, and the data folder, on each system"
+description = "Local sockets, programs with their children, the data folder and requests to stop, on each system"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

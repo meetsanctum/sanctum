@@ -4,8 +4,16 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub type Stream = UnixStream;
+
+pub const LONGEST_PATH: Option<usize> = Some(103);
+
+pub fn set_timeout(stream: &mut Stream, timeout: Option<Duration>) -> io::Result<()> {
+    stream.set_read_timeout(timeout)?;
+    stream.set_write_timeout(timeout)
+}
 
 pub fn address(path: &Path) -> PathBuf {
     path.to_owned()

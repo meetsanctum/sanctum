@@ -1,7 +1,8 @@
 //! Each program joins the process group of a small guard, a shell that waits
 //! for its standard input to close. Only this process holds the other end, so
 //! the system closes it however this process ends, and the guard then ends the
-//! group. Neither system does that for a program's descendants by itself.
+//! group. Neither system does that for a program's descendants by itself. A
+//! program that ends with its own input leads a group of its own instead.
 
 use std::io::{self, Read};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -9,6 +10,15 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, PoisonError};
 
 use crate::program::Ending;
+
+/// How much nicer than usual a background program is, from -20 to 19.
+const BACKGROUND_NICENESS: libc::c_int = 10;
+
+/// What a program is started with beyond its command.
+pub struct How {
+    pub guarded: bool,
+    pub background: bool,
+}
 
 /// Ignores what asks a group to stop, says it is ready, waits, ends the group.
 const GUARD: &str = "trap '' HUP INT QUIT TERM; echo; read -r _; kill -s KILL 0";
@@ -59,18 +69,28 @@ impl Drop for Guard {
 
 /// A program and its descendants. Dropping it ends them.
 pub struct Tree {
-    guard: Guard,
+    /// None for a program that ends with its input, which leads its group.
+    guard: Option<Guard>,
     /// Not reaped while the tree exists, so still the program's.
     program: libc::pid_t,
 }
 
 impl Tree {
     pub fn ask(&self) {
-        self.guard.signal(libc::SIGTERM);
+        if let Some(guard) = &self.guard {
+            guard.signal(libc::SIGTERM);
+        }
     }
 
     pub fn kill(&self) {
-        self.guard.signal(libc::SIGKILL);
+        match &self.guard {
+            Some(guard) => guard.signal(libc::SIGKILL),
+            // SAFETY: kill takes no pointers. The program leads the group and
+            // is not reaped, so the id is still its own.
+            None => unsafe {
+                libc::kill(-self.program, libc::SIGKILL);
+            },
+        }
         // In case the program left the group.
         // SAFETY: kill takes no pointers, and the id is still the program's.
         unsafe { libc::kill(self.program, libc::SIGKILL) };
@@ -83,11 +103,25 @@ impl Drop for Tree {
     }
 }
 
-pub fn spawn(mut command: Command) -> io::Result<(Tree, Child)> {
+pub fn spawn(mut command: Command, how: How) -> io::Result<(Tree, Child)> {
+    if how.background {
+        // In the new process, before the program: its threads and its
+        // children start with the priority they find.
+        // SAFETY: setpriority takes no pointers and may be called between
+        // fork and exec.
+        unsafe {
+            command.pre_exec(|| {
+                libc::setpriority(libc::PRIO_PROCESS, 0, BACKGROUND_NICENESS);
+                Ok(())
+            });
+        }
+    }
     let _spawning = SPAWNING.lock().unwrap_or_else(PoisonError::into_inner);
     // Before the program, so there is no moment at which it has no guard.
-    let guard = Guard::start()?;
-    let child = command.process_group(guard.group()).spawn()?;
+    let guard = how.guarded.then(Guard::start).transpose()?;
+    // Group 0 is a new one that the program leads.
+    let group = guard.as_ref().map_or(0, Guard::group);
+    let child = command.process_group(group).spawn()?;
     let program = child.id() as libc::pid_t;
     Ok((Tree { guard, program }, child))
 }

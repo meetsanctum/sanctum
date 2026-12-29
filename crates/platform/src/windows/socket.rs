@@ -10,24 +10,27 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_BUSY,
-    ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GENERIC_READ, GENERIC_WRITE, HANDLE,
+    ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA,
+    ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED,
+    GENERIC_READ, GENERIC_WRITE, HANDLE, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, OPEN_EXISTING,
     PIPE_ACCESS_DUPLEX, ReadFile, SECURITY_IDENTIFICATION, SECURITY_SQOS_PRESENT, WriteFile,
 };
-use windows_sys::Win32::System::IO::{GetOverlappedResult, OVERLAPPED};
+use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows_sys::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, PIPE_REJECT_REMOTE_CLIENTS, PIPE_UNLIMITED_INSTANCES,
     WaitNamedPipeW,
 };
-use windows_sys::Win32::System::Threading::CreateEventW;
+use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 
 use super::{check, owned, security, wide};
 
 const PREFIX: &str = r"\\.\pipe\";
+/// A pipe's name is made from the path, which the system takes whole.
+pub const LONGEST_PATH: Option<usize> = None;
 /// How long connecting waits while every instance of a pipe is taken.
 const BUSY: Duration = Duration::from_secs(5);
 
@@ -77,14 +80,14 @@ impl Listener {
         let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
         let pipe = next.as_raw_handle();
         // SAFETY: an open pipe, and `overlapped` waits out the operation.
-        let connected = overlapped(pipe, |state| unsafe { ConnectNamedPipe(pipe, state) });
+        let connected = overlapped(pipe, None, |state| unsafe { ConnectNamedPipe(pipe, state) });
         match connected.map_err(|error| (error.raw_os_error().map(|code| code as u32), error)) {
             // Connected already, and perhaps gone again with data to read.
             Ok(_) | Err((Some(ERROR_PIPE_CONNECTED | ERROR_NO_DATA), _)) => {}
             Err((_, error)) => return Err(error),
         }
         let fresh = instance(&self.name, 0)?;
-        Ok(Stream(std::mem::replace(&mut *next, fresh)))
+        Ok(Stream(std::mem::replace(&mut *next, fresh), None))
     }
 }
 
@@ -111,7 +114,16 @@ fn instance(name: &[u16], first: u32) -> io::Result<OwnedHandle> {
     }
 }
 
-pub struct Stream(OwnedHandle);
+/// The pipe, and how long a read or write of it may take.
+pub struct Stream(OwnedHandle, Option<Duration>);
+
+pub fn set_timeout(stream: &mut Stream, timeout: Option<Duration>) -> io::Result<()> {
+    if timeout.is_some_and(|timeout| timeout.is_zero()) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    stream.1 = timeout;
+    Ok(())
+}
 
 pub fn connect(path: &Path) -> io::Result<Stream> {
     let name = wide(address(path).as_os_str());
@@ -139,7 +151,7 @@ pub fn connect(path: &Path) -> io::Result<Stream> {
                         "the pipe belongs to someone else",
                     ));
                 }
-                return Ok(Stream(pipe));
+                return Ok(Stream(pipe, None));
             }
             Err(error)
                 if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32)
@@ -155,12 +167,17 @@ pub fn connect(path: &Path) -> io::Result<Stream> {
 
 impl Stream {
     pub fn try_clone(&self) -> io::Result<Self> {
-        self.0.try_clone().map(Self)
+        Ok(Self(self.0.try_clone()?, self.1))
     }
 }
 
-/// Runs one overlapped operation to its end and returns the bytes it moved.
-fn overlapped(handle: HANDLE, start: impl FnOnce(*mut OVERLAPPED) -> i32) -> io::Result<u32> {
+/// Runs one overlapped operation to its end and returns the bytes it moved,
+/// cancelling it if it takes longer than `timeout`.
+fn overlapped(
+    handle: HANDLE,
+    timeout: Option<Duration>,
+    start: impl FnOnce(*mut OVERLAPPED) -> i32,
+) -> io::Result<u32> {
     // SAFETY: a manual-reset event with no name; the result is a new handle.
     let event = unsafe { owned(CreateEventW(ptr::null(), 1, 0, ptr::null())) }?;
     let mut state = OVERLAPPED {
@@ -173,11 +190,25 @@ fn overlapped(handle: HANDLE, start: impl FnOnce(*mut OVERLAPPED) -> i32) -> io:
             return Err(error);
         }
     }
+    let late = timeout.is_some_and(|timeout| {
+        let millis = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX - 1);
+        // SAFETY: an open event.
+        unsafe { WaitForSingleObject(event.as_raw_handle(), millis) == WAIT_TIMEOUT }
+    });
+    if late {
+        // SAFETY: an open handle and the state of the operation under way on
+        // it. One that has just ended is left as it is.
+        unsafe { CancelIoEx(handle, &state) };
+    }
     let mut moved = 0;
     // SAFETY: waits until the operation is over, so `state` and the buffer the
     // caller borrowed outlive the system's use of them.
-    check(unsafe { GetOverlappedResult(handle, &state, &mut moved, 1) })?;
-    Ok(moved)
+    match check(unsafe { GetOverlappedResult(handle, &state, &mut moved, 1) }) {
+        Err(error) if late && error.raw_os_error() == Some(ERROR_OPERATION_ABORTED as i32) => {
+            Err(io::ErrorKind::TimedOut.into())
+        }
+        result => result.map(|()| moved),
+    }
 }
 
 impl Read for Stream {
@@ -186,7 +217,7 @@ impl Read for Stream {
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
         let into = buffer.as_mut_ptr();
         // SAFETY: the buffer holds `length` bytes until `overlapped` returns.
-        let read = overlapped(pipe, |state| unsafe {
+        let read = overlapped(pipe, self.1, |state| unsafe {
             ReadFile(pipe, into, length, ptr::null_mut(), state)
         });
         match read {
@@ -213,7 +244,7 @@ impl Write for Stream {
         let pipe = self.0.as_raw_handle();
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
         // SAFETY: the buffer holds `length` bytes until `overlapped` returns.
-        let written = overlapped(pipe, |state| unsafe {
+        let written = overlapped(pipe, self.1, |state| unsafe {
             WriteFile(pipe, buffer.as_ptr(), length, ptr::null_mut(), state)
         })?;
         Ok(written as usize)

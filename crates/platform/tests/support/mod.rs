@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use sanctum_platform::program::{Program, Started};
 use sanctum_platform::socket::{Listener, Stream};
+use sanctum_platform::stop;
 
 /// How long anything that should happen at once may take.
 pub const SOON: Duration = Duration::from_secs(10);
@@ -146,6 +147,27 @@ fn helper() {
     };
     let socket = PathBuf::from(env::var_os("HELPER_SOCKET").unwrap());
     match role.as_str() {
+        // Exits once its input has ended, as told.
+        "reader" => {
+            let _connection = report(&socket, &role);
+            std::io::stdin().read_to_end(&mut Vec::new()).unwrap();
+            std::process::exit(0);
+        }
+        "asked" => {
+            let mut requests = stop::listen().unwrap();
+            let _connection = report(&socket, &role);
+            requests.wait().unwrap();
+            std::process::exit(7);
+        }
+        "priority" => {
+            println!("\npriority {}", priority());
+            std::process::exit(0);
+        }
+        "owner" => {
+            let _reader = start(program("reader", &socket).ends_with_input());
+            report(&socket, &role);
+            forever();
+        }
         "parent" => {
             let ignore = env::var("HELPER_PASS").unwrap();
             let _tree = start(program("child", &socket).env("HELPER_IGNORE", ignore));
@@ -182,10 +204,24 @@ fn helper() {
             for (name, value) in env::vars() {
                 println!("\nenv {name}={value}");
             }
+            println!("\nfolder {}", env::current_dir().unwrap().display());
             eprintln!("to standard error");
             std::process::exit(3);
         }
         other => panic!("no role {other}"),
+    }
+}
+
+/// The scheduling priority of this process, as the system counts it.
+fn priority() -> i64 {
+    #[cfg(unix)]
+    // SAFETY: getpriority takes no pointers.
+    return i64::from(unsafe { libc::getpriority(libc::PRIO_PROCESS, 0) });
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetPriorityClass};
+        // SAFETY: the process's own pseudo handle.
+        i64::from(unsafe { GetPriorityClass(GetCurrentProcess()) })
     }
 }
 

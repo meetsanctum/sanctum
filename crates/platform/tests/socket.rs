@@ -10,6 +10,7 @@ mod support;
 use std::io::{ErrorKind, Read, Write};
 use std::sync::mpsc;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use sanctum_platform::data_folder;
 use sanctum_platform::socket::{Listener, Stream};
@@ -33,6 +34,37 @@ fn an_empty_read_returns_while_the_peer_is_idle() {
     server.write_all(b"x").unwrap();
     reader.join().unwrap();
     assert_eq!(result.unwrap().unwrap(), 0);
+}
+
+#[test]
+fn a_read_with_a_time_limit_gives_up_and_can_be_tried_again() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    let mut client = Stream::connect(folder.join("s")).unwrap();
+    let mut server = listener.accept().unwrap();
+    let limit = Duration::from_millis(100);
+    server.set_timeout(Some(limit)).unwrap();
+    let mut byte = [0];
+
+    let asked = Instant::now();
+    // A clone keeps the limit.
+    let error = server.try_clone().unwrap().read(&mut byte).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::TimedOut);
+    assert!(asked.elapsed() >= limit / 2);
+
+    client.write_all(b"x").unwrap();
+    server.read_exact(&mut byte).unwrap();
+    assert_eq!(&byte, b"x");
+
+    server.set_timeout(None).unwrap();
+    let writer = thread::spawn(move || {
+        thread::sleep(limit * 3);
+        client.write_all(b"y").unwrap();
+        client
+    });
+    server.read_exact(&mut byte).unwrap();
+    assert_eq!(&byte, b"y");
+    writer.join().unwrap();
 }
 
 #[test]

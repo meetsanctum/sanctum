@@ -3,6 +3,7 @@
 
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::sys;
 
@@ -11,6 +12,12 @@ use crate::sys;
 /// Windows.
 pub fn address(path: impl AsRef<Path>) -> PathBuf {
     sys::socket::address(path.as_ref())
+}
+
+/// The longest a socket's path may be, in bytes, where the system limits it:
+/// macOS takes 103 and Linux 107, so both keep to 103.
+pub fn longest_path() -> Option<usize> {
+    sys::socket::LONGEST_PATH
 }
 
 /// Accepts connections at a path until it is dropped.
@@ -47,6 +54,13 @@ impl Stream {
     pub fn try_clone(&self) -> io::Result<Self> {
         self.0.try_clone().map(Self)
     }
+
+    /// How long one read or write may take before it fails with
+    /// [`io::ErrorKind::TimedOut`]; without a limit for `None`. It may not be
+    /// zero.
+    pub fn set_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
+        sys::socket::set_timeout(&mut self.0, timeout)
+    }
 }
 
 impl Read for Stream {
@@ -58,17 +72,25 @@ impl Read for Stream {
             // The other end went without reading what was sent to it: Linux
             // says so where the others just end, after what it had sent.
             Err(error) if error.kind() == io::ErrorKind::ConnectionReset => Ok(0),
-            read => read,
+            read => read.map_err(timed_out),
         }
     }
 }
 
 impl Write for Stream {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        self.0.write(buffer)
+        self.0.write(buffer).map_err(timed_out)
     }
 
     fn flush(&mut self) -> io::Result<()> {
         self.0.flush()
     }
+}
+
+/// Unix says a time limit ran out as a socket that would block.
+fn timed_out(error: io::Error) -> io::Error {
+    if error.kind() == io::ErrorKind::WouldBlock {
+        return io::ErrorKind::TimedOut.into();
+    }
+    error
 }
