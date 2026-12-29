@@ -15,6 +15,8 @@ coding agents alike.
 - Node.js 24 or newer and pnpm 10 (`corepack enable` picks the version in
   `package.json`).
 - Docker, for the development stack and the container tests.
+- Rust, installed with [rustup](https://rustup.rs), for `crates/`:
+  `rust-toolchain.toml` picks the version.
 - Python 3.8 or newer and a `tar` with bzip2 support, for the test suite.
 - For a host of your own: a Raspberry Pi 4 or another 64-bit Linux machine
   with Docker, and a Zigbee USB stick that Zigbee2MQTT supports.
@@ -127,6 +129,15 @@ pnpm build
 pnpm format:check
 ```
 
+The Rust crates have their own checks, which CI runs on macOS, Linux and
+Windows:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
 Use focused runs while iterating, such as `pnpm --filter @meetsanctum/core
 test`, then the full set before you finish. After changing an app's actions,
 events, settings or widgets, run `pnpm manifest` and commit the regenerated
@@ -191,6 +202,7 @@ packages/mcp               @meetsanctum/mcp, the connector AI agents reach a hom
 packages/typescript-config shared TypeScript settings
 catalog/apps/*             Sanctum's apps, driver apps included
 assets/brand               the brand's files, under their own licence
+crates/platform            local sockets, programs and the data folder, per system
 deploy/                    a host's installer and compose file; deploy/dev for development
 ```
 
@@ -333,7 +345,8 @@ installer, which refuses one.
 
 ## Licences
 
-The product is under the AGPL, and `packages/` and `catalog/apps/` are under
-the Apache License; the [README](README.md#licences) says which is which. The
-brand's files in `assets/brand` are not open source, and a fork needs a name
-and logo of its own ([TRADEMARKS.md](TRADEMARKS.md)).
+The product, the Rust crates included, is under the AGPL, and `packages/` and
+`catalog/apps/` are under the Apache License; the
+[README](README.md#licences) says which is which. The brand's files in
+`assets/brand` are not open source, and a fork needs a name and logo of its own
+([TRADEMARKS.md](TRADEMARKS.md)).

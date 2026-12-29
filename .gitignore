@@ -52,3 +52,6 @@ apps/desktop/release
 .sanctum-display-touches.jsonl
 .sanctum-display-frames.jsonl
 apps/client/dist-display
+
+# Cargo's build output
+/target

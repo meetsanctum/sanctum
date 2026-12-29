@@ -37,12 +37,16 @@ setup, the commands and the layout; these notes are the rules.
   `natural-light`, `ollama`, `shelly`, `weather` and `zigbee`. An app's
   UI, where it has one, is its package's `./ui` export, built into pages
   the core serves, which the client shows in frames.
+- `crates/platform` — the Rust library for what differs between systems:
+  local sockets, programs with their children, and the data folder.
 - `assets/brand` — `@meetsanctum/brand`, the brand's files under their own
   licence: the logo, the app icons, the desktop app's icon and the brand's
   photos.
 
 ## Architecture Rules
 
+- In Rust, only `crates/platform` asks which operating system it is on, and
+  only it has `unsafe` code.
 - Apps depend only on `@meetsanctum/app-sdk` and `@meetsanctum/ui-sdk` plus
   plain libraries — never on `apps/*` or other `catalog/*` packages.
 - Apps never call or subscribe to other apps, except through `ctx.ai`, as an
@@ -92,7 +96,8 @@ What is under which licence, and what neither covers, is in
 - A new package in `packages/` or `catalog/apps/` is `Apache-2.0`: a copy of
   `packages/app-sdk/LICENSE` and `"license": "Apache-2.0"` in its
   `package.json`. One in `apps/` is `"license": "AGPL-3.0-only"`, under the
-  root `LICENSE`.
+  root `LICENSE`, and so is a crate in `crates/`, which takes it from the
+  workspace.
 - Code ported or copied into those Apache packages, and their dependencies,
   carry permissive licences (MIT, BSD, ISC, Apache-2.0 and the like).
 - Brand files (logos, app icons, the brand's photos) live only in

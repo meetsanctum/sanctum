@@ -169,8 +169,8 @@ licences:
 - **The product** is under the
   [GNU Affero General Public License, version 3 only](LICENSE)
   (`AGPL-3.0-only`): the core, the manager, the client, the desktop app, the
-  website, the docs, `deploy/`, and anything else not in a package with a
-  licence of its own.
+  website, the docs, `deploy/`, the Rust crates in `crates/`, and anything
+  else not in a package with a licence of its own.
 - **What apps build on** is under the
   [Apache License 2.0](packages/app-sdk/LICENSE) (`Apache-2.0`): every
   package in `packages/` and every app in `catalog/apps/`, each with its own

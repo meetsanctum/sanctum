@@ -1,0 +1,236 @@
+//! A helper program that is the test binary itself, run as its `helper` test
+//! with a role in its environment.
+
+// Each test binary uses a part of this.
+#![allow(dead_code)]
+
+use std::env;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::Duration;
+
+use sanctum_platform::program::{Program, Started};
+use sanctum_platform::socket::{Listener, Stream};
+
+/// How long anything that should happen at once may take.
+pub const SOON: Duration = Duration::from_secs(10);
+
+/// A folder of its own, removed when dropped. Short, as socket paths must be.
+pub struct Folder(pub PathBuf);
+
+impl Folder {
+    pub fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let next = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = env::temp_dir().join(format!("sp{}-{next}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    pub fn join(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const HELPER: [&str; 4] = ["support::helper", "--exact", "--nocapture", "--quiet"];
+
+/// The helper in `role`, to start through the library.
+pub fn program(role: &str, socket: &Path) -> Program {
+    HELPER
+        .iter()
+        .fold(Program::new(env::current_exe().unwrap()), |program, arg| {
+            program.arg(arg)
+        })
+        .env("HELPER_ROLE", role)
+        .env("HELPER_SOCKET", socket)
+}
+
+/// The helper in `role`, started by std, so that it can be killed outright.
+pub fn command(role: &str, socket: &Path) -> Command {
+    let mut command = Command::new(env::current_exe().unwrap());
+    command
+        .args(HELPER)
+        .env("HELPER_ROLE", role)
+        .env("HELPER_SOCKET", socket)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped());
+    command
+}
+
+/// A helper killed with its test.
+pub struct Killed(pub Child);
+
+impl Drop for Killed {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Where helpers report, and hold a connection open for as long as they live.
+pub struct Reports {
+    pub socket: PathBuf,
+    accepted: Receiver<(String, Stream)>,
+}
+
+impl Reports {
+    pub fn new(folder: &Folder) -> Self {
+        let socket = folder.join("r");
+        let listener = Listener::bind(&socket).unwrap();
+        let (sender, accepted) = mpsc::channel();
+        thread::spawn(move || {
+            while let Ok(stream) = listener.accept() {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut role = String::new();
+                reader.read_line(&mut role).unwrap();
+                if sender.send((role.trim().to_owned(), stream)).is_err() {
+                    break;
+                }
+            }
+        });
+        Self { socket, accepted }
+    }
+
+    /// The connections of the helpers named, once they have all reported.
+    pub fn from<const N: usize>(&self, roles: [&str; N]) -> [Stream; N] {
+        let mut found: [Option<Stream>; N] = std::array::from_fn(|_| None);
+        while found.iter().any(Option::is_none) {
+            let (role, stream) = self
+                .accepted
+                .recv_timeout(SOON)
+                .expect("a helper didn't report");
+            let index = roles
+                .iter()
+                .position(|expected| *expected == role)
+                .expect("role");
+            found[index] = Some(stream);
+        }
+        found.map(Option::unwrap)
+    }
+}
+
+/// Fails unless the helper on the other end is gone within `limit`: the system
+/// closes its connection when its process ends.
+pub fn assert_gone(mut stream: Stream, limit: Duration) {
+    let (sender, closed) = mpsc::channel();
+    thread::spawn(move || {
+        let mut rest = Vec::new();
+        let _ = stream.read_to_end(&mut rest);
+        let _ = sender.send(());
+    });
+    closed
+        .recv_timeout(limit)
+        .expect("a process is still alive");
+}
+
+/// Starts `program`. Its outputs stay open with what this returns; a helper
+/// writes too little to fill a pipe.
+pub fn start(program: Program) -> Started {
+    program.start().unwrap()
+}
+
+#[test]
+fn helper() {
+    let Ok(role) = env::var("HELPER_ROLE") else {
+        return;
+    };
+    let socket = PathBuf::from(env::var_os("HELPER_SOCKET").unwrap());
+    match role.as_str() {
+        "parent" => {
+            let ignore = env::var("HELPER_PASS").unwrap();
+            let _tree = start(program("child", &socket).env("HELPER_IGNORE", ignore));
+            report(&socket, &role);
+            forever();
+        }
+        "child" => {
+            ignore_stop_if_told(&role);
+            let mut connection = report(&socket, &role);
+            let _grandchild = Killed(
+                command("grandchild", &socket)
+                    .stdout(Stdio::null())
+                    .spawn()
+                    .unwrap(),
+            );
+            // A byte from the test says to exit, leaving the grandchild.
+            connection.read_exact(&mut [0]).unwrap();
+            std::process::exit(0);
+        }
+        "grandchild" => {
+            ignore_stop_if_told(&role);
+            let _connection = report(&socket, &role);
+            forever();
+        }
+        "listener" => {
+            let listener = Listener::bind(&socket).unwrap();
+            println!("\nlistening");
+            let mut connections = Vec::new();
+            while let Ok(stream) = listener.accept() {
+                connections.push(stream);
+            }
+        }
+        "printer" => {
+            for (name, value) in env::vars() {
+                println!("\nenv {name}={value}");
+            }
+            eprintln!("to standard error");
+            std::process::exit(3);
+        }
+        other => panic!("no role {other}"),
+    }
+}
+
+/// Connects to the test and says who this is.
+fn report(socket: &Path, role: &str) -> Stream {
+    let mut stream = Stream::connect(socket).unwrap();
+    writeln!(stream, "{role}").unwrap();
+    stream
+}
+
+fn forever() -> ! {
+    loop {
+        thread::park();
+    }
+}
+
+/// Ignores the request to stop, for the roles `HELPER_IGNORE` names.
+fn ignore_stop_if_told(role: &str) {
+    let ignored = env::var("HELPER_IGNORE").unwrap_or_default();
+    if !ignored.split(',').any(|name| name == role) {
+        return;
+    }
+    #[cfg(unix)]
+    // SAFETY: ignoring a signal installs no handler of ours.
+    unsafe {
+        libc::signal(libc::SIGTERM, libc::SIG_IGN);
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+        unsafe extern "system" fn handled(_event: u32) -> i32 {
+            1
+        }
+        // SAFETY: the handler touches nothing and lives as long as the process.
+        unsafe { SetConsoleCtrlHandler(Some(handled), 1) };
+    }
+}
+
+/// Waits for the line `expected` from a helper started by std.
+pub fn wait_for_line(child: &mut Child, expected: &str) {
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    assert!(
+        lines.any(|line| line.unwrap() == expected),
+        "the helper ended without saying {expected}"
+    );
+    // Kept open: the helper's test harness writes as it ends.
+    thread::spawn(move || lines.for_each(drop));
+}
