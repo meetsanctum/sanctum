@@ -1,4 +1,5 @@
 import { box } from "./box-host.js";
+import { dateTimeFormat } from "./box-intl.js";
 import {
   currentCall,
   FollowingPromise,
@@ -48,4 +49,5 @@ Object.assign(globalThis, {
   Buffer: BoxBuffer,
   URL: BoxURL,
   AbortController: BoxAbortController,
+  Intl: { DateTimeFormat: dateTimeFormat },
 });

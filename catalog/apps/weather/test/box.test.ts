@@ -16,8 +16,6 @@ it("runs as a box's bundle", async () => {
   const box = await startBox({
     packageDir,
     entry: "src/index.ts",
-    // Weather works out days and times with Intl, which a box doesn't have.
-    intl: true,
     calls: {
       ...emptyHome(),
       permissions: async () => ["places.location", "net:api.open-meteo.com"],

@@ -19,6 +19,8 @@ async function* two() {
   yield 2;
 }
 
+let holdStop = false;
+
 export default defineApp({
   id: "sanctum.example",
   name: "Example",
@@ -28,6 +30,7 @@ export default defineApp({
   actions: [],
   events: [],
   async start(ctx) {
+    holdStop = (await ctx.settings.get()).holdStop === true;
     await ctx.events.on("device.changed", async ({ device }) => {
       const mine = (step: string) => ctx.devices.state(`${device.id}:${step}`);
       // The two deliveries wake in turn, so they overlap at every step.
@@ -77,5 +80,11 @@ export default defineApp({
     });
     // Set up outside any delivery, so it stays the start's.
     setTimeout(() => void ctx.devices.state("start:timer"), 20);
+  },
+  async stop(_ctx, { reason }) {
+    console.log(`stop:${reason}`);
+    if (holdStop) await new Promise<void>(() => undefined);
+    else await wait(10);
+    console.log("stop:done");
   },
 });

@@ -1,3 +1,4 @@
+import { jobRequest, keptWorkflow } from "@meetsanctum/app-sdk";
 import { buildBox } from "@meetsanctum/app-sdk/box-build";
 import type { BoxCalls, BoxValue } from "@meetsanctum/app-sdk/box-calls";
 import { migrateDatabase } from "@meetsanctum/app-sdk/storage";
@@ -48,10 +49,31 @@ export const emptyHome = (): PeerCalls => ({
   publish: async () => undefined,
   unpublish: async () => undefined,
   jobs: async () => [],
-  scheduleJob: async () => undefined as never,
+  scheduleJob: async (request) => {
+    const { fresh: _fresh, ...job } = jobRequest.parse(request);
+    return { ...job, nextAt: null };
+  },
   cancelJob: async () => undefined,
   workflows: async () => [],
-  putWorkflow: async () => undefined as never,
+  putWorkflow: async (request) => {
+    const { key, ...workflow } = keptWorkflow.parse(request);
+    const at = new Date().toISOString();
+    return {
+      ...workflow,
+      id: key,
+      version: 1,
+      createdBy: null,
+      app: null,
+      appKey: key,
+      problems: [],
+      warnings: [],
+      suspended: [],
+      lastRun: null,
+      nextRun: null,
+      createdAt: at,
+      updatedAt: at,
+    };
+  },
   removeWorkflow: async () => undefined,
 });
 
@@ -61,14 +83,15 @@ export const emptyHome = (): PeerCalls => ({
 // bytes and JSON cross.
 const inside = `(function (cross) {
   "use strict";
+  const Bytes = Uint8Array;
   let listener;
   const call = (name, ...args) => {
     const result = cross(name, args);
     if (result.error !== undefined) throw new Error(result.error);
-    if (result.bytes !== undefined) return new Uint8Array(result.bytes);
+    if (result.bytes !== undefined) return new Bytes(result.bytes);
     if (result.json !== undefined) {
       return JSON.parse(result.json, (_key, value) =>
-        value && value.$bytes ? new Uint8Array(value.$bytes) : value,
+        value && value.$bytes ? new Bytes(value.$bytes) : value,
       );
     }
     return result.value;
@@ -77,18 +100,19 @@ const inside = `(function (cross) {
     "app", "end", "log", "connectCore", "write", "close", "openDatabase",
     "query", "inTransaction", "syncDatabase", "closeDatabase", "setTimer",
     "clearTimer", "random", "sha256", "encodeUtf8", "decodeUtf8", "parseUrl",
+    "dateTimeOptions", "formatDateTime",
   ];
   const calls = {};
   for (const name of names) calls[name] = (...args) => call(name, ...args);
   calls.app = () => {
     const { id, manifest } = call("app");
-    return { id, manifest: new Uint8Array(manifest) };
+    return { id, manifest: new Bytes(manifest) };
   };
   calls.listen = (next) => { listener = next; };
   globalThis.sanctumBox = calls;
   return (json, bytes) => {
     const event = JSON.parse(json);
-    if (bytes !== undefined) event.bytes = new Uint8Array(bytes);
+    if (bytes !== undefined) event.bytes = new Bytes(bytes);
     listener(event);
   };
 })`;
@@ -114,8 +138,6 @@ export async function startBox(options: {
   entry?: string;
   /** Answers the app's calls to the core. */
   calls?: PeerCalls;
-  /** Lends the context `Intl`, which the language doesn't include. */
-  intl?: boolean;
 }) {
   const manifest = readFileSync(join(options.packageDir, "sanctum-app.json"));
   const { id } = JSON.parse(manifest.toString("utf8")) as { id: string };
@@ -164,7 +186,6 @@ export async function startBox(options: {
 
   const context = vm.createContext({}, { microtaskMode: "afterEvaluate" });
   for (const name of notTheLanguage) {
-    if (name === "Intl" && options.intl) continue;
     vm.runInContext(`delete globalThis.${name}`, context);
   }
   let deliver: (json: string, bytes?: Uint8Array) => void;
@@ -197,6 +218,26 @@ export async function startBox(options: {
     if (!database) throw new Error("The database isn't open");
     return database;
   };
+
+  // Building a formatter costs more than using it. Keep a bounded set, just
+  // as the SDK's clock does in engines with their own Intl.
+  const dateFormats = new Map<string, Intl.DateTimeFormat>();
+  function dateFormat(
+    locales: string | string[] | undefined,
+    options: Intl.DateTimeFormatOptions,
+  ) {
+    const key = JSON.stringify([locales, options]);
+    const known = dateFormats.get(key);
+    if (known) return known;
+    const created = new Intl.DateTimeFormat(locales, {
+      ...options,
+      timeZone: options.timeZone ?? "UTC",
+    });
+    if (dateFormats.size === 64)
+      dateFormats.delete(dateFormats.keys().next().value!);
+    dateFormats.set(key, created);
+    return created;
+  }
 
   // Each call with this realm's values, as the box program answers it.
   const calls: Record<string, (...args: never[]) => Crossing> = {
@@ -301,6 +342,27 @@ export async function startBox(options: {
     decodeUtf8: (bytes: Uint8Array) => ({
       value: Buffer.from(bytes).toString("utf8"),
     }),
+    dateTimeOptions(
+      locales: string | string[] | undefined,
+      options: Intl.DateTimeFormatOptions,
+    ) {
+      return {
+        json: JSON.stringify(dateFormat(locales, options).resolvedOptions()),
+      };
+    },
+    formatDateTime(
+      locales: string | string[] | undefined,
+      options: Intl.DateTimeFormatOptions,
+      at: number,
+    ) {
+      const format = dateFormat(locales, options);
+      return {
+        json: JSON.stringify({
+          text: format.format(at),
+          parts: format.formatToParts(at),
+        }),
+      };
+    },
     parseUrl(url: string, base?: string) {
       let parsed: URL;
       try {
@@ -376,6 +438,11 @@ export async function startBox(options: {
     async finish() {
       await core.call({ kind: "stop", reason: "restarting" });
       send({ type: "stop", withinMs: 1_000 });
+      return ended;
+    },
+    /** Sends the box's stop event while the app may still be running. */
+    stop(withinMs: number) {
+      send({ type: "stop", withinMs });
       return ended;
     },
     /** Runs code inside the box, answering with what it evaluates to. */

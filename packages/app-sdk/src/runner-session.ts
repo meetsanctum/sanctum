@@ -68,7 +68,7 @@ export type CoreConnection = {
     close: () => void;
   }) => void;
   write: (line: string) => void;
-  /** Closes it, once what was written has gone. */
+  /** Closes the connection; pending writes may be discarded. */
   destroy: () => void;
 };
 
