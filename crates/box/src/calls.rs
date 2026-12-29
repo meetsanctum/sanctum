@@ -14,7 +14,7 @@ use crate::connection::{Connection, Connections};
 use crate::ending::Ending;
 use crate::inbox::Inbox;
 use crate::limits;
-use crate::output::Output;
+use crate::output::BoxOutput;
 use crate::protocol::Start;
 
 /// How much is hashed between two looks at the clock.
@@ -28,7 +28,7 @@ pub const PANIC: &str = "Panic, please";
 pub struct Host {
     pub app: Start,
     manifest: Vec<u8>,
-    pub output: Output,
+    pub output: BoxOutput,
     pub inbox: Arc<Inbox>,
     /// The box's memory, once it is there.
     pub memory: Option<Memory>,
@@ -55,7 +55,7 @@ impl Host {
     pub fn new(
         app: Start,
         manifest: Vec<u8>,
-        output: Output,
+        output: BoxOutput,
         inbox: Arc<Inbox>,
         connections: Arc<Connections>,
     ) -> Self {
@@ -125,7 +125,7 @@ impl Host {
                 limits::LOG_WINDOW.as_secs()
             )));
         }
-        self.output.log(&self.app.id, line(text));
+        self.output.log(line(text));
         Ok(())
     }
 
@@ -335,7 +335,7 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
             let reason = line(read(memory, at, length)?);
             let stack = line(read(memory, stack, stack_length)?);
             if !stack.is_empty() {
-                host.output.log(&host.app.id, format!("{reason}\n{stack}"));
+                host.output.log(format!("{reason}\n{stack}"));
             }
             Err(Ending::failed(reason).into())
         },
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn a_turns_writes_are_one_queued_batch_per_connection() {
-        let (output, writing) = Output::start(std::io::sink()).unwrap();
+        let (output, writing) = crate::output::Output::start(std::io::sink()).unwrap();
         let mut host = Host::new(
             Start {
                 id: "sanctum.example".into(),
@@ -455,7 +455,7 @@ mod tests {
                 memory_mb: 64,
             },
             Vec::new(),
-            output,
+            output.of("sanctum.example"),
             Arc::new(Inbox::default()),
             Arc::new(Connections::default()),
         );
@@ -484,7 +484,7 @@ mod tests {
         host.send_written();
         assert_eq!(sent.try_recv().unwrap(), [7]);
         assert_eq!(sent.try_recv(), Err(TryRecvError::Empty));
-        drop(host);
+        drop((host, output));
         writing.join().unwrap();
     }
 }

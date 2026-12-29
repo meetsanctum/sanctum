@@ -28,6 +28,7 @@ use boxes::Boxes;
 use engine::Engine;
 use output::Output;
 use protocol::Order;
+use sanctum_platform::open_files;
 
 /// What each app gets to stop once the input has closed.
 const LAST_STOP: Duration = Duration::from_millis(1_500);
@@ -57,6 +58,10 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+    if let Err(error) = open_files::allow(boxes::OPEN_FILES) {
+        // Enough for most homes even so.
+        eprintln!("Apps may fail to connect: {error}");
+    }
     let engine = Engine::load().map_err(|error| format!("{error:#}"))?;
     let (output, writing) = Output::start(io::stdout())?;
     let boxes = Boxes::new(engine, output);

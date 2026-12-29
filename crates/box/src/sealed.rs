@@ -64,10 +64,11 @@ impl<'a> Sealed<'a> {
     ) -> Result<Self, Ending> {
         let bundle = read(&start.package, "dist/box.js", limits::BUNDLE_BYTES)?;
         let manifest = read(&start.package, "sanctum-app.json", limits::MANIFEST_BYTES)?;
+        let output = output.of(&start.id);
         let host = Host::new(
             start,
             manifest,
-            output.clone(),
+            output,
             Arc::clone(&around.inbox),
             Arc::clone(&around.connections),
         );
@@ -110,7 +111,7 @@ impl<'a> Sealed<'a> {
             return Err(Ending::failed("Its bundle doesn't listen for events"));
         }
         let host = self.store.data();
-        host.output.started(&host.app.id);
+        host.output.started();
         let inbox = Arc::clone(&host.inbox);
         loop {
             match inbox.next(self.store.data().timers.next()) {

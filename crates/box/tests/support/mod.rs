@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,8 @@ use serde_json::{Value, json};
 
 /// How long anything may take that isn't measured.
 pub const SOON: Duration = Duration::from_secs(19);
+
+const PROGRAM: &str = env!("CARGO_BIN_EXE_sanctum-box");
 
 /// The app of a test that has one.
 pub const APP: &str = "sanctum.example";
@@ -75,11 +78,32 @@ pub struct Program {
 
 impl Program {
     pub fn new() -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_sanctum-box"))
+        Self::run(Command::new(PROGRAM))
+    }
+
+    /// One the system lets have few files open at first, where a shell can say
+    /// so.
+    pub fn with_few_open_files() -> Self {
+        let shell = Path::new("/bin/sh");
+        if !shell.exists() {
+            return Self::new();
+        }
+        let mut command = Command::new(shell);
+        command.args(["-c", "ulimit -S -n 256 && exec \"$0\"", PROGRAM]);
+        Self::run(command)
+    }
+
+    fn run(mut command: Command) -> Self {
+        // One at a time: on macOS a program started meanwhile could hold this
+        // one's input open, which then doesn't end when a test closes it.
+        static STARTING: Mutex<()> = Mutex::new(());
+        let starting = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
+        drop(starting);
         let output = BufReader::new(child.stdout.take().unwrap());
         let (sender, reports) = mpsc::channel();
         thread::spawn(move || {

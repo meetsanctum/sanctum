@@ -10,10 +10,12 @@ pub const TURN: Duration = Duration::from_secs(2);
 
 /// Timers set and not run yet.
 pub const TIMERS: usize = 10_000;
-/// Connections open, opening or still sending what was written. Each takes five
-/// of the files a program may have open, and macOS gives one 256 unless told
-/// otherwise. An app needs one connection, and a second while the last one ends.
+/// Connections open, opening or still sending what was written. An app needs one
+/// connection, and a second while the last one ends.
 pub const CONNECTIONS: usize = 4;
+/// The files a connection takes of those a program may have open: three handles
+/// on its socket, and the two ends of the pipe that closes it.
+pub const CONNECTION_FILES: usize = 5;
 /// Bytes written that nobody has taken. A message to the core has at most
 /// 1 MB.
 pub const WAITING_BYTES: usize = 16 * 1024 * 1024;

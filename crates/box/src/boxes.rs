@@ -9,12 +9,18 @@ use std::time::Duration;
 use crate::ending::Ending;
 use crate::engine::Engine;
 use crate::inbox::Inbox;
+use crate::limits;
 use crate::output::Output;
 use crate::protocol::{Start, Stop};
 use crate::sealed;
 
 /// The most boxes in one program.
 const BOXES: usize = 64;
+/// The files the program has open when every box has all the connections it may,
+/// and some to spare: its input and output, the packages being read, and what
+/// connections that just ended haven't let go of yet. macOS starts programs with
+/// 256.
+pub const OPEN_FILES: u32 = (BOXES * limits::CONNECTIONS * limits::CONNECTION_FILES + 256) as u32;
 /// The stack of a box's thread: the engine's, and room for the calls it makes.
 const STACK: usize = sanctum_platform::box_engine::STACK + 512 * 1024;
 
@@ -43,11 +49,14 @@ impl Boxes {
         let inbox = Arc::new(Inbox::default());
         {
             let mut running = self.0.lock();
+            // Not reported as ended, which would say that the one running is.
             if running.contains_key(&id) {
                 return Err(format!("{id} runs already"));
             }
             if running.len() >= BOXES {
-                return Err(format!("{BOXES} boxes run already"));
+                let reason = format!("Its program runs {BOXES} apps already");
+                self.0.output.ended(&id, Ending::failed(reason));
+                return Ok(());
             }
             running.insert(id.clone(), Arc::clone(&inbox));
         }

@@ -48,6 +48,25 @@ fn bad_orders_are_refused_and_the_boxes_go_on() {
 }
 
 #[test]
+fn an_app_too_many_is_answered_with_its_end() {
+    let mut program = Program::new();
+    let ids: Vec<_> = (0..64).map(|n| format!("app{n}")).collect();
+    for id in &ids {
+        program.start(id, STOPS);
+    }
+    program.start("more", STOPS);
+    let refused = ended(1, "Its program runs 64 apps already");
+    assert_eq!(program.ended("more"), refused);
+    // Not said of one that runs, and there is room once one has ended.
+    program.started("app0");
+    program.start("app0", STOPS);
+    program.stop("app0", 9_000);
+    assert_eq!(program.ended("app0"), ended(0, "Stopped within 9000"));
+    program.start("more", STOPS);
+    program.started("more");
+}
+
+#[test]
 fn a_box_that_does_not_stop_is_ended() {
     let mut program = Program::new();
     for (id, bundle) in [("ignores", IGNORES_STOP), ("hangs", HANGS_ON_STOP)] {
