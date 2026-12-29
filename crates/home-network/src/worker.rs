@@ -1,0 +1,477 @@
+//! The thread that asks the network on schedule, takes in what answers, and
+//! keeps the home announced.
+//!
+//! The mDNS library tells of an instance only when something about it is new,
+//! and asks again on a schedule of its own. So each question drops what the
+//! library knows of the service and browses afresh, which makes every answer
+//! news, and shortly after turns the browse into one that only listens, which
+//! ends the library's own questions.
+
+use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
+
+use flume::{Receiver, Selector};
+use mdns_sd::{
+    DaemonEvent, IfKind, IfPredicate, RRType, ResolvedService, ServiceDaemon, ServiceEvent,
+};
+
+use crate::access::{Access, State, send_nothing};
+use crate::addresses::HostNetworks;
+use crate::announce::Announcement;
+use crate::schedule::{Clock, Round};
+use crate::sighting::{Heard, txt_within_limits};
+use crate::{Log, Shared};
+
+// A burst of answers is taken in once.
+const SETTLE: Duration = Duration::from_millis(250);
+// After the library has sent a question, and before it would ask again.
+const LISTEN_AFTER: Duration = Duration::from_millis(500);
+const LOOK_AT_NETWORKS: Duration = Duration::from_secs(5);
+
+pub(crate) enum Command {
+    Want {
+        added: Vec<String>,
+        removed: Vec<String>,
+    },
+    Report {
+        claimed: bool,
+        home_id: Option<String>,
+    },
+    Stop,
+}
+
+/// Whether an interface, by its name and index, is one to use.
+pub(crate) type Physical = Arc<dyn Fn(&str, u32) -> bool + Send + Sync>;
+
+/// Where to look, which a test narrows.
+pub(crate) struct Config {
+    pub port: u16,
+    pub physical: Physical,
+    pub networks: Box<dyn Fn() -> HostNetworks + Send>,
+}
+
+struct Search {
+    round: Round,
+    events: Option<Receiver<ServiceEvent>>,
+    listen_at: Option<Duration>,
+}
+
+enum Woke {
+    Command(Command),
+    Daemon(Option<DaemonEvent>),
+    Found(String, Option<ServiceEvent>),
+    Due,
+}
+
+pub(crate) struct Worker {
+    shared: Arc<Shared>,
+    log: Log,
+    config: Config,
+    daemon: ServiceDaemon,
+    monitor: Option<Receiver<DaemonEvent>>,
+    announcement: Option<Announcement>,
+    // The name it has now, and the one the library knows it by.
+    announced_as: String,
+    registered: Option<String>,
+    searches: BTreeMap<String, Search>,
+    clock: Clock,
+    access: Access,
+    networks: HostNetworks,
+    look_at: Duration,
+    settle_at: Option<Duration>,
+}
+
+// The library's queue of commands is short.
+fn retrying<T>(mut call: impl FnMut() -> mdns_sd::Result<T>) -> mdns_sd::Result<T> {
+    let mut tries = 0;
+    loop {
+        match call() {
+            Err(mdns_sd::Error::Again) if tries < 200 => {
+                tries += 1;
+                thread::sleep(Duration::from_millis(5));
+            }
+            done => return done,
+        }
+    }
+}
+
+// The library escapes a dot or backslash inside a label of a name.
+fn unescape(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match chars.peek() {
+            Some(&next @ ('.' | '\\')) if c == '\\' => {
+                plain.push(next);
+                chars.next();
+            }
+            _ => plain.push(c),
+        }
+    }
+    plain
+}
+
+/// The instance name in a full name of a service's.
+pub(crate) fn instance_name(fullname: &str, service: &str) -> Option<String> {
+    let suffix = format!(".{service}.local.");
+    let at = fullname.len().checked_sub(suffix.len())?;
+    let (name, end) = (fullname.get(..at)?, fullname.get(at..)?);
+    end.eq_ignore_ascii_case(&suffix).then(|| unescape(name))
+}
+
+fn heard_of(resolved: &ResolvedService) -> Heard {
+    let host = resolved.host.strip_suffix('.').unwrap_or(&resolved.host);
+    let txt = resolved
+        .txt_properties
+        .iter()
+        .map(|property| {
+            let value = property.val().map(String::from_utf8_lossy);
+            (property.key().to_string(), value.unwrap_or_default().into())
+        })
+        .collect();
+    Heard {
+        host: unescape(host),
+        port: resolved.port,
+        addresses: resolved
+            .addresses
+            .iter()
+            .filter_map(|address| match address.to_ip_addr() {
+                IpAddr::V4(address) => Some(address),
+                IpAddr::V6(_) => None,
+            })
+            .collect(),
+        txt: txt_within_limits(txt),
+    }
+}
+
+impl Worker {
+    pub fn new(
+        shared: Arc<Shared>,
+        log: Log,
+        config: Config,
+        announcement: Option<Announcement>,
+    ) -> mdns_sd::Result<Self> {
+        let daemon = ServiceDaemon::new_with_port(config.port)?;
+        let physical = config.physical.clone();
+        retrying(|| daemon.disable_interface(IfKind::All))?;
+        let physical = IfKind::Predicate(IfPredicate::new(move |interface| {
+            physical(&interface.name, interface.index.unwrap_or(0))
+        }));
+        retrying(|| daemon.enable_interface(physical.clone()))?;
+        let monitor = retrying(|| daemon.monitor())?;
+        Ok(Self {
+            shared,
+            log,
+            networks: (config.networks)(),
+            config,
+            daemon,
+            monitor: Some(monitor),
+            announced_as: announcement
+                .as_ref()
+                .map(|announcement| announcement.name.clone())
+                .unwrap_or_default(),
+            announcement,
+            registered: None,
+            searches: BTreeMap::new(),
+            clock: Clock::new(Instant::now(), SystemTime::now()),
+            access: Access::default(),
+            look_at: LOOK_AT_NETWORKS,
+            settle_at: None,
+        })
+    }
+
+    pub fn run(mut self, commands: Receiver<Command>) {
+        if let Some(announcement) = &self.announcement {
+            (self.log)(&format!(
+                "mDNS: announcing {} \"{}\"",
+                announcement.service, announcement.name
+            ));
+        }
+        self.announce();
+        loop {
+            self.step();
+            let woke = self.wait(&commands);
+            self.tick();
+            match woke {
+                Woke::Command(Command::Stop) => break,
+                Woke::Command(Command::Want { added, removed }) => self.want(added, removed),
+                Woke::Command(Command::Report { claimed, home_id }) => {
+                    self.report(claimed, home_id);
+                }
+                Woke::Daemon(Some(DaemonEvent::NameChange(change))) => {
+                    if !matches!(change.rr_type, RRType::A | RRType::AAAA) {
+                        self.renamed(&change.new_name);
+                    }
+                }
+                Woke::Daemon(Some(_)) | Woke::Due => {}
+                Woke::Daemon(None) => self.monitor = None,
+                Woke::Found(service, event) => self.found(&service, event),
+            }
+        }
+        self.end();
+    }
+
+    // Moves the clock on. After sleep, everything is asked and announced
+    // again, and the networks looked at.
+    fn tick(&mut self) {
+        if self.clock.tick(Instant::now(), SystemTime::now()) {
+            self.ask_at_once();
+            self.announce();
+            self.look_at = self.clock.now();
+        }
+    }
+
+    // Does what is due.
+    fn step(&mut self) {
+        let now = self.clock.now();
+        if now >= self.look_at {
+            self.look_at = now + LOOK_AT_NETWORKS;
+            let networks = (self.config.networks)();
+            // Wi-Fi that connects later, or a new address.
+            if networks != self.networks {
+                self.networks = networks;
+                self.take();
+                self.ask_at_once();
+                self.probe();
+            }
+        }
+        if now >= self.access.due() {
+            self.probe();
+        }
+        let mut listen = Vec::new();
+        let mut ask = Vec::new();
+        for (service, search) in &self.searches {
+            if search.listen_at.is_some_and(|at| now >= at) {
+                listen.push(service.clone());
+            }
+            if now >= search.round.due() {
+                ask.push(service.clone());
+            }
+        }
+        listen.iter().for_each(|service| self.listen(service));
+        ask.iter().for_each(|service| self.ask(service));
+        if self.settle_at.is_some_and(|at| now >= at) {
+            self.take();
+        }
+    }
+
+    fn wait(&self, commands: &Receiver<Command>) -> Woke {
+        let searches = self.searches.values();
+        let due = searches
+            .flat_map(|search| [Some(search.round.due()), search.listen_at])
+            .flatten()
+            .chain(self.settle_at)
+            .chain([self.look_at, self.access.due()])
+            .min()
+            .unwrap_or_default();
+        let mut selector = Selector::new().recv(commands, |command| {
+            Woke::Command(command.unwrap_or(Command::Stop))
+        });
+        if let Some(monitor) = &self.monitor {
+            selector = selector.recv(monitor, |event| Woke::Daemon(event.ok()));
+        }
+        for (service, search) in &self.searches {
+            if let Some(events) = &search.events {
+                selector = selector.recv(events, |event| Woke::Found(service.clone(), event.ok()));
+            }
+        }
+        selector
+            .wait_timeout(due.saturating_sub(self.clock.now()))
+            .unwrap_or(Woke::Due)
+    }
+
+    fn want(&mut self, added: Vec<String>, removed: Vec<String>) {
+        for service in removed {
+            let _ = retrying(|| self.daemon.stop_browse(&format!("{service}.local.")));
+            self.searches.remove(&service);
+            (self.log)(&format!("discovery: no longer looking for {service}"));
+        }
+        for service in added {
+            (self.log)(&format!("discovery: looking for {service}"));
+            let search = Search {
+                round: Round::starting(self.clock.now()),
+                events: None,
+                listen_at: None,
+            };
+            self.searches.insert(service, search);
+        }
+    }
+
+    // Asks for a service, browsing afresh so that every answer is news.
+    fn ask(&mut self, service: &str) {
+        let now = self.clock.now();
+        let Some(search) = self.searches.get_mut(service) else {
+            return;
+        };
+        let new_round = search.round.ask(now);
+        // Keep answers still settling, before dropping what is known.
+        if new_round || self.settle_at.is_some() {
+            self.take();
+        }
+        self.shared.lock().book.forget(service);
+        let kind = format!("{service}.local.");
+        let _ = retrying(|| self.daemon.stop_browse(&kind));
+        let events = retrying(|| self.daemon.browse(&kind));
+        if let Some(search) = self.searches.get_mut(service) {
+            search.events = events.ok();
+            search.listen_at = Some(now + LISTEN_AFTER);
+        }
+    }
+
+    // Keeps listening without the library's own questions.
+    fn listen(&mut self, service: &str) {
+        let events = retrying(|| self.daemon.browse_cache(&format!("{service}.local.")));
+        let Some(search) = self.searches.get_mut(service) else {
+            return;
+        };
+        search.listen_at = None;
+        let before = std::mem::replace(&mut search.events, events.ok());
+        if let Some(before) = before {
+            before
+                .try_iter()
+                .for_each(|event| self.hear(service, event));
+        }
+    }
+
+    fn found(&mut self, service: &str, event: Option<ServiceEvent>) {
+        let Some(events) = self.searches.get(service).and_then(|s| s.events.clone()) else {
+            return;
+        };
+        match event {
+            Some(event) => {
+                self.hear(service, event);
+                events
+                    .try_iter()
+                    .for_each(|event| self.hear(service, event));
+            }
+            // The library drops a browse that falls behind; the next question
+            // starts another.
+            None => {
+                if let Some(search) = self.searches.get_mut(service) {
+                    search.events = None;
+                }
+            }
+        }
+    }
+
+    fn hear(&mut self, service: &str, event: ServiceEvent) {
+        let ServiceEvent::ServiceResolved(resolved) = event else {
+            return;
+        };
+        let Some(name) = instance_name(&resolved.fullname, service) else {
+            return;
+        };
+        let now = self.clock.now();
+        self.shared
+            .lock()
+            .book
+            .hear(service, &name, heard_of(&resolved), now);
+        self.settle_at.get_or_insert(now + SETTLE);
+    }
+
+    fn take(&mut self) {
+        self.settle_at = None;
+        let mut inner = self.shared.lock();
+        let before = inner.book.seq();
+        inner.book.take(self.clock.now(), &self.networks);
+        if inner.book.seq() != before {
+            self.shared.news.notify_all();
+        }
+    }
+
+    fn ask_at_once(&mut self) {
+        let now = self.clock.now();
+        for search in self.searches.values_mut() {
+            search.round = Round::starting(now);
+        }
+    }
+
+    fn probe(&mut self) {
+        let from: Vec<Ipv4Addr> = self
+            .networks
+            .home
+            .iter()
+            .map(|subnet| subnet.address)
+            .filter(|address| !address.is_link_local())
+            .collect();
+        let reach = send_nothing(&from, self.config.port);
+        let before = self.access.state();
+        let recovered = self.access.take(self.clock.now(), reach);
+        let state = self.access.state();
+        if state != before {
+            self.shared.lock().state = state;
+            match state {
+                State::Blocked => (self.log)("mDNS: the system refuses the home's network"),
+                State::NoNetwork => (self.log)("mDNS: no network"),
+                State::Open => (self.log)("mDNS: the home's network is there"),
+            }
+        }
+        // What was asked and announced meanwhile went nowhere.
+        if recovered {
+            self.ask_at_once();
+            self.announce();
+        }
+    }
+
+    fn announce(&mut self) {
+        let Some(announcement) = &self.announcement else {
+            return;
+        };
+        let registered = announcement.info().and_then(|info| {
+            let fullname = info.get_fullname().to_string();
+            retrying(|| self.daemon.register(info.clone())).map(|()| fullname)
+        });
+        match registered {
+            Ok(fullname) => self.registered = Some(fullname),
+            Err(error) => (self.log)(&format!("mDNS: not announcing: {error}")),
+        }
+    }
+
+    fn report(&mut self, claimed: bool, home_id: Option<String>) {
+        let Some(announcement) = &mut self.announcement else {
+            return;
+        };
+        if claimed == announcement.claimed && home_id == announcement.home_id {
+            return;
+        }
+        announcement.claimed = claimed;
+        announcement.home_id = home_id;
+        let home = announcement.home_id.as_ref();
+        (self.log)(&format!(
+            "mDNS: announcing claimed={}{}",
+            u8::from(claimed),
+            home.map(|home| format!(" home={home}")).unwrap_or_default()
+        ));
+        self.announce();
+    }
+
+    fn renamed(&mut self, fullname: &str) {
+        let Some(announcement) = &self.announcement else {
+            return;
+        };
+        if let Some(name) = instance_name(fullname, &announcement.service)
+            && name != self.announced_as
+        {
+            (self.log)(&format!("mDNS: announcing as \"{name}\""));
+            self.announced_as = name;
+        }
+    }
+
+    // Takes the announcement back, and ends the library's thread.
+    fn end(self) {
+        let patience = Duration::from_secs(2);
+        if let Some(fullname) = &self.registered
+            && let Ok(done) = retrying(|| self.daemon.unregister(fullname))
+            && done.recv_timeout(patience).is_ok()
+        {
+            // The goodbye is sent once more, 120 ms later.
+            thread::sleep(Duration::from_millis(200));
+        }
+        if let Ok(done) = retrying(|| self.daemon.shutdown()) {
+            let _ = done.recv_timeout(patience);
+        }
+    }
+}
