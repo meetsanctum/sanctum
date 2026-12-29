@@ -132,6 +132,14 @@ impl Kept {
         true
     }
 
+    /// Ends the program running, which is then started again like any that
+    /// ended.
+    pub fn end(&self) {
+        if let Some((running, _)) = &self.running {
+            running.end();
+        }
+    }
+
     /// Ends it for good: waits until `deadline` for it to end as it was asked
     /// to, then ends it by force.
     pub fn finish(&mut self, deadline: Instant) {

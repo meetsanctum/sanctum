@@ -368,6 +368,112 @@ fn what_an_app_writes_cannot_pass_for_another_or_reach_a_terminal_raw() {
 }
 
 #[test]
+fn a_group_is_not_believed_about_an_app_that_is_not_in_it() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let manager = Running::start(&settings(&folder, &reports, "wait"));
+    let _running = reports.all(["core", "group", "group"]);
+    manager
+        .handle
+        .start_app(Priority::Background, app("victim", &reports));
+    assert_eq!(manager.event(), started("victim"));
+    let impostor = App {
+        package: "victim".into(),
+        ..app("impostor", &reports)
+    };
+
+    manager.handle.start_app(Priority::High, impostor);
+
+    assert_eq!(manager.event(), started("impostor"));
+    // What it said of the other came before it hears to stop.
+    let within = Duration::from_secs(2);
+    for id in ["impostor", "victim"] {
+        manager.handle.stop_app(id, within);
+        assert_eq!(
+            manager.event(),
+            AppEvent::Ended {
+                id: id.into(),
+                code: Some(0),
+                reason: "stopped within 2000".into()
+            }
+        );
+    }
+}
+
+#[test]
+fn news_from_a_group_waits_in_its_pipe_and_a_stop_does_not_wait_behind_it() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let mut settings = settings(&folder, &reports, "wait");
+    // Longer than the test waits: whatever doesn't end by itself fails it.
+    settings.timing.core_grace = SOON * 3;
+    settings.timing.group_grace = SOON * 3;
+    let manager = Manager::new(&settings).unwrap();
+    let handle = manager.handle();
+    // The manager is busy with each piece of news until the test takes it.
+    let (heard, apps) = mpsc::sync_channel(0);
+    let (end, ended) = mpsc::channel();
+    thread::spawn(move || {
+        manager.run(|event| {
+            let _ = heard.send(event);
+        });
+        let _ = end.send(());
+    });
+    let _running = reports.all(["core", "group", "group"]);
+    handle.start_app(Priority::High, app("chatter", &reports));
+    let [mut chatter] = reports.all(["chatter"]);
+    assert_eq!(apps.recv_timeout(SOON), Ok(started("chatter")));
+
+    let second = Some(Duration::from_secs(1));
+    chatter.connection.get_mut().set_timeout(second).unwrap();
+    let mut said = String::new();
+    let waiting = chatter.connection.read_line(&mut said);
+    assert!(waiting.is_err(), "all of it was taken: {said:?}");
+    handle.stop();
+    let before_the_end = apps.iter().count();
+
+    assert!(before_the_end < 200, "{before_the_end} pieces of news");
+    ended.recv_timeout(SOON).expect("it didn't stop");
+    // Read to its end, and so ended by itself.
+    chatter
+        .connection
+        .get_mut()
+        .set_timeout(Some(SOON))
+        .unwrap();
+    chatter.connection.read_line(&mut said).unwrap();
+    assert_eq!(said, "all taken\n");
+}
+
+#[test]
+fn groups_that_write_without_end_do_not_hold_up_a_stop() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let settings = settings(&folder, &reports, "wait");
+    std::fs::write(folder.data().join("flood"), "").unwrap();
+    let mut manager = arguments(&settings)
+        .into_iter()
+        .fold(Program::new(sanctum()), Program::arg)
+        .start()
+        .unwrap();
+    let running = reports.all(["core", "group", "group"]);
+    thread::sleep(Duration::from_secs(1));
+
+    let asked = Instant::now();
+    let ending = manager.running.stop(SOON);
+
+    assert_eq!(ending, Ending::Code(0));
+    // Well within the graces the program has by default.
+    let took = asked.elapsed();
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    let mut said = String::new();
+    manager.stderr.read_to_string(&mut said).unwrap();
+    assert!(!said.contains("didn't end when asked"), "{said}");
+    for process in running {
+        process.assert_gone();
+    }
+}
+
+#[test]
 fn every_app_of_a_group_that_crashes_is_said_to_have_ended_and_the_group_comes_back() {
     let folder = Folder::new();
     let reports = Reports::new(&folder);

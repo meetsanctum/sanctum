@@ -50,6 +50,9 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         ("GET", ["api", "host", "space"]) | ("POST", ["api", "host", "space", "free"]) => {
             Response::error(503, "This manager frees no space")
         }
+        // Nothing announces this home on the network, so there is nothing to
+        // keep, and the core says it again and again until it is taken.
+        ("PUT", ["api", "claimed"]) => Response::empty(),
         ("PUT", ["api", "displays"]) => Response::json(
             503,
             json!({ "error": "This host serves no wall displays", "code": "unavailable" }),
@@ -229,6 +232,8 @@ mod tests {
         ] {
             assert_eq!(ask("DELETE", path), Response::empty());
         }
+        // Said again every few seconds for as long as it isn't taken.
+        assert_eq!(ask("PUT", "/api/claimed"), Response::empty());
     }
 
     #[test]
@@ -243,7 +248,6 @@ mod tests {
             ("POST", "/api/update", 503),
             ("PUT", "/api/services/mosquitto", 404),
             ("PUT", "/api/apps/sanctum.example/container", 503),
-            ("PUT", "/api/claimed", 404),
             ("POST", "/api/certificate", 404),
             ("POST", "/api/host", 404),
             ("GET", "/api/unknown", 404),

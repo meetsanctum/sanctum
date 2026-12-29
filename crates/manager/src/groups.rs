@@ -4,7 +4,8 @@
 //! is left out.
 //!
 //! What an app wrote comes through here, and is made harmless here, before
-//! anything logs or prints it.
+//! anything logs or prints it. News that an app started or ended counts only
+//! from the program the app is in.
 
 use std::io::Write;
 use std::process::ChildStdin;
@@ -12,7 +13,14 @@ use std::sync::mpsc::{self, Sender};
 
 use serde::{Deserialize, Serialize};
 
+use crate::logs::LINE_BYTES;
 use crate::threads::vital;
+
+/// The most of an id that is written. An app's own is far shorter.
+const ID_CHARS: usize = 128;
+/// The most one message's text may write, however much of it is spelled out
+/// and however often the id is repeated before its lines.
+const TEXT_BYTES: usize = LINE_BYTES as usize;
 
 /// Which of the two programs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,36 +76,6 @@ pub enum Said {
     },
 }
 
-impl Said {
-    /// With nothing in it that could do harm in a log or a terminal. An id,
-    /// which is the manager's own said back, stays as it is.
-    pub fn harmless(self) -> Self {
-        let id = |id: String| id.escape_default().to_string();
-        match self {
-            Self::Started { id: app } => Self::Started { id: id(app) },
-            Self::Ended {
-                id: app,
-                code,
-                reason,
-            } => {
-                let app = id(app);
-                Self::Ended {
-                    reason: harmless(&app, &reason),
-                    id: app,
-                    code,
-                }
-            }
-            Self::Log { id: app, line } => {
-                let app = id(app);
-                Self::Log {
-                    line: harmless(&app, &line),
-                    id: app,
-                }
-            }
-        }
-    }
-}
-
 /// Whether a terminal or a log viewer may start a new line at `c`.
 fn breaks(c: char) -> bool {
     matches!(
@@ -114,19 +92,32 @@ fn turns(c: char) -> bool {
     )
 }
 
+/// `id`, as it is written. An app's own is short and plain, and stays as it
+/// is; whatever stands in its place is cut and spelled out.
+pub fn written(id: &str) -> String {
+    let cut: String = id.chars().take(ID_CHARS).collect();
+    cut.escape_default().to_string()
+}
+
 /// `text`, which the app `id` wrote: every line of it after the first starts
-/// with the id, so that none passes for another's, and whatever else could
-/// move the cursor or turn the writing around is spelled out.
-fn harmless(id: &str, text: &str) -> String {
-    let mut safe = String::with_capacity(text.len());
+/// with the id, so that none passes for another's, whatever else could move the
+/// cursor or turn the writing around is spelled out, and what would be too much
+/// is cut.
+pub fn harmless(id: &str, text: &str) -> String {
+    let id = written(id);
+    let mut safe = String::new();
     let mut characters = text.trim_end_matches(breaks).chars().peekable();
     while let Some(c) = characters.next() {
+        if safe.len() >= TEXT_BYTES {
+            safe.push_str(" (cut)");
+            break;
+        }
         if c == '\r' && characters.peek() == Some(&'\n') {
             continue;
         }
         if breaks(c) {
             safe.push('\n');
-            safe.push_str(id);
+            safe.push_str(&id);
             safe.push_str(": ");
         } else if c != '\t' && (c.is_control() || turns(c)) {
             safe.extend(c.escape_unicode());
@@ -135,6 +126,11 @@ fn harmless(id: &str, text: &str) -> String {
         }
     }
     safe
+}
+
+/// A line the app `id` wrote, as it goes into the log.
+pub fn logged(id: &str, line: &str) -> String {
+    format!("{}: {}", written(id), harmless(id, line))
 }
 
 /// What happened to an app.
@@ -230,6 +226,21 @@ mod tests {
             harmless("one", "\u{1b}[2Jgone\u{8}\0 \u{202e}txt\u{2066}"),
             r"\u{1b}[2Jgone\u{8}\u{0} \u{202e}txt\u{2066}"
         );
+    }
+
+    #[test]
+    fn what_one_message_writes_has_a_bound() {
+        // As much id and as many lines as one message holds, plain and not.
+        for (id, text) in [
+            ("i".repeat(32 * 1024), "\n".repeat(16 * 1024) + "end"),
+            ("\u{10ffff}".repeat(8 * 1024), "a\u{2028}".repeat(8 * 1024)),
+            ("one".into(), "\u{1}".repeat(64 * 1024)),
+        ] {
+            let line = logged(&id, &text);
+
+            assert!(line.len() < TEXT_BYTES + 4096, "{}", line.len());
+            assert!(line.ends_with(" (cut)"));
+        }
     }
 
     #[test]

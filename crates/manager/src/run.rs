@@ -1,12 +1,17 @@
 //! The manager at work: it starts the core and the two programs apps run in,
 //! starts them again when they end, and ends them when it is asked to stop.
-//! One thread takes everything that happens in turn.
+//! One thread takes everything that happens in turn, but for what goes into
+//! the logs.
+//!
+//! Its queue has no limit, so that neither a [`Handle`] nor a program's watcher
+//! ever waits. A group's program writes as fast as it likes, though, so its
+//! news has a few places in that queue and no more.
 
 use std::collections::BTreeSet;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::time::{Duration, Instant};
 
 use sanctum_platform::program::{Ending, Program};
@@ -14,7 +19,7 @@ use sanctum_platform::socket::{self, Listener};
 
 use crate::api::{self, Facts};
 use crate::folders::Folders;
-use crate::groups::{App, AppEvent, Command, Input, Priority, Said};
+use crate::groups::{App, AppEvent, Command, Input, Priority, Said, harmless, logged, written};
 use crate::keep::{Kept, Pipes, how};
 use crate::logs::Log;
 use crate::server::{self, Server};
@@ -27,6 +32,10 @@ const PASSED_ON: [&str; 3] = ["TMPDIR", "TEMP", "TMP"];
 
 /// How long to wait, once a program has ended, for the rest of its output.
 const LAST_OUTPUT: Duration = Duration::from_secs(1);
+
+/// How many pieces of news from a group's program may wait in the queue. While
+/// they do, no more of its output is read, and the pipe holds it back.
+const WAITING_NEWS: usize = 64;
 
 /// What `sanctum run` is told.
 pub struct Settings {
@@ -118,6 +127,9 @@ struct Group {
     program: Kept,
     log: Log,
     input: Option<Input>,
+    /// The places the program's news takes in the queue. Dropping this lets
+    /// its reader go on, and drop what it would have queued.
+    news: Option<Receiver<()>>,
     apps: BTreeSet<String>,
 }
 
@@ -190,6 +202,7 @@ impl Manager {
                 program: kept(name, program),
                 log: Log::open(folders.logs().join(file))?,
                 input: None,
+                news: None,
                 apps: BTreeSet::new(),
             })
         };
@@ -288,7 +301,9 @@ impl Manager {
                 ended(serial, ending);
             }) && let Err(error) = group.listen(pipes, self.sender.clone(), output_done)
             {
-                say!("can't talk to {}: {error}", group.program.name);
+                // Left running, it would take apps nobody hears of.
+                say!("can't talk to {}: {error}; ending it", group.program.name);
+                group.program.end();
             }
         }
     }
@@ -311,6 +326,10 @@ impl Manager {
             Event::Said(priority, serial, said) => {
                 let group = self.group(priority);
                 if group.program.is_current(serial) {
+                    // Its place in the queue is free again.
+                    if let Some(news) = &group.news {
+                        let _ = news.try_recv();
+                    }
                     group.said(said, apps);
                 }
             }
@@ -357,6 +376,11 @@ impl Manager {
     /// then stops answering.
     fn stop(mut self, apps: &mut impl FnMut(AppEvent)) {
         say!("stopping");
+        // No more news is taken, so no reader may wait to queue it: a program
+        // whose output isn't read can't end by itself.
+        for group in &mut self.groups {
+            group.news = None;
+        }
         self.core_input = None;
         self.core.finish(Instant::now() + self.timing.core_grace);
         // Its last lines say how stopping went.
@@ -385,13 +409,21 @@ impl Group {
     ) -> io::Result<()> {
         self.log.follow(pipes.stderr);
         self.input = pipes.stdin.map(Input::new).transpose()?;
+        let (places, news): (SyncSender<()>, _) = mpsc::sync_channel(WAITING_NEWS);
+        self.news = Some(news);
         let (priority, serial, log) = (self.priority, pipes.serial, &self.log);
         log.read_whole(pipes.stdout, move |log, line| {
             // Dropped only after the reader has forwarded its last message.
             let _output_done = &output_done;
             match serde_json::from_slice::<Said>(line) {
+                // Written here: however much apps log, none of it waits in
+                // memory.
+                Ok(Said::Log { id, line }) => log.line(logged(&id, &line).as_bytes()),
                 Ok(said) => {
-                    let _ = events.send(Event::Said(priority, serial, said.harmless()));
+                    // Waits while the queue has no place for it.
+                    if places.send(()).is_ok() {
+                        let _ = events.send(Event::Said(priority, serial, said));
+                    }
                 }
                 // Kept with what else it writes.
                 Err(_) => log.line(line),
@@ -399,20 +431,29 @@ impl Group {
         })
     }
 
+    /// Takes in news of an app, which counts only for one that is in this
+    /// program.
     fn said(&mut self, said: Said, apps: &mut impl FnMut(AppEvent)) {
         match said {
-            Said::Started { id } => apps(AppEvent::Started { id }),
-            Said::Ended { id, code, reason } => {
-                self.apps.remove(&id);
+            Said::Started { id } if self.apps.contains(&id) => apps(AppEvent::Started { id }),
+            Said::Ended { id, code, reason } if self.apps.remove(&id) => {
+                let reason = harmless(&id, &reason);
                 apps(AppEvent::Ended { id, code, reason });
             }
-            Said::Log { id, line } => self.log.line(format!("{id}: {line}").as_bytes()),
+            Said::Started { id } | Said::Ended { id, .. } => {
+                let id = written(&id);
+                let left_out = format!("left out news of {id}, which isn't in this program");
+                self.log.line(left_out.as_bytes());
+            }
+            // Written by the reader, as it arrived.
+            Said::Log { .. } => {}
         }
     }
 
     /// The program is gone, and every app in it with it.
     fn gone(&mut self, reason: &str, apps: &mut impl FnMut(AppEvent)) {
         self.input = None;
+        self.news = None;
         for id in std::mem::take(&mut self.apps) {
             apps(AppEvent::Ended {
                 id,

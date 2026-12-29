@@ -3,7 +3,9 @@
 //! group's program.
 
 use std::io::{self, BufRead, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use sanctum_platform::socket::Stream;
@@ -73,6 +75,9 @@ fn group() {
     if let Ok(socket) = std::fs::read_to_string("stand-in") {
         held.push(connect(socket.trim(), "group"));
     }
+    if Path::new("flood").exists() {
+        return flood();
+    }
     let mut hang = false;
     for line in io::stdin().lock().lines() {
         let command: Value = serde_json::from_str(&line.unwrap()).unwrap();
@@ -93,6 +98,20 @@ fn group() {
             say(json!({ "started": { "id": id } }));
             say(json!({ "log": { "id": id, "line": "up" } }));
             println!("not a message");
+            if id == "impostor" {
+                // News of an app that isn't its own, named by its package.
+                let other = start["package"].as_str().unwrap();
+                say(json!({ "started": { "id": other } }));
+                say(json!({ "ended": { "id": other, "code": 9, "reason": "not so" } }));
+            }
+            if id == "chatter" {
+                // Far more news than a pipe holds, then word that it was all
+                // taken.
+                for _ in 0..20_000 {
+                    say(json!({ "started": { "id": id } }));
+                }
+                writeln!(held.last_mut().unwrap(), "all taken").unwrap();
+            }
             if id == "forger" {
                 // As an app might write, to pass for another or for the
                 // manager.
@@ -112,6 +131,22 @@ fn group() {
     if hang {
         forever();
     }
+}
+
+/// Writes without end, until its input closes. It ends by itself only while
+/// what it writes is taken.
+fn flood() {
+    let closed = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&closed);
+    thread::spawn(move || {
+        let _ = io::stdin().read_to_end(&mut Vec::new());
+        seen.store(true, Ordering::Relaxed);
+    });
+    let log = json!({ "log": { "id": "flood", "line": "x".repeat(100) } });
+    let news = json!({ "started": { "id": "nobody" } });
+    let chunk = format!("{log}\n{news}\n").repeat(100);
+    let mut output = io::stdout().lock();
+    while !closed.load(Ordering::Relaxed) && output.write_all(chunk.as_bytes()).is_ok() {}
 }
 
 fn say(message: Value) {
