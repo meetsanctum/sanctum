@@ -18,3 +18,5 @@ CODE_OF_CONDUCT.md
 # The Assistant eval's runs and baselines, written as each run ends.
 apps/core/eval/runs
 apps/core/eval/baselines
+# Cargo's build output
+/target

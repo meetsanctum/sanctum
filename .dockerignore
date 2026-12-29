@@ -6,6 +6,7 @@
 **/.next
 **/.turbo
 **/coverage
+target
 **/.env
 **/.env.*
 # The website's published settings, encrypted: Railway's builder reads this

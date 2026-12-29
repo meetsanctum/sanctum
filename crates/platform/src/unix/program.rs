@@ -1,0 +1,122 @@
+//! Each program joins the process group of a small guard, a shell that waits
+//! for its standard input to close. Only this process holds the other end, so
+//! the system closes it however this process ends, and the guard then ends the
+//! group. Neither system does that for a program's descendants by itself.
+
+use std::io::{self, Read};
+use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Mutex, PoisonError};
+
+use crate::program::Ending;
+
+/// Ignores what asks a group to stop, says it is ready, waits, ends the group.
+const GUARD: &str = "trap '' HUP INT QUIT TERM; echo; read -r _; kill -s KILL 0";
+
+/// macOS marks a new pipe close-on-exec only after making it, so a program
+/// started meanwhile on another thread could hold a guard's pipe open.
+static SPAWNING: Mutex<()> = Mutex::new(());
+
+/// Leads the group. Its id names the group and stays taken until it is reaped
+/// here, so a signal to the group reaches nothing else.
+struct Guard(Child);
+
+impl Guard {
+    fn start() -> io::Result<Self> {
+        let mut guard = Self(
+            Command::new("/bin/sh")
+                .args(["-c", GUARD])
+                .env_clear()
+                .current_dir("/")
+                .process_group(0)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()?,
+        );
+        // Until it has said so, being asked to stop would end it.
+        let ready = guard.0.stdout.take().expect("standard output is piped");
+        { ready }.read_exact(&mut [0])?;
+        Ok(guard)
+    }
+
+    fn group(&self) -> libc::pid_t {
+        self.0.id() as libc::pid_t
+    }
+
+    fn signal(&self, signal: libc::c_int) {
+        // SAFETY: kill takes no pointers; a negative id names the group.
+        unsafe { libc::kill(-self.group(), signal) };
+    }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.signal(libc::SIGKILL);
+        let _ = self.0.wait();
+    }
+}
+
+/// A program and its descendants. Dropping it ends them.
+pub struct Tree {
+    guard: Guard,
+    /// Not reaped while the tree exists, so still the program's.
+    program: libc::pid_t,
+}
+
+impl Tree {
+    pub fn ask(&self) {
+        self.guard.signal(libc::SIGTERM);
+    }
+
+    pub fn kill(&self) {
+        self.guard.signal(libc::SIGKILL);
+        // In case the program left the group.
+        // SAFETY: kill takes no pointers, and the id is still the program's.
+        unsafe { libc::kill(self.program, libc::SIGKILL) };
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        self.kill();
+    }
+}
+
+pub fn spawn(mut command: Command) -> io::Result<(Tree, Child)> {
+    let _spawning = SPAWNING.lock().unwrap_or_else(PoisonError::into_inner);
+    // Before the program, so there is no moment at which it has no guard.
+    let guard = Guard::start()?;
+    let child = command.process_group(guard.group()).spawn()?;
+    let program = child.id() as libc::pid_t;
+    Ok((Tree { guard, program }, child))
+}
+
+/// Waits for the program to exit without reaping it, so its id stays its own
+/// until the rest of its tree is ended.
+pub fn await_exit(child: &mut Child) {
+    loop {
+        // SAFETY: an all-zero siginfo_t is a valid value for waitid to fill.
+        let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+        // SAFETY: `info` outlives the call, which writes only to it.
+        let result = unsafe {
+            libc::waitid(
+                libc::P_PID,
+                child.id() as libc::id_t,
+                &mut info,
+                libc::WEXITED | libc::WNOWAIT,
+            )
+        };
+        if result == 0 || io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return;
+        }
+    }
+}
+
+pub fn ending(status: ExitStatus) -> Ending {
+    match (status.code(), status.signal()) {
+        (Some(code), _) => Ending::Code(code),
+        (None, Some(signal)) => Ending::Signal(signal),
+        (None, None) => Ending::Unknown,
+    }
+}

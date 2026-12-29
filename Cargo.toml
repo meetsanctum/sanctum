@@ -1,0 +1,31 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+libc = "0.2"
+windows-sys = "0.101"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+# Only crates/platform allows it, for the system calls std doesn't make.
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+# The programs run on small machines all the time: small before fast.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
