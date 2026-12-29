@@ -139,6 +139,12 @@ impl Manager {
     /// [`io::ErrorKind::AddrInUse`] while another manager has the folder,
     /// which is left as it is.
     pub fn new(settings: &Settings) -> io::Result<Self> {
+        if !settings.plain_http {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "--plain-http is required: this manager serves no HTTPS certificates",
+            ));
+        }
         for (what, path) in [("Node", &settings.node), ("the core", &settings.core)] {
             if !path.is_file() {
                 return Err(io::Error::new(
@@ -162,13 +168,6 @@ impl Manager {
             host_id: state::host_id(&folders.state_file())?,
             started: Instant::now(),
         };
-        let server = server::serve(
-            listener,
-            &path,
-            Arc::new(move |request: &_| api::answer(&facts, request)),
-        )?;
-        say!("answering the core at {}", path.display());
-        say!("logs are in {}", folders.logs().display());
         let timing = settings.timing;
         let kept = |name, program| {
             Kept::new(
@@ -202,6 +201,14 @@ impl Manager {
                 "background.log",
             )?,
         ];
+        let core_log = Log::open(folders.logs().join("core.log"))?;
+        let server = server::serve(
+            listener,
+            &path,
+            Arc::new(move |request: &_| api::answer(&facts, request)),
+        )?;
+        say!("answering the core at {}", path.display());
+        say!("logs are in {}", folders.logs().display());
         let (sender, events) = mpsc::channel();
         Ok(Self {
             server,
@@ -209,7 +216,7 @@ impl Manager {
             events,
             timing,
             core: kept("the core", core_program(settings, &folders)),
-            core_log: Log::open(folders.logs().join("core.log"))?,
+            core_log,
             core_input: None,
             groups,
         })
@@ -268,9 +275,18 @@ impl Manager {
             self.core_log.follow(pipes.stderr);
         }
         for group in &mut self.groups {
+            if group.program.due().is_none_or(|due| due > Instant::now()) {
+                continue;
+            }
             let priority = group.priority;
-            if let Some(pipes) = group.program.start_if_due(ended(Which::Group(priority)))
-                && let Err(error) = group.listen(pipes, self.sender.clone())
+            let (output_done, output_closed) = mpsc::channel::<()>();
+            let ended = ended(Which::Group(priority));
+            if let Some(pipes) = group.program.start_if_due(move |serial, ending| {
+                // All messages sent by the reader precede the exit event.
+                // A child holding stdout open cannot delay a restart forever.
+                let _ = output_closed.recv_timeout(LAST_OUTPUT);
+                ended(serial, ending);
+            }) && let Err(error) = group.listen(pipes, self.sender.clone(), output_done)
             {
                 say!("can't talk to {}: {error}", group.program.name);
             }
@@ -361,11 +377,18 @@ impl Manager {
 
 impl Group {
     /// Takes the pipes of the program just started.
-    fn listen(&mut self, pipes: Pipes, events: Sender<Event>) -> io::Result<()> {
+    fn listen(
+        &mut self,
+        pipes: Pipes,
+        events: Sender<Event>,
+        output_done: Sender<()>,
+    ) -> io::Result<()> {
         self.log.follow(pipes.stderr);
         self.input = pipes.stdin.map(Input::new).transpose()?;
         let (priority, serial, log) = (self.priority, pipes.serial, &self.log);
         log.read_whole(pipes.stdout, move |log, line| {
+            // Dropped only after the reader has forwarded its last message.
+            let _output_done = &output_done;
             match serde_json::from_slice::<Said>(line) {
                 Ok(said) => {
                     let _ = events.send(Event::Said(priority, serial, said.harmless()));

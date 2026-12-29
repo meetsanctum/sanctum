@@ -79,7 +79,13 @@ fn group() {
         if let Some(start) = command.get("start") {
             let id = start["id"].as_str().unwrap();
             match id {
-                "crash" => std::process::exit(5),
+                "crash" => {
+                    for n in 0..512 {
+                        say(json!({ "log": { "id": id, "line": format!("last {n}") } }));
+                    }
+                    say(json!({ "ended": { "id": id, "code": 7, "reason": "app finished" } }));
+                    std::process::exit(5);
+                }
                 "hang" => hang = true,
                 _ => {}
             }

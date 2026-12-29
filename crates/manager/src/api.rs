@@ -107,3 +107,154 @@ fn status() -> Value {
         "services": [],
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    fn ask(method: &str, path: &str) -> Response {
+        answer(
+            &Facts {
+                host_id: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73".into(),
+                started: Instant::now() - Duration::from_secs(3),
+            },
+            &Request {
+                method: method.into(),
+                path: path.into(),
+                query: String::new(),
+                body: Vec::new(),
+            },
+        )
+    }
+
+    fn body(response: Response) -> Value {
+        assert_eq!(response.status, 200);
+        serde_json::from_str(&response.body.unwrap()).unwrap()
+    }
+
+    #[test]
+    fn health_names_the_manager_and_its_uptime() {
+        let health = body(ask("GET", "/api/health"));
+        assert_eq!(health["service"], "manager");
+        assert_eq!(health["status"], "ok");
+        assert_eq!(health["version"], env!("CARGO_PKG_VERSION"));
+        assert!(health["uptimeSeconds"].as_u64().unwrap() >= 3);
+    }
+
+    #[test]
+    fn the_host_id_and_capabilities_have_the_shapes_the_core_reads() {
+        assert_eq!(
+            body(ask("GET", "/api/host")),
+            json!({ "id": "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73" })
+        );
+        assert_eq!(
+            body(ask("GET", "/api/capabilities")),
+            json!({
+                "appContainers": false,
+                "memoryLimits": false,
+                "discovery": false,
+                "lan": false,
+                "portRanges": false,
+                "deletesData": false,
+                "reserves": false,
+            })
+        );
+    }
+
+    #[test]
+    fn status_includes_the_readings_and_explicit_nulls_the_core_reads() {
+        let status = body(ask("GET", "/api/host/status"));
+        for key in ["os", "hostname"] {
+            assert!(status[key].is_string() || status[key].is_null(), "{key}");
+        }
+        assert_eq!(status["architecture"], std::env::consts::ARCH);
+        assert!(status["processor"]["cores"].as_u64().unwrap() > 0);
+        assert_eq!(
+            status,
+            json!({
+                "channel": "dev",
+                "model": null,
+                "os": status["os"],
+                "architecture": status["architecture"],
+                "uptimeSeconds": null,
+                "hostname": status["hostname"],
+                "memory": null,
+                "storage": null,
+                "processor": {
+                    "cores": status["processor"]["cores"],
+                    "usage": null,
+                    "mhz": null,
+                    "celsius": null,
+                },
+                "power": null,
+                "network": null,
+                "clock": null,
+                "services": [],
+            })
+        );
+    }
+
+    #[test]
+    fn empty_catalogs_and_updates_are_returned_in_their_envelopes() {
+        for (path, expected) in [
+            ("/api/host/history", json!({ "points": [] })),
+            (
+                "/api/update",
+                json!({ "channel": "dev", "update": null, "download": null }),
+            ),
+            (
+                "/api/update/versions",
+                json!({ "channel": "dev", "versions": [] }),
+            ),
+            ("/api/services", json!({ "services": [] })),
+            (
+                "/api/services/zigbee2mqtt/coordinator",
+                json!({ "candidates": [] }),
+            ),
+            ("/api/apps/staged", json!({ "apps": {} })),
+            ("/api/apps/updates", json!({ "updates": {} })),
+            (
+                "/api/apps/sanctum.example/update/kept",
+                json!({ "kept": null }),
+            ),
+        ] {
+            assert_eq!(body(ask("GET", path)), expected, "{path}");
+        }
+        for path in [
+            "/api/services/mosquitto/apps/sanctum.example",
+            "/api/services/mosquitto/core",
+            "/api/services/mosquitto/data",
+        ] {
+            assert_eq!(ask("DELETE", path), Response::empty());
+        }
+    }
+
+    #[test]
+    fn unsupported_operations_return_the_status_and_error_the_core_reads() {
+        for (method, path, status) in [
+            ("GET", "/api/host/writeout", 503),
+            ("POST", "/api/host/restart", 409),
+            ("POST", "/api/host/shutdown", 409),
+            ("GET", "/api/host/space", 503),
+            ("POST", "/api/host/space/free", 503),
+            ("PUT", "/api/displays", 503),
+            ("POST", "/api/update", 503),
+            ("PUT", "/api/services/mosquitto", 404),
+            ("PUT", "/api/apps/sanctum.example/container", 503),
+            ("PUT", "/api/claimed", 404),
+            ("POST", "/api/certificate", 404),
+            ("POST", "/api/host", 404),
+            ("GET", "/api/unknown", 404),
+        ] {
+            let response = ask(method, path);
+            assert_eq!(response.status, status, "{method} {path}");
+            let body: Value = serde_json::from_str(&response.body.unwrap()).unwrap();
+            assert!(!body["error"].as_str().unwrap().is_empty(), "{path}");
+            if path == "/api/displays" {
+                assert_eq!(body["code"], "unavailable");
+            }
+        }
+    }
+}

@@ -9,7 +9,7 @@ use sanctum_manager::{AppEvent, Manager, Settings, Timing, vital};
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
-Usage: sanctum run --node <program> --core <file> [options]
+Usage: sanctum run --node <program> --core <file> --plain-http [options]
 
   --node <program>       the Node program that runs the core
   --core <file>          the core's built entry file

@@ -389,8 +389,14 @@ fn every_app_of_a_group_that_crashes_is_said_to_have_ended_and_the_group_comes_b
 
     let mut ended: Vec<String> = (0..3)
         .map(|_| match manager.event() {
-            AppEvent::Ended { id, reason, .. } => {
-                assert!(reason.contains("exit code 5"), "{reason}");
+            AppEvent::Ended { id, code, reason } => {
+                if id == "crash" {
+                    assert_eq!(code, Some(7));
+                    assert_eq!(reason, "app finished");
+                } else {
+                    assert_eq!(code, None);
+                    assert!(reason.contains("exit code 5"), "{reason}");
+                }
                 id
             }
             event => panic!("{event:?}"),
@@ -398,6 +404,13 @@ fn every_app_of_a_group_that_crashes_is_said_to_have_ended_and_the_group_comes_b
         .collect();
     ended.sort();
     assert_eq!(ended, ["crash", "one", "two"]);
+    let log = std::fs::read_to_string(folder.data().join("logs/background.log")).unwrap();
+    for n in 0..512 {
+        assert!(
+            log.contains(&format!("crash: last {n}\n")),
+            "missing line {n}"
+        );
+    }
     let [one, two, other] = apps;
     one.assert_gone();
     two.assert_gone();
@@ -436,6 +449,9 @@ fn a_group_that_does_not_end_with_its_input_is_ended() {
 /// The arguments of `sanctum run` for these settings.
 fn arguments(settings: &Settings) -> Vec<std::ffi::OsString> {
     let mut arguments: Vec<std::ffi::OsString> = vec!["run".into()];
+    if settings.plain_http {
+        arguments.push("--plain-http".into());
+    }
     for (name, path) in [
         ("--data", &settings.data),
         ("--node", &settings.node),
@@ -450,6 +466,49 @@ fn arguments(settings: &Settings) -> Vec<std::ffi::OsString> {
 
 fn sanctum() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_sanctum"))
+}
+
+#[test]
+fn without_plain_http_it_fails_before_creating_the_data_folder() {
+    let folder = Folder::new();
+    let core = folder.0.join("core");
+    std::fs::write(&core, "").unwrap();
+
+    let output = Command::new(sanctum())
+        .args(["run", "--node"])
+        .arg(stand_in())
+        .arg("--core")
+        .arg(core)
+        .arg("--data")
+        .arg(folder.data())
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("--plain-http is required"), "{said}");
+    assert!(!folder.data().exists());
+}
+
+#[test]
+fn a_failed_log_open_leaves_the_folder_free_for_a_retry() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let settings = settings(&folder, &reports, "wait");
+    for name in ["apps.log", "background.log", "core.log"] {
+        let path = folder.data().join("logs").join(name);
+        if path.is_file() {
+            std::fs::remove_file(&path).unwrap();
+        }
+        std::fs::create_dir_all(&path).unwrap();
+
+        assert!(Manager::new(&settings).is_err());
+        std::fs::remove_dir(&path).unwrap();
+        let manager = Running::start(&settings);
+        let _running = reports.all(["core", "group", "group"]);
+        manager.stop();
+        std::fs::remove_file(path).unwrap();
+    }
 }
 
 /// `sanctum` started by std, so that it can be killed outright.

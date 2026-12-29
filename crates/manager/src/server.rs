@@ -277,15 +277,18 @@ mod tests {
         path: PathBuf,
         server: Option<Server>,
         release: mpsc::Sender<()>,
+        entered: mpsc::Receiver<()>,
     }
 
     impl Served {
         fn new(name: &str) -> Self {
             let path = std::env::temp_dir().join(format!("sm{}-{name}", std::process::id()));
             let (release, released) = mpsc::channel();
+            let (enter, entered) = mpsc::channel();
             let released = std::sync::Mutex::new(released);
             let handler = move |request: &Request| {
                 if request.path == "/slow" {
+                    enter.send(()).unwrap();
                     released.lock().unwrap().recv().unwrap();
                 }
                 Response::ok(serde_json::json!({
@@ -300,6 +303,7 @@ mod tests {
                 path,
                 server: Some(server),
                 release,
+                entered,
             }
         }
 
@@ -397,22 +401,22 @@ mod tests {
             .map(|_| {
                 let mut stream = served.connect();
                 stream.write_all(b"GET /slow HTTP/1.1\r\n\r\n").unwrap();
+                served.entered.recv_timeout(TRANSFER).unwrap();
                 stream
             })
             .collect();
-        // Every one of them is being answered, or has yet to be accepted.
-        thread::sleep(Duration::from_millis(200));
-
         let mut over = served.connect();
+        over.set_timeout(Some(Duration::from_secs(1))).unwrap();
         let mut answer = Vec::new();
-        let _ = over.read_to_end(&mut answer);
+        let closed = over.read_to_end(&mut answer);
 
-        assert!(answer.is_empty());
         for _ in &waiting {
             served.release.send(()).unwrap();
         }
         for stream in waiting {
             assert!(read_all(stream).starts_with("HTTP/1.1 200"));
         }
+        closed.expect("the extra connection must close before its transfer deadline");
+        assert!(answer.is_empty());
     }
 }
