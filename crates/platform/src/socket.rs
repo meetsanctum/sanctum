@@ -40,7 +40,8 @@ impl Listener {
     }
 }
 
-/// One connection. Reading ends with `Ok(0)` once the other end is closed.
+/// One connection. Reading ends with `Ok(0)` once the other end is closed, or
+/// once [`Stream::close`] has closed this one.
 pub struct Stream(sys::socket::Stream);
 
 impl Stream {
@@ -50,47 +51,58 @@ impl Stream {
     }
 
     /// Another handle on the same connection, so one thread can read while
-    /// another writes. The connection closes when every handle is dropped.
+    /// another writes. The connection closes when every handle is dropped, or
+    /// with [`Stream::close`].
     pub fn try_clone(&self) -> io::Result<Self> {
         self.0.try_clone().map(Self)
     }
 
-    /// How long one read or write may take before it fails with
-    /// [`io::ErrorKind::TimedOut`]; without a limit for `None`. It may not be
-    /// zero.
+    /// How long one read or write through this handle may take before it
+    /// fails with [`io::ErrorKind::TimedOut`]; without a limit for `None`. It
+    /// may not be zero. A handle cloned from this one starts with the same.
     pub fn set_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
         sys::socket::set_timeout(&mut self.0, timeout)
+    }
+
+    /// Ends the connection for every handle on it, also while other threads
+    /// read or write: a read, under way or later, ends with `Ok(0)`, and a
+    /// write fails. The other end still gets what was written, and then the
+    /// end. Closing again, or after the other end has gone, is fine.
+    pub fn close(&self) -> io::Result<()> {
+        self.0.close()
     }
 }
 
 impl Read for Stream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        if buffer.is_empty() {
+        if buffer.is_empty() || self.0.is_closed() {
             return Ok(0);
         }
         match self.0.read(buffer) {
+            // Ended by `close`, which ran meanwhile.
+            Err(_) if self.0.is_closed() => Ok(0),
             // The other end went without reading what was sent to it: Linux
             // says so where the others just end, after what it had sent.
             Err(error) if error.kind() == io::ErrorKind::ConnectionReset => Ok(0),
-            read => read.map_err(timed_out),
+            read => read,
         }
     }
 }
 
 impl Write for Stream {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        self.0.write(buffer).map_err(timed_out)
+        if self.0.is_closed() {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        match self.0.write(buffer) {
+            Ok(written) if written == buffer.len() => Ok(written),
+            // `close` cut it short, whatever the system makes of that.
+            _ if self.0.is_closed() => Err(io::ErrorKind::BrokenPipe.into()),
+            written => written,
+        }
     }
 
     fn flush(&mut self) -> io::Result<()> {
         self.0.flush()
     }
-}
-
-/// Unix says a time limit ran out as a socket that would block.
-fn timed_out(error: io::Error) -> io::Error {
-    if error.kind() == io::ErrorKind::WouldBlock {
-        return io::ErrorKind::TimedOut.into();
-    }
-    error
 }
