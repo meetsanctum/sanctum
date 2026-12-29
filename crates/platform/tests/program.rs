@@ -6,10 +6,14 @@ mod support;
 
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
+#[cfg(unix)]
+use std::{io::BufReader, thread};
 
 use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{Listener, Stream};
 use support::{Folder, Killed, Reports, SOON, assert_gone, command, program, start, wait_for_line};
+#[cfg(unix)]
+use support::{forker, wait_for_forking};
 
 /// How a program that did as asked ends.
 fn asked_to_stop() -> Ending {
@@ -321,4 +325,49 @@ fn another_start_replaces_what_a_killed_listener_left() {
     let second = Listener::bind(&socket).unwrap();
     let _client = Stream::connect(&socket).unwrap();
     second.accept().unwrap();
+}
+
+/// A moment within the first ten milliseconds, another for each `run`.
+#[cfg(unix)]
+fn moment(run: u64) -> Duration {
+    Duration::from_micros(run % 20 * 500)
+}
+
+#[test]
+#[cfg(unix)]
+fn nothing_of_a_group_is_left_once_waiting_for_it_returns() {
+    // Often enough to meet a process half forked as the group is signalled,
+    // which one end in ten or so does.
+    for run in 0..60 {
+        let forker = match run % 2 {
+            0 => forker(""),
+            _ => forker("").ends_with_input(),
+        };
+        let started = start(forker);
+        let mut output = BufReader::new(started.stdout);
+        wait_for_forking(&mut output);
+        thread::sleep(moment(run / 2));
+
+        started.running.end();
+        started.running.wait();
+
+        assert_gone(output, SOON / 2);
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn a_guard_leaves_nothing_of_a_group_that_forks_as_its_parent_is_killed() {
+    let folder = Folder::new();
+    // A group signalled once keeps a process nearly every time.
+    for run in 0..15 {
+        let mut owner = Killed(command("forking-owner", &folder.0).spawn().unwrap());
+        let mut output = BufReader::new(owner.0.stdout.take().unwrap());
+        wait_for_forking(&mut output);
+        thread::sleep(moment(run));
+
+        owner.0.kill().unwrap();
+
+        assert_gone(output, SOON / 2);
+    }
 }
