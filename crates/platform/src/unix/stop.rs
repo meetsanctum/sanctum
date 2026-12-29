@@ -8,9 +8,26 @@ use std::sync::atomic::{AtomicI32, Ordering};
 static WAKE: AtomicI32 = AtomicI32::new(-1);
 
 extern "C" fn asked(_: libc::c_int) {
-    // SAFETY: write may be called in a signal handler, and reads one byte of a
-    // constant.
-    unsafe { libc::write(WAKE.load(Ordering::Relaxed), [0u8].as_ptr().cast(), 1) };
+    // The handler interrupts a thread that may be about to read its last
+    // error, which a write that fails would replace.
+    // SAFETY: the pointer is this thread's errno, and write, which reads one
+    // byte of a constant, may be called in a signal handler.
+    unsafe {
+        let errno = errno();
+        let kept = *errno;
+        libc::write(WAKE.load(Ordering::Relaxed), [0u8].as_ptr().cast(), 1);
+        *errno = kept;
+    }
+}
+
+/// Where this thread's last error is kept.
+fn errno() -> *mut libc::c_int {
+    #[cfg(target_os = "macos")]
+    // SAFETY: takes no argument.
+    return unsafe { libc::__error() };
+    #[cfg(not(target_os = "macos"))]
+    // SAFETY: takes no argument.
+    return unsafe { libc::__errno_location() };
 }
 
 pub struct Requests(PipeReader);
@@ -48,4 +65,20 @@ pub fn listen() -> io::Result<Requests> {
         }
     }
     Ok(Requests(reader))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_handler_leaves_the_interrupted_thread_its_last_error() {
+        // Nothing listens, so the handler's write fails.
+        // SAFETY: the pointer is this thread's errno.
+        unsafe { *errno() = libc::EINTR };
+
+        asked(libc::SIGTERM);
+
+        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::EINTR));
+    }
 }
