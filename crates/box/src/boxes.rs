@@ -1,0 +1,180 @@
+//! The boxes of one program, each on a thread of its own.
+
+use std::collections::HashMap;
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use crate::ending::Ending;
+use crate::engine::Engine;
+use crate::inbox::Inbox;
+use crate::output::Output;
+use crate::protocol::{Start, Stop};
+use crate::sealed;
+
+/// The most boxes in one program.
+const BOXES: usize = 64;
+/// The stack of a box's thread: the engine's, and room for the calls it makes.
+const STACK: usize = crate::config::STACK + 512 * 1024;
+
+pub struct Boxes(Arc<Shared>);
+
+struct Shared {
+    engine: Engine,
+    output: Output,
+    running: Mutex<HashMap<String, Arc<Inbox>>>,
+    ended: Condvar,
+}
+
+impl Boxes {
+    pub fn new(engine: Engine, output: Output) -> Self {
+        Self(Arc::new(Shared {
+            engine,
+            output,
+            running: Mutex::default(),
+            ended: Condvar::new(),
+        }))
+    }
+
+    /// Starts an app. What becomes of it goes to the output.
+    pub fn start(&self, app: Start) -> Result<(), String> {
+        let id = app.id.clone();
+        let inbox = Arc::new(Inbox::default());
+        {
+            let mut running = self.0.lock();
+            if running.contains_key(&id) {
+                return Err(format!("{id} runs already"));
+            }
+            if running.len() >= BOXES {
+                return Err(format!("{BOXES} boxes run already"));
+            }
+            running.insert(id.clone(), Arc::clone(&inbox));
+        }
+        let shared = Arc::clone(&self.0);
+        let thread = thread::Builder::new()
+            .name("box".into())
+            .stack_size(STACK)
+            .spawn(move || {
+                let id = app.id.clone();
+                // A mistake of this program's own ends the box it happened in.
+                // Everything of that box goes with it; what boxes share is
+                // whole after every step, also where a lock was held.
+                let ran = panic::catch_unwind(AssertUnwindSafe(|| {
+                    sealed::run(&shared.engine, app, &shared.output, &inbox)
+                }));
+                let ending = ran.unwrap_or_else(|panic| Ending::panicked(&*panic));
+                shared.over(&id, ending);
+            });
+        if let Err(error) = thread {
+            self.0
+                .over(&id, Ending::failed(format!("No thread for it: {error}")));
+        }
+        Ok(())
+    }
+
+    /// Stops an app. One that has ended meanwhile has said so.
+    pub fn stop(&self, stop: Stop) {
+        if let Some(inbox) = self.0.lock().get(&stop.id) {
+            inbox.stop(Duration::from_millis(stop.within_ms.into()));
+        }
+    }
+
+    /// Stops every app, and waits at most `limit` for them.
+    pub fn stop_all(&self, within: Duration, limit: Duration) {
+        let running = self.0.lock();
+        for inbox in running.values() {
+            inbox.stop(within);
+        }
+        let _ = self
+            .0
+            .ended
+            .wait_timeout_while(running, limit, |running| !running.is_empty());
+    }
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, Arc<Inbox>>> {
+        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn over(&self, id: &str, ending: Ending) {
+        let mut running = self.lock();
+        running.remove(id);
+        // Under the lock, so that a new start of the app reports after it.
+        self.output.ended(id, ending);
+        self.ended.notify_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, BufRead, BufReader};
+    use std::path::Path;
+    use std::sync::mpsc;
+    use std::time::Instant;
+
+    use super::*;
+
+    fn start(folder: &Path, id: &str, bundle: &str) -> Start {
+        let package = folder.join(id);
+        std::fs::create_dir_all(package.join("dist")).unwrap();
+        std::fs::write(package.join("sanctum-app.json"), "{}").unwrap();
+        std::fs::write(package.join("dist/box.js"), bundle).unwrap();
+        Start {
+            id: id.into(),
+            package,
+            core: folder.join("core.sock"),
+            memory_mb: 64,
+        }
+    }
+
+    #[test]
+    fn a_panic_ends_its_own_box_and_no_other() {
+        let folder = std::env::temp_dir().join(format!("box-panic-{}", std::process::id()));
+        let (reader, writer) = io::pipe().unwrap();
+        let (output, writing) = Output::start(writer).unwrap();
+        let boxes = Boxes::new(Engine::load().unwrap(), output);
+        let (said, lines) = mpsc::channel();
+        thread::spawn(move || {
+            for line in BufReader::new(reader).lines().map_while(Result::ok) {
+                let _ = said.send(line);
+            }
+        });
+        let hears = |what: &str| {
+            let line = lines.recv_timeout(Duration::from_secs(19)).unwrap();
+            assert_eq!(line, what);
+        };
+
+        let steady = "const box = sanctumBox; box.listen((event) => box.end(0, event.type));";
+        boxes.start(start(&folder, "steady", steady)).unwrap();
+        hears(r#"{"started":{"id":"steady"}}"#);
+        // In a call of the engine's, which has the engine's frames above it.
+        let panics = format!(
+            "const box = sanctumBox; box.listen(() => {{ try {{ box.log('{}'); }} catch {{}} }});
+             box.setTimer(0);",
+            crate::calls::PANIC
+        );
+        // The same app again: nothing of the first is in its way.
+        for _ in 0..2 {
+            boxes.start(start(&folder, "panics", &panics)).unwrap();
+            hears(r#"{"started":{"id":"panics"}}"#);
+            hears(concat!(
+                r#"{"ended":{"id":"panics","code":1,"#,
+                r#""reason":"The box program failed: as the test asked"}}"#
+            ));
+        }
+        boxes.stop(Stop {
+            id: "steady".into(),
+            within_ms: 1_000,
+        });
+        hears(r#"{"ended":{"id":"steady","code":0,"reason":"stop"}}"#);
+
+        let since = Instant::now();
+        boxes.stop_all(Duration::ZERO, Duration::from_secs(5));
+        assert!(since.elapsed() < Duration::from_secs(5));
+        drop(boxes);
+        writing.join().unwrap();
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}

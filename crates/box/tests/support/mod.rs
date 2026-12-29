@@ -1,0 +1,252 @@
+//! Drives the program as the manager does, with an app per test and the test
+//! as its core.
+
+// Each test binary uses a part of this.
+#![allow(dead_code)]
+
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use sanctum_platform::socket::{Listener, Stream};
+use serde_json::{Value, json};
+
+/// How long anything may take that isn't measured.
+pub const SOON: Duration = Duration::from_secs(19);
+
+/// The app of a test that has one.
+pub const APP: &str = "sanctum.example";
+
+/// A folder of its own, removed when dropped. Short, as socket paths must be.
+pub struct Folder(PathBuf);
+
+impl Folder {
+    pub fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let next = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("sb{}-{next}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    pub fn join(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+
+    /// An app's package with `bundle` as its code.
+    pub fn package(&self, id: &str, bundle: &str) -> PathBuf {
+        let package = self.join(id);
+        fs::create_dir_all(package.join("dist")).unwrap();
+        fs::write(package.join("dist/box.js"), bundle).unwrap();
+        let manifest = json!({ "id": id, "version": "1.0.0" }).to_string();
+        fs::write(package.join("sanctum-app.json"), manifest).unwrap();
+        package
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// How a box ended.
+#[derive(Debug, PartialEq)]
+pub struct Ended {
+    pub code: i64,
+    pub reason: String,
+}
+
+pub struct Program {
+    pub child: Child,
+    pub folder: Folder,
+    input: Option<ChildStdin>,
+    reports: Receiver<Value>,
+    /// The log lines passed over, with the app that logged each.
+    pub logs: Vec<(String, String)>,
+    /// Reports of other apps, met while waiting for one's.
+    others: Vec<Value>,
+}
+
+impl Program {
+    pub fn new() -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sanctum-box"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let output = BufReader::new(child.stdout.take().unwrap());
+        let (sender, reports) = mpsc::channel();
+        thread::spawn(move || {
+            for line in output.lines().map_while(Result::ok) {
+                let _ = sender.send(serde_json::from_str(&line).unwrap());
+            }
+        });
+        Self {
+            input: child.stdin.take(),
+            child,
+            folder: Folder::new(),
+            reports,
+            logs: Vec::new(),
+            others: Vec::new(),
+        }
+    }
+
+    /// A program that runs `bundle` as its one app.
+    pub fn with(bundle: &str) -> Self {
+        let mut program = Self::new();
+        program.start(APP, bundle);
+        program
+    }
+
+    pub fn say(&mut self, line: &str) {
+        writeln!(self.input.as_mut().unwrap(), "{line}").unwrap();
+    }
+
+    pub fn close_input(&mut self) {
+        self.input = None;
+    }
+
+    pub fn start(&mut self, id: &str, bundle: &str) {
+        self.start_with(id, bundle, 64);
+    }
+
+    pub fn start_with(&mut self, id: &str, bundle: &str, memory_mb: u32) {
+        let package = self.folder.package(id, bundle);
+        self.start_package(id, &package, memory_mb);
+    }
+
+    pub fn start_package(&mut self, id: &str, package: &Path, memory_mb: u32) {
+        let core = self.folder.join("core");
+        let start = json!({ "id": id, "package": package, "core": core, "memoryMb": memory_mb });
+        self.say(&json!({ "start": start }).to_string());
+    }
+
+    pub fn stop(&mut self, id: &str, within_ms: u32) {
+        self.say(&json!({ "stop": { "id": id, "withinMs": within_ms } }).to_string());
+    }
+
+    /// The next report of this kind about this app.
+    fn report(&mut self, kind: &str, id: &str) -> Value {
+        let until = Instant::now() + SOON;
+        let is_it = |report: &Value| report[kind]["id"] == id;
+        if let Some(at) = self.others.iter().position(is_it) {
+            return self.others.remove(at)[kind].take();
+        }
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let mut report = match self.reports.recv_timeout(left) {
+                Ok(report) => report,
+                Err(RecvTimeoutError::Timeout) => {
+                    panic!("no {kind} of {id}: {:?} {:?}", self.logs, self.others)
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    panic!("the program ended before {kind} of {id}: {:?}", self.logs)
+                }
+            };
+            if let Some(log) = report.get("log") {
+                let text = |name: &str| log[name].as_str().unwrap().to_owned();
+                self.logs.push((text("id"), text("line")));
+            }
+            if is_it(&report) {
+                return report[kind].take();
+            }
+            if report.get("log").is_none() {
+                self.others.push(report);
+            }
+        }
+    }
+
+    pub fn started(&mut self, id: &str) {
+        self.report("started", id);
+    }
+
+    pub fn ended(&mut self, id: &str) -> Ended {
+        let ended = self.report("ended", id);
+        Ended {
+            code: ended["code"].as_i64().unwrap(),
+            reason: ended["reason"].as_str().unwrap().to_owned(),
+        }
+    }
+
+    /// The next line this app logs, or logged before without being asked for.
+    pub fn log(&mut self, id: &str) -> String {
+        if let Some(at) = self.logs.iter().position(|(from, _)| from == id) {
+            return self.logs.remove(at).1;
+        }
+        self.report("log", id);
+        self.logs.pop().unwrap().1
+    }
+
+    /// What the app in `bundle` evaluates to: it says so in its log as JSON.
+    pub fn answer(&mut self) -> Value {
+        serde_json::from_str(&self.log(APP)).unwrap()
+    }
+
+    /// Waits for the program itself to end.
+    pub fn exited(&mut self, limit: Duration) -> bool {
+        let until = Instant::now() + limit;
+        while Instant::now() < until {
+            if self.child.try_wait().unwrap().is_some() {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        false
+    }
+}
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// How an app with this bundle ends.
+pub fn end_of(bundle: &str) -> Ended {
+    Program::with(bundle).ended(APP)
+}
+
+/// What an expression evaluates to in a box, passed as JSON.
+pub fn evaluate(code: &str) -> Value {
+    Program::with(&format!(
+        "const box = sanctumBox; box.listen(() => {{}});
+         box.log(JSON.stringify((() => {{ {code} }})()));"
+    ))
+    .answer()
+}
+
+/// The core's end: connections to the socket the program was told of.
+pub struct Core(Receiver<Stream>);
+
+impl Core {
+    pub fn listen(program: &Program) -> Self {
+        let listener = Listener::bind(program.folder.join("core")).unwrap();
+        let (sender, accepted) = mpsc::channel();
+        thread::spawn(move || {
+            while let Ok(stream) = listener.accept() {
+                if sender.send(stream).is_err() {
+                    break;
+                }
+            }
+        });
+        Self(accepted)
+    }
+
+    pub fn accept(&self) -> Stream {
+        self.0.recv_timeout(SOON).expect("no connection")
+    }
+}
+
+/// Reads exactly this much.
+pub fn read(stream: &mut Stream, length: usize) -> Vec<u8> {
+    let mut bytes = vec![0; length];
+    stream.read_exact(&mut bytes).unwrap();
+    bytes
+}
