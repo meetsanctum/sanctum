@@ -87,6 +87,16 @@ fn group() {
             say(json!({ "started": { "id": id } }));
             say(json!({ "log": { "id": id, "line": "up" } }));
             println!("not a message");
+            if id == "forger" {
+                // As an app might write, to pass for another or for the
+                // manager.
+                let forged = "boom\nsanctum.other: forged\u{1b}[2J";
+                say(json!({ "log": { "id": id, "line": forged } }));
+                say(json!({ "log": { "id": id, "line": "x".repeat(70_000) } }));
+                say(json!({ "log": { "id": id, "line": "after it" } }));
+                let reason = "gone\r\nsanctum: \u{1b}[31mstopped";
+                say(json!({ "ended": { "id": id, "code": 1, "reason": reason } }));
+            }
         } else if let Some(stop) = command.get("stop") {
             let id = stop["id"].as_str().unwrap();
             let reason = format!("stopped within {}", stop["withinMs"]);

@@ -1,5 +1,10 @@
 //! The two programs apps run in, and what the manager says to one and hears
-//! from it: a JSON object a line, both ways.
+//! from it: a JSON object a line, both ways. That a line from the program is
+//! 64 KB at most, its newline included, is part of the agreement: a longer one
+//! is left out.
+//!
+//! What an app wrote comes through here, and is made harmless here, before
+//! anything logs or prints it.
 
 use std::io::Write;
 use std::process::ChildStdin;
@@ -61,6 +66,75 @@ pub enum Said {
         id: String,
         line: String,
     },
+}
+
+impl Said {
+    /// With nothing in it that could do harm in a log or a terminal. An id,
+    /// which is the manager's own said back, stays as it is.
+    pub fn harmless(self) -> Self {
+        let id = |id: String| id.escape_default().to_string();
+        match self {
+            Self::Started { id: app } => Self::Started { id: id(app) },
+            Self::Ended {
+                id: app,
+                code,
+                reason,
+            } => {
+                let app = id(app);
+                Self::Ended {
+                    reason: harmless(&app, &reason),
+                    id: app,
+                    code,
+                }
+            }
+            Self::Log { id: app, line } => {
+                let app = id(app);
+                Self::Log {
+                    line: harmless(&app, &line),
+                    id: app,
+                }
+            }
+        }
+    }
+}
+
+/// Whether a terminal or a log viewer may start a new line at `c`.
+fn breaks(c: char) -> bool {
+    matches!(
+        c,
+        '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+    )
+}
+
+/// Whether `c` changes which way the writing around it runs.
+fn turns(c: char) -> bool {
+    matches!(
+        c,
+        '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+    )
+}
+
+/// `text`, which the app `id` wrote: every line of it after the first starts
+/// with the id, so that none passes for another's, and whatever else could
+/// move the cursor or turn the writing around is spelled out.
+fn harmless(id: &str, text: &str) -> String {
+    let mut safe = String::with_capacity(text.len());
+    let mut characters = text.trim_end_matches(breaks).chars().peekable();
+    while let Some(c) = characters.next() {
+        if c == '\r' && characters.peek() == Some(&'\n') {
+            continue;
+        }
+        if breaks(c) {
+            safe.push('\n');
+            safe.push_str(id);
+            safe.push_str(": ");
+        } else if c != '\t' && (c.is_control() || turns(c)) {
+            safe.extend(c.escape_unicode());
+        } else {
+            safe.push(c);
+        }
+    }
+    safe
 }
 
 /// What happened to an app.
@@ -132,6 +206,37 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&stop).unwrap(),
             r#"{"stop":{"id":"sanctum.example","withinMs":500}}"#
+        );
+    }
+
+    #[test]
+    fn a_line_an_app_forges_stays_its_own() {
+        assert_eq!(
+            harmless("one", "up\nsanctum.other: forged"),
+            "up\none: sanctum.other: forged"
+        );
+        for (break_, text) in [
+            "\r", "\r\n", "\u{b}", "\u{c}", "\u{85}", "\u{2028}", "\u{2029}",
+        ]
+        .map(|break_| (break_, format!("a{break_}b")))
+        {
+            assert_eq!(harmless("one", &text), "a\none: b", "{break_:?}");
+        }
+    }
+
+    #[test]
+    fn what_could_move_the_cursor_or_turn_the_writing_is_spelled_out() {
+        assert_eq!(
+            harmless("one", "\u{1b}[2Jgone\u{8}\0 \u{202e}txt\u{2066}"),
+            r"\u{1b}[2Jgone\u{8}\u{0} \u{202e}txt\u{2066}"
+        );
+    }
+
+    #[test]
+    fn a_stack_stays_readable() {
+        assert_eq!(
+            harmless("one", "Error: no\n\tat a (a.js:1)\n    at b (b.js:2)\n"),
+            "Error: no\none: \tat a (a.js:1)\none:     at b (b.js:2)"
         );
     }
 

@@ -365,10 +365,10 @@ impl Group {
         self.log.follow(pipes.stderr);
         self.input = pipes.stdin.map(Input::new).transpose()?;
         let (priority, serial, log) = (self.priority, pipes.serial, &self.log);
-        log.read(pipes.stdout, move |log, line| {
-            match serde_json::from_slice(line) {
+        log.read_whole(pipes.stdout, move |log, line| {
+            match serde_json::from_slice::<Said>(line) {
                 Ok(said) => {
-                    let _ = events.send(Event::Said(priority, serial, said));
+                    let _ = events.send(Event::Said(priority, serial, said.harmless()));
                 }
                 // Kept with what else it writes.
                 Err(_) => log.line(line),

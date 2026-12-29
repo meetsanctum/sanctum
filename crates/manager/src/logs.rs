@@ -117,6 +117,27 @@ impl Log {
         Ok(())
     }
 
+    /// As [`Log::read`], for lines that mean something only whole: one too long
+    /// is left out, and the log says so.
+    pub fn read_whole(
+        &self,
+        output: impl Read + Send + 'static,
+        mut each: impl FnMut(&Self, &[u8]) + Send + 'static,
+    ) -> io::Result<()> {
+        // In the middle of a line that came in parts.
+        let mut cut = false;
+        self.read(output, move |log, part| {
+            let ends = part.ends_with(b"\n") || (part.len() as u64) < LINE_BYTES;
+            if !cut && ends {
+                each(log, part);
+            } else if !cut {
+                let kilobytes = LINE_BYTES / 1024;
+                log.line(format!("a line over {kilobytes} KB was left out").as_bytes());
+            }
+            cut = !ends;
+        })
+    }
+
     /// Waits until `deadline` for what programs wrote before they ended to be
     /// in the log.
     pub fn drain(&self, deadline: Instant) {
@@ -188,6 +209,30 @@ mod tests {
 
         assert_eq!(fs::read_to_string(&path).unwrap(), "last words\n");
         writing.join().unwrap();
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_line_to_be_read_whole_is_left_out_once_when_too_long() {
+        let path = std::env::temp_dir().join(format!("sm-whole-{}", std::process::id()));
+        let _ = fs::remove_file(&path);
+        let log = Log::open(path.clone()).unwrap();
+        let line = LINE_BYTES as usize;
+        // The longest that fits, one too long by a byte, and one of many parts.
+        let fits = "a".repeat(line - 1);
+        let over = "b".repeat(line);
+        let long = "c".repeat(line * 3 + 5);
+        let written = format!("{fits}\n{over}\nbetween\n{long}\nlast");
+
+        log.read_whole(io::Cursor::new(written.into_bytes()), Log::line)
+            .unwrap();
+        log.drain(Instant::now() + Duration::from_secs(10));
+
+        let note = "a line over 64 KB was left out";
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            format!("{fits}\n{note}\nbetween\n{note}\nlast\n")
+        );
         fs::remove_file(path).unwrap();
     }
 

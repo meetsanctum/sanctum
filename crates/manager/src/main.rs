@@ -56,8 +56,9 @@ fn run(settings: &Settings) -> io::Result<()> {
     manager.run(|event| match event {
         AppEvent::Started { id } => eprintln!("sanctum: {id} started"),
         AppEvent::Ended { id, code, reason } => {
-            let code = code.map_or(String::new(), |code| format!(", exit code {code}"));
-            eprintln!("sanctum: {id} ended: {reason}{code}");
+            // Before the reason, which may run over several lines.
+            let code = code.map_or(String::new(), |code| format!(" with exit code {code}"));
+            eprintln!("sanctum: {id} ended{code}: {reason}");
         }
     });
     Ok(())

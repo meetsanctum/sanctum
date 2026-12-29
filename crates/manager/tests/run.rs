@@ -336,6 +336,38 @@ fn apps_start_say_things_and_stop() {
 }
 
 #[test]
+fn what_an_app_writes_cannot_pass_for_another_or_reach_a_terminal_raw() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let manager = Running::start(&settings(&folder, &reports, "wait"));
+    let _running = reports.all(["core", "group", "group"]);
+
+    manager
+        .handle
+        .start_app(Priority::High, app("forger", &reports));
+
+    assert_eq!(manager.event(), started("forger"));
+    assert_eq!(
+        manager.event(),
+        AppEvent::Ended {
+            id: "forger".into(),
+            code: Some(1),
+            reason: "gone\nforger: sanctum: \\u{1b}[31mstopped".into()
+        }
+    );
+    manager.stop();
+    let log = std::fs::read_to_string(folder.data().join("logs/apps.log")).unwrap();
+    assert!(
+        log.contains("forger: boom\nforger: sanctum.other: forged\\u{1b}[2J\n"),
+        "{log}"
+    );
+    assert!(!log.contains('\u{1b}'), "{log}");
+    assert!(log.contains("a line over 64 KB was left out\n"), "{log}");
+    assert!(log.contains("forger: after it\n"), "{log}");
+    assert!(!log.contains("xxx"), "a part of the long line was written");
+}
+
+#[test]
 fn every_app_of_a_group_that_crashes_is_said_to_have_ended_and_the_group_comes_back() {
     let folder = Folder::new();
     let reports = Reports::new(&folder);
