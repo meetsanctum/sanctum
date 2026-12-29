@@ -84,6 +84,36 @@ fn what_a_client_said_before_hanging_up_arrives() {
 }
 
 #[test]
+fn an_end_that_closes_without_reading_still_ends_the_stream() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    let mut client = Stream::connect(folder.join("s")).unwrap();
+    let mut server = listener.accept().unwrap();
+    client.write_all(b"never read").unwrap();
+    server.write_all(b"bye").unwrap();
+    drop(server);
+
+    let mut received = String::new();
+    client.read_to_string(&mut received).unwrap();
+
+    assert_eq!(received, "bye");
+}
+
+#[test]
+fn a_connection_nobody_accepted_ends_with_the_listener() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    let mut client = Stream::connect(folder.join("s")).unwrap();
+    client.write_all(b"never read").unwrap();
+    drop(listener);
+
+    let mut rest = Vec::new();
+    client.read_to_end(&mut rest).unwrap();
+
+    assert!(rest.is_empty());
+}
+
+#[test]
 fn a_second_listener_cannot_take_a_live_socket() {
     let folder = Folder::new();
     let first = Listener::bind(folder.join("s")).unwrap();

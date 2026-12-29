@@ -51,7 +51,12 @@ impl Stream {
 
 impl Read for Stream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.0.read(buffer)
+        match self.0.read(buffer) {
+            // The other end went without reading what was sent to it: Linux
+            // says so where the others just end, after what it had sent.
+            Err(error) if error.kind() == io::ErrorKind::ConnectionReset => Ok(0),
+            read => read,
+        }
     }
 }
 
