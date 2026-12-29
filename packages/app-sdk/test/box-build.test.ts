@@ -18,7 +18,9 @@ async function appOf(source: string) {
   return dir;
 }
 
-describe("the box's bundle", () => {
+// A build takes a second, and many times that on a runner busy with every
+// package's tests.
+describe("the box's bundle", { timeout: 30_000 }, () => {
   it("fails on a module of Node's without a replacement, naming both", async () => {
     const dir = await appOf(
       'import { readFileSync } from "node:fs"; export default readFileSync;',

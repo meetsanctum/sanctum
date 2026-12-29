@@ -9,6 +9,10 @@ import { emptyHome, startBox } from "../src/box.js";
 const packageDir = fileURLToPath(new URL("./box-app", import.meta.url));
 const output = `${packageDir}/dist`;
 
+// A build takes a second, and many times that on a runner busy with every
+// package's tests.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 beforeAll(async () => {
   await buildBox(packageDir);
 });
