@@ -169,14 +169,13 @@ fn another_start_replaces_what_a_killed_listener_left() {
     wait_for_line(&mut first.0, "listening");
     let taken = Listener::bind(&socket);
     assert_eq!(taken.err().unwrap().kind(), std::io::ErrorKind::AddrInUse);
-    // Still connected as the listener dies.
+    // Connected as the listener dies, and still holding on afterwards.
     let mut client = Stream::connect(&socket).unwrap();
 
     first.0.kill().unwrap();
     first.0.wait().unwrap();
     let mut rest = Vec::new();
     client.read_to_end(&mut rest).unwrap();
-    drop(client);
 
     let second = Listener::bind(&socket).unwrap();
     let _client = Stream::connect(&socket).unwrap();
