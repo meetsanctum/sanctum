@@ -10,13 +10,19 @@
 //
 // - runs the engine's waiting jobs after the bundle and after each event,
 //   until none is left, before the next event;
-// - treats what is thrown out of the listener or a job, and a rejected promise
-//   nothing handles, as the end of the box;
+// - treats what is thrown out of the listener or a job as the end of the box,
+//   and so a rejected promise still unhandled once the turn's jobs are done;
 // - gives the engine the clock behind `Date`, in UTC, and interrupts a turn
-//   that doesn't end.
+//   that doesn't end, inside a call too, as in an endless SELECT.
 //
 // A failed call throws an Error whose message says why; a call whose comment
-// names no failure doesn't fail. Bytes cross as Uint8Arrays, both ways.
+// names no failure doesn't fail. The program also has limits, on writes nobody
+// takes, log lines, timers, connections and rows among others: past one it
+// ends the box, saying which.
+//
+// Bytes cross as Uint8Arrays, both ways, and each is a copy its receiver keeps:
+// the bundle holds on to a `data` event's bytes after the event, and the
+// program has copied what `write` is given before it answers.
 
 /** A value in the database, as SQLite keeps it. */
 export type BoxValue = null | number | bigint | string | Uint8Array;
@@ -101,10 +107,17 @@ export type BoxCalls = {
   /**
    * Runs one statement on it. `run` answers no rows, `get` the first row or
    * none, `all` and `values` every row; a row is its columns' values in order.
-   * A statement that reads nothing answers no rows. Fails on a statement
-   * SQLite refuses, and on any that isn't a SELECT, INSERT, UPDATE, DELETE,
+   * A statement that reads nothing answers no rows.
+   *
+   * Values bind and come back as with better-sqlite3 in a container: a number
+   * binds as REAL, so 5 goes into a TEXT column as "5.0", a bigint as INTEGER,
+   * a string as TEXT, a Uint8Array as a BLOB, and a `null` or missing
+   * parameter as NULL. A stored integer comes back as a number, rounded past
+   * 2^53.
+   *
+   * Fails on a statement SQLite refuses, on a text with more than one
+   * statement, and on any that isn't a SELECT, INSERT, UPDATE, DELETE,
    * REPLACE, WITH, VALUES, BEGIN, COMMIT, END, ROLLBACK, SAVEPOINT or RELEASE.
-   * A `null` or missing parameter is NULL.
    */
   query(
     sql: string,
