@@ -13,6 +13,7 @@
 
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::net::{IpAddr, Ipv4Addr};
+use std::ops::Deref;
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -73,6 +74,25 @@ struct Search {
     listen_at: Option<Duration>,
 }
 
+// Owns the library's thread even while a worker is still being built.
+struct Daemon(ServiceDaemon);
+
+impl Deref for Daemon {
+    type Target = ServiceDaemon;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Drop for Daemon {
+    fn drop(&mut self) {
+        if let Ok(done) = retrying(|| self.shutdown()) {
+            let _ = done.recv_timeout(Duration::from_secs(2));
+        }
+    }
+}
+
 enum Woke {
     Command(Command),
     Daemon(Option<DaemonEvent>),
@@ -84,7 +104,7 @@ pub(crate) struct Worker {
     shared: Arc<Shared>,
     log: Log,
     config: Arc<Config>,
-    daemon: ServiceDaemon,
+    daemon: Daemon,
     monitor: Receiver<DaemonEvent>,
     announcement: Option<Announcement>,
     // The name it has now, and the one the library knows it by.
@@ -171,7 +191,7 @@ impl Worker {
         config: Arc<Config>,
         now: Duration,
     ) -> mdns_sd::Result<Self> {
-        let daemon = ServiceDaemon::new_with_port(config.port)?;
+        let daemon = Daemon(ServiceDaemon::new_with_port(config.port)?);
         let physical = config.physical.clone();
         retrying(|| daemon.disable_interface(IfKind::All))?;
         let physical = IfKind::Predicate(IfPredicate::new(move |interface| {
@@ -491,8 +511,8 @@ impl Worker {
     }
 }
 
-// Takes the announcement back, and ends the library's thread: at the end, and
-// after a failure, so that the next daemon doesn't find the name taken.
+// Takes the announcement back before the daemon ends, so that the next
+// daemon doesn't find the name taken.
 impl Drop for Worker {
     fn drop(&mut self) {
         let patience = Duration::from_secs(2);
@@ -507,20 +527,52 @@ impl Drop for Worker {
             // The goodbye is sent once more, 120 ms later.
             thread::sleep(Duration::from_millis(200));
         }
-        if let Ok(done) = retrying(|| self.daemon.shutdown()) {
-            let _ = done.recv_timeout(patience);
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::panic::{self, AssertUnwindSafe};
     use std::sync::{Condvar, Mutex};
 
     use super::*;
     use crate::Inner;
     use crate::book::Book;
     use crate::sighting::Lost;
+
+    #[test]
+    fn shuts_the_daemon_down_when_starting_panics() {
+        let shared = Arc::new(Shared {
+            inner: Mutex::new(Inner {
+                book: Book::new(),
+                state: State::default(),
+                closed: false,
+                announcement: None,
+            }),
+            news: Condvar::new(),
+        });
+        let physical: Physical = Arc::new(|_, _| false);
+        let held_by_daemon = Arc::downgrade(&physical);
+        let config = Arc::new(Config {
+            port: 0,
+            physical,
+            networks: Box::new(|| panic!("on purpose")),
+        });
+        let started = panic::catch_unwind(AssertUnwindSafe(move || {
+            Worker::new(shared, Arc::new(|_| {}), config, Duration::ZERO)
+        }));
+        match started {
+            Err(panic) => assert_eq!(panic.downcast_ref::<&str>(), Some(&"on purpose")),
+            Ok(Err(error)) => panic!("starting the daemon failed: {error}"),
+            Ok(Ok(_)) => panic!("starting did not panic"),
+        }
+        // The library keeps the interface predicate until its thread ends.
+        let until = Instant::now() + Duration::from_secs(2);
+        while held_by_daemon.strong_count() != 0 && Instant::now() < until {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(held_by_daemon.strong_count(), 0);
+    }
 
     #[test]
     fn retained_sightings_expire_after_a_worker_is_replaced() {
