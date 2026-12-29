@@ -36,10 +36,24 @@ impl Announcement {
         txt
     }
 
+    // A host name of the home's own, told apart by part of the host's id.
+    // Its instance name's would be `Sanctum.local`, which is the computer's
+    // where it is named Sanctum: its own system answers for that name, and a
+    // second answer could rename the computer.
+    fn host_name(&self) -> String {
+        let id: String = self
+            .host_id
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .take(8)
+            .collect();
+        format!("sanctum-{}.local.", id.to_ascii_lowercase())
+    }
+
     /// The service as the mDNS library takes it, on the addresses of
     /// whichever interfaces it uses.
     pub(crate) fn info(&self) -> mdns_sd::Result<ServiceInfo> {
-        let host = format!("{}.local.", self.name.replace(' ', "-"));
+        let host = self.host_name();
         let info = ServiceInfo::new(
             &format!("{}.local.", self.service),
             &self.name,

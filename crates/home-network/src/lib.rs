@@ -14,11 +14,12 @@ mod book;
 mod interfaces;
 mod schedule;
 mod sighting;
+mod supervise;
 #[cfg(test)]
 mod tests;
 mod worker;
 
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -55,11 +56,14 @@ pub(crate) struct Inner {
     book: Book,
     state: State,
     closed: bool,
+    // What to announce, as the core last reported it.
+    announcement: Option<Announcement>,
 }
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().expect("no thread panics holding it")
+        // A panic while it was held is for the supervisor to put right.
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -91,14 +95,17 @@ impl HomeNetwork {
                 book: Book::new(),
                 state: State::default(),
                 closed: false,
+                announcement: options.announcement,
             }),
             news: Condvar::new(),
         });
-        let worker = Worker::new(shared.clone(), options.log, config, options.announcement)?;
+        let (config, log) = (Arc::new(config), options.log);
+        let first = Worker::new(shared.clone(), log.clone(), config.clone())?;
         let (commands, received) = flume::unbounded();
+        let held = shared.clone();
         let worker = thread::Builder::new()
             .name("home-network".to_string())
-            .spawn(move || worker.run(received))?;
+            .spawn(move || supervise::run(first, held, log, config, received))?;
         Ok(Self {
             shared,
             commands,
@@ -138,31 +145,33 @@ impl HomeNetwork {
                 self.shared.news.notify_all();
             }
         }
-        let from = inner.book.position(after);
-        if let Some(from) = from {
+        if let Some(from) = inner.book.position(after) {
             inner = self
                 .shared
                 .news
                 .wait_timeout_while(inner, wait, |inner| {
-                    !inner.closed && inner.book.seq() == from
+                    !inner.closed
+                        && inner.book.position(after) == Some(from)
+                        && inner.book.seq() == from
                 })
-                .expect("no thread panics holding it")
+                .unwrap_or_else(PoisonError::into_inner)
                 .0;
-            // A burst while it waited may have outrun the changes kept.
-            if inner.book.overran(from) {
-                return inner.book.answer(None);
-            }
         }
+        // A burst while it waited may have outrun the changes kept, and a
+        // failure may have begun a new run.
+        let from = inner.book.position(after);
         inner.book.answer(from)
     }
 
     /// What the core reports: whether the host is claimed, and the id of the
     /// home it serves. The announcement follows.
     pub fn report(&self, claimed: bool, home_id: Option<&str>) {
-        let _ = self.commands.send(Command::Report {
-            claimed,
-            home_id: home_id.map(str::to_string),
-        });
+        let home_id = home_id.map(str::to_string);
+        if let Some(announcement) = &mut self.shared.lock().announcement {
+            announcement.claimed = claimed;
+            announcement.home_id.clone_from(&home_id);
+        }
+        let _ = self.commands.send(Command::Report { claimed, home_id });
     }
 
     /// Whether finding and announcing can work.

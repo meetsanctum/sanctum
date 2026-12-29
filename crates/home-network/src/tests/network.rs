@@ -1,121 +1,17 @@
-//! Rounds over mDNS itself, on one of the computer's own interfaces and a
-//! port of the test's own, so that nothing else on the network hears them.
+//! Rounds over mDNS itself.
 
-use std::io::Write;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
-use std::sync::{Arc, Mutex};
+use std::net::SocketAddrV4;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use mdns_sd::{ServiceDaemon, ServiceEvent};
-use socket2::{Domain, Protocol, Socket, Type};
 
-use crate::addresses::{HostNetworks, Subnet};
+use super::wire::{GROUP, Lines, device, local, questions, response, start, text, wait_for};
+use crate::addresses::HostNetworks;
 use crate::announce::Announcement;
-use crate::sighting::Sighting;
 use crate::worker::Config;
-use crate::{HomeNetwork, Options, State, interfaces};
-
-const GROUP: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
-
-struct Local {
-    name: String,
-    subnet: Subnet,
-    port: u16,
-}
-
-/// A physical interface with an address, else any but loopback. Says so when
-/// there is none, past the capture of a test's output.
-fn local() -> Option<Local> {
-    static NEXT: AtomicU16 = AtomicU16::new(0);
-    let base = 20_000 + u16::try_from(std::process::id() % 20_000).unwrap();
-    let port = base + NEXT.fetch_add(1, Ordering::Relaxed);
-    let usable = if_addrs::get_if_addrs()
-        .unwrap()
-        .into_iter()
-        .filter(|interface| interface.is_oper_up() && !interface.is_loopback())
-        .filter_map(|interface| match interface.addr {
-            if_addrs::IfAddr::V4(v4) if !v4.ip.is_link_local() => {
-                let physical = interfaces::is_physical(&interface.name, interface.index?);
-                let subnet = Subnet {
-                    address: v4.ip,
-                    netmask: v4.netmask,
-                };
-                Some((physical, interface.name, subnet))
-            }
-            _ => None,
-        });
-    let found = usable.max_by_key(|(physical, _, _)| *physical);
-    if found.is_none() {
-        let _ = writeln!(
-            std::io::stderr(),
-            "NOT TESTED: no network interface for a round over mDNS"
-        );
-    }
-    found.map(|(_, name, subnet)| Local { name, subnet, port })
-}
-
-#[derive(Default, Clone)]
-struct Lines(Arc<Mutex<Vec<String>>>);
-
-impl Lines {
-    fn has(&self, part: &str) -> bool {
-        self.0
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|line| line.contains(part))
-    }
-}
-
-/// A home network on the one interface, whose own address counts as a
-/// device's, as the other end of the test runs on this computer.
-fn start(local: &Local, announcement: Option<Announcement>, lines: &Lines) -> HomeNetwork {
-    let (name, subnet, lines) = (local.name.clone(), local.subnet, lines.clone());
-    let config = Config {
-        port: local.port,
-        physical: Arc::new(move |interface, _| interface == name),
-        networks: Box::new(move || HostNetworks {
-            home: vec![subnet],
-            ..HostNetworks::default()
-        }),
-    };
-    let options = Options {
-        announcement,
-        log: Arc::new(move |line| lines.0.lock().unwrap().push(line.to_string())),
-    };
-    HomeNetwork::start_on(config, options).unwrap()
-}
-
-/// Asks until a sighting passes, for as long as `patience`.
-fn wait_for(
-    network: &HomeNetwork,
-    services: &[&str],
-    patience: Duration,
-    pass: impl Fn(&Sighting) -> bool,
-) -> Sighting {
-    let until = Instant::now() + patience;
-    let mut after = None;
-    let mut seen = Vec::new();
-    while Instant::now() < until {
-        let answer = network.answer_within(Duration::from_millis(500), after.as_deref(), services);
-        if let Some(found) = answer.found.iter().find(|found| pass(found)) {
-            return found.clone();
-        }
-        seen.extend(answer.found);
-        after = Some(answer.after);
-    }
-    panic!("not found within {patience:?}; saw {seen:?}");
-}
-
-fn text(sighting: &Sighting) -> Vec<(&str, &str)> {
-    sighting
-        .txt
-        .0
-        .iter()
-        .map(|(key, value)| (key.as_str(), value.as_str()))
-        .collect()
-}
+use crate::{HomeNetwork, Options, State};
 
 #[test]
 fn announces_follows_reports_renames_and_takes_back() {
@@ -138,7 +34,7 @@ fn announces_follows_reports_renames_and_takes_back() {
     let found = wait_for(&finder, &services, patience, |found| {
         found.name == "Sanctum test"
     });
-    assert_eq!(found.host, "Sanctum-test.local");
+    assert_eq!(found.host, "sanctum-testhost.local");
     assert_eq!(found.port, 4999);
     assert_eq!(found.addresses, [local.subnet.address]);
     assert_eq!(text(&found), [("id", "test-host-0001"), ("claimed", "0")]);
@@ -177,6 +73,31 @@ fn announces_follows_reports_renames_and_takes_back() {
     assert_eq!(renamed.name, "Sanctum test (2)");
     assert!(second_log.has("announcing as \"Sanctum test (2)\""));
 
+    // A report changes the announcement under the name it has now, and leaves
+    // no other behind.
+    second.report(true, Some("test-home-0002"));
+    let mut updated = false;
+    let until = Instant::now() + Duration::from_secs(4);
+    while let Ok(event) = events.recv_timeout(until.saturating_duration_since(Instant::now())) {
+        match event {
+            ServiceEvent::ServiceResolved(service) if service.port == 4998 => {
+                assert!(
+                    service.fullname.starts_with("Sanctum test (2)."),
+                    "{}",
+                    service.fullname
+                );
+                updated |= service.get_property_val_str("claimed") == Some("1");
+            }
+            ServiceEvent::ServiceRemoved(_, name) => panic!("took back {name}"),
+            _ => {}
+        }
+    }
+    assert!(updated);
+    let now = finder.answer_within(Duration::ZERO, None, &services);
+    let mut names: Vec<_> = now.found.iter().map(|found| &found.name[..]).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["Sanctum test", "Sanctum test (2)"]);
+
     second.stop();
     assert!(hears(&|event| matches!(
         event,
@@ -190,58 +111,47 @@ fn announces_follows_reports_renames_and_takes_back() {
     let _ = raw.shutdown();
 }
 
-/// A socket that hears and speaks mDNS as a device would.
-fn device(local: &Local) -> UdpSocket {
-    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).unwrap();
-    socket.set_reuse_address(true).unwrap();
-    #[cfg(unix)]
-    socket.set_reuse_port(true).unwrap();
-    let any = SocketAddr::from((Ipv4Addr::UNSPECIFIED, local.port));
-    socket.bind(&any.into()).unwrap();
-    socket
-        .join_multicast_v4(&GROUP, &local.subnet.address)
-        .unwrap();
-    socket.set_multicast_if_v4(&local.subnet.address).unwrap();
-    socket
-        .set_read_timeout(Some(Duration::from_millis(100)))
-        .unwrap();
-    let socket = UdpSocket::from(socket);
-    wait_until_heard(&socket, local.port);
-    socket
-}
-
-// A program run for the first time can be held off the network for a few
-// seconds, as on macOS, so the timing starts once a message comes back.
-fn wait_until_heard(socket: &UdpSocket, port: u16) {
-    let until = Instant::now() + Duration::from_secs(20);
-    let mut packet = [0; 9_000];
-    while Instant::now() < until {
-        let _ = socket.send_to(&[0; 12], SocketAddrV4::new(GROUP, port));
-        if socket.recv(&mut packet).is_ok() {
-            // Whatever else is on its way of these.
-            while socket.recv(&mut packet).is_ok() {}
-            return;
+#[test]
+fn takes_back_an_announcement_it_has_only_just_changed() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    let host = start(
+        &local,
+        Some(Announcement {
+            service: SERVICE.to_string(),
+            name: "Sanctum test brief".to_string(),
+            host_id: "test-host-0004".to_string(),
+            home_id: None,
+            claimed: false,
+            port: 4996,
+        }),
+        &Lines::default(),
+    );
+    let raw = ServiceDaemon::new_with_port(local.port).unwrap();
+    let events = raw.browse(&format!("{SERVICE}.local.")).unwrap();
+    let patience = Duration::from_secs(20);
+    let hears = |wanted: &dyn Fn(&ServiceEvent) -> bool| {
+        let until = Instant::now() + patience;
+        while let Ok(event) = events.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            if wanted(&event) {
+                return true;
+            }
         }
-    }
-    panic!("a message sent to the group didn't come back");
-}
+        false
+    };
+    assert!(hears(&|event| matches!(
+        event,
+        ServiceEvent::ServiceResolved(service) if service.port == 4996
+    )));
 
-/// The questions for `service` heard until `until`, as time since `start`.
-fn questions(socket: &UdpSocket, service: &str, start: Instant, until: Duration) -> Vec<Duration> {
-    let label = service.split('.').next().unwrap().as_bytes();
-    let mut heard = Vec::new();
-    let mut packet = [0; 9_000];
-    while start.elapsed() < until {
-        let Ok(length) = socket.recv(&mut packet) else {
-            continue;
-        };
-        let packet = &packet[..length];
-        let is_question = length > 12 && packet[2] & 0x80 == 0;
-        if is_question && packet.windows(label.len()).any(|part| part == label) {
-            heard.push(start.elapsed());
-        }
-    }
-    heard
+    host.report(true, None);
+    std::thread::sleep(Duration::from_millis(100));
+    host.stop();
+    assert!(hears(&|event| matches!(
+        event,
+        ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test brief.")
+    )));
+    let _ = raw.shutdown();
 }
 
 #[test]
@@ -275,50 +185,6 @@ fn asks_at_the_start_and_at_2_and_6_seconds_then_only_listens() {
     wait_for(&finder, &services, Duration::from_secs(3), |found| {
         found.name == "late"
     });
-}
-
-fn name(labels: &str) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    for label in labels.split('.') {
-        bytes.push(u8::try_from(label.len()).unwrap());
-        bytes.extend_from_slice(label.as_bytes());
-    }
-    bytes.push(0);
-    bytes
-}
-
-fn record(owner: &[u8], kind: u16, data: &[u8]) -> Vec<u8> {
-    let mut bytes = owner.to_vec();
-    bytes.extend_from_slice(&kind.to_be_bytes());
-    // Class IN, a TTL of two minutes.
-    bytes.extend_from_slice(&[0, 1, 0, 0, 0, 120]);
-    bytes.extend_from_slice(&u16::try_from(data.len()).unwrap().to_be_bytes());
-    bytes.extend_from_slice(data);
-    bytes
-}
-
-/// A device's answer: its PTR, SRV and TXT records, and its address if given.
-fn response(service: &str, instance: &str, address: Option<Ipv4Addr>) -> Vec<u8> {
-    let kind = name(&format!("{service}.local"));
-    let mut full = vec![u8::try_from(instance.len()).unwrap()];
-    full.extend_from_slice(instance.as_bytes());
-    full.extend_from_slice(&kind);
-    let host = name("kitchen.local");
-    let mut srv = vec![0, 0, 0, 0, 0x1f, 0x90];
-    srv.extend_from_slice(&host);
-    let mut records = vec![
-        record(&kind, 12, &full),
-        record(&full, 33, &srv),
-        record(&full, 16, b"\x0aid=kitchen"),
-    ];
-    if let Some(address) = address {
-        records.push(record(&host, 1, &address.octets()));
-    }
-    let mut bytes = vec![0, 0, 0x84, 0, 0, 0];
-    bytes.extend_from_slice(&u16::try_from(records.len()).unwrap().to_be_bytes());
-    bytes.extend_from_slice(&[0, 0, 0, 0]);
-    bytes.extend(records.concat());
-    bytes
 }
 
 #[test]

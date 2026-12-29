@@ -88,6 +88,20 @@ impl Book {
         self.seq
     }
 
+    /// The services looked for.
+    pub fn services(&self) -> impl Iterator<Item = &str> {
+        self.heard.keys().map(String::as_str)
+    }
+
+    /// An empty book of a new run, looking for the same services.
+    pub fn afresh(&self) -> Self {
+        let mut book = Self::new();
+        for service in self.services() {
+            book.heard.insert(service.to_string(), BTreeMap::new());
+        }
+        book
+    }
+
     /// Looks for the services asked for, and only those: one no longer asked
     /// for loses its sightings.
     pub fn want(&mut self, services: &[&str]) -> Wanted {

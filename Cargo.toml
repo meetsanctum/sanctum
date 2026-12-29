@@ -27,5 +27,7 @@ undocumented_unsafe_blocks = "warn"
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+# A panic ends its thread, not the program, so a fault in one, such as in
+# reading what devices on the network send, leaves the rest running.
+panic = "unwind"
 strip = true

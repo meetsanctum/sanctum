@@ -108,6 +108,20 @@ fn announces_the_host_whether_it_is_claimed_and_the_home() {
 }
 
 #[test]
+fn announces_a_host_name_of_its_own() {
+    let announcement = Announcement {
+        service: SERVICE.to_string(),
+        name: "Sanctum".to_string(),
+        host_id: "1F2E3D4C-5b6a-4788".to_string(),
+        home_id: None,
+        claimed: false,
+        port: 4100,
+    };
+    let info = announcement.info().unwrap();
+    assert_eq!(info.get_hostname(), "sanctum-1f2e3d4c.local.");
+}
+
+#[test]
 fn leaves_loopback_vpns_and_containers_out_by_name() {
     for name in [
         "lo0",

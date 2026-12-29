@@ -2,6 +2,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::access::{Access, Reach, State};
 use crate::schedule::{Clock, Round};
+use crate::supervise::wait_after;
 
 fn seconds(seconds: u64) -> Duration {
     Duration::from_secs(seconds)
@@ -98,4 +99,17 @@ fn does_not_take_a_computer_without_a_network_for_a_blocked_one() {
     // And a refusal after it starts counting anew.
     access.take(seconds(30), Some(Reach::Refused));
     assert_eq!(access.state(), State::Open);
+}
+
+#[test]
+fn waits_longer_while_failures_go_on() {
+    let mut wait = None;
+    let mut waited = Vec::new();
+    for _ in 0..8 {
+        wait = Some(wait_after(wait, seconds(1)));
+        waited.push(wait.unwrap().as_secs());
+    }
+    assert_eq!(waited, [1, 2, 4, 8, 16, 32, 60, 60]);
+    // After running a while, a failure is a new one.
+    assert_eq!(wait_after(wait, seconds(60)), seconds(1));
 }

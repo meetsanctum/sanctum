@@ -6,8 +6,12 @@
 //! library knows of the service and browses afresh, which makes every answer
 //! news, and shortly after turns the browse into one that only listens, which
 //! ends the library's own questions.
+//!
+//! A worker has one daemon of the library's. It ends when that daemon's
+//! thread is gone, and dropping it takes the announcement back and ends the
+//! daemon.
 
-use std::collections::BTreeMap;
+use std::collections::btree_map::{BTreeMap, Entry};
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::thread;
@@ -30,6 +34,9 @@ const SETTLE: Duration = Duration::from_millis(250);
 // After the library has sent a question, and before it would ask again.
 const LISTEN_AFTER: Duration = Duration::from_millis(500);
 const LOOK_AT_NETWORKS: Duration = Duration::from_secs(5);
+// The library asks whether others have a new or changed record before it
+// announces it, for up to a second.
+const ANNOUNCING: Duration = Duration::from_millis(1_200);
 
 pub(crate) enum Command {
     Want {
@@ -46,11 +53,18 @@ pub(crate) enum Command {
 /// Whether an interface, by its name and index, is one to use.
 pub(crate) type Physical = Arc<dyn Fn(&str, u32) -> bool + Send + Sync>;
 
+/// How a worker ended.
+pub(crate) enum Ended {
+    Stopped,
+    /// The library's thread is gone.
+    LibraryGone,
+}
+
 /// Where to look, which a test narrows.
 pub(crate) struct Config {
     pub port: u16,
     pub physical: Physical,
-    pub networks: Box<dyn Fn() -> HostNetworks + Send>,
+    pub networks: Box<dyn Fn() -> HostNetworks + Send + Sync>,
 }
 
 struct Search {
@@ -69,13 +83,14 @@ enum Woke {
 pub(crate) struct Worker {
     shared: Arc<Shared>,
     log: Log,
-    config: Config,
+    config: Arc<Config>,
     daemon: ServiceDaemon,
-    monitor: Option<Receiver<DaemonEvent>>,
+    monitor: Receiver<DaemonEvent>,
     announcement: Option<Announcement>,
     // The name it has now, and the one the library knows it by.
     announced_as: String,
     registered: Option<String>,
+    registered_at: Instant,
     searches: BTreeMap<String, Search>,
     clock: Clock,
     access: Access,
@@ -148,12 +163,9 @@ fn heard_of(resolved: &ResolvedService) -> Heard {
 }
 
 impl Worker {
-    pub fn new(
-        shared: Arc<Shared>,
-        log: Log,
-        config: Config,
-        announcement: Option<Announcement>,
-    ) -> mdns_sd::Result<Self> {
+    /// A worker that asks for every service wanted, and announces what is to
+    /// be announced.
+    pub fn new(shared: Arc<Shared>, log: Log, config: Arc<Config>) -> mdns_sd::Result<Self> {
         let daemon = ServiceDaemon::new_with_port(config.port)?;
         let physical = config.physical.clone();
         retrying(|| daemon.disable_interface(IfKind::All))?;
@@ -162,28 +174,37 @@ impl Worker {
         }));
         retrying(|| daemon.enable_interface(physical.clone()))?;
         let monitor = retrying(|| daemon.monitor())?;
-        Ok(Self {
+        let (announcement, services) = {
+            let mut inner = shared.lock();
+            inner.state = State::default();
+            let services = inner.book.services().map(str::to_string).collect();
+            (inner.announcement.clone(), services)
+        };
+        let mut worker = Self {
             shared,
             log,
             networks: (config.networks)(),
             config,
             daemon,
-            monitor: Some(monitor),
+            monitor,
             announced_as: announcement
                 .as_ref()
                 .map(|announcement| announcement.name.clone())
                 .unwrap_or_default(),
             announcement,
             registered: None,
+            registered_at: Instant::now(),
             searches: BTreeMap::new(),
             clock: Clock::new(Instant::now(), SystemTime::now()),
             access: Access::default(),
             look_at: LOOK_AT_NETWORKS,
             settle_at: None,
-        })
+        };
+        worker.want(services, Vec::new());
+        Ok(worker)
     }
 
-    pub fn run(mut self, commands: Receiver<Command>) {
+    pub fn run(mut self, commands: &Receiver<Command>) -> Ended {
         if let Some(announcement) = &self.announcement {
             (self.log)(&format!(
                 "mDNS: announcing {} \"{}\"",
@@ -193,10 +214,10 @@ impl Worker {
         self.announce();
         loop {
             self.step();
-            let woke = self.wait(&commands);
+            let woke = self.wait(commands);
             self.tick();
             match woke {
-                Woke::Command(Command::Stop) => break,
+                Woke::Command(Command::Stop) => return Ended::Stopped,
                 Woke::Command(Command::Want { added, removed }) => self.want(added, removed),
                 Woke::Command(Command::Report { claimed, home_id }) => {
                     self.report(claimed, home_id);
@@ -207,11 +228,10 @@ impl Worker {
                     }
                 }
                 Woke::Daemon(Some(_)) | Woke::Due => {}
-                Woke::Daemon(None) => self.monitor = None,
+                Woke::Daemon(None) => return Ended::LibraryGone,
                 Woke::Found(service, event) => self.found(&service, event),
             }
         }
-        self.end();
     }
 
     // Moves the clock on. After sleep, everything is asked and announced
@@ -267,12 +287,11 @@ impl Worker {
             .chain([self.look_at, self.access.due()])
             .min()
             .unwrap_or_default();
-        let mut selector = Selector::new().recv(commands, |command| {
-            Woke::Command(command.unwrap_or(Command::Stop))
-        });
-        if let Some(monitor) = &self.monitor {
-            selector = selector.recv(monitor, |event| Woke::Daemon(event.ok()));
-        }
+        let mut selector = Selector::new()
+            .recv(commands, |command| {
+                Woke::Command(command.unwrap_or(Command::Stop))
+            })
+            .recv(&self.monitor, |event| Woke::Daemon(event.ok()));
         for (service, search) in &self.searches {
             if let Some(events) = &search.events {
                 selector = selector.recv(events, |event| Woke::Found(service.clone(), event.ok()));
@@ -290,13 +309,14 @@ impl Worker {
             (self.log)(&format!("discovery: no longer looking for {service}"));
         }
         for service in added {
-            (self.log)(&format!("discovery: looking for {service}"));
-            let search = Search {
-                round: Round::starting(self.clock.now()),
-                events: None,
-                listen_at: None,
-            };
-            self.searches.insert(service, search);
+            if let Entry::Vacant(entry) = self.searches.entry(service) {
+                (self.log)(&format!("discovery: looking for {}", entry.key()));
+                entry.insert(Search {
+                    round: Round::starting(self.clock.now()),
+                    events: None,
+                    listen_at: None,
+                });
+            }
         }
     }
 
@@ -425,7 +445,10 @@ impl Worker {
             retrying(|| self.daemon.register(info.clone())).map(|()| fullname)
         });
         match registered {
-            Ok(fullname) => self.registered = Some(fullname),
+            Ok(fullname) => {
+                self.registered = Some(fullname);
+                self.registered_at = Instant::now();
+            }
             Err(error) => (self.log)(&format!("mDNS: not announcing: {error}")),
         }
     }
@@ -459,10 +482,17 @@ impl Worker {
             self.announced_as = name;
         }
     }
+}
 
-    // Takes the announcement back, and ends the library's thread.
-    fn end(self) {
+// Takes the announcement back, and ends the library's thread: at the end, and
+// after a failure, so that the next daemon doesn't find the name taken.
+impl Drop for Worker {
+    fn drop(&mut self) {
         let patience = Duration::from_secs(2);
+        // Until a change is announced, the library takes nothing back.
+        if self.registered.is_some() {
+            thread::sleep(ANNOUNCING.saturating_sub(self.registered_at.elapsed()));
+        }
         if let Some(fullname) = &self.registered
             && let Ok(done) = retrying(|| self.daemon.unregister(fullname))
             && done.recv_timeout(patience).is_ok()
