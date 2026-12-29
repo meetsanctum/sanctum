@@ -4,7 +4,7 @@
 #[cfg(feature = "box-engine")]
 use std::path::Path;
 #[cfg(feature = "box-engine")]
-use std::{env, fs};
+use std::{env, fs, process, thread};
 
 #[cfg(feature = "box-engine")]
 #[path = "src/box_engine_config.rs"]
@@ -13,8 +13,22 @@ mod config;
 #[cfg(not(feature = "box-engine"))]
 fn main() {}
 
+/// The compiler's stack. The main thread's has 1 MB on Windows, too little for
+/// a compiler that isn't optimised itself.
+#[cfg(feature = "box-engine")]
+const STACK: usize = 32 * 1024 * 1024;
+
 #[cfg(feature = "box-engine")]
 fn main() {
+    let compiling = thread::Builder::new().stack_size(STACK).spawn(compile);
+    if compiling.expect("a thread starts").join().is_err() {
+        // It has said why.
+        process::exit(1);
+    }
+}
+
+#[cfg(feature = "box-engine")]
+fn compile() {
     println!("cargo::rerun-if-changed=engine/engine.wasm");
     println!("cargo::rerun-if-changed=src/box_engine_config.rs");
     let mut config = config::config();
