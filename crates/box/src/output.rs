@@ -9,7 +9,7 @@ use std::thread::{self, JoinHandle};
 
 use crate::Vital;
 use crate::ending::Ending;
-use crate::protocol::Report;
+use crate::protocol::{Report, fitting};
 
 /// Bytes of log lines that wait to be written. More lines are lost.
 const WAITING_BYTES: usize = 4 * 1024 * 1024;
@@ -54,11 +54,12 @@ impl Output {
         self.send(Report::Ended {
             id: id.into(),
             code,
-            reason,
+            reason: fitting(reason),
         });
     }
 
     pub fn log(&self, id: &str, line: String) {
+        let line = fitting(line);
         let length = line.len();
         if self.waiting.fetch_add(length, Ordering::Relaxed) + length > WAITING_BYTES {
             self.waiting.fetch_sub(length, Ordering::Relaxed);

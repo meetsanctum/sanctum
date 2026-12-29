@@ -84,6 +84,8 @@ impl Program {
         let (sender, reports) = mpsc::channel();
         thread::spawn(move || {
             for line in output.lines().map_while(Result::ok) {
+                // The most the manager reads, with the end of the line.
+                assert!(line.len() < 64 * 1024, "a line of {} bytes", line.len());
                 let _ = sender.send(serde_json::from_str(&line).unwrap());
             }
         });

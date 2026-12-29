@@ -181,6 +181,29 @@ fn a_long_line_is_cut() {
     assert_eq!(program.ended(APP).reason, "x".repeat(8192) + "…");
 }
 
+/// JSON writes a control character of one byte as six.
+#[test]
+fn a_report_of_control_characters_is_cut_to_what_the_manager_reads() {
+    let control = "'\\u0001'.repeat(1e5)";
+    // The harness checks every line's length.
+    let mut program = Program::with(&later(&format!(
+        "const error = new Error({control}); error.stack = {control}; throw error;"
+    )));
+    let logged = program.log(APP);
+    assert!(logged.starts_with("Error: \u{1}") && logged.ends_with("\u{1}…"));
+    // The text came whole, and then as much of the stack as fits.
+    assert!(logged.contains("…\n\u{1}") && logged.len() > 10_000);
+    let ended = program.ended(APP);
+    assert!(ended.reason.starts_with("Error: \u{1}") && ended.reason.ends_with('…'));
+
+    let mut program = Program::with(&later(&format!(
+        "box.log({control}); box.end(1, {control});"
+    )));
+    let cut = "\u{1}".repeat(8192) + "…";
+    assert_eq!(program.log(APP), cut);
+    assert_eq!(program.ended(APP).reason, cut);
+}
+
 #[test]
 fn recursion_without_an_end_is_the_apps_to_catch() {
     let caught = evaluate(
