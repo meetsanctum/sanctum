@@ -84,6 +84,19 @@ fn what_a_client_said_before_hanging_up_arrives() {
 }
 
 #[test]
+fn a_client_that_hung_up_without_a_word_does_not_fail_the_listener() {
+    let folder = Folder::new();
+    let listener = Listener::bind(folder.join("s")).unwrap();
+    drop(Stream::connect(folder.join("s")).unwrap());
+
+    let mut silent = listener.accept().unwrap();
+
+    assert_eq!(silent.read(&mut [0; 4]).unwrap(), 0);
+    let _next = Stream::connect(folder.join("s")).unwrap();
+    listener.accept().unwrap();
+}
+
+#[test]
 fn an_end_that_closes_without_reading_still_ends_the_stream() {
     let folder = Folder::new();
     let listener = Listener::bind(folder.join("s")).unwrap();
