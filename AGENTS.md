@@ -37,6 +37,8 @@ setup, the commands and the layout; these notes are the rules.
   `natural-light`, `ollama`, `shelly`, `weather` and `zigbee`. An app's
   UI, where it has one, is its package's `./ui` export, built into pages
   the core serves, which the client shows in frames.
+- `crates/manager` — the Rust program `sanctum`, a manager without Docker: it
+  runs the core and the two programs apps run in, and answers the core.
 - `crates/platform` — the Rust library for what differs between systems:
   local sockets, programs with their children, and the data folder.
 - `assets/brand` — `@meetsanctum/brand`, the brand's files under their own
