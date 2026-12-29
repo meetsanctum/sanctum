@@ -84,7 +84,8 @@ export const parakeetSetupProbe = "Parakeet model setup is in progress";
 // model in place. The files go to a hidden folder that is renamed into place
 // once all of them are there, so an interrupted start leaves nothing the next
 // one mistakes for the model. A file that isn't the pinned one leaves a marker
-// with its time, and starts within the wait after it stop before downloading.
+// with its pinned address and time, and starts within the wait after it stop
+// before downloading only for that same address.
 // The server logs each transcript at INFO: its words stay out of the
 // container's log, which Docker keeps on the host.
 export const parakeetStartScript = `
@@ -117,8 +118,10 @@ def fetch(url, path, size, expected):
                     raise ModelMismatch(f"{url} exceeds {size} bytes")
                 digest.update(block)
                 target.write(block)
+    if received < size:
+        raise OSError(f"{url} download ended after {received} of {size} bytes")
     found = digest.hexdigest()
-    if received != size or found != expected:
+    if found != expected:
         raise ModelMismatch(
             f"{url} isn't the pinned file: expected SHA-256 {expected}, found {found}"
         )
@@ -129,9 +132,12 @@ def ensure_model():
     if os.path.isdir(os.path.join(data, model)):
         return
     marker = os.path.join(data, ".model-mismatch")
+    url = os.environ["SANCTUM_MODEL_URL"]
     wait = int(os.environ["SANCTUM_MODEL_MISMATCH_WAIT_S"])
     if os.path.exists(marker) and time.time() - os.path.getmtime(marker) < wait:
-        sys.exit("Waiting after a model file that wasn't the pinned one")
+        with open(marker) as source:
+            if source.read() == url:
+                sys.exit("Waiting after a model file that wasn't the pinned one")
     for name in os.listdir(data):
         if name.startswith(".sanctum-"):
             path = os.path.join(data, name)
@@ -139,7 +145,6 @@ def ensure_model():
                 shutil.rmtree(path)
             else:
                 os.remove(path)
-    url = os.environ["SANCTUM_MODEL_URL"]
     files = json.loads(os.environ["SANCTUM_MODEL_FILES"])
     if shutil.disk_usage(data).free < int(os.environ["SANCTUM_MODEL_SPACE_BYTES"]):
         sys.exit("Not enough disk space to download the Parakeet model")
@@ -160,8 +165,8 @@ def ensure_model():
 try:
     ensure_model()
 except ModelMismatch as error:
-    with open(os.path.join(option("--data-dir"), ".model-mismatch"), "w"):
-        pass
+    with open(os.path.join(option("--data-dir"), ".model-mismatch"), "w") as marker:
+        marker.write(os.environ["SANCTUM_MODEL_URL"])
     sys.exit(str(error))
 
 logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)

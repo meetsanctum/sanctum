@@ -1,6 +1,6 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -44,12 +44,12 @@ const pinned = Object.entries(published).map(([path, body]) => ({
   sha256: sha256(body),
 }));
 
-async function serve() {
+async function serve(files = published) {
   const requests: string[] = [];
   const server = createServer((request, response) => {
     const path = (request.url ?? "").slice(1);
     requests.push(path);
-    response.end(published[path]);
+    response.end(files[path]);
   });
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -132,6 +132,7 @@ it("keeps nothing when one file isn't the pinned one", async () => {
     `${url}/test_wavs/en.wav isn't the pinned file: expected SHA-256 ${expected}, found ${sha256("a sample")}`,
   );
   expect(await readdir(data)).toEqual([".model-mismatch"]);
+  expect(await readFile(join(data, ".model-mismatch"), "utf8")).toBe(url);
 });
 
 it("stops starts without a download for a while after a mismatch", async () => {
@@ -154,6 +155,41 @@ it("stops starts without a download for a while after a mismatch", async () => {
   await start(url, pinned, { data: first.data });
   expect(requests).toHaveLength(4);
   expect(await readdir(first.data)).toContain(model);
+});
+
+it.each(["", "https://example.com/another-revision"])(
+  "downloads despite a mismatch marker for %j",
+  async (address) => {
+    const { url, requests } = await serve();
+    const data = await dataDir();
+    await writeFile(join(data, ".model-mismatch"), address);
+
+    const { stderr } = await start(url, pinned, { data, mismatchWait: 3_600 });
+
+    expect(requests).toHaveLength(2);
+    expect(await readdir(data)).toContain(model);
+    expect(stderr).toContain("No module named wyoming_faster_whisper");
+  },
+);
+
+it("retries a short download without waiting after a mismatch", async () => {
+  const files = { ...published, "test_wavs/en.wav": "a" };
+  const { url, requests } = await serve(files);
+
+  const { code, stderr, data } = await start(url, pinned);
+
+  expect(code).toBe(1);
+  expect(stderr).toContain(
+    `${url}/test_wavs/en.wav download ended after 1 of ${pinned[1]!.bytes} bytes`,
+  );
+  expect(await readdir(data)).toEqual([]);
+
+  files["test_wavs/en.wav"] = published["test_wavs/en.wav"]!;
+  const again = await start(url, pinned, { data, mismatchWait: 3_600 });
+
+  expect(requests).toHaveLength(4);
+  expect(await readdir(data)).toEqual([model]);
+  expect(again.stderr).toContain("No module named wyoming_faster_whisper");
 });
 
 it("rejects an oversized file", async () => {
