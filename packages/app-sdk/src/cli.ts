@@ -3,6 +3,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { boxFile, buildBox } from "./box-build.js";
 import {
   brokenPromises,
   isOlderVersion,
@@ -15,7 +16,10 @@ import {
   type AppDefinition,
   type StaticManifest,
 } from "./index.js";
+import { packageEntry } from "./package.js";
 
+// `sanctum-app box` builds the app's bundle for a box (box-build.ts).
+//
 // `sanctum-app manifest [--check]`, run in an app's package after its
 // build. It writes the app's static manifest, sanctum-app.json, from the
 // built app, and refuses one that takes away an action, event, setting or
@@ -28,33 +32,16 @@ import {
 
 export const snapshotFile = "sanctum-app.json";
 
-type PackageEntry = string | { import?: string; default?: string };
-type PackageJson = {
-  exports?: PackageEntry | { ".": PackageEntry };
-  main?: string;
-};
-
-// The package's main entry, as the core's loader finds it.
-function entryOf(packageJson: PackageJson) {
-  const root =
-    typeof packageJson.exports === "object" && "." in packageJson.exports
-      ? packageJson.exports["."]
-      : packageJson.exports;
-  const entry =
-    typeof root === "string" ? root : (root?.import ?? root?.default);
-  return entry ?? packageJson.main ?? "index.js";
-}
-
 /** The static manifest of the built app in `packageDir`. */
 export async function buildManifest(
   packageDir: string,
 ): Promise<StaticManifest> {
-  const packageJson = JSON.parse(
-    readFileSync(join(packageDir, "package.json"), "utf8"),
-  ) as PackageJson;
-  const entry = resolve(packageDir, entryOf(packageJson));
+  const name = packageEntry(
+    JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")),
+  );
+  const entry = resolve(packageDir, name);
   if (!existsSync(entry)) {
-    throw new Error(`No ${entryOf(packageJson)}: build the app first`);
+    throw new Error(`No ${name}: build the app first`);
   }
   const loaded = (await import(pathToFileURL(entry).href)) as {
     default?: unknown;
@@ -181,8 +168,12 @@ export async function manifestCommand(
 
 export async function main(argv: readonly string[]) {
   const [command, ...flags] = argv;
+  if (command === "box" && flags.length === 0) {
+    const { bytes } = await buildBox(process.cwd());
+    return `wrote ${boxFile}, ${Math.round(bytes / 1024)} KiB`;
+  }
   if (command !== "manifest" || flags.some((flag) => flag !== "--check")) {
-    throw new Error("Usage: sanctum-app manifest [--check]");
+    throw new Error("Usage: sanctum-app box | manifest [--check]");
   }
   return manifestCommand(process.cwd(), {
     check: flags.includes("--check"),

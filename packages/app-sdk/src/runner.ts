@@ -2,13 +2,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { runSession } from "./node-session.js";
 import {
   loadPackagedApp,
   manifestDigest,
   manifestFileName,
 } from "./package.js";
 import { appDatabaseName, coreSocketName } from "./protocol.js";
-import { runSession } from "./runner-session.js";
 
 // What an app's container runs: `node runner.js`, in the app's package, with
 // its copy of this SDK. It hosts the app's code, opens its database and

@@ -1,5 +1,3 @@
-import { connect, type Socket } from "node:net";
-
 import {
   ActionError,
   actionErrorCodes,
@@ -19,9 +17,10 @@ import {
   type Outcome,
 } from "./protocol.js";
 import { createCallHost } from "./runner-calls.js";
-import { openAppStorage, type AppStorage } from "./storage.js";
+import type { AppStorage } from "./storage-calls.js";
 
-// One app's connection to the core, from its runner. The core hears the
+// One app's connection to the core, from its runner, in whatever engine runs
+// it: node-session.ts in Node, box.ts in a box. The core hears the
 // app's version and manifest before anything else happens: a version it
 // refuses never runs its code or its migrations. Then the database opens and
 // migrates, and the core learns the app is ready for calls. A core that goes,
@@ -61,39 +60,32 @@ function errorOf(outcome: Extract<Outcome, { ok: false }>) {
     : new Error(outcome.message);
 }
 
-// The core's socket, once it listens: it may be restarting. Nothing comes of it
-// once `given up` says the process is going.
-async function connectToCore(
-  path: string,
-  withinMs: number,
-  givenUp: () => boolean,
-) {
-  const deadline = Date.now() + withinMs;
-  for (;;) {
-    try {
-      return await new Promise<Socket>((resolve, reject) => {
-        const socket = connect(path);
-        socket.once("error", reject);
-        socket.once("connect", () => {
-          socket.off("error", reject);
-          resolve(socket);
-        });
-      });
-    } catch (error) {
-      if (Date.now() >= deadline || givenUp()) {
-        throw error;
-      }
-      await new Promise((done) => setTimeout(done, retryMs));
-    }
-  }
-}
+/** An open connection to the core. */
+export type CoreConnection = {
+  listen: (on: {
+    data: (chunk: Buffer) => void;
+    error: (error: Error) => void;
+    close: () => void;
+  }) => void;
+  write: (line: string) => void;
+  /** Closes the connection; pending writes may be discarded. */
+  destroy: () => void;
+};
 
-export function runSession(options: {
+/** What differs between the engines a runner's session runs in. */
+export type SessionPlatform = {
+  /** One try at reaching the core, which fails while it doesn't listen. */
+  connect: () => Promise<CoreConnection>;
+  /** Opens the app's database and applies its migrations. */
+  openStorage: (options: {
+    appId: string;
+    migrationsFolder?: string;
+  }) => AppStorage;
+  delivering: Parameters<typeof createCallHost>[0]["delivering"];
+};
+
+export type SessionOptions = {
   appId: string;
-  /** The core's socket. */
-  socket: string;
-  /** The app's database file. */
-  database: string;
   package: RunnerPackage;
   /** How long the core may take to appear. */
   connectWithinMs?: number;
@@ -104,11 +96,36 @@ export function runSession(options: {
   /** How long an app that went on, to resume, waits for the next core's start. */
   resumeWithinMs?: number;
   log?: (message: string) => void;
-}) {
+};
+
+// The connection, once the core listens: it may be restarting. Nothing comes of
+// it once `given up` says the app is going.
+async function connectToCore(
+  connect: SessionPlatform["connect"],
+  withinMs: number,
+  givenUp: () => boolean,
+) {
+  const deadline = Date.now() + withinMs;
+  for (;;) {
+    try {
+      return await connect();
+    } catch (error) {
+      if (Date.now() >= deadline || givenUp()) {
+        throw error;
+      }
+      await new Promise((done) => setTimeout(done, retryMs));
+    }
+  }
+}
+
+export function hostSession(
+  platform: SessionPlatform,
+  options: SessionOptions,
+) {
   const { appId } = options;
   const log = options.log ?? (() => undefined);
 
-  let socket: Socket | undefined;
+  let socket: CoreConnection | undefined;
   let storage: AppStorage | undefined;
   let host: ReturnType<typeof createCallHost> | undefined;
   let welcomed = false;
@@ -236,12 +253,13 @@ export function runSession(options: {
       if (app.id !== appId) {
         throw new Error(`This package holds ${app.id}, not ${appId}`);
       }
-      storage = openAppStorage(options.database, { appId, migrationsFolder });
+      storage = platform.openStorage({ appId, migrationsFolder });
       host = createCallHost({
         app,
         storage,
         request,
         answer,
+        delivering: platform.delivering,
         log(message) {
           if (!ended) {
             send({ type: "log", message: wordsOf(message) });
@@ -308,9 +326,9 @@ export function runSession(options: {
 
   // Says hello on the core's socket, once it listens within `withinMs`.
   async function attach(withinMs: number) {
-    let next: Socket;
+    let next: CoreConnection;
     try {
-      next = await connectToCore(options.socket, withinMs, () => ended);
+      next = await connectToCore(platform.connect, withinMs, () => ended);
     } catch (error) {
       end(1, `${appId} could not reach the core: ${String(error)}`);
       return;
@@ -328,10 +346,12 @@ export function runSession(options: {
       },
       violation: (reason) => end(1, reason),
     });
-    next.on("data", read);
-    next.on("error", (error) => log(`The socket failed: ${String(error)}`));
-    next.on("close", () => {
-      if (on === connection) lostCore();
+    next.listen({
+      data: read,
+      error: (error) => log(`The socket failed: ${String(error)}`),
+      close: () => {
+        if (on === connection) lostCore();
+      },
     });
     send({
       type: "hello",

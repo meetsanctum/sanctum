@@ -176,7 +176,9 @@ manager ── Docker, updates and rollback, backups, certificates, USB and seri
 - **Apps** (`catalog/apps/*`) are built with `@meetsanctum/app-sdk`: each
   declares its actions, events, settings and what it provides in a manifest,
   and keeps its data in a SQLite file of its own. Driver apps, such as
-  Zigbee, connect devices to the core.
+  Zigbee, connect devices to the core. `sanctum-app box` bundles a built app
+  into `dist/box.js`, which runs in a JavaScript engine that has only the
+  calls in `packages/app-sdk/src/box-calls.ts`.
 - **The manager** (`apps/manager`) is the only privileged process. It starts
   and updates the core and the services apps ask for (Mosquitto,
   Zigbee2MQTT, Ollama), backs up before each update and rolls back when a new
