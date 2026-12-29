@@ -78,6 +78,30 @@ impl Drop for Killed {
     }
 }
 
+/// A shell that says `forking` and has several more, each forking one `sleep`
+/// after another without pause: for long enough to be ended while they do, and
+/// no more, should anything of them be left.
+#[cfg(unix)]
+pub fn forker(first: &str) -> Program {
+    let forks = "i=0; while [ $i -lt 50 ]; do /bin/sleep 10 & i=$((i+1)); done; wait";
+    Program::new("/bin/sh").arg("-c").arg(format!(
+        "{first}echo; echo forking; for n in 1 2 3 4; do ({forks}) & done; wait"
+    ))
+}
+
+/// Reads a forker's output to the line it starts forking with.
+#[cfg(unix)]
+pub fn wait_for_forking(output: &mut impl BufRead) {
+    let mut line = String::new();
+    while line != "forking\n" {
+        line.clear();
+        assert!(
+            output.read_line(&mut line).unwrap() > 0,
+            "it forked nothing"
+        );
+    }
+}
+
 /// Where helpers report, and hold a connection open for as long as they live.
 pub struct Reports {
     pub socket: PathBuf,
@@ -131,13 +155,13 @@ fn read_role(stream: &mut Stream) -> String {
     }
 }
 
-/// Fails unless the helper on the other end is gone within `limit`: the system
-/// closes its connection when its process ends.
-pub fn assert_gone(mut stream: Stream, limit: Duration) {
+/// Fails unless everything holding the other end is gone within `limit`: the
+/// system closes a process's connections and pipes when it ends.
+pub fn assert_gone(mut other: impl Read + Send + 'static, limit: Duration) {
     let (sender, closed) = mpsc::channel();
     thread::spawn(move || {
         let mut rest = Vec::new();
-        let _ = stream.read_to_end(&mut rest);
+        let _ = other.read_to_end(&mut rest);
         let _ = sender.send(());
     });
     closed
@@ -220,6 +244,14 @@ fn helper() {
         "grandchild" => {
             ignore_stop_if_told(&role);
             let _connection = report(&socket, &role);
+            forever();
+        }
+        #[cfg(unix)]
+        "forking-owner" => {
+            // The program, and all it forks, holds the pipe the test reads.
+            // SAFETY: dup2 takes no pointers.
+            unsafe { libc::dup2(1, 9) };
+            let _forker = start(forker("exec >&9; "));
             forever();
         }
         "listener" => {
