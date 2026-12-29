@@ -45,6 +45,24 @@ describe("a box's Buffer", () => {
   );
 });
 
+describe("a box's Buffer and encodings", () => {
+  it.each(["utf8", "utf-8"])("takes %s as UTF-8", (encoding) => {
+    const bytes = BoxBuffer.from("Zürich", encoding);
+    expect(bytes.toString(encoding)).toBe("Zürich");
+    expect(BoxBuffer.byteLength("Zürich", encoding)).toBe(7);
+  });
+
+  it.each(["hex", "latin1", "ucs2", "base64url"])(
+    "refuses %s rather than answer wrong text",
+    (encoding) => {
+      const refusal = `A box's Buffer has no ${encoding} encoding`;
+      expect(() => BoxBuffer.from("ab", encoding)).toThrow(refusal);
+      expect(() => BoxBuffer.from("ab").toString(encoding)).toThrow(refusal);
+      expect(() => BoxBuffer.byteLength("ab", encoding)).toThrow(refusal);
+    },
+  );
+});
+
 describe("a box's URL", () => {
   it("writes a changed query as Node does", () => {
     const change = (url: URL | InstanceType<typeof BoxURL>) => {

@@ -37,6 +37,15 @@ function fromBase64(text: string) {
   return bytes;
 }
 
+// Another encoding throws, rather than pass for UTF-8 and answer wrong text.
+function isBase64(encoding: unknown) {
+  if (encoding === "base64") return true;
+  if (encoding === undefined || encoding === "utf8" || encoding === "utf-8") {
+    return false;
+  }
+  throw new Error(`A box's Buffer has no ${String(encoding)} encoding`);
+}
+
 /** Node's `Buffer`, for UTF-8 and base64. */
 export class BoxBuffer extends Uint8Array {
   // Uint8Array's `from` takes other things, so its types are looser here.
@@ -46,10 +55,9 @@ export class BoxBuffer extends Uint8Array {
     length?: number,
   ): BoxBuffer {
     if (typeof value === "string") {
-      const bytes =
-        encodingOrOffset === "base64"
-          ? fromBase64(value)
-          : box.encodeUtf8(value);
+      const bytes = isBase64(encodingOrOffset)
+        ? fromBase64(value)
+        : box.encodeUtf8(value);
       return new BoxBuffer(bytes);
     }
     // As Node's: a view of an ArrayBuffer's part, else a copy.
@@ -58,8 +66,9 @@ export class BoxBuffer extends Uint8Array {
       : new BoxBuffer(value);
   }
 
-  static byteLength(text: string) {
-    return box.encodeUtf8(text).length;
+  static byteLength(text: string, encoding?: string) {
+    return (isBase64(encoding) ? fromBase64(text) : box.encodeUtf8(text))
+      .length;
   }
 
   static concat(list: readonly Uint8Array[]) {
@@ -74,7 +83,7 @@ export class BoxBuffer extends Uint8Array {
   }
 
   override toString(encoding?: string): string {
-    return encoding === "base64" ? toBase64(this) : box.decodeUtf8(this);
+    return isBase64(encoding) ? toBase64(this) : box.decodeUtf8(this);
   }
 }
 
