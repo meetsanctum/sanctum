@@ -3,6 +3,7 @@
 mod addresses;
 mod book;
 mod hostile;
+mod naming;
 mod network;
 mod restart;
 mod timing;

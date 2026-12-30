@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 
 use super::wire::{
-    GROUP, Lines, Local, device, hears, is_answer, listener, local, name, packet_that, questions,
-    record, response, says, start, text, wait_for,
+    GROUP, Lines, Local, device, hears, is_answer, listener, local, name, packet_that, probes,
+    questions, record, response, says, start, text, wait_for,
 };
 use crate::addresses::{HostNetworks, Subnet};
 use crate::announce::Announcement;
@@ -218,11 +218,6 @@ fn joining(local: &Local, name: &str, host_id: &str) -> (HomeNetwork, Arc<Atomic
         log: Arc::new(|_| {}),
     };
     (HomeNetwork::start_on(config, options).unwrap(), joined)
-}
-
-/// Whether a packet probes for `name`: a question with records to claim.
-fn probes(packet: &[u8], name: &str) -> bool {
-    !is_answer(packet) && packet.len() > 12 && packet[8..10] != [0, 0] && says(packet, name)
 }
 
 // A network that is joined may have another home of the same name on it.

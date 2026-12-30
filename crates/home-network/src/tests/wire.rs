@@ -192,6 +192,11 @@ pub(super) fn is_answer(packet: &[u8]) -> bool {
     packet.len() > 12 && packet[2] & 0x80 != 0
 }
 
+/// Whether a packet probes for `name`: a question with records to claim.
+pub(super) fn probes(packet: &[u8], name: &str) -> bool {
+    !is_answer(packet) && packet.len() > 12 && packet[8..10] != [0, 0] && says(packet, name)
+}
+
 pub(super) fn says(packet: &[u8], text: &str) -> bool {
     packet
         .windows(text.len())
