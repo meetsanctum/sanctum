@@ -145,6 +145,42 @@ fn body(response: Response) -> Value {
 }
 
 #[test]
+fn dropping_discovery_wakes_and_joins_a_failed_start() {
+    let discovery = Discovery::<Fake>::new((false, None), Arc::new(|_| {}));
+    let shared = Arc::downgrade(&discovery.shared);
+    let (tried, tries) = mpsc::channel();
+    discovery
+        .start(SOON * 3, SOON * 3, move |_, _| {
+            let _ = tried.send(());
+            Err("the port is taken".into())
+        })
+        .unwrap();
+    tries.recv_timeout(SOON).unwrap();
+
+    let stopping = Instant::now();
+    drop(discovery);
+
+    assert!(stopping.elapsed() < Duration::from_secs(1));
+    assert!(
+        shared.upgrade().is_none(),
+        "the retry thread is still alive"
+    );
+}
+
+#[test]
+fn dropping_discovery_stops_the_network() {
+    let file = StateFile::new();
+    let tried = Tried::new(&file.0);
+    tried.tried();
+    tried.hand_over();
+    let told = Arc::clone(&tried.told);
+
+    drop(tried);
+
+    assert!(told.stopped.load(Ordering::SeqCst));
+}
+
+#[test]
 fn it_tries_until_the_network_is_there_and_says_why_once() {
     let file = StateFile::new();
     let tried = Tried::new(&file.0);

@@ -142,3 +142,38 @@ fn beside() -> Result<PathBuf, String> {
     let this = std::env::current_exe().map_err(|error| error.to_string())?;
     Ok(this.with_file_name(format!("sanctum-box{}", std::env::consts::EXE_SUFFIX)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_network_options_set_what_is_found_and_announced() {
+        const TEST_SERVICE: &str = "_sanctum-test._tcp";
+        for (options, plain_http, discovery, announce) in [
+            (&[][..], false, true, Some(SERVICE)),
+            (&["--plain-http"][..], true, true, None),
+            (
+                &["--plain-http", "--announce-as", TEST_SERVICE][..],
+                true,
+                true,
+                Some(TEST_SERVICE),
+            ),
+            (&["--no-discovery"][..], false, false, None),
+        ] {
+            let arguments = ["--node", "node", "--core", "core", "--data", "data"]
+                .into_iter()
+                .chain(options.iter().copied())
+                .map(OsString::from);
+
+            let settings = settings(arguments).unwrap();
+
+            assert_eq!(settings.plain_http, plain_http, "{options:?}");
+            assert_eq!(settings.network.is_some(), discovery, "{options:?}");
+            if let Some(network) = settings.network {
+                assert_eq!(network.port, PORT, "{options:?}");
+                assert_eq!(network.announce.as_deref(), announce, "{options:?}");
+            }
+        }
+    }
+}

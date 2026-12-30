@@ -65,7 +65,7 @@ impl Looking for HomeNetwork {
 }
 
 /// The home's network, from the manager's start to its stop.
-pub struct Discovery<N = HomeNetwork> {
+pub struct Discovery<N: Looking = HomeNetwork> {
     shared: Arc<Shared<N>>,
     log: Log,
     starting: Mutex<Option<JoinHandle<()>>>,
@@ -317,6 +317,12 @@ impl<N: Looking> Discovery<N> {
         if let Some(starting) = starting {
             let _ = starting.join();
         }
+    }
+}
+
+impl<N: Looking> Drop for Discovery<N> {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
