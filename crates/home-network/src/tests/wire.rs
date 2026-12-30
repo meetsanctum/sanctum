@@ -154,15 +154,18 @@ pub(super) fn device(local: &Local) -> UdpSocket {
 fn wait_until_heard(socket: &UdpSocket, port: u16) {
     let until = Instant::now() + HELD_OFF;
     let mut packet = [0; 9_000];
+    let mut refusal = None;
     while Instant::now() < until {
-        let _ = socket.send_to(&[0; 12], SocketAddrV4::new(GROUP, port));
+        if let Err(error) = socket.send_to(&[0; 12], SocketAddrV4::new(GROUP, port)) {
+            refusal = Some(error);
+        }
         if socket.recv(&mut packet).is_ok() {
             // Whatever else is on its way of these.
             while socket.recv(&mut packet).is_ok() {}
             return;
         }
     }
-    panic!("a message sent to the group didn't come back");
+    panic!("a message sent to the group didn't come back; the last send error: {refusal:?}");
 }
 
 /// The next packet heard that passes.
