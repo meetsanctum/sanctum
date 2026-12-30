@@ -709,10 +709,14 @@ fn a_box_that_is_over_has_no_connections() {
     let mut stream = device.accept();
     // This one never closes its end.
     stream.write_all(b"x").unwrap();
+    // Read as it comes: a cut can take what a device hasn't read yet.
+    let mut bye = [0; 3];
+    stream.read_exact(&mut bye).unwrap();
+    assert_eq!(&bye, b"bye");
     assert_eq!(program.ended(APP).reason, "Done");
-    // It got all that was written, and is cut by now.
+    // By now it is cut.
     let since = Instant::now();
-    assert_eq!(rest(&mut stream).0, b"bye");
+    assert_eq!(rest(&mut stream).0, b"");
     assert!(since.elapsed() < Duration::from_millis(500));
 
     // The same for one that is stopped, and one that fails.
