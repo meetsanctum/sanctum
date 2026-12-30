@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ending::Cause;
 use crate::reach::Reach;
 
 /// Bytes of an order.
@@ -90,6 +91,7 @@ pub enum Report {
         id: String,
         code: i32,
         reason: String,
+        cause: Cause,
     },
     Log {
         id: String,
@@ -255,6 +257,7 @@ mod tests {
                         id: id(),
                         code: i32::MIN,
                         reason: text.clone(),
+                        cause: Cause::Program,
                     },
                 ] {
                     let written = serde_json::to_string(&report).unwrap().len() + 1;

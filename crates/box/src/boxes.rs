@@ -89,7 +89,7 @@ impl Boxes {
             }
             if running.len() >= BOXES {
                 let reason = format!("Its program runs {BOXES} apps already");
-                self.0.output.ended(&id, Ending::failed(reason));
+                self.0.output.ended(&id, Ending::at_fault(reason));
                 return Ok(());
             }
             running.insert(id.clone(), this);
@@ -116,7 +116,7 @@ impl Boxes {
             });
         if let Err(error) = thread {
             self.0
-                .over(&id, Ending::failed(format!("No thread for it: {error}")));
+                .over(&id, Ending::at_fault(format!("No thread for it: {error}")));
         }
         Ok(())
     }
@@ -237,14 +237,14 @@ mod tests {
             hears(r#"{"started":{"id":"panics"}}"#);
             hears(concat!(
                 r#"{"ended":{"id":"panics","code":1,"#,
-                r#""reason":"The box program failed: as the test asked"}}"#
+                r#""reason":"The box program failed: as the test asked","cause":"program"}}"#
             ));
         }
         boxes.stop(Stop {
             id: "steady".into(),
             within_ms: 1_000,
         });
-        hears(r#"{"ended":{"id":"steady","code":0,"reason":"stop"}}"#);
+        hears(r#"{"ended":{"id":"steady","code":0,"reason":"stop","cause":"app"}}"#);
 
         let since = Instant::now();
         boxes.stop_all(Duration::ZERO, Duration::from_secs(5));

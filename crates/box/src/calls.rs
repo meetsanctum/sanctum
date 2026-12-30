@@ -14,7 +14,7 @@ use crate::connection::{Connection, Connections};
 use crate::database::{self, Database};
 use crate::device_calls;
 use crate::devices::Devices;
-use crate::ending::Ending;
+use crate::ending::{Cause, Ending};
 use crate::inbox::Inbox;
 use crate::limits;
 use crate::output::BoxOutput;
@@ -207,7 +207,7 @@ impl Host {
         let connection = self
             .connections
             .connect(id, self.app.core.clone(), Arc::clone(&self.inbox))
-            .map_err(|error| Ending::failed(format!("No thread for its connection: {error}")))?;
+            .map_err(|error| Ending::at_fault(format!("No thread for its connection: {error}")))?;
         let link = Link {
             connection,
             is_open: false,
@@ -421,7 +421,12 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
             let reason = line(read(memory, at, length)?);
             let whole = code as i32;
             let code = if f64::from(whole) == code { whole } else { 1 };
-            Err(Ending { code, reason }.into())
+            Err(Ending {
+                code,
+                reason,
+                cause: Cause::App,
+            }
+            .into())
         },
     )?;
     linker.func_wrap(BOX, "app_id", |mut call: Call| {
@@ -464,8 +469,9 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
     })?;
     linker.func_wrap(BOX, "random", |mut call: Call, to: u32, length: u32| {
         let (memory, _) = parts(&mut call)?;
-        getrandom::fill(room(memory, to, length)?)
-            .map_err(|error| Ending::failed(format!("The system gave no random bytes: {error}")))?;
+        getrandom::fill(room(memory, to, length)?).map_err(|error| {
+            Ending::at_fault(format!("The system gave no random bytes: {error}"))
+        })?;
         Ok(())
     })?;
     linker.func_wrap(

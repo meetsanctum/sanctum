@@ -77,11 +77,17 @@ impl Output {
         self.send(Waiting::Report(Report::Reaches { id, count }));
     }
 
-    pub fn ended(&self, id: &str, Ending { code, reason }: Ending) {
+    pub fn ended(&self, id: &str, ending: Ending) {
+        let Ending {
+            code,
+            reason,
+            cause,
+        } = ending;
         self.send(Waiting::Report(Report::Ended {
             id: id.into(),
             code,
             reason: fitting(reason),
+            cause,
         }));
     }
 
@@ -209,7 +215,9 @@ mod tests {
         let notice = format!("[{lost} log lines lost: they came faster than they were read]");
         assert_eq!(noisy.last(), Some(&notice.as_str()));
         // Its ending is never lost, and comes last.
-        let ending = json!({ "ended": { "id": "noisy", "code": 1, "reason": "Sorry" } });
+        let ending = json!({
+            "ended": { "id": "noisy", "code": 1, "reason": "Sorry", "cause": "app" }
+        });
         assert_eq!(written.last(), Some(&ending));
     }
 
