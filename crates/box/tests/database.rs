@@ -320,15 +320,6 @@ fn a_statement_that_does_not_end_is_stopped() {
 
 #[test]
 fn opening_may_take_the_time_to_load_and_no_more() {
-    // How long this computer counts, for one that takes longer than a turn may
-    // and much less than there is to load.
-    let counts = evaluate(
-        "const at = Date.now(); q(`${numbers(1000000)} SELECT count(*) FROM n`); return Date.now() - at;",
-    );
-    let rows = 5_000 * 1_000_000 / counts.as_u64().unwrap().max(1);
-    let slow = format!(
-        "CREATE TABLE t AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT {rows}) SELECT count(*) AS c FROM n;"
-    );
     let endless = "CREATE TABLE t AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n;";
     let late = format!(
         "{HELPERS} box.listen(() => {{ const at = Date.now(); box.openDatabase('migrations');
@@ -336,11 +327,24 @@ fn opening_may_take_the_time_to_load_and_no_more() {
     );
     std::thread::scope(|scope| {
         scope.spawn(|| {
-            let mut program = Program::new();
-            program.start_with_data(&late, &[&slow], 64);
-            let answer = program.answer();
-            assert_eq!(answer[1], json!([[rows]]));
-            assert!(answer[0].as_u64() > Some(2_000), "{answer}");
+            // Half as much again each time, until it takes longer than a turn
+            // may: how much that is depends on the computer and what else it
+            // does just then.
+            let mut rows = 1_000_000_u64;
+            loop {
+                let slow = format!(
+                    "CREATE TABLE t AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT {rows}) SELECT count(*) AS c FROM n;"
+                );
+                let mut program = Program::new();
+                program.start_with_data(&late, &[&slow], 64);
+                let answer = program.answer();
+                assert_eq!(answer[1], json!([[rows]]));
+                if answer[0].as_u64() > Some(2_000) {
+                    break;
+                }
+                assert!(rows < 1_000_000_000, "{answer}");
+                rows += rows / 2;
+            }
         });
         scope.spawn(|| {
             let mut program = Program::new();
