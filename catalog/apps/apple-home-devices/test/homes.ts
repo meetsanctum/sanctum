@@ -1,9 +1,17 @@
-import type { AppContext, MediaState } from "@meetsanctum/app-sdk";
+import type {
+  AppContext,
+  AppDefinition,
+  MediaState,
+} from "@meetsanctum/app-sdk";
 import { createDriverCore, type DriverCore } from "@meetsanctum/app-testkit";
+import { boxedDriver } from "@meetsanctum/app-testkit/boxed-driver";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect } from "vitest";
 
 import { createAppleHomeDevicesApp } from "../src/index.js";
+import type { DriverOptions } from "../src/driver.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
+import { NetworkBox } from "./network-box.js";
 
 // Homes for the tests: a test core running the app against fake Apple TVs,
 // each stopped once its test ends.
@@ -23,6 +31,37 @@ export const timings = {
   gatherMs: 5,
 };
 
+// With the box program's path in SANCTUM_BOX the app is its bundle in a real
+// box, and its Apple TVs and HomePods are on the network: `pnpm test:box`.
+const program = process.env.SANCTUM_BOX;
+
+/** The app with real connections, in this process or in the box program. */
+export function networkApp(options: Pick<DriverOptions, "timings">) {
+  const app = createAppleHomeDevicesApp({ ...options, random: () => 0.5 });
+  if (!program) return app;
+  return boxedDriver({
+    program,
+    packageDir: fileURLToPath(new URL("..", import.meta.url)),
+    entry: "test/box-entry.ts",
+    options,
+    app,
+  });
+}
+
+/** Puts boxes on the network, until the test is over. */
+const networked: NetworkBox[] = [];
+export async function plugIn(...boxes: FakeBox[]) {
+  for (const box of boxes) networked.push(await NetworkBox.open(box));
+}
+
+/**
+ * Whether the app under test reaches its boxes over the network. With
+ * FAKE_NETWORK set it does in this process too, which tells a fault of the box
+ * program's from one of the boxes here.
+ */
+export const onNetwork =
+  program !== undefined || process.env.FAKE_NETWORK !== undefined;
+
 export type Home = {
   core: DriverCore;
   boxes: FakeBox[];
@@ -33,6 +72,7 @@ export const homes: Home[] = [];
 
 afterEach(async () => {
   for (const home of homes.splice(0)) await home.core.stop();
+  for (const box of networked.splice(0)) await box.close();
 });
 
 export function livingRoom() {
@@ -56,12 +96,24 @@ export async function homeWith(
   boxes: FakeBox[],
   onStart?: (ctx: AppContext) => void,
 ): Promise<Home> {
-  const fake = createFakeBoxes(...boxes);
+  if (onNetwork) {
+    await plugIn(...boxes);
+    return homeOf(networkApp({ timings }), boxes, onStart);
+  }
   const app = createAppleHomeDevicesApp({
-    boxes: fake.boxes,
+    boxes: createFakeBoxes(...boxes).boxes,
     timings,
     random: () => 0.5,
   });
+  return homeOf(app, boxes, onStart);
+}
+
+/** A home with this app, which has seen its boxes. */
+export async function homeOf(
+  app: AppDefinition,
+  boxes: FakeBox[],
+  onStart?: (ctx: AppContext) => void,
+): Promise<Home> {
   const core = createDriverCore({
     ...app,
     async start(ctx, info) {
@@ -86,6 +138,8 @@ export async function added(core: DriverCore, box: FakeBox) {
   const state = await attempt.answer({ companionCode: box.code("companion") });
   expect(state.kind).toBe("done");
   await core.until(() => box.links.length === 1, "connected");
+  // Over the network, the app hears of it after the box.
+  await core.until(() => core.availability.get(box.key) === "online", "online");
 }
 
 /** What the core last heard of a box's media state. */

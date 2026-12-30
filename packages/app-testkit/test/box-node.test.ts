@@ -14,7 +14,10 @@ it("answers a bundle's crypto and Buffers as Node does", limits, async () => {
   });
   try {
     expect(await box.boot()).toEqual({ ok: true });
-    expect(box.logs).toEqual([...answers(), "done"]);
+    // Each line holds some of the answers.
+    expect(box.logs.at(-1)).toBe("done");
+    const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
+    expect(answered).toEqual([...answers()]);
   } finally {
     await box.close();
   }

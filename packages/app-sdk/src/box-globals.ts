@@ -12,8 +12,10 @@ import {
   BoxAbortSignal,
   boxConsole,
   BoxDOMException,
+  BoxTextDecoder,
   BoxTextEncoder,
   BoxURL,
+  performance,
   structuredClone,
 } from "./box-web.js";
 import { BoxWebSocket } from "./box-websocket.js";
@@ -88,7 +90,9 @@ Object.assign(globalThis, {
   AbortController: BoxAbortController,
   AbortSignal: BoxAbortSignal,
   DOMException: BoxDOMException,
+  TextDecoder: BoxTextDecoder,
   TextEncoder: BoxTextEncoder,
+  performance,
   structuredClone,
   WebSocket: BoxWebSocket,
 });

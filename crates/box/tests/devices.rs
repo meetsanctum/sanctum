@@ -50,7 +50,7 @@ fn a_connection_carries_bytes_both_ways() {
     let mut stream = device.accept();
     assert_eq!(
         program.answer(),
-        json!({ "type": "connected", "connection": 1 })
+        json!({ "type": "connected", "connection": 1, "address": "127.0.0.1" })
     );
     let mut hello = [0; 5];
     stream.read_exact(&mut hello).unwrap();

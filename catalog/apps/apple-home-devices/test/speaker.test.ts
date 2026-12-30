@@ -2,7 +2,7 @@ import type { MediaState } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBox } from "./fake-boxes.js";
-import { home, homeWith, stateOf, timings } from "./homes.js";
+import { home, homeWith, onNetwork, stateOf, timings } from "./homes.js";
 
 // HomePods: added without a code, shown as speakers, with what plays, its
 // playback and its volume as a level, from the one player connection a
@@ -98,7 +98,7 @@ describe("a HomePod", () => {
       "Registration refused",
     );
     expect(box.playersOpened).toBe(1);
-    expect(box.players).toHaveLength(0);
+    await core.until(() => box.players.length === 0, "player closed");
   });
 
   it("reopens a setup session that closes during registration", async () => {
@@ -128,7 +128,8 @@ describe("a HomePod", () => {
     await core.command(box.key, "media", "media", { activity: "playing" });
     expect(box.sent).toEqual(["play"]);
 
-    box.takes.set("play", "no");
+    box.setTakes({ play: "no" });
+    await core.until(() => stateOf(core, box)?.takes !== undefined, "takes");
     await core.command(box.key, "media", "media", { activity: "playing" });
     expect(box.sent).toEqual(["play"]);
   });
@@ -172,47 +173,51 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)).not.toHaveProperty("group");
   });
 
-  it("reports the AirPlay session of the track whose artwork it uploads, and the volume after it", async () => {
-    const box = kitchen();
-    box.picture = {
-      type: "image/png",
-      // A transparent pixel.
-      data: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=",
-        "base64",
-      ),
-    };
-    const { core } = await homeWith([box], (ctx) => {
-      const put = ctx.blobs.put;
-      ctx.blobs.put = async (picture) => {
-        const stored = await put(picture);
-        box.setGroup("second-session");
-        box.level = 65;
-        box.play({ title: "Second", artwork: false });
-        return stored;
+  // The change has to reach the app while it stores the picture.
+  it.skipIf(onNetwork)(
+    "reports the AirPlay session of the track whose artwork it uploads, and the volume after it",
+    async () => {
+      const box = kitchen();
+      box.picture = {
+        type: "image/png",
+        // A transparent pixel.
+        data: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=",
+          "base64",
+        ),
       };
-    });
-    const attempt = await core.startAdd(box.key);
-    expect(attempt.state).toEqual({ kind: "done" });
-    box.setGroup("first-session");
-    box.play({ title: "First", artwork: true });
-    await core.until(
-      () => stateOf(core, box)?.media?.title === "Second",
-      "the next track",
-    );
+      const { core } = await homeWith([box], (ctx) => {
+        const put = ctx.blobs.put;
+        ctx.blobs.put = async (picture) => {
+          const stored = await put(picture);
+          box.setGroup("second-session");
+          box.level = 65;
+          box.play({ title: "Second", artwork: false });
+          return stored;
+        };
+      });
+      const attempt = await core.startAdd(box.key);
+      expect(attempt.state).toEqual({ kind: "done" });
+      box.setGroup("first-session");
+      box.play({ title: "First", artwork: true });
+      await core.until(
+        () => stateOf(core, box)?.media?.title === "Second",
+        "the next track",
+      );
 
-    const reports = core.reports
-      .map(({ states }) => states.media as MediaState | undefined)
-      .filter((state) => state?.media?.title);
-    expect(reports).toMatchObject([
-      {
-        media: { title: "First", artwork: expect.any(String) },
-        group: "first-session",
-        volume: 65,
-      },
-      { media: { title: "Second" }, group: "second-session" },
-    ]);
-  });
+      const reports = core.reports
+        .map(({ states }) => states.media as MediaState | undefined)
+        .filter((state) => state?.media?.title);
+      expect(reports).toMatchObject([
+        {
+          media: { title: "First", artwork: expect.any(String) },
+          group: "first-session",
+          volume: 65,
+        },
+        { media: { title: "Second" }, group: "second-session" },
+      ]);
+    },
+  );
 
   it("reports the current rounded volume again when asked to set it", async () => {
     const { core, box } = await addedSpeaker();
@@ -306,34 +311,38 @@ describe("a HomePod", () => {
     },
   );
 
-  it("reports a new track at the artwork deadline despite other updates", async () => {
-    vi.useFakeTimers();
-    const { core, box } = await addedSpeaker();
-    box.play({ title: "First", artwork: false });
-    await vi.advanceTimersByTimeAsync(timings.gatherMs);
-    expect(stateOf(core, box)?.media?.title).toBe("First");
-    let finishPicture!: () => void;
-    box.pictureHold = new Promise<void>((resolve) => {
-      finishPicture = resolve;
-    });
-    try {
-      box.play({ title: "Second", artwork: true });
+  // Its clock is a pretend one, which sockets don't keep to.
+  it.skipIf(onNetwork)(
+    "reports a new track at the artwork deadline despite other updates",
+    async () => {
+      vi.useFakeTimers();
+      const { core, box } = await addedSpeaker();
+      box.play({ title: "First", artwork: false });
       await vi.advanceTimersByTimeAsync(timings.gatherMs);
-      expect(box.pictures).toBe(1);
-      await vi.advanceTimersByTimeAsync(10);
-      await box.players[0]!.setVolume(65);
-      await vi.advanceTimersByTimeAsync(timings.pictureWaitMs - 10);
       expect(stateOf(core, box)?.media?.title).toBe("First");
-      await vi.advanceTimersByTimeAsync(timings.gatherMs);
-      expect(stateOf(core, box)).toMatchObject({
-        activity: "playing",
-        media: { title: "Second" },
-        volume: 65,
+      let finishPicture!: () => void;
+      box.pictureHold = new Promise<void>((resolve) => {
+        finishPicture = resolve;
       });
-    } finally {
-      finishPicture();
-    }
-  });
+      try {
+        box.play({ title: "Second", artwork: true });
+        await vi.advanceTimersByTimeAsync(timings.gatherMs);
+        expect(box.pictures).toBe(1);
+        await vi.advanceTimersByTimeAsync(10);
+        await box.players[0]!.setVolume(65);
+        await vi.advanceTimersByTimeAsync(timings.pictureWaitMs - 10);
+        expect(stateOf(core, box)?.media?.title).toBe("First");
+        await vi.advanceTimersByTimeAsync(timings.gatherMs);
+        expect(stateOf(core, box)).toMatchObject({
+          activity: "playing",
+          media: { title: "Second" },
+          volume: 65,
+        });
+      } finally {
+        finishPicture();
+      }
+    },
+  );
 
   it("uses the new position when seeking while paused", async () => {
     const { core, box } = await addedSpeaker();
@@ -375,26 +384,30 @@ describe("a HomePod", () => {
     expect(box.playersOpened).toBe(1);
   });
 
-  it("keeps the last track until the disconnect hold expires", async () => {
-    vi.useFakeTimers();
-    const { core, box } = await addedSpeaker();
-    box.play({ title: "Current track" });
-    await vi.advanceTimersByTimeAsync(timings.gatherMs);
-    expect(stateOf(core, box)?.activity).toBe("playing");
-    box.reachable = false;
-    box.endSessions();
-    await vi.advanceTimersByTimeAsync(timings.holdMs - 1);
-    expect(stateOf(core, box)).toMatchObject({
-      activity: "playing",
-      media: { title: "Current track" },
-    });
-    await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
-    expect(stateOf(core, box)).toEqual({
-      activity: "idle",
-      app: null,
-      media: null,
-    });
-  });
+  // Its clock is a pretend one, which sockets don't keep to.
+  it.skipIf(onNetwork)(
+    "keeps the last track until the disconnect hold expires",
+    async () => {
+      vi.useFakeTimers();
+      const { core, box } = await addedSpeaker();
+      box.play({ title: "Current track" });
+      await vi.advanceTimersByTimeAsync(timings.gatherMs);
+      expect(stateOf(core, box)?.activity).toBe("playing");
+      box.reachable = false;
+      box.endSessions();
+      await vi.advanceTimersByTimeAsync(timings.holdMs - 1);
+      expect(stateOf(core, box)).toMatchObject({
+        activity: "playing",
+        media: { title: "Current track" },
+      });
+      await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
+      expect(stateOf(core, box)).toEqual({
+        activity: "idle",
+        app: null,
+        media: null,
+      });
+    },
+  );
 
   it("goes offline while it can't be reached, and comes back by itself", async () => {
     const { core, box } = await addedSpeaker();
@@ -423,18 +436,22 @@ describe("a HomePod", () => {
     await core.until(() => stateOf(core, box)?.volume === 40, "reported");
   });
 
-  it("follows it to a new address the network announces", async () => {
-    const { core, box } = await addedSpeaker();
-    const [sighting] = box.sightings();
-    await core.discovered({
-      found: [{ ...sighting!, addresses: ["192.168.1.61"] }],
-      lost: [],
-    });
-    await core.until(
-      () => box.playerEndpoints.at(-1)?.address === "192.168.1.61",
-      "player at the new address",
-    );
-  });
+  // An address of the home's, which a fake box can't be at on the network.
+  it.skipIf(onNetwork)(
+    "follows it to a new address the network announces",
+    async () => {
+      const { core, box } = await addedSpeaker();
+      const [sighting] = box.sightings();
+      await core.discovered({
+        found: [{ ...sighting!, addresses: ["192.168.1.61"] }],
+        lost: [],
+      });
+      await core.until(
+        () => box.playerEndpoints.at(-1)?.address === "192.168.1.61",
+        "player at the new address",
+      );
+    },
+  );
 
   it("clears stale playback after a restart until it's seen", async () => {
     const { core, box } = await addedSpeaker();

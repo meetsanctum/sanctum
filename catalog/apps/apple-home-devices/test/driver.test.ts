@@ -17,6 +17,7 @@ import {
   homes,
   homeWith,
   livingRoom,
+  onNetwork,
   stateOf,
   timings,
 } from "./homes.js";
@@ -208,7 +209,7 @@ describe("adding", () => {
     });
     const kept = JSON.parse(core.secrets.get(`box:${box.key}`)!);
     expect(Object.keys(kept)).toEqual(["airplay", "companion"]);
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
     await core.until(
       () => core.availability.get(box.key) === "online",
       "online",
@@ -238,7 +239,7 @@ describe("adding", () => {
       refusal: "wrongCode",
     });
     // Every pairing is closed, so the TV takes the old code off the screen.
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
     expect(box.showing.has("airplay")).toBe(false);
     expect(core.secrets.size).toBe(0);
 
@@ -276,7 +277,7 @@ describe("adding", () => {
 
     state = await attempt.answer({ companionCode: box.code("companion") });
     expect(state.kind).toBe("done");
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
   });
 
   it("closes the pairing and keeps nothing when it's cancelled after the first code", async () => {
@@ -286,7 +287,7 @@ describe("adding", () => {
     await attempt.answer({ airplayCode: box.code("airplay") });
     expect(box.open).toBe(1);
     await attempt.cancel();
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
     expect(box.showing.size).toBe(0);
     expect(core.secrets.size).toBe(0);
     expect(core.registered.size).toBe(0);
@@ -315,7 +316,7 @@ describe("adding", () => {
     await core.startAdd(box.key);
     expect(box.open).toBe(1);
     await core.stop();
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
   });
 
   it("ends the time a code lasts with the attempt, closing its pairing", async () => {
@@ -325,7 +326,7 @@ describe("adding", () => {
     await attempt.answer({ airplayCode: box.code("airplay") });
     const state = await attempt.elapse(180_000);
     expect(state).toEqual({ kind: "ended", why: "time" });
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
   });
 
   it("refuses a TV that allows no pairing, and one it can't reach", async () => {
@@ -537,30 +538,34 @@ describe("connected", () => {
     expect(box.links).toHaveLength(1);
   });
 
-  it("connects again at once to a TV seen at a new address", async () => {
-    const box = livingRoom();
-    const { core } = await home(box);
-    await added(core, box);
-    const tries = box.connects;
-    const [airplay, companion] = box.sightings();
-    await core.discovered({
-      found: [
-        { ...airplay!, addresses: ["192.168.1.50"] },
-        { ...companion!, addresses: ["192.168.1.50"] },
-      ],
-      lost: [],
-    });
-    await core.until(() => box.connects === tries + 1, "connected anew");
-    await core.until(() => box.links.length === 1, "one connection");
-    expect(box.endpoints.at(-1)?.companionAddress).toBe("192.168.1.50");
-  });
+  // An address of the home's, which a fake box can't be at on the network.
+  it.skipIf(onNetwork)(
+    "connects again at once to a TV seen at a new address",
+    async () => {
+      const box = livingRoom();
+      const { core } = await home(box);
+      await added(core, box);
+      const tries = box.connects;
+      const [airplay, companion] = box.sightings();
+      await core.discovered({
+        found: [
+          { ...airplay!, addresses: ["192.168.1.50"] },
+          { ...companion!, addresses: ["192.168.1.50"] },
+        ],
+        lost: [],
+      });
+      await core.until(() => box.connects === tries + 1, "connected anew");
+      await core.until(() => box.links.length === 1, "one connection");
+      expect(box.endpoints.at(-1)?.companionAddress).toBe("192.168.1.50");
+    },
+  );
 
   it("connects the TVs it has as it starts, and says one without its keys lost them", async () => {
     const box = livingRoom();
     const first = await home(box);
     await added(first.core, box);
     await first.core.stop();
-    expect(box.links).toHaveLength(0);
+    await first.core.until(() => box.links.length === 0, "connection closed");
     await first.core.start();
     await first.core.discovered({ found: box.sightings(), lost: [] });
     await first.core.until(() => box.links.length === 1, "connected again");
@@ -613,7 +618,7 @@ describe("connected", () => {
       lost: [],
     });
     expect(core.problems.get(invalid.key)?.id).toBe("pairingLost");
-    expect(invalid.links).toHaveLength(0);
+    await core.until(() => invalid.links.length === 0, "connection closed");
     await core.until(
       () => legacy.links.length === 1,
       "untagged keys connected",
@@ -748,7 +753,7 @@ describe("a lost pairing", () => {
     const repair = await core.startRepair(box.key);
     await repair.answer({ airplayCode: box.code("airplay") });
     await repair.cancel();
-    expect(box.open).toBe(0);
+    await core.until(() => box.open === 0, "pairing closed");
     expect(core.secrets.get(`box:${box.key}`)).toBe(kept);
   });
 });
@@ -759,7 +764,7 @@ describe("removing", () => {
     const { core } = await home(box);
     await added(core, box);
     await core.remove(box.key);
-    expect(box.links).toHaveLength(0);
+    await core.until(() => box.links.length === 0, "connection closed");
     expect(core.secrets.size).toBe(0);
     expect(core.found.map((each) => each.key)).toEqual([box.key]);
   });

@@ -1,5 +1,6 @@
 import { BoxBuffer, bufferOf, toHex } from "./box-buffer.js";
 import { box } from "./box-host.js";
+import { queueMicrotask } from "./box-promises.js";
 
 // What a box's bundle gets for "node:crypto": each function as far as the SDK,
 // the apps and their libraries use it. What they don't throws, saying so.
@@ -108,6 +109,18 @@ export function hkdfSync(
     whole.set(block.subarray(0, length - at), at);
   }
   return whole.buffer;
+}
+
+export function hkdf(
+  algorithm: string,
+  secret: Data,
+  salt: Data,
+  info: Data,
+  length: number,
+  done: (error: null, key: ArrayBuffer) => void,
+) {
+  const key = hkdfSync(algorithm, secret, salt, info, length);
+  queueMicrotask(() => done(null, key));
 }
 
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array) {
@@ -336,3 +349,6 @@ class Decipher extends Sealing {
 type Sealed = ConstructorParameters<typeof Sealing>;
 export const createCipheriv = (...how: Sealed) => new Cipher(...how);
 export const createDecipheriv = (...how: Sealed) => new Decipher(...how);
+
+// What `require("crypto")` and a default import take.
+export default { createHash, randomBytes };

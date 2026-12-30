@@ -74,7 +74,7 @@ describe("a box's Buffer and encodings", () => {
     expect(BoxBuffer.byteLength(text, encoding)).toBe(nodes.length);
   });
 
-  it.each(["latin1", "ucs2", "base64url"])(
+  it.each(["base64url", "utf-32"])(
     "refuses %s rather than answer wrong text",
     (encoding) => {
       const refusal = `A box's Buffer has no ${encoding} encoding`;

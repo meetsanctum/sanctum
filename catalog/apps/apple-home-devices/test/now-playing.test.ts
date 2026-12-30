@@ -15,6 +15,7 @@ import {
   home,
   homeWith,
   livingRoom,
+  onNetwork,
   stateOf,
   timings,
 } from "./homes.js";
@@ -164,7 +165,8 @@ describe("what plays", () => {
       title: "x".repeat(300),
       artist: "  ",
       kind: "music",
-      season: 2.5,
+      // The network carries whole seasons only.
+      ...(!onNetwork && { season: 2.5 }),
     });
     await core.until(() => stateOf(core, box)?.media !== undefined, "music");
     expect(stateOf(core, box)?.media).toEqual({
@@ -521,7 +523,7 @@ describe("sleep and wake", () => {
       app: null,
       media: null,
     });
-    expect(box.players).toHaveLength(0);
+    await core.until(() => box.players.length === 0, "player closed");
     const opened = box.playersOpened;
     await core.command(box.key, "media", "media", { on: true });
     await core.until(() => box.players.length === 1, "a new player");
@@ -534,7 +536,7 @@ describe("sleep and wake", () => {
     const { core } = await playing(box);
     box.setPower(false);
     await core.until(() => stateOf(core, box)?.on === false, "off");
-    expect(box.players).toHaveLength(0);
+    await core.until(() => box.players.length === 0, "player closed");
     // Woken by its own remote, to a film.
     box.on = true;
     box.play({ ...film, artwork: false });
@@ -549,7 +551,7 @@ describe("sleep and wake", () => {
     await core.command(box.key, "media", "media", { on: false });
     box.on = true;
     box.play({ ...film, artwork: false });
-    expect(box.players).toHaveLength(0);
+    await core.until(() => box.players.length === 0, "player closed");
     await core.until(
       () => stateOf(core, box)?.activity === "playing",
       "remote wake",
@@ -585,7 +587,7 @@ describe("sleep and wake", () => {
     await core.until(() => stateOf(core, box)?.on === false, "off");
     await wait(timings.wakeMs * 2);
     expect(stateOf(core, box)?.on).toBe(false);
-    expect(box.players).toHaveLength(0);
+    await core.until(() => box.players.length === 0, "player closed");
   });
 
   it("doesn't take the player's off in the seconds after a wake", async () => {
@@ -605,41 +607,45 @@ describe("sleep and wake", () => {
 });
 
 describe("drops and restarts", () => {
-  it("ends a dropped player's hold while its new item's picture is still missing", async () => {
-    vi.useFakeTimers();
-    const box = livingRoom();
-    const { core } = await playing(box);
-    let release!: () => void;
-    box.pictureHold = new Promise((resolve) => (release = resolve));
-    try {
-      box.play({ ...film, artwork: false });
-      await vi.advanceTimersByTimeAsync(timings.gatherMs);
-      expect(stateOf(core, box)?.media?.title).toBe(film.title);
+  // Its clock is a pretend one, which sockets don't keep to.
+  it.skipIf(onNetwork)(
+    "ends a dropped player's hold while its new item's picture is still missing",
+    async () => {
+      vi.useFakeTimers();
+      const box = livingRoom();
+      const { core } = await playing(box);
+      let release!: () => void;
+      box.pictureHold = new Promise((resolve) => (release = resolve));
+      try {
+        box.play({ ...film, artwork: false });
+        await vi.advanceTimersByTimeAsync(timings.gatherMs);
+        expect(stateOf(core, box)?.media?.title).toBe(film.title);
 
-      box.play({ ...film, title: "Family: Season 1" });
-      await vi.advanceTimersByTimeAsync(timings.gatherMs);
-      expect(box.pictures).toBe(1);
-      expect(stateOf(core, box)?.media?.title).toBe(film.title);
-      box.playerReachable = false;
-      box.endSessions();
+        box.play({ ...film, title: "Family: Season 1" });
+        await vi.advanceTimersByTimeAsync(timings.gatherMs);
+        expect(box.pictures).toBe(1);
+        expect(stateOf(core, box)?.media?.title).toBe(film.title);
+        box.playerReachable = false;
+        box.endSessions();
 
-      await vi.advanceTimersByTimeAsync(timings.holdMs - 1);
-      expect(stateOf(core, box)).toMatchObject({
-        activity: "playing",
-        media: { title: film.title },
-      });
-      await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
-      expect(stateOf(core, box)).toMatchObject({
-        activity: "idle",
-        app: null,
-        media: null,
-      });
-    } finally {
-      release();
-      await core.stop();
-      vi.useRealTimers();
-    }
-  });
+        await vi.advanceTimersByTimeAsync(timings.holdMs - 1);
+        expect(stateOf(core, box)).toMatchObject({
+          activity: "playing",
+          media: { title: film.title },
+        });
+        await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
+        expect(stateOf(core, box)).toMatchObject({
+          activity: "idle",
+          app: null,
+          media: null,
+        });
+      } finally {
+        release();
+        await core.stop();
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("holds what plays while the player is tried again", async () => {
     const box = livingRoom();

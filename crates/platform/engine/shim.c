@@ -584,7 +584,10 @@ EXPORT(deliver)(int kind, double number, int32_t length) {
                             JS_PROP_C_W_E);
   if (length >= 0)
     JS_DefinePropertyValueStr(
-        ctx, event, kind == DATA ? "bytes" : "error",
+        ctx, event,
+        kind == DATA     ? "bytes"
+        : kind == CLOSED ? "error"
+                         : "address",
         kind == DATA ? take_bytes(ctx, length) : take_text(ctx, length),
         JS_PROP_C_W_E);
   JSValue result = JS_Call(ctx, listener, JS_UNDEFINED, 1, (JSValueConst *)&event);

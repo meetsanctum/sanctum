@@ -81,7 +81,7 @@ export function runBox(load: () => Promise<{ default?: unknown }>) {
         void session?.shutdown(event.withinMs);
         return;
       case "connected":
-        links.get(event.connection)?.connected();
+        links.get(event.connection)?.connected(event.address);
         return;
       case "data":
         links.get(event.connection)?.data(event.bytes);

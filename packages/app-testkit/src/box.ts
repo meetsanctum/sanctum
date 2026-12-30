@@ -194,7 +194,9 @@ export async function startBox(options: {
     const connection = ++lastId;
     connections.set(connection, link);
     let failure: string | undefined;
-    link.on("connect", () => send({ type: "connected", connection }));
+    link.on("connect", () =>
+      send({ type: "connected", connection, address: link.localAddress }),
+    );
     link.on("data", (chunk: Buffer) =>
       send({ type: "data", connection }, chunk),
     );

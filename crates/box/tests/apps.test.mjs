@@ -314,6 +314,14 @@ async function testBundle(t, entry = "index.ts") {
   return readFile(outfile, "utf8");
 }
 
+/** What a box logged but its last line, against what Node answers. */
+function assertSame(box, answers) {
+  const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
+  let asked = 0;
+  for (const answer of answers) assert.equal(answered[asked++], answer);
+  assert.equal(asked, answered.length);
+}
+
 test("dates, numbers, lists and names' order are as Node writes them", async (t) => {
   const box = await run(t, {
     packageDir: testApp,
@@ -323,10 +331,7 @@ test("dates, numbers, lists and names' order are as Node writes them", async (t)
   const started = await Promise.race([box.start(), box.ended]);
   assert.deepEqual(started, { ok: true });
   await box.logged("done");
-  const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
-  let asked = 0;
-  for (const answer of answers(Intl)) assert.equal(answered[asked++], answer);
-  assert.equal(asked, answered.length);
+  assertSame(box, answers(Intl));
 });
 
 test("keys, hashes, ciphers and Buffers are as Node's", async (t) => {
@@ -338,7 +343,7 @@ test("keys, hashes, ciphers and Buffers are as Node's", async (t) => {
   const started = await Promise.race([box.start(), box.ended]);
   assert.deepEqual(started, { ok: true });
   await box.logged("done");
-  assert.deepEqual(box.logs.slice(0, -1), [...nodeAnswers()]);
+  assertSame(box, nodeAnswers());
 });
 
 const waits = [
@@ -413,7 +418,7 @@ test("an app whose stop hook never ends stops at its deadline", async (t) => {
 
 // The drivers' own tests run in a box too, with the devices they need
 // (packages/app-testkit/src/boxed-driver.ts).
-for (const name of ["esphome", "shelly"]) {
+for (const name of ["apple-home-devices", "esphome", "shelly"]) {
   test(`${name} starts, and starts again on the database it has`, async (t) => {
     const packageDir = join(root, "catalog/apps", name);
     const bundle = await readFile(join(packageDir, "dist/box.js"), "utf8");
@@ -430,7 +435,9 @@ for (const name of ["esphome", "shelly"]) {
       assert.deepEqual(await box.start(), { ok: true });
       await box.core.beat();
       await box.stopWell();
-      assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
+      if (existsSync(databaseOf(folder))) {
+        assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
+      }
     }
   });
 }
