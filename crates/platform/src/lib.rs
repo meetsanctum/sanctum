@@ -12,6 +12,7 @@ pub mod open_files;
 pub mod program;
 pub mod socket;
 pub mod stop;
+pub mod tcp;
 
 #[cfg_attr(unix, path = "unix/mod.rs")]
 #[cfg_attr(windows, path = "windows/mod.rs")]

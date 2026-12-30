@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use mio::net::TcpStream;
 use mio::{Events, Interest, Poll, Registry, Token, Waker};
+use sanctum_platform::tcp::can_shut;
 use socket2::SockRef;
 
 use crate::ending::Ending;
@@ -68,6 +69,8 @@ struct Link {
     phase: Phase,
     /// Written and not taken yet.
     out: VecDeque<u8>,
+    /// Bytes the system has taken for the device.
+    sent: u64,
     /// Reads that wait for the box.
     queued: usize,
     can_read: bool,
@@ -92,6 +95,8 @@ struct Closing {
     until: Instant,
     reads_left: usize,
     is_shut: bool,
+    /// When to look whether its end can be shut.
+    look: Option<Instant>,
 }
 
 /// Where a connection stands after a step.
@@ -245,7 +250,7 @@ impl Devices {
                 if state.is_over {
                     return Ok(());
                 }
-                let next = state.links.values().filter_map(Link::until).min();
+                let next = state.links.values().filter_map(Link::next).min();
                 next.map(|until| until.saturating_duration_since(Instant::now()))
             };
             match poll.poll(&mut events, wait) {
@@ -265,11 +270,15 @@ impl Devices {
             let now = Instant::now();
             let mut late = Vec::new();
             for (id, link) in &state.links {
-                if link.until().is_some_and(|until| until <= now) {
-                    late.push(*id);
+                if link.next().is_some_and(|next| next <= now) {
+                    late.push((*id, link.until().is_some_and(|until| until <= now)));
                 }
             }
-            for id in late {
+            for (id, is_late) in late {
+                if !is_late {
+                    self.step(&mut state, id);
+                    continue;
+                }
                 let seconds = limits::CONNECT.as_secs();
                 let reason = format!("The device didn't connect within {seconds} seconds");
                 self.over(&mut state, id, Some(reason));
@@ -391,6 +400,7 @@ impl Devices {
                     until,
                     reads_left: UNHEARD_READS,
                     is_shut: false,
+                    look: None,
                 });
             }
             Phase::Closing(mut closing) => {
@@ -470,6 +480,7 @@ impl Link {
             to,
             phase,
             out: VecDeque::new(),
+            sent: 0,
             queued: 0,
             can_read: false,
             can_write: false,
@@ -485,6 +496,16 @@ impl Link {
             Phase::Connecting(_, until) => Some(*until),
             Phase::Closing(closing) => Some(closing.until),
             Phase::Open(_) | Phase::Over => None,
+        }
+    }
+
+    /// When something is to be done about it, if nothing happens before.
+    fn next(&self) -> Option<Instant> {
+        match &self.phase {
+            Phase::Closing(Closing { until, look, .. }) => {
+                Some(look.map_or(*until, |look| look.min(*until)))
+            }
+            _ => self.until(),
         }
     }
 
@@ -548,6 +569,7 @@ impl Link {
                 Ok(length) => {
                     self.out.drain(..length);
                     *waiting -= length;
+                    self.sent += length as u64;
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => self.can_write = false,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
@@ -560,8 +582,15 @@ impl Link {
             if let Phase::Closing(closing) = &mut self.phase
                 && !closing.is_shut
             {
-                closing.is_shut = true;
-                closing.socket.shutdown(Shutdown::Write)?;
+                // Until then a change of the app's reach still has to discard
+                // what the device hasn't got.
+                if can_shut(&closing.socket, self.sent)? {
+                    closing.look = None;
+                    closing.is_shut = true;
+                    closing.socket.shutdown(Shutdown::Write)?;
+                } else {
+                    closing.look = Some(Instant::now() + limits::LOOK_AGAIN);
+                }
             }
         }
         Ok(())
