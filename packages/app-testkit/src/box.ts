@@ -1,6 +1,7 @@
 import { jobRequest, keptWorkflow } from "@meetsanctum/app-sdk";
 import { buildBox } from "@meetsanctum/app-sdk/box-build";
 import type { BoxCalls, BoxValue } from "@meetsanctum/app-sdk/box-calls";
+import { isTimeZone, localParts } from "@meetsanctum/app-sdk/clock";
 import { migrateDatabase } from "@meetsanctum/app-sdk/storage";
 import Database from "better-sqlite3";
 import { createHash, randomBytes } from "node:crypto";
@@ -100,6 +101,7 @@ const inside = `(function (cross) {
     "app", "end", "log", "connectCore", "write", "close", "openDatabase",
     "query", "inTransaction", "syncDatabase", "closeDatabase", "setTimer",
     "clearTimer", "random", "sha256", "encodeUtf8", "decodeUtf8", "parseUrl",
+    "zoneOffset",
   ];
   const calls = {};
   for (const name of names) calls[name] = (...args) => call(name, ...args);
@@ -137,8 +139,6 @@ export async function startBox(options: {
   entry?: string;
   /** Answers the app's calls to the core. */
   calls?: PeerCalls;
-  /** Lends the context `Intl`, which the language doesn't include. */
-  intl?: boolean;
 }) {
   const manifest = readFileSync(join(options.packageDir, "sanctum-app.json"));
   const { id } = JSON.parse(manifest.toString("utf8")) as { id: string };
@@ -187,7 +187,6 @@ export async function startBox(options: {
 
   const context = vm.createContext({}, { microtaskMode: "afterEvaluate" });
   for (const name of notTheLanguage) {
-    if (name === "Intl" && options.intl) continue;
     vm.runInContext(`delete globalThis.${name}`, context);
   }
   let deliver: (json: string, bytes?: Uint8Array) => void;
@@ -324,6 +323,15 @@ export async function startBox(options: {
     decodeUtf8: (bytes: Uint8Array) => ({
       value: Buffer.from(bytes).toString("utf8"),
     }),
+    zoneOffset(timeZone: string, at: number) {
+      if (!isTimeZone(timeZone)) return { value: null };
+      const { year, month, day, hour, minute, second } = localParts(
+        at,
+        timeZone,
+      );
+      const wall = Date.UTC(year, month - 1, day, hour, minute, second);
+      return { value: wall / 1000 - Math.floor(at / 1000) };
+    },
     parseUrl(url: string, base?: string) {
       let parsed: URL;
       try {
