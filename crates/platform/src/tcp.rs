@@ -50,6 +50,15 @@ impl Ending {
 /// The bytes sent on a connection, and whether the other side has them all.
 #[cfg(windows)]
 fn sent(socket: &impl Socket) -> io::Result<(u64, bool)> {
+    let info = info(socket)?;
+    // Whether what was sent again counts as sent isn't documented. If it
+    // doesn't, this is less than what was sent, and never more.
+    let sent = info.BytesOut.saturating_sub(info.BytesRetrans.into());
+    Ok((sent, info.BytesInFlight == 0))
+}
+
+#[cfg(windows)]
+fn info(socket: &impl Socket) -> io::Result<windows_sys::Win32::Networking::WinSock::TCP_INFO_v0> {
     use std::os::windows::io::AsRawSocket;
     use std::ptr;
     use windows_sys::Win32::Networking::WinSock::{SIO_TCP_INFO, TCP_INFO_v0, WSAIoctl};
@@ -76,10 +85,57 @@ fn sent(socket: &impl Socket) -> io::Result<(u64, bool)> {
     if failed != 0 {
         return Err(io::Error::last_os_error());
     }
-    // Whether what was sent again counts as sent isn't documented. If it
-    // doesn't, this is less than what was sent, and never more.
-    let sent = info.BytesOut.saturating_sub(info.BytesRetrans.into());
-    Ok((sent, info.BytesInFlight == 0))
+    Ok(info)
+}
+
+/// Temporary: what Windows counts, shown by a failure.
+#[cfg(all(test, windows))]
+mod counts {
+    use std::io::{Read, Write};
+    use std::net::{Ipv4Addr, TcpListener, TcpStream};
+    use std::thread;
+    use std::time::Duration;
+
+    #[test]
+    fn shows_what_windows_counts() {
+        let mut lines = String::new();
+        for (part, wait) in [(100, 0), (1_000_000, 0), (1_000_000, 3_000)] {
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            let mut from = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+            let (mut to, _) = listener.accept().unwrap();
+            let mut show = |when: &str, written: usize, from: &TcpStream| {
+                let info = super::info(from).unwrap();
+                lines += &format!(
+                    "{when}: written {written} out {} retrans {} flight {} window {} mss {}\n",
+                    info.BytesOut, info.BytesRetrans, info.BytesInFlight, info.SndWnd, info.Mss
+                );
+            };
+            show("new", 0, &from);
+            from.set_nonblocking(true).unwrap();
+            let mut written = 0;
+            while let Ok(length) = from.write(&vec![7; part]) {
+                written += length;
+                if part == 100 {
+                    break;
+                }
+            }
+            show("written", written, &from);
+            thread::sleep(Duration::from_millis(wait));
+            show("waited", written, &from);
+            let mut left = written;
+            while left > 0 {
+                let mut some = vec![0; left.min(200_000)];
+                to.read_exact(&mut some).unwrap();
+                left -= some.len();
+                if left < 400_000 {
+                    show("reading", written, &from);
+                }
+            }
+            thread::sleep(Duration::from_millis(50));
+            show("read", written, &from);
+        }
+        panic!("\n{lines}");
+    }
 }
 
 #[cfg(test)]
