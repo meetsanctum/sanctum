@@ -25,8 +25,8 @@ afterEach(() => {
 
 async function start(box: FakeBox) {
   await plugIn(box);
-  const airplay = await Line.open(box.airplayPort);
-  const companion = await Line.open(box.companionPort);
+  const airplay = await Line.open(box.airplayPort, "airplay");
+  const companion = await Line.open(box.companionPort, "companion");
   lines.push(airplay, companion);
   box.airplayPort = airplay.port;
   box.companionPort = companion.port;

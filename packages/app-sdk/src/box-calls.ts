@@ -48,7 +48,7 @@ export type BoxUrl = {
 export type BoxEvent =
   /**
    * A connection is open, and takes writes. On one to a device, `address` is
-   * the home's own that it goes out from.
+   * the host's local address that the connection goes out from.
    */
   | { type: "connected"; connection: number; address?: string }
   /** Bytes that arrived on it, cut anywhere. */

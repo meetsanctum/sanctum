@@ -435,7 +435,7 @@ for (const name of ["apple-home-devices", "esphome", "shelly"]) {
       assert.deepEqual(await box.start(), { ok: true });
       await box.core.beat();
       await box.stopWell();
-      if (existsSync(databaseOf(folder))) {
+      if (name === "esphome" || existsSync(databaseOf(folder))) {
         assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
       }
     }
