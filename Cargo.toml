@@ -10,12 +10,20 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+getrandom = "0.4"
+httparse = "1"
 libc = "0.2"
+sanctum-platform = { path = "crates/platform" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = { version = "0.11", default-features = false }
+url = "2"
+wasmtime = { version = "52", default-features = false }
 windows-sys = "0.101"
 
 [workspace.lints.rust]
 missing_docs = "warn"
-# Only crates/platform allows it, for the system calls std doesn't make.
+# Only crates/platform allows it, at the boundary with native code.
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 
@@ -28,6 +36,7 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 # A panic ends its thread, not the program, so a fault in one, such as in
-# reading what devices on the network send, leaves the rest running.
+# reading what devices on the network send, leaves the rest running. A worker
+# panic in the box ends that box alone.
 panic = "unwind"
 strip = true
