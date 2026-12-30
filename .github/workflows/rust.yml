@@ -11,10 +11,15 @@ on:
       - rust-toolchain.toml
       - crates/box/**
       - crates/platform/engine/**
+      - catalog/apps/energy/**
+      - catalog/apps/moods/**
+      - catalog/apps/natural-light/**
+      - catalog/apps/weather/**
       - packages/app-sdk/src/box*
       - packages/app-sdk/src/clock.ts
       - packages/app-sdk/src/date-format.ts
       - packages/app-sdk/src/words.ts
+      - packages/app-sdk/src/storage*
       - packages/app-sdk/test/intl-cases.ts
       - packages/app-testkit/src/**
       - packages/app-testkit/test/box-app/**
@@ -28,10 +33,15 @@ on:
       - rust-toolchain.toml
       - crates/box/**
       - crates/platform/engine/**
+      - catalog/apps/energy/**
+      - catalog/apps/moods/**
+      - catalog/apps/natural-light/**
+      - catalog/apps/weather/**
       - packages/app-sdk/src/box*
       - packages/app-sdk/src/clock.ts
       - packages/app-sdk/src/date-format.ts
       - packages/app-sdk/src/words.ts
+      - packages/app-sdk/src/storage*
       - packages/app-sdk/test/intl-cases.ts
       - packages/app-testkit/src/**
       - packages/app-testkit/test/box-app/**
@@ -89,7 +99,8 @@ jobs:
       - run: crates/platform/engine/build.sh "$RUNNER_TEMP/engine"
       - run: git diff --exit-code --stat -- crates/platform/engine/engine.wasm
 
-  # Real apps' bundles in the box program.
+  # Real apps' bundles and tests in the box program, and its database beside
+  # Node's.
   apps:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -113,4 +124,4 @@ jobs:
           --filter=./catalog/apps/weather
       - run: rustup toolchain install
       - run: cargo build --locked --package sanctum-box
-      - run: node --test --test-timeout=60000 crates/box/tests/apps.test.mjs
+      - run: node --test --test-timeout=60000 crates/box/tests/*.test.mjs

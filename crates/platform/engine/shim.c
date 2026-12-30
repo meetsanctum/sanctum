@@ -329,10 +329,8 @@ static size_t character(const uint8_t *at, size_t left, bool *is_valid) {
 
 // The engine reads bytes that aren't UTF-8 in a way of its own, so it is given
 // the replacement characters.
-CALL(decodeUtf8) {
-  size_t length, needed = 0;
-  const uint8_t *bytes = bytes_argument(ctx, arguments[0], &length);
-  if (!bytes) return JS_EXCEPTION;
+static JSValue decoded(JSContext *ctx, const uint8_t *bytes, size_t length) {
+  size_t needed = 0;
   bool is_valid, all_valid = true;
   for (size_t at = 0; at < length;) {
     size_t step = character(bytes + at, length - at, &is_valid);
@@ -354,6 +352,12 @@ CALL(decodeUtf8) {
   JSValue value = JS_NewStringLen(ctx, text, needed);
   js_free(ctx, text);
   return value;
+}
+
+CALL(decodeUtf8) {
+  size_t length;
+  const uint8_t *bytes = bytes_argument(ctx, arguments[0], &length);
+  return bytes ? decoded(ctx, bytes, length) : JS_EXCEPTION;
 }
 
 CALL(parseUrl) {
@@ -400,12 +404,7 @@ CALL(zoneOffset) {
   return offset == INT32_MIN ? JS_NULL : JS_NewInt32(ctx, offset);
 }
 
-// A box has no database: nothing is open, so closing it does nothing.
-CALL(noDatabase) {
-  return JS_ThrowPlainError(ctx, "This box has no database");
-}
-
-CALL(closeDatabase) { return JS_UNDEFINED; }
+#include "database.c"
 
 // The arguments each takes come as undefined where the app gives fewer.
 static const JSCFunctionListEntry calls[] = {
@@ -416,10 +415,10 @@ static const JSCFunctionListEntry calls[] = {
     JS_CFUNC_DEF("connectCore", 0, call_connectCore),
     JS_CFUNC_DEF("write", 2, call_write),
     JS_CFUNC_DEF("close", 1, call_close),
-    JS_CFUNC_DEF("openDatabase", 1, call_noDatabase),
-    JS_CFUNC_DEF("query", 3, call_noDatabase),
-    JS_CFUNC_DEF("inTransaction", 0, call_noDatabase),
-    JS_CFUNC_DEF("syncDatabase", 0, call_noDatabase),
+    JS_CFUNC_DEF("openDatabase", 1, call_openDatabase),
+    JS_CFUNC_DEF("query", 3, call_query),
+    JS_CFUNC_DEF("inTransaction", 0, call_inTransaction),
+    JS_CFUNC_DEF("syncDatabase", 0, call_syncDatabase),
     JS_CFUNC_DEF("closeDatabase", 0, call_closeDatabase),
     JS_CFUNC_DEF("setTimer", 1, call_setTimer),
     JS_CFUNC_DEF("clearTimer", 1, call_clearTimer),

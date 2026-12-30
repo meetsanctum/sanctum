@@ -29,3 +29,9 @@ pub fn private_file(path: impl AsRef<Path>) -> io::Result<File> {
         _ => sys::data_folder::private_file(path),
     }
 }
+
+/// Persists the entries in a folder, where the system requires it. A file
+/// system that can't do that for a folder is no error.
+pub fn sync(path: &Path) -> io::Result<()> {
+    sys::data_folder::sync(path)
+}

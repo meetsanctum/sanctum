@@ -94,6 +94,37 @@ fn a_turn_that_goes_on_is_seen_while_it_does() {
 }
 
 #[test]
+fn what_the_database_takes_is_the_apps_even_within_a_statement() {
+    const BLOB: u64 = 20 * 1024 * 1024;
+    // The last statement never ends, so from its start on nothing but the
+    // database works, and what is said is from within that statement.
+    let bundle = format!(
+        "const box = sanctumBox;
+         box.openDatabase('migrations');
+         box.query('SELECT length(randomblob({BLOB}))', [], 'get');
+         box.query(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n)
+           SELECT count(*) FROM n`, [], 'get');"
+    );
+    let mut program = Program::new();
+    program.start_with_data(&bundle, &["CREATE TABLE items (id);"], 64);
+    let since = Instant::now();
+    let mut used_when = |is: &dyn Fn(u64, u64) -> bool| loop {
+        let (memory, ms) = used(&mut program, APP);
+        if is(memory, ms) {
+            break ms;
+        }
+        assert!(since.elapsed() < Duration::from_secs(14), "{memory}, {ms}");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+
+    let before = used_when(&|memory, _| memory > BLOB);
+    used_when(&|_, ms| ms >= before + 1_000);
+
+    program.stop(APP, 0);
+    assert_eq!(program.ended(APP).reason, "It didn't stop in time");
+}
+
+#[test]
 fn nothing_is_said_of_an_app_that_is_not_running() {
     let mut program = Program::with("sanctumBox.listen(() => {});");
     program.say(r#"{"usage":{"id":"sanctum.unknown"}}"#);
