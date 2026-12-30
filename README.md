@@ -212,8 +212,9 @@ image, under the MIT licence, with NVIDIA's
 model under CC BY 4.0, which downloads the first time it starts.
 
 The box program in `crates/box` runs apps in
-[QuickJS-ng](crates/platform/engine/README.md), under the MIT licence, compiled
-into a WebAssembly file kept beside its licences.
+[QuickJS-ng](crates/platform/engine/README.md), under the MIT licence, with
+[SQLite](https://sqlite.org/copyright.html), in the public domain, compiled into
+a WebAssembly file kept beside its licences.
 
 The chimes a smart speaker plays when a request worked or failed are the
 success and error cues of [Cuelume](apps/core/sounds/README.md)'s `press`

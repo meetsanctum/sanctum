@@ -153,6 +153,20 @@ impl Program {
         self.say(&json!({ "start": start }).to_string());
     }
 
+    /// Starts the one app with a database in the program's folder, which has
+    /// these migrations, each with its statements.
+    pub fn start_with_data(&mut self, bundle: &str, migrations: &[&str], data_mb: u32) {
+        let package = self.folder.package(APP, bundle);
+        write_migrations(&package.join("migrations"), migrations);
+        let start = json!({ "id": APP, "package": package, "core": self.folder.join("core"),
+            "memoryMb": 64, "data": self.data(), "dataMb": data_mb });
+        self.say(&json!({ "start": start }).to_string());
+    }
+
+    pub fn data(&self) -> PathBuf {
+        self.folder.join("data").join("app.db")
+    }
+
     pub fn stop(&mut self, id: &str, within_ms: u32) {
         self.say(&json!({ "stop": { "id": id, "withinMs": within_ms } }).to_string());
     }
@@ -231,6 +245,23 @@ impl Drop for Program {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// A folder of migrations as Drizzle Kit writes one.
+pub fn write_migrations(folder: &Path, migrations: &[&str]) {
+    fs::create_dir_all(folder.join("meta")).unwrap();
+    let tag = |index| format!("{index:04}_step");
+    let entries: Vec<_> = (0..migrations.len())
+        .map(|index| {
+            json!({ "idx": index, "version": "6", "when": 1_790_000_000_000_u64 + index as u64,
+                "tag": tag(index), "breakpoints": true })
+        })
+        .collect();
+    let journal = json!({ "version": "7", "dialect": "sqlite", "entries": entries });
+    fs::write(folder.join("meta/_journal.json"), journal.to_string()).unwrap();
+    for (index, sql) in migrations.iter().enumerate() {
+        fs::write(folder.join(tag(index) + ".sql"), sql).unwrap();
     }
 }
 

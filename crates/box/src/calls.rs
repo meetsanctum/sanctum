@@ -11,12 +11,16 @@ use url::{Url, quirks};
 use wasmtime::{Caller, Engine, Linker, Memory, ResourceLimiter, Result};
 
 use crate::connection::{Connection, Connections};
+use crate::database::{self, Database};
 use crate::ending::Ending;
 use crate::inbox::Inbox;
 use crate::limits;
 use crate::output::BoxOutput;
 use crate::protocol::Start;
 use crate::zones;
+
+/// The module the engine's shim imports its calls from.
+pub const BOX: &str = "box";
 
 /// How much is hashed between two looks at the clock.
 const HASHED_AT_ONCE: usize = 1024 * 1024;
@@ -38,6 +42,11 @@ pub struct Host {
     /// When the turn under way has to be over, and how long it was given.
     pub deadline: Option<(Instant, Duration)>,
     pub timers: Timers,
+    pub database: Database,
+    /// How long the turn may still wait for the disk without that counting.
+    pub patience: Duration,
+    /// What was left of the turn when the database began to open.
+    paused: Option<(Duration, Duration)>,
     connections: Arc<Connections>,
     /// The connections the box may write to, or is waiting for.
     links: HashMap<u64, Link>,
@@ -60,7 +69,13 @@ impl Host {
         inbox: Arc<Inbox>,
         connections: Arc<Connections>,
     ) -> Self {
+        let place = app.data.clone().zip(app.data_mb);
         Self {
+            database: Database::new(
+                place.map(|(path, megabytes)| (path, u64::from(megabytes) * 1024 * 1024)),
+            ),
+            patience: Duration::ZERO,
+            paused: None,
             app,
             manifest,
             output,
@@ -84,6 +99,31 @@ impl Host {
         match self.deadline {
             Some((over, limit)) if Instant::now() >= over => Err(Ending::time(limit)),
             _ => Ok(()),
+        }
+    }
+
+    /// Gives the box the time to load, for opening its database.
+    pub fn start_opening(&mut self) {
+        let now = Instant::now();
+        self.paused = self
+            .deadline
+            .map(|(over, limit)| (over.saturating_duration_since(now), limit));
+        self.deadline = Some((now + limits::LOAD, limits::LOAD));
+    }
+
+    /// Goes on with the turn it was in.
+    pub fn end_opening(&mut self) {
+        if let Some((left, limit)) = self.paused.take() {
+            self.deadline = Some((Instant::now() + left, limit));
+        }
+    }
+
+    /// Gives the turn back what it waited for the disk.
+    pub fn waited(&mut self, took: Duration) {
+        let waited = took.min(self.patience);
+        self.patience -= waited;
+        if let Some((over, _)) = &mut self.deadline {
+            *over += waited;
         }
     }
 
@@ -114,6 +154,11 @@ impl Host {
     fn log(&mut self, text: &[u8]) -> Result<(), Ending> {
         #[cfg(test)]
         assert!(text != PANIC.as_bytes(), "as the test asked");
+        #[cfg(test)]
+        crate::crashes::add(
+            self.app.data.as_deref(),
+            crate::crashes::Step::Said(String::from_utf8_lossy(text).into()),
+        );
         let (since, lines) = &mut self.logged;
         if since.elapsed() >= limits::LOG_WINDOW {
             (*since, *lines) = (Instant::now(), 0);
@@ -259,7 +304,7 @@ fn line(text: &[u8]) -> String {
 }
 
 /// The box's memory and what the program keeps for it.
-fn parts<'a>(caller: &'a mut Caller<'_, Host>) -> Result<(&'a mut [u8], &'a mut Host)> {
+pub fn parts<'a>(caller: &'a mut Caller<'_, Host>) -> Result<(&'a mut [u8], &'a mut Host)> {
     let memory = caller
         .data()
         .memory
@@ -277,11 +322,11 @@ fn outside() -> Ending {
     Ending::failed("Its engine pointed outside its memory")
 }
 
-fn read(memory: &[u8], at: u32, length: u32) -> Result<&[u8], Ending> {
+pub fn read(memory: &[u8], at: u32, length: u32) -> Result<&[u8], Ending> {
     memory.get(range(at, length)).ok_or_else(outside)
 }
 
-fn room(memory: &mut [u8], at: u32, length: u32) -> Result<&mut [u8], Ending> {
+pub fn room(memory: &mut [u8], at: u32, length: u32) -> Result<&mut [u8], Ending> {
     memory.get_mut(range(at, length)).ok_or_else(outside)
 }
 
@@ -317,7 +362,6 @@ fn url_parts(url: &[u8], base: Option<&[u8]>) -> Option<Vec<u8>> {
 /// for more doesn't start.
 pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
     type Call<'a> = Caller<'a, Host>;
-    const BOX: &str = "box";
     let mut linker = Linker::new(engine);
     linker.func_wrap(BOX, "take", |mut call: Call, to: u32, length: u32| {
         let (memory, host) = parts(&mut call)?;
@@ -440,6 +484,7 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
             Ok(zones::offset(read(memory, at, length)?, ms).unwrap_or(i32::MIN))
         },
     )?;
+    database::link(&mut linker)?;
     linker.func_wrap(BOX, "now", || {
         SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -453,21 +498,45 @@ mod tests {
     use super::*;
     use std::sync::mpsc::TryRecvError;
 
-    #[test]
-    fn a_turns_writes_are_one_queued_batch_per_connection() {
-        let (output, writing) = crate::output::Output::start(std::io::sink()).unwrap();
-        let mut host = Host::new(
+    fn host(output: &crate::output::Output) -> Host {
+        Host::new(
             Start {
                 id: "sanctum.example".into(),
                 package: "unused".into(),
                 core: "unused".into(),
                 memory_mb: 64,
+                data: None,
+                data_mb: None,
             },
             Vec::new(),
             output.of("sanctum.example"),
             Arc::new(Inbox::default()),
             Arc::new(Connections::default()),
-        );
+        )
+    }
+
+    #[test]
+    fn waiting_for_the_disk_does_not_use_up_the_turn() {
+        let (output, _) = crate::output::Output::start(std::io::sink()).unwrap();
+        let mut host = host(&output);
+        let over = Instant::now() + limits::TURN;
+        host.deadline = Some((over, limits::TURN));
+        host.patience = limits::DISK;
+        let gained = |host: &Host| host.deadline.unwrap().0 - over;
+
+        host.waited(Duration::from_secs(3));
+        assert_eq!(gained(&host), Duration::from_secs(3));
+        // A turn doesn't wait for ever.
+        for _ in 0..10 {
+            host.waited(Duration::from_secs(3));
+        }
+        assert_eq!(gained(&host), limits::DISK);
+    }
+
+    #[test]
+    fn a_turns_writes_are_one_queued_batch_per_connection() {
+        let (output, writing) = crate::output::Output::start(std::io::sink()).unwrap();
+        let mut host = host(&output);
         let (connection, sent) = Connection::queued();
         host.links.insert(
             1,

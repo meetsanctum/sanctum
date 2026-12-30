@@ -34,6 +34,10 @@ pub struct Start {
     pub core: PathBuf,
     /// The memory in its manifest.
     pub memory_mb: u32,
+    /// The path of its database's file, and the MB it may take with its log.
+    /// Both or neither: an app without them has no database.
+    pub data: Option<PathBuf>,
+    pub data_mb: Option<u32>,
 }
 
 /// Stops an app, whose stop hook gets `within_ms`.
@@ -117,6 +121,17 @@ fn checked(order: Order) -> Result<Order, String> {
         if !(1..=1024).contains(&start.memory_mb) {
             return Err("an app's memory is 1 to 1024 MB".into());
         }
+        match (&start.data, start.data_mb) {
+            (None, None) => {}
+            (Some(data), Some(_)) if !data.is_absolute() => {
+                return Err("an app's data is an absolute path".into());
+            }
+            // Less leaves its log no room for what goes in between two times
+            // that it is emptied, and 1 TB is past any home's disk.
+            (Some(_), Some(32..=1_048_576)) => {}
+            (Some(_), Some(_)) => return Err("an app's data is 32 to 1048576 MB".into()),
+            _ => return Err("an app's data comes with its limit, dataMb".into()),
+        }
     }
     Ok(order)
 }
@@ -142,6 +157,36 @@ mod tests {
             assert_eq!(said.len(), 2, "{bad:.20}");
             assert!(said[0].is_some(), "{bad:.20}");
             assert_eq!(said[1], None, "{bad:.20}");
+        }
+    }
+
+    #[test]
+    fn an_apps_data_comes_with_its_limit() {
+        // Whole on this system: `/data` has no drive on Windows.
+        let whole = std::env::temp_dir().join("app.db");
+        let said = |data: Option<&str>, data_mb: Option<u32>| {
+            let start = serde_json::json!({
+                "id": "a", "package": "/p", "core": "/c", "memoryMb": 64,
+                "data": data, "dataMb": data_mb,
+            });
+            let order = serde_json::json!({ "start": start }).to_string();
+            refusals(&order).remove(0)
+        };
+        let whole = whole.to_str();
+        assert_eq!(said(None, None), None);
+        for size in [32, 256, 1_048_576] {
+            assert_eq!(said(whole, Some(size)), None);
+        }
+        let with = "an app's data comes with its limit, dataMb";
+        assert_eq!(said(whole, None).unwrap(), with);
+        assert_eq!(said(None, Some(64)).unwrap(), with);
+        for relative in ["", "app.db", "../app.db"] {
+            let refusal = said(Some(relative), Some(64)).unwrap();
+            assert_eq!(refusal, "an app's data is an absolute path");
+        }
+        for size in [0, 31, 1_048_577] {
+            let refusal = said(whole, Some(size)).unwrap();
+            assert_eq!(refusal, "an app's data is 32 to 1048576 MB");
         }
     }
 

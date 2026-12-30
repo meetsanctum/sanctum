@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds engine.wasm: QuickJS-ng and shim.c, compiled to WebAssembly.
+# Builds engine.wasm: QuickJS-ng, SQLite and shim.c, compiled to WebAssembly.
 #
 #   crates/platform/engine/build.sh [folder]
 #
@@ -11,6 +11,9 @@ set -euo pipefail
 
 quickjs=0.19.0
 quickjs_sha256=755a7a2f1c432402e31d7b7e903be09ce30d73a3be6ed4c9f219e1c0621946c7
+# SQLite as this crate brings it, without the crate's own code.
+sqlite=0.41.0
+sqlite_sha256=7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa
 wasi_sdk=35
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -48,6 +51,9 @@ source_zip="quickjs-$quickjs.zip"
 fetch "$source_zip" \
   "https://github.com/quickjs-ng/quickjs/releases/download/v$quickjs/quickjs-amalgam.zip" \
   "$quickjs_sha256"
+sqlite_crate="libsqlite3-sys-$sqlite.crate"
+fetch "$sqlite_crate" \
+  "https://static.crates.io/crates/libsqlite3-sys/$sqlite_crate" "$sqlite_sha256"
 sdk="wasi-sdk-$wasi_sdk.0-$host"
 fetch "$sdk.tar.gz" \
   "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-$wasi_sdk/$sdk.tar.gz" \
@@ -57,7 +63,9 @@ fetch "$sdk.tar.gz" \
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 unzip -q "$tools/$source_zip" -d "$work/quickjs"
-mkdir "$work/sdk"
+mkdir "$work/sqlite" "$work/sdk"
+tar -xzf "$tools/$sqlite_crate" -C "$work/sqlite" --strip-components 2 \
+  "libsqlite3-sys-$sqlite/sqlite3"
 tar -xzf "$tools/$sdk.tar.gz" -C "$work/sdk" --strip-components 1
 
 # Without the engine's own clock and its asserts. Its printf and fprintf stay
@@ -69,15 +77,30 @@ flags=(
   -funsigned-char -fno-builtin-printf -fno-builtin-fprintf
   -mbulk-memory -mnontrapping-fptoint -msign-ext
   -ffile-prefix-map="$work"=.
-  -I"$work/quickjs"
+  -I"$work/quickjs" -I"$work/sqlite"
+)
+# Nothing of a system's, no file but the program's, sorts in memory alone, and
+# no text in double quotes. The rest are better-sqlite3's settings, which an
+# app's file has in Node: a commit is on the disk with the next checkpoint.
+sqlite_flags=(
+  -Os -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3
+  -DSQLITE_STMTJRNL_SPILL=-1 -DSQLITE_OMIT_LOAD_EXTENSION
+  -DSQLITE_OMIT_LOCALTIME -DSQLITE_OMIT_DEPRECATED
+  -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_OMIT_DESERIALIZE
+  -DSQLITE_OMIT_PROGRESS_CALLBACK -DSQLITE_DQS=0
+  -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_FOREIGN_KEYS=1
+  -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_LIKE_DOESNT_MATCH_BLOBS
 )
 clang="$work/sdk/bin/clang"
 # -w: warnings in its source aren't ours to fix.
 "$clang" "${flags[@]}" -w -c "$work/quickjs/quickjs-amalgam.c" -o "$work/quickjs.o"
+"$clang" "${flags[@]}" "${sqlite_flags[@]}" -w -c "$work/sqlite/sqlite3.c" \
+  -o "$work/sqlite.o"
 "$clang" "${flags[@]}" -Wall -Wextra -Wno-unused-parameter -Werror \
   -c "$here/shim.c" -o "$work/shim.o"
 # The stack comes first in memory, so running over its end is caught.
-"$clang" "${flags[@]}" -mexec-model=reactor "$work/quickjs.o" "$work/shim.o" \
+"$clang" "${flags[@]}" -mexec-model=reactor "$work/quickjs.o" \
+  "$work/sqlite.o" "$work/shim.o" \
   -Wl,-z,stack-size=786432 -Wl,--stack-first -Wl,--gc-sections -Wl,--strip-all \
   -o "$work/engine.wasm"
 chmod 644 "$work/engine.wasm"

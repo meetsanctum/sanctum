@@ -16,11 +16,13 @@ use crate::sealed;
 
 /// The most boxes in one program.
 const BOXES: usize = 64;
-/// The files the program has open when every box has all the connections it may,
-/// and some to spare: its input and output, the packages being read, and what
+/// The files the program has open when every box has its database and all the
+/// connections it may, and some to spare: its input and output, the packages being read, and what
 /// connections that just ended haven't let go of yet. macOS starts programs with
 /// 256.
-pub const OPEN_FILES: u32 = (BOXES * limits::CONNECTIONS * limits::CONNECTION_FILES + 256) as u32;
+pub const OPEN_FILES: u32 = (BOXES
+    * (limits::CONNECTIONS * limits::CONNECTION_FILES + limits::DATABASE_FILES)
+    + 256) as u32;
 /// The stack of a box's thread: the engine's, and room for the calls it makes.
 const STACK: usize = sanctum_platform::box_engine::STACK + 512 * 1024;
 
@@ -135,6 +137,8 @@ mod tests {
             package,
             core: folder.join("core.sock"),
             memory_mb: 64,
+            data: None,
+            data_mb: None,
         }
     }
 

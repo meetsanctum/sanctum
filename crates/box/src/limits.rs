@@ -31,6 +31,19 @@ pub const URL_BYTES: usize = 1024 * 1024;
 pub const BUNDLE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MANIFEST_BYTES: u64 = 1024 * 1024;
 
+/// The files a database takes of those a program may have open: its own, its
+/// log, its journal and, for a moment, their folder.
+pub const DATABASE_FILES: usize = 4;
+/// The part of an app's data that is for the database's log, which holds what a
+/// transaction changes: a fourth of it.
+pub const LOG_PART: u64 = 4;
+/// For what the database reads, writes and syncs in each turn, besides the
+/// turn's own time: other programs may keep the disk busy, and a memory card
+/// can stand still for seconds.
+pub const DISK: Duration = Duration::from_secs(10);
+/// Bytes of a package's migrations, together.
+pub const MIGRATIONS_BYTES: u64 = 4 * 1024 * 1024;
+
 /// How long a box that was stopped may go on past the time it was given.
 pub const STOP_GRACE: Duration = Duration::from_millis(500);
 /// How long a box that is over waits for what it wrote to be taken.

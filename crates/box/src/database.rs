@@ -1,0 +1,439 @@
+//! The app's database file, on the program's side of the wall. SQLite runs in
+//! the box; this gives it the one file it may have, with the log beside it, and
+//! counts what they take. It asks for a file by number, never by name.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use sha2::{Digest, Sha256};
+use wasmtime::{Caller, Linker, Result};
+
+use crate::calls::{BOX, Host, parts, read, room};
+#[cfg(test)]
+use crate::crashes::Step;
+#[cfg(test)]
+use crate::faults::Use;
+use crate::limits;
+use crate::package;
+
+const DATA: usize = 0;
+const LOG: usize = 1;
+/// What is added to the database's name for each file, as SQLite names them.
+const NAMES: [&str; 3] = ["", "-wal", "-journal"];
+
+// What became of a change to a file.
+const DONE: i32 = 0;
+const OVER_LIMIT: i32 = 1;
+const DISK_FULL: i32 = 2;
+const FAILED: i32 = 3;
+
+/// The files of one box's database.
+#[derive(Default)]
+pub struct Database {
+    /// Its path, and the bytes it may take with its log.
+    place: Option<(PathBuf, u64)>,
+    files: [Option<Open>; 3],
+    /// What the database had with its log when it was opened. What waits in the
+    /// log always fits the database, also under a limit that is lower by now.
+    had: u64,
+    /// A sync failed. The system may forget what it couldn't write and call the
+    /// next one done, so this box changes nothing any more.
+    has_failed: bool,
+    /// It has had the time to load once.
+    has_opened: bool,
+}
+
+struct Open {
+    file: File,
+    size: u64,
+    /// Its folder doesn't know of it for certain until that is synced too.
+    is_new: bool,
+}
+
+impl Database {
+    pub fn new(place: Option<(PathBuf, u64)>) -> Self {
+        Self {
+            place,
+            ..Self::default()
+        }
+    }
+
+    /// The most bytes a file may have. The database and its log have a part
+    /// each: when one is full the other still has its own, so that rows can be
+    /// deleted, and what the log holds always fits the database.
+    fn most(&self, file: usize) -> u64 {
+        let limit = self.place.as_ref().map_or(0, |(_, limit)| *limit);
+        let log = limit / limits::LOG_PART;
+        if file == DATA { limit - log } else { log }
+    }
+
+    /// Tells a test what became of a file.
+    #[cfg(test)]
+    fn keep(&self, step: Step) {
+        crate::crashes::add(self.place.as_ref().map(|(path, _)| path.as_path()), step);
+    }
+
+    /// Fails where a test wants this use to.
+    #[cfg(test)]
+    fn may_fail(&self, what: Use) -> io::Result<()> {
+        crate::faults::at(self.place.as_ref().map(|(path, _)| path.as_path()), what)
+    }
+
+    fn may_change(&self) -> io::Result<()> {
+        if self.has_failed {
+            return Err(io::Error::other("a sync failed before"));
+        }
+        Ok(())
+    }
+
+    fn path(&self, file: usize) -> io::Result<PathBuf> {
+        let (data, _) = self.place.as_ref().ok_or(ErrorKind::NotFound)?;
+        let mut path = data.clone().into_os_string();
+        path.push(NAMES.get(file).ok_or(ErrorKind::NotFound)?);
+        Ok(path.into())
+    }
+
+    /// Takes the database for this box alone. Answers how many KB it may have.
+    fn take(&mut self) -> Result<i32, String> {
+        let Some((path, _)) = &self.place else {
+            return Err("This box has no database".into());
+        };
+        let failed = |error: io::Error| format!("The database's file: {error}");
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder).map_err(failed)?;
+        }
+        self.open(DATA, true).map_err(failed)?;
+        self.had = self.size(DATA as u32).unwrap_or(0) + self.size(LOG as u32).unwrap_or(0);
+        let Some(data) = &self.files[DATA] else {
+            return Err(failed(ErrorKind::NotFound.into()));
+        };
+        match data.file.try_lock() {
+            Ok(()) => Ok((self.most(DATA) / 1024) as i32),
+            Err(fs::TryLockError::WouldBlock) => Err("The database is in use already".into()),
+            Err(fs::TryLockError::Error(error)) => Err(failed(error)),
+        }
+    }
+
+    fn open(&mut self, file: usize, create: bool) -> io::Result<()> {
+        let path = self.path(file)?;
+        let mut options = OpenOptions::new();
+        options.read(true).write(true);
+        let (opened, is_new) = match options.open(&path) {
+            Err(error) if create && error.kind() == ErrorKind::NotFound => {
+                (options.create_new(true).open(&path)?, true)
+            }
+            opened => (opened?, false),
+        };
+        let size = opened.metadata()?.len();
+        #[cfg(test)]
+        if is_new {
+            self.keep(Step::Created(file));
+        }
+        self.files[file] = Some(Open {
+            file: opened,
+            size,
+            is_new,
+        });
+        Ok(())
+    }
+
+    fn get(&mut self, file: u32) -> io::Result<&mut Open> {
+        let open = self.files.get_mut(file as usize).and_then(Option::as_mut);
+        open.ok_or_else(|| ErrorKind::NotFound.into())
+    }
+
+    /// Its size, also when it isn't open.
+    fn size(&mut self, file: u32) -> io::Result<u64> {
+        match self.get(file) {
+            Ok(open) => Ok(open.size),
+            Err(_) => Ok(fs::metadata(self.path(file as usize)?)?.len()),
+        }
+    }
+
+    /// How many bytes there were, up to the end of the file.
+    fn read(&mut self, file: u32, to: &mut [u8], at: u64) -> io::Result<usize> {
+        #[cfg(test)]
+        self.may_fail(Use::Read)?;
+        let open = self.get(file)?;
+        open.file.seek(SeekFrom::Start(at))?;
+        let mut read = 0;
+        while read < to.len() {
+            let left = &mut to[read..];
+            // The system may answer with less than was asked for.
+            #[cfg(test)]
+            let left = crate::faults::less(left);
+            match open.file.read(left) {
+                Ok(0) => break,
+                Ok(more) => read += more,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(read)
+    }
+
+    fn write(&mut self, file: u32, bytes: &[u8], at: u64) -> io::Result<()> {
+        self.may_change()?;
+        let mut most = self.most(file as usize);
+        if file as usize == DATA {
+            most = most.max(self.had);
+        }
+        let end = at.saturating_add(bytes.len() as u64);
+        let open = self.get(file)?;
+        // One that was larger to begin with may keep its size.
+        if end > most.max(open.size) {
+            return Err(ErrorKind::QuotaExceeded.into());
+        }
+        #[cfg(test)]
+        if let Err(error) = self.may_fail(Use::Write) {
+            // As a full disk does, which takes a part.
+            let open = self.get(file)?;
+            open.file.seek(SeekFrom::Start(at))?;
+            open.file.write_all(&bytes[..bytes.len() / 3])?;
+            open.size = open.file.metadata()?.len();
+            return Err(error);
+        }
+        let open = self.get(file)?;
+        open.file.seek(SeekFrom::Start(at))?;
+        if let Err(error) = open.file.write_all(bytes) {
+            // A part may have been written.
+            open.size = open.file.metadata().map_or(open.size, |now| now.len());
+            return Err(error);
+        }
+        open.size = open.size.max(end);
+        #[cfg(test)]
+        self.keep(Step::Wrote(file as usize, at, bytes.to_vec()));
+        Ok(())
+    }
+
+    fn truncate(&mut self, file: u32, size: u64) -> io::Result<()> {
+        self.may_change()?;
+        #[cfg(test)]
+        self.may_fail(Use::Cut)?;
+        let open = self.get(file)?;
+        // Never a way to make it longer.
+        if size < open.size {
+            open.file.set_len(size)?;
+            open.size = size;
+            #[cfg(test)]
+            self.keep(Step::Cut(file as usize, size));
+        }
+        Ok(())
+    }
+
+    /// Returns once what was written is on the disk.
+    fn sync(&mut self, file: u32) -> io::Result<()> {
+        self.may_change()?;
+        #[cfg(test)]
+        let fault = self.may_fail(Use::Sync);
+        #[cfg(not(test))]
+        let fault = Ok(());
+        let open = self.get(file)?;
+        if let Err(error) = fault.and_then(|()| open.file.sync_all()) {
+            self.has_failed = true;
+            return Err(error);
+        }
+        let is_new = std::mem::take(&mut open.is_new);
+        #[cfg(test)]
+        self.keep(Step::Synced(file as usize));
+        if is_new {
+            self.sync_folder();
+        }
+        Ok(())
+    }
+
+    fn delete(&mut self, file: u32) -> io::Result<()> {
+        let file = file as usize;
+        if file == DATA {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        self.may_change()?;
+        #[cfg(test)]
+        self.may_fail(Use::Delete)?;
+        fs::remove_file(self.path(file)?)?;
+        #[cfg(test)]
+        self.keep(Step::Deleted(file));
+        self.sync_folder();
+        Ok(())
+    }
+
+    /// Puts a file's coming or going on the disk. Not every system can, and one
+    /// that can't does so by itself.
+    fn sync_folder(&self) {
+        let folder = self
+            .place
+            .as_ref()
+            .and_then(|(path, _)| path.parent())
+            .map(File::open);
+        if let Some(Ok(folder)) = folder {
+            let _ = folder.sync_all();
+        }
+        #[cfg(test)]
+        self.keep(Step::SyncedFolder);
+    }
+}
+
+/// Every step's outcome as the engine's shim counts them.
+fn outcome(done: io::Result<()>) -> i32 {
+    match done.map_err(|error| error.kind()) {
+        Ok(()) => DONE,
+        Err(ErrorKind::QuotaExceeded) => OVER_LIMIT,
+        Err(ErrorKind::StorageFull) => DISK_FULL,
+        Err(_) => FAILED,
+    }
+}
+
+/// Leaves a text for the engine to take. Its length, or as a negative that of
+/// what went wrong.
+fn answer(host: &mut Host, text: Result<Vec<u8>, String>) -> i32 {
+    let (text, sign) = match text {
+        Ok(text) => (text, 1),
+        Err(reason) => (reason.into_bytes(), -1),
+    };
+    host.answer = text;
+    sign * host.answer.len() as i32
+}
+
+/// The migrations in a folder of the package, as Drizzle Kit writes them: a
+/// journal that names them in order, and a file of statements for each.
+fn migrations(package: &Path, folder: &str) -> Result<Vec<u8>, String> {
+    #[derive(serde::Deserialize)]
+    struct Journal {
+        entries: Vec<Entry>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        when: u64,
+        tag: String,
+    }
+    let read = |name: &str, limit| {
+        package::read(package, &format!("{folder}/{name}"), limit).map_err(|ending| ending.reason)
+    };
+    let journal = read("meta/_journal.json", limits::MIGRATIONS_BYTES)?;
+    let journal: Journal = serde_json::from_slice(&journal)
+        .map_err(|error| format!("Its {folder}/meta/_journal.json: {error}"))?;
+    let mut all = Vec::new();
+    for Entry { when, tag } in journal.entries {
+        let left = limits::MIGRATIONS_BYTES.saturating_sub(all.len() as u64);
+        let sql = String::from_utf8(read(&format!("{tag}.sql"), left)?)
+            .ok()
+            .filter(|sql| !sql.contains('\0'))
+            .ok_or_else(|| format!("Its {folder}/{tag}.sql isn't text"))?;
+        let hash: String = Sha256::digest(&sql)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        let statements: Vec<_> = sql.split("--> statement-breakpoint").collect();
+        let head = format!("{when}\0{hash}\0{}\0", statements.len());
+        all.extend_from_slice(head.as_bytes());
+        for statement in statements {
+            all.extend_from_slice(statement.as_bytes());
+            all.push(0);
+        }
+    }
+    Ok(all)
+}
+
+/// Uses the files, for which a turn has time of its own.
+fn on_disk<T>(host: &mut Host, work: impl FnOnce(&mut Database) -> T) -> T {
+    let since = Instant::now();
+    let done = work(&mut host.database);
+    host.waited(since.elapsed());
+    done
+}
+
+/// What the engine's SQLite calls.
+pub fn link(linker: &mut Linker<Host>) -> Result<()> {
+    type Call<'a> = Caller<'a, Host>;
+    linker.func_wrap(BOX, "open_data", |mut call: Call| {
+        let host = call.data_mut();
+        if !std::mem::replace(&mut host.database.has_opened, true) {
+            host.start_opening();
+        }
+        match host.database.take() {
+            Ok(kilobytes) => kilobytes,
+            Err(reason) => answer(host, Err(reason)),
+        }
+    })?;
+    linker.func_wrap(BOX, "opened_data", |mut call: Call| {
+        call.data_mut().end_opening();
+    })?;
+    linker.func_wrap(BOX, "close_data", |mut call: Call| {
+        call.data_mut().database.files = Default::default();
+    })?;
+    linker.func_wrap(BOX, "migrations", |mut call: Call, at: u32, length: u32| {
+        let (memory, host) = parts(&mut call)?;
+        let folder = String::from_utf8_lossy(read(memory, at, length)?);
+        let found = migrations(&host.app.package, &folder);
+        Ok(answer(host, found))
+    })?;
+    linker.func_wrap(
+        BOX,
+        "file_open",
+        |mut call: Call, file: u32, create: i32| {
+            let database = &mut call.data_mut().database;
+            let file = file as usize;
+            // The database itself is open from the start, for the one
+            // connection there is.
+            let opened = match database.files.get(file) {
+                Some(Some(_)) if file == DATA => Ok(()),
+                Some(None) => database.open(file, create != 0),
+                _ => Err(ErrorKind::ResourceBusy.into()),
+            };
+            i32::from(opened.is_ok())
+        },
+    )?;
+    linker.func_wrap(BOX, "file_close", |mut call: Call, file: u32| {
+        let files = &mut call.data_mut().database.files;
+        // The database keeps its lock until the box lets go of it.
+        if let Some(open) = files
+            .get_mut(file as usize)
+            .filter(|_| file as usize != DATA)
+        {
+            *open = None;
+        }
+    })?;
+    linker.func_wrap(BOX, "file_size", |mut call: Call, file: u32| {
+        let size = call.data_mut().database.size(file);
+        size.map_or(-1, |size| size as i64)
+    })?;
+    linker.func_wrap(
+        BOX,
+        "file_read",
+        |mut call: Call, file: u32, to: u32, length: u32, at: i64| {
+            let (memory, host) = parts(&mut call)?;
+            let to = room(memory, to, length)?;
+            let read = on_disk(host, |files| files.read(file, to, at as u64));
+            Ok(read.map_or(-1, |read| read as i32))
+        },
+    )?;
+    linker.func_wrap(
+        BOX,
+        "file_write",
+        |mut call: Call, file: u32, from: u32, length: u32, at: i64| {
+            let (memory, host) = parts(&mut call)?;
+            let bytes = read(memory, from, length)?;
+            Ok(outcome(on_disk(host, |files| {
+                files.write(file, bytes, at as u64)
+            })))
+        },
+    )?;
+    linker.func_wrap(
+        BOX,
+        "file_truncate",
+        |mut call: Call, file: u32, size: i64| {
+            outcome(on_disk(call.data_mut(), |files| {
+                files.truncate(file, size as u64)
+            }))
+        },
+    )?;
+    linker.func_wrap(BOX, "file_sync", |mut call: Call, file: u32| {
+        outcome(on_disk(call.data_mut(), |files| files.sync(file)))
+    })?;
+    linker.func_wrap(BOX, "file_delete", |mut call: Call, file: u32| {
+        outcome(on_disk(call.data_mut(), |files| files.delete(file)))
+    })?;
+    Ok(())
+}
