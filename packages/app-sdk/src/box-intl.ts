@@ -180,10 +180,8 @@ class DateTimeFormat {
     if (!this.#pattern) {
       throw new RangeError("A box has no date format without a locale");
     }
-    const ms = Number(at);
-    const offset = Number.isNaN(new Date(ms).getTime())
-      ? null
-      : box.zoneOffset(this.#timeZone, ms);
+    const ms = new Date(Number(at)).getTime();
+    const offset = Number.isNaN(ms) ? null : box.zoneOffset(this.#timeZone, ms);
     if (offset === null) throw new RangeError("Invalid time value");
     // Counted from the day's start: the wall clock may read a time past the
     // last a Date can hold.
@@ -337,6 +335,7 @@ const written: Record<string, string> = {
   ĳ: "ij",
   ŀ: "l·",
   ſ: "s\ue001",
+  ﬅ: "s\ue001t",
   ª: "a",
   º: "o",
   "¹": "1",
@@ -346,6 +345,8 @@ const written: Record<string, string> = {
 };
 // Written smaller or closer than what they sort as.
 const compact = "ªº¹²³™ĳ";
+const circled = "⓪①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
+const ligatures = "ﬀﬁﬂﬃﬄﬅﬆ";
 const signBase = 1000;
 const currencyBase = 2_000_000;
 const numberBase = 2_050_000;
@@ -389,11 +390,28 @@ function keyOf(text: string, numeric: boolean): Key {
   };
   for (const character of text.normalize("NFD")) {
     const small = character.toLowerCase();
-    const as = written[small] ?? small;
-    const variant = compact.includes(small) ? 2 : character === small ? 0 : 1;
+    // Ligatures follow lowercase letters; circled numbers follow plain ones
+    // but precede superscripts. Their spelling alone loses that distinction.
+    const compatibility = circled.includes(small)
+      ? 1.5
+      : ligatures.includes(small)
+        ? 0.5
+        : undefined;
+    const as =
+      written[small] ??
+      (compatibility === undefined ? small : small.normalize("NFKD"));
+    const variant =
+      compatibility ??
+      (compact.includes(small) ? 2 : character === small ? 0 : 1);
     for (const each of as) {
       // A small digit, as in m², isn't part of a number.
-      if (numeric && variant < 2 && each >= "0" && each <= "9") {
+      if (
+        numeric &&
+        compatibility === undefined &&
+        variant < 2 &&
+        each >= "0" &&
+        each <= "9"
+      ) {
         digits += each;
         continue;
       }

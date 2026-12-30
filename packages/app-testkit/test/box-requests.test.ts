@@ -41,6 +41,41 @@ const steps = [
 
 const home = { ...emptyHome(), device: async () => undefined as never };
 
+it("formats early years and BCE dates with historical zone offsets", async () => {
+  const box = await startBox({ packageDir, calls: home });
+  try {
+    expect(await box.boot()).toEqual({ ok: true });
+    const options: Intl.DateTimeFormatOptions = {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    };
+    for (const timeZone of ["UTC", "Europe/Zurich", "America/New_York"]) {
+      const format = new Intl.DateTimeFormat("en-US", { ...options, timeZone });
+      for (const iso of [
+        "0001-01-01T00:00:00Z",
+        "0099-12-31T23:59:59Z",
+        "0000-01-01T00:00:00Z",
+        "-000001-01-01T00:00:00Z",
+        "1890-01-01T00:00:00Z",
+      ]) {
+        const at = Date.parse(iso);
+        expect(
+          box.evaluate(
+            `new Intl.DateTimeFormat("en-US", ${JSON.stringify({ ...options, timeZone })}).format(${at})`,
+          ),
+        ).toBe(format.format(at));
+      }
+    }
+  } finally {
+    await box.close();
+  }
+});
+
 it("follows each call across waits while others overlap it", async () => {
   const box = await startBox({
     packageDir,
