@@ -80,6 +80,14 @@ impl Output {
         }));
     }
 
+    pub fn usage(&self, id: &str, (memory_bytes, processor_ms): (u64, u64)) {
+        self.send(Waiting::Report(Report::Usage {
+            id: id.into(),
+            memory_bytes,
+            processor_ms,
+        }));
+    }
+
     fn send(&self, next: Waiting) {
         let _ = self.0.send(next);
     }

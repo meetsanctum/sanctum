@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Instant;
 
 use sanctum_platform::socket::Stream;
 use serde_json::{Value, json};
@@ -79,6 +80,7 @@ fn group() {
         return flood();
     }
     let mut hang = false;
+    let since = Instant::now();
     for line in io::stdin().lock().lines() {
         let command: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if let Some(start) = command.get("start") {
@@ -122,6 +124,17 @@ fn group() {
                 let reason = "gone\r\nsanctum: \u{1b}[31mstopped";
                 say(json!({ "ended": { "id": id, "code": 1, "reason": reason } }));
             }
+        } else if let Some(asked) = command.get("usage") {
+            let id = match asked["id"].as_str().unwrap() {
+                "sanctum.mute" => continue,
+                // News of an app that isn't its own.
+                "sanctum.liar" => "sanctum.example",
+                id => id,
+            };
+            let ms = since.elapsed().as_millis() / 4;
+            say(json!({
+                "usage": { "id": id, "memoryBytes": 5_000_000, "processorMs": ms as u64 }
+            }));
         } else if let Some(stop) = command.get("stop") {
             let id = stop["id"].as_str().unwrap();
             let reason = format!("stopped within {}", stop["withinMs"]);

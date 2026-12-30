@@ -1,6 +1,6 @@
-use std::fs::{self, DirBuilder, Permissions};
+use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 pub fn default_path() -> io::Result<PathBuf> {
@@ -30,6 +30,14 @@ pub fn create(path: &Path) -> io::Result<()> {
         ));
     }
     fs::set_permissions(path, Permissions::from_mode(0o700))
+}
+
+pub fn private_file(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
 }
 
 pub fn sync(path: &Path) -> io::Result<()> {

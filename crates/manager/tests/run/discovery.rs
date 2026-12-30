@@ -1,7 +1,6 @@
 //! The manager and the home's network, on a port of the test's own, which no
 //! device listens on, and announcing as a test.
 
-use std::io::Write;
 use std::net::UdpSocket;
 use std::sync::Arc;
 
@@ -27,20 +26,6 @@ fn on_the_network(folder: &Folder, reports: &Reports, port: u16) -> Settings {
         }),
         ..settings(folder, reports, "wait")
     }
-}
-
-/// The status and body of the manager's answer.
-fn ask(data: &Path, method: &str, path: &str, body: &str) -> (u16, Value) {
-    let mut socket = Stream::connect(data.join("manager.sock")).unwrap();
-    socket.set_timeout(Some(SOON)).unwrap();
-    let length = body.len();
-    let request = format!("{method} {path} HTTP/1.1\r\nContent-Length: {length}\r\n\r\n{body}");
-    socket.write_all(request.as_bytes()).unwrap();
-    let mut answer = String::new();
-    socket.read_to_string(&mut answer).unwrap();
-    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
-    let body = serde_json::from_str(body).unwrap_or(Value::Null);
-    (head[9..12].parse().unwrap(), body)
 }
 
 /// The first answer that comes from the network itself.

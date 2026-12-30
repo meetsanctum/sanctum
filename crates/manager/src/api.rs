@@ -2,13 +2,20 @@
 //! updates, and says so: each answer is in the shape the core checks it
 //! against. A request not named here answers 404.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use sanctum_platform::host;
+use sanctum_platform::{clock, host};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::apps::{self, AppId, Kept};
+use crate::audit::Audit;
+use crate::certificate::{Authority, Names, Now, Refusal};
 use crate::discovery::{Claimed, Discovery};
+use crate::run::Handle;
+use crate::say;
 use crate::server::{Request, Response};
 
 /// There is nothing newer to go to: it runs what was built from source.
@@ -19,6 +26,11 @@ pub struct Facts {
     /// The id apps paired with this Sanctum know it by.
     pub host_id: String,
     pub started: Instant,
+    pub authority: Authority,
+    /// Where each app's data is.
+    pub apps: PathBuf,
+    pub handle: Handle,
+    pub audit: Arc<Audit>,
     /// What the core reports of the home.
     pub claimed: Claimed,
     /// The home's network, unless the manager is told to leave it alone.
@@ -40,7 +52,7 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
             "discovery": facts.discovery.is_some(),
             "lan": false,
             "portRanges": false,
-            "deletesData": false,
+            "deletesData": true,
             "reserves": false,
         })),
         ("GET", ["api", "host"]) => Response::ok(json!({ "id": facts.host_id })),
@@ -56,11 +68,25 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         ("GET", ["api", "host", "space"]) | ("POST", ["api", "host", "space", "free"]) => {
             Response::error(503, "This manager frees no space")
         }
+        ("GET", ["api", "clock"]) => Response::ok(json!({ "synchronised": clock::synchronised() })),
+        ("POST", ["api", "certificate"]) => sign(facts, &request.body),
+        ("GET", ["api", "certificate", "ca"]) => {
+            Response::ok(json!({ "certificate": facts.authority.certificate() }))
+        }
+        ("GET", ["api", "audit"]) => match after(&request.query) {
+            Some(after) => Response::ok(facts.audit.after(after)),
+            None => Response::error(400, "Invalid audit request"),
+        },
         ("GET", ["api", "discovery"]) => match &facts.discovery {
             Some(discovery) => discovery.sightings(&request.query),
             None => Response::error(503, "This manager doesn't look for devices"),
         },
-        ("PUT", ["api", "claimed"]) => facts.claimed.put(facts.discovery.as_deref(), &request.body),
+        ("PUT", ["api", "claimed"]) => {
+            let reset = || facts.authority.replace(Now::read());
+            facts
+                .claimed
+                .put(facts.discovery.as_deref(), reset, &request.body)
+        }
         ("PUT", ["api", "displays"]) => Response::json(
             503,
             json!({ "error": "This host serves no wall displays", "code": "unavailable" }),
@@ -89,9 +115,64 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         ("GET", ["api", "apps", "staged"]) => Response::ok(json!({ "apps": {} })),
         ("GET", ["api", "apps", "updates"]) => Response::ok(json!({ "updates": {} })),
         ("GET", ["api", "apps", _, "update", "kept"]) => Response::ok(json!({ "kept": null })),
+        ("GET", ["api", "apps", id, "usage"]) => with_app(id, |app| {
+            Response::ok(apps::usage(&facts.handle, &facts.apps, app))
+        }),
+        ("DELETE", ["api", "apps", id, "data"]) => with_app(id, |app| delete_data(facts, app)),
         (_, ["api", "apps", ..]) => Response::error(503, "This manager runs no apps"),
 
         _ => Response::error(404, "There is no such request"),
+    }
+}
+
+/// Signs the public key a request holds.
+fn sign(facts: &Facts, body: &[u8]) -> Response {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Asked {
+        public_key: String,
+    }
+    let Ok(asked) = serde_json::from_slice::<Asked>(body) else {
+        return Response::error(400, "Invalid certificate request");
+    };
+    let signed = facts
+        .authority
+        .sign(&asked.public_key, &Names::of_host(), Now::read());
+    match signed {
+        Ok(issued) => Response::ok(json!(issued)),
+        Err(Refusal::Key) => Response::error(400, "Not a P-256 public key"),
+        Err(Refusal::Failed(error)) => {
+            say!("couldn't sign the core's certificate: {error}");
+            Response::error(500, "The certificate couldn't be signed")
+        }
+    }
+}
+
+/// The number after which entries are asked for: all of them unless it says.
+fn after(query: &str) -> Option<u64> {
+    let mut fields = query.split('&').filter_map(|field| field.split_once('='));
+    match fields.find(|(name, _)| *name == "after") {
+        Some((_, "")) | None => Some(0),
+        Some((_, number)) => number.parse().ok(),
+    }
+}
+
+fn with_app(id: &str, answer: impl FnOnce(&AppId) -> Response) -> Response {
+    match AppId::parse(id) {
+        Some(app) => answer(&app),
+        None => Response::error(400, "That isn't an app's id"),
+    }
+}
+
+fn delete_data(facts: &Facts, app: &AppId) -> Response {
+    match apps::delete_data(&facts.handle, &facts.apps, app) {
+        Ok(()) => Response::empty(),
+        Err(Kept::Running) => Response::error(409, "The app is running"),
+        Err(Kept::Busy) => Response::error(503, "The app's data is being deleted"),
+        Err(Kept::Failed(error)) => {
+            say!("couldn't delete the data of {}: {error}", app.as_str());
+            Response::error(503, "The app's data couldn't be deleted")
+        }
     }
 }
 
@@ -114,34 +195,47 @@ fn status() -> Value {
         },
         "power": null,
         "network": null,
-        "clock": null,
+        "clock": clock::synchronised(),
         "services": [],
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::Duration;
 
     use super::*;
 
     fn ask(method: &str, path: &str) -> Response {
-        answer(
-            &Facts {
-                host_id: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73".into(),
-                started: Instant::now() - Duration::from_secs(3),
-                // Never written: no test here reports anything it takes.
-                claimed: Claimed::new(PathBuf::new()),
-                discovery: None,
-            },
+        static FOLDERS: AtomicU32 = AtomicU32::new(0);
+        let next = FOLDERS.fetch_add(1, Ordering::Relaxed);
+        let folder = std::env::temp_dir().join(format!("sm-api-{}-{next}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let host_id = "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73";
+        let audit = Arc::new(Audit::open(folder.join("audit.json")).unwrap());
+        let facts = Facts {
+            host_id: host_id.into(),
+            started: Instant::now() - Duration::from_secs(3),
+            authority: Authority::open(&folder, host_id, Now::read()).unwrap(),
+            apps: folder.join("apps"),
+            handle: Handle::to_nobody(Arc::clone(&audit)),
+            audit,
+            claimed: Claimed::new(folder.join("manager.json")),
+            discovery: None,
+        };
+        let (path, query) = path.split_once('?').unwrap_or((path, ""));
+        let response = answer(
+            &facts,
             &Request {
                 method: method.into(),
                 path: path.into(),
-                query: String::new(),
+                query: query.into(),
                 body: Vec::new(),
             },
-        )
+        );
+        std::fs::remove_dir_all(folder).unwrap();
+        response
     }
 
     fn body(response: Response) -> Value {
@@ -172,7 +266,7 @@ mod tests {
                 "discovery": false,
                 "lan": false,
                 "portRanges": false,
-                "deletesData": false,
+                "deletesData": true,
                 "reserves": false,
             })
         );
@@ -205,9 +299,27 @@ mod tests {
                 },
                 "power": null,
                 "network": null,
-                "clock": null,
+                "clock": status["clock"],
                 "services": [],
             })
+        );
+    }
+
+    #[test]
+    fn the_clock_the_ca_and_the_audit_have_the_shapes_the_core_reads() {
+        assert_eq!(
+            body(ask("GET", "/api/clock")),
+            json!({ "synchronised": clock::synchronised() })
+        );
+        let ca = body(ask("GET", "/api/certificate/ca"));
+        assert!(ca["certificate"].is_string());
+        let audit = body(ask("GET", "/api/audit?after=7"));
+        assert_eq!(audit["entries"], json!([]));
+        assert!(!audit["audit"].as_str().unwrap().is_empty());
+        // Nobody runs it here, nor keeps anything of it.
+        assert_eq!(
+            body(ask("GET", "/api/apps/sanctum.example/usage")),
+            json!({ "memoryBytes": null, "processor": null, "dataBytes": null })
         );
     }
 
@@ -260,7 +372,12 @@ mod tests {
             ("POST", "/api/update", 503),
             ("PUT", "/api/services/mosquitto", 404),
             ("PUT", "/api/apps/sanctum.example/container", 503),
-            ("POST", "/api/certificate", 404),
+            ("POST", "/api/certificate", 400),
+            ("GET", "/api/audit?after=x", 400),
+            ("GET", "/api/apps/Sanctum.Example/usage", 400),
+            ("DELETE", "/api/apps/../data", 400),
+            ("DELETE", "/api/apps/%2e%2e/data", 400),
+            ("DELETE", "/api/apps/sanctum.example/../../core/data", 503),
             ("POST", "/api/host", 404),
             ("GET", "/api/unknown", 404),
         ] {

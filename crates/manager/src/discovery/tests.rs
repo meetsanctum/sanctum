@@ -69,6 +69,11 @@ fn listening() -> (Log, Arc<Mutex<Vec<String>>>) {
     (log, said)
 }
 
+/// For a report that resets nothing.
+fn no_reset() -> io::Result<()> {
+    Ok(())
+}
+
 fn wait_until(what: &str, is: impl Fn() -> bool) {
     let deadline = Instant::now() + SOON;
     while !is() {
@@ -131,7 +136,7 @@ impl Tried {
     fn report(&self, state_file: &Path, claimed: bool) -> u16 {
         let body = json!({ "claimed": claimed, "homeId": HOME }).to_string();
         Claimed::new(state_file.into())
-            .put(Some(&*self.discovery), body.as_bytes())
+            .put(Some(&*self.discovery), no_reset, body.as_bytes())
             .status
     }
 
@@ -319,7 +324,7 @@ fn a_report_that_cant_be_taken_is_refused() {
         r#"{"claimed": true, "homeId": "short"}"#,
         r#"{"claimed": true, "homeId": "test home 0001"}"#,
     ] {
-        let status = claimed.put::<Fake>(None, body.as_bytes()).status;
+        let status = claimed.put::<Fake>(None, no_reset, body.as_bytes()).status;
         assert_eq!(status, 400, "{body}");
     }
     assert!(!file.0.exists());
@@ -337,7 +342,7 @@ fn a_report_that_cant_be_kept_is_refused_and_said_once_until_one_is() {
         ..Claimed::new(folder.join("manager.json"))
     };
     let body = r#"{"claimed": false, "homeId": "test-home-0001"}"#;
-    let put = || claimed.put::<Fake>(None, body.as_bytes()).status;
+    let put = || claimed.put::<Fake>(None, no_reset, body.as_bytes()).status;
 
     assert_eq!([put(), put()], [503, 503]);
     fs::remove_file(&folder).unwrap();

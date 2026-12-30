@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 flume = { version = "0.12", default-features = false, features = ["select"] }
-if-addrs = "0.15"
+if-addrs.workspace = true
 # Without its async API and its logging: the manager has a thread for this,
 # and little memory.
 mdns-sd = { version = "0.23.1", default-features = false }

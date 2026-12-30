@@ -9,6 +9,7 @@ publish.workspace = true
 
 [features]
 box-engine = ["dep:wasmtime"]
+test-support = []
 
 [dependencies]
 wasmtime = { workspace = true, optional = true, features = ["runtime", "std"] }

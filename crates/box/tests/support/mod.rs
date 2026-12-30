@@ -175,7 +175,7 @@ impl Program {
     }
 
     /// The next report of this kind about this app.
-    fn report(&mut self, kind: &str, id: &str) -> Value {
+    pub fn report(&mut self, kind: &str, id: &str) -> Value {
         let until = Instant::now() + SOON;
         let is_it = |report: &Value| report[kind]["id"] == id;
         if let Some(at) = self.others.iter().position(is_it) {
@@ -203,6 +203,14 @@ impl Program {
                 self.others.push(report);
             }
         }
+    }
+
+    /// Whether it has reported anything about this app that nobody waited for.
+    pub fn has_said(&self, id: &str) -> bool {
+        self.others.iter().any(|report| {
+            let mut kinds = report.as_object().unwrap().values();
+            kinds.any(|about| about["id"] == id)
+        })
     }
 
     pub fn started(&mut self, id: &str) {

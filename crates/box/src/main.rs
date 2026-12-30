@@ -24,6 +24,7 @@ mod output;
 mod package;
 mod protocol;
 mod sealed;
+mod usage;
 mod zones;
 
 use std::io;
@@ -89,6 +90,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 boxes.stop(stop);
                 Ok(())
             }
+            Order::Usage { id } => boxes.usage(&id),
         });
         if let Err(refusal) = done {
             eprintln!("Refused an order: {refusal}");
