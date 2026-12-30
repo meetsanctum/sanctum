@@ -77,6 +77,23 @@ fn memory_and_processor_time_are_an_apps_own_and_only_grow_while_it_works() {
 }
 
 #[test]
+fn a_turn_that_goes_on_is_seen_while_it_does() {
+    // Its bundle never returns, so this first turn is all there is of it: what
+    // is said of it is from within the turn.
+    let mut program = Program::with("for (;;);");
+    let since = Instant::now();
+
+    while used(&mut program, APP).1 == 0 {
+        assert!(since.elapsed() < Duration::from_secs(14));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(used(&mut program, APP).0 > 0);
+    program.stop(APP, 0);
+    assert_eq!(program.ended(APP).reason, "It didn't stop in time");
+}
+
+#[test]
 fn nothing_is_said_of_an_app_that_is_not_running() {
     let mut program = Program::with("sanctumBox.listen(() => {});");
     program.say(r#"{"usage":{"id":"sanctum.unknown"}}"#);
