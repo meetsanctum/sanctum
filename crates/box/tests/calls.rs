@@ -218,23 +218,10 @@ fn numbers_that_name_nothing_do_nothing() {
 }
 
 #[test]
-fn a_box_has_one_listener_and_no_database() {
+fn a_box_has_one_listener() {
     assert_eq!(
-        evaluate(
-            "const tries = [
-               () => box.listen(() => {}), () => box.openDatabase(null), () => box.query('', [], 'run'),
-               () => box.inTransaction(), () => box.syncDatabase(), () => box.closeDatabase(),
-             ];
-             return tries.map((go) => { try { return `${go()}`; } catch (e) { return e.message; } });"
-        ),
-        json!([
-            "This box has a listener already",
-            "This box has no database",
-            "This box has no database",
-            "This box has no database",
-            "This box has no database",
-            "undefined"
-        ])
+        evaluate("try { box.listen(() => {}); } catch (error) { return error.message; }"),
+        json!("This box has a listener already")
     );
 }
 

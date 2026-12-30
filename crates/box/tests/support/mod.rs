@@ -68,6 +68,8 @@ pub struct Ended {
 pub struct Program {
     pub child: Child,
     pub folder: Folder,
+    /// Of an app with a database.
+    pub memory_mb: u32,
     input: Option<ChildStdin>,
     reports: Receiver<Value>,
     /// The log lines passed over, with the app that logged each.
@@ -117,6 +119,7 @@ impl Program {
             input: child.stdin.take(),
             child,
             folder: Folder::new(),
+            memory_mb: 64,
             reports,
             logs: Vec::new(),
             others: Vec::new(),
@@ -151,6 +154,20 @@ impl Program {
         let core = self.folder.join("core");
         let start = json!({ "id": id, "package": package, "core": core, "memoryMb": memory_mb });
         self.say(&json!({ "start": start }).to_string());
+    }
+
+    /// Starts the one app with a database in the program's folder, which has
+    /// these migrations, each with its statements.
+    pub fn start_with_data(&mut self, bundle: &str, migrations: &[&str], data_mb: u32) {
+        let package = self.folder.package(APP, bundle);
+        write_migrations(&package.join("migrations"), migrations);
+        let start = json!({ "id": APP, "package": package, "core": self.folder.join("core"),
+            "memoryMb": self.memory_mb, "data": self.data(), "dataMb": data_mb });
+        self.say(&json!({ "start": start }).to_string());
+    }
+
+    pub fn data(&self) -> PathBuf {
+        self.folder.join("data").join("app.db")
     }
 
     pub fn stop(&mut self, id: &str, within_ms: u32) {
@@ -211,7 +228,8 @@ impl Program {
 
     /// What the app in `bundle` evaluates to: it says so in its log as JSON.
     pub fn answer(&mut self) -> Value {
-        serde_json::from_str(&self.log(APP)).unwrap()
+        let line = self.log(APP);
+        serde_json::from_str(&line).unwrap_or_else(|_| panic!("the app said: {line}"))
     }
 
     /// Waits for the program itself to end.
@@ -231,6 +249,23 @@ impl Drop for Program {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// A folder of migrations as Drizzle Kit writes one.
+pub fn write_migrations(folder: &Path, migrations: &[&str]) {
+    fs::create_dir_all(folder.join("meta")).unwrap();
+    let tag = |index| format!("{index:04}_step");
+    let entries: Vec<_> = (0..migrations.len())
+        .map(|index| {
+            json!({ "idx": index, "version": "6", "when": 1_790_000_000_000_u64 + index as u64,
+                "tag": tag(index), "breakpoints": true })
+        })
+        .collect();
+    let journal = json!({ "version": "7", "dialect": "sqlite", "entries": entries });
+    fs::write(folder.join("meta/_journal.json"), journal.to_string()).unwrap();
+    for (index, sql) in migrations.iter().enumerate() {
+        fs::write(folder.join(tag(index) + ".sql"), sql).unwrap();
     }
 }
 

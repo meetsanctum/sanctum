@@ -22,6 +22,11 @@ pub fn default_path() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "LOCALAPPDATA is not set"))
 }
 
+// Windows persists directory entries itself and cannot sync a folder handle.
+pub fn sync(_path: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 pub fn create(path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

@@ -11,11 +11,17 @@ compile_error!("The box program needs panic unwinding to isolate worker failures
 mod boxes;
 mod calls;
 mod connection;
+#[cfg(test)]
+mod crashes;
+mod database;
 mod ending;
 mod engine;
+#[cfg(test)]
+mod faults;
 mod inbox;
 mod limits;
 mod output;
+mod package;
 mod protocol;
 mod sealed;
 mod zones;
