@@ -26,6 +26,10 @@ fn probe_multicast() {
     let _ = send(GROUP);
     println!("group heard: {:?}", hear.recv(&mut [0; 100]));
     drop(hear);
+    println!(
+        "the library's own message: {:?}",
+        crate::access::send_nothing(&[local.subnet.address], local.port)
+    );
 
     let lines = Lines::default();
     let announcement = Announcement {
@@ -37,8 +41,12 @@ fn probe_multicast() {
         port: 4990,
     };
     let host = start(&local, Some(announcement), &lines);
-    std::thread::sleep(Duration::from_secs(15));
-    println!("library state after 15 s: {:?}", host.state());
+    for second in 1..=40 {
+        std::thread::sleep(Duration::from_secs(1));
+        if second % 5 == 0 {
+            println!("library state after {second} s: {:?}", host.state());
+        }
+    }
     println!("library says it is refused: {}", lines.has("refuses"));
     host.stop();
 }
