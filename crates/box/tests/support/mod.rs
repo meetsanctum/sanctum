@@ -334,6 +334,16 @@ pub fn write_migrations(folder: &Path, migrations: &[&str]) {
     }
 }
 
+/// The bytes of an app's memory and its milliseconds of a processor.
+pub fn used(program: &mut Program, id: &str) -> (u64, u64) {
+    program.say(&format!(r#"{{"usage":{{"id":"{id}"}}}}"#));
+    let used = program.report("usage", id);
+    (
+        used["memoryBytes"].as_u64().unwrap(),
+        used["processorMs"].as_u64().unwrap(),
+    )
+}
+
 /// How an app with this bundle ends.
 pub fn end_of(bundle: &str) -> Ended {
     Program::with(bundle).ended(APP)

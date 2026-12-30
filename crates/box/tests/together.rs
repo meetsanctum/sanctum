@@ -1,14 +1,15 @@
 //! An app with a database and connections to devices at once: whatever ends it,
-//! both are let go of.
+//! both are let go of, and what it uses is said while it works with both.
 
 mod support;
 
 use std::io::Write;
 use std::net::TcpStream;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 use support::device::{Device, nothing_more_comes, reach};
-use support::{APP, Core, Program};
+use support::{APP, Core, Program, SOON, used};
 
 const TABLE: &str = "CREATE TABLE items (id INTEGER PRIMARY KEY, value);";
 
@@ -120,4 +121,86 @@ fn a_box_with_all_it_may_have_fits_its_files_each_time() {
         // It may have heard first that others closed.
         program.logs.clear();
     }
+}
+
+#[test]
+fn what_an_app_uses_is_said_while_a_device_fills_its_database() {
+    const SENT: u64 = 8 * 1024 * 1024;
+    let device = Device::new();
+    let mut program = Program::with_devices_here();
+    program.reach = reach(1, &[device.port]);
+    // Keeps all it gets, in its memory as in its database.
+    let bundle = format!(
+        "const box = sanctumBox; const kept = [];
+         box.openDatabase('migrations');
+         box.connect('127.0.0.1', {});
+         box.listen((event) => {{
+           if (event.type === 'closed') {{
+             const all = 'SELECT sum(length(value)) FROM items';
+             box.log(JSON.stringify(box.query(all, [], 'all').rows));
+           }}
+           if (event.type !== 'data') return;
+           kept.push(event.bytes);
+           box.query('INSERT INTO items (value) VALUES (?)', [event.bytes], 'run');
+         }});",
+        device.port
+    );
+    program.start_with_data(&bundle, &[TABLE], 32);
+    let mut stream = device.accept();
+    program.started(APP);
+    let (memory, ms) = used(&mut program, APP);
+    assert!(memory < SENT, "{memory}");
+
+    let part = vec![7; SENT as usize / 16];
+    let mut last = ms;
+    for _ in 0..16 {
+        stream.write_all(&part).unwrap();
+        let (_, ms) = used(&mut program, APP);
+        assert!(ms >= last, "{last} then {ms}");
+        last = ms;
+    }
+    drop(stream);
+
+    assert_eq!(program.answer(), json!([[SENT]]));
+    let (memory, after) = used(&mut program, APP);
+    assert!((SENT..=64 * 1024 * 1024).contains(&memory), "{memory}");
+    assert!(after > ms, "{ms} then {after}");
+}
+
+/// The statement never ends, so all that is said and done here is within it.
+#[test]
+fn a_permission_goes_and_what_an_app_uses_is_said_within_a_statement() {
+    let device = Device::new();
+    let mut program = Program::with_devices_here();
+    program.reach = reach(1, &[device.port]);
+    let bundle = format!(
+        "const box = sanctumBox;
+         box.openDatabase('migrations');
+         box.connect('127.0.0.1', {});
+         box.query(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n)
+           SELECT count(*) FROM n`, [], 'get');",
+        device.port
+    );
+    program.start_with_data(&bundle, &[TABLE], 32);
+    let mut stream = device.accept();
+    assert_eq!(program.reaches(APP), 1);
+    let since = Instant::now();
+    let works_past = |program: &mut Program, before: u64| loop {
+        let (_, ms) = used(program, APP);
+        if ms > before {
+            break ms;
+        }
+        assert!(since.elapsed() < SOON, "{ms}");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+
+    let before = works_past(&mut program, 0);
+    program.reach(APP, &reach(2, &[]));
+    assert_eq!(program.reaches(APP), 2);
+    nothing_more_comes(&mut stream);
+    works_past(&mut program, before);
+
+    program.stop(APP, 0);
+    assert_eq!(program.ended(APP).reason, "It didn't stop in time");
+    assert!(device.is_alone());
 }
