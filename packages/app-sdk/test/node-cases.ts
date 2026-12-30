@@ -293,6 +293,6 @@ function* buffers(): Generator<string> {
   for (const [n, write] of writes.entries()) {
     const to = Buffer.alloc(16);
     const wrote = tried(() => write(to));
-    yield `write ${n} ${wrote} ${wrote === "throws" ? "" : to.toString("hex")}`;
+    yield `write ${n} ${wrote} ${to.toString("hex")}`;
   }
 }

@@ -145,8 +145,13 @@ export class BoxBuffer extends Uint8Array {
     return whole;
   }
 
-  override toString(encoding?: string): string {
-    return encodingOf(encoding).write(this);
+  override toString(encoding?: string, start = 0, end = this.length): string {
+    if (start <= 0) start = 0;
+    else if (start >= this.length) return "";
+    else start = Math.trunc(start) || 0;
+    end = end > this.length ? this.length : Math.trunc(end) || 0;
+    if (end <= start) return "";
+    return encodingOf(encoding).write(this.subarray(start, end));
   }
 
   /** As Node's, a view of the same bytes, unlike Uint8Array's. */
@@ -198,12 +203,13 @@ for (const [name, kind] of Object.entries(numbers)) {
         return get(view(this), offset);
       },
       [`write${name}${ending}`](this: BoxBuffer, value: never, offset = 0) {
-        const to = view(this);
-        to[`set${kind}`](offset, value, isLittle);
         // A whole number that doesn't fit throws, as Node's does.
-        if (!kind.startsWith("Float") && get(to, offset) !== value) {
+        const max =
+          name === "BigUInt64" ? (1n << 64n) - 1n : 2 ** (size * 8) - 1;
+        if (!kind.startsWith("Float") && (value < 0 || value > max)) {
           throw new RangeError(`${String(value)} is no ${name}`);
         }
+        view(this)[`set${kind}`](offset, value, isLittle);
         return offset + size;
       },
     });
