@@ -1,0 +1,21 @@
+[package]
+name = "sanctum-box"
+description = "Runs apps sealed: each in a JavaScript engine of its own, with limits"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+getrandom.workspace = true
+sanctum-platform = { workspace = true, features = ["box-engine"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+url.workspace = true
+# Without a compiler: the platform build has compiled the engine.
+wasmtime = { workspace = true, features = ["runtime", "std"] }
+
+[lints]
+workspace = true

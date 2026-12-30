@@ -1,7 +1,7 @@
 name: Rust
 
 # The crates on each system they run on, apart from CI since only Rust changes
-# them.
+# them, and the app SDK's side of a box.
 on:
   pull_request:
     paths:
@@ -9,6 +9,11 @@ on:
       - "**/Cargo.toml"
       - Cargo.lock
       - rust-toolchain.toml
+      - crates/box/**
+      - crates/platform/engine/**
+      - packages/app-sdk/src/box*
+      - packages/app-testkit/src/**
+      - packages/app-testkit/test/box-app/**
       - .github/workflows/rust.yml
   push:
     branches: [main]
@@ -17,6 +22,11 @@ on:
       - "**/Cargo.toml"
       - Cargo.lock
       - rust-toolchain.toml
+      - crates/box/**
+      - crates/platform/engine/**
+      - packages/app-sdk/src/box*
+      - packages/app-testkit/src/**
+      - packages/app-testkit/test/box-app/**
       - .github/workflows/rust.yml
 
 permissions:
@@ -34,7 +44,7 @@ jobs:
       matrix:
         runner: [macos-26, ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,3 +54,43 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo build --release --locked --package sanctum-box
+      - run: cargo test --release --locked --package sanctum-box --bin sanctum-box boxes::tests::a_panic_ends_its_own_box_and_no_other
+
+  # The engine apps run in is committed as WebAssembly. This makes it again
+  # from its pinned sources and compiler, and fails if it comes out different.
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: crates/platform/engine/build.sh "$RUNNER_TEMP/engine"
+      - run: git diff --exit-code --stat -- crates/platform/engine/engine.wasm
+
+  # Real apps' bundles in the box program.
+  apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          pnpm turbo run build
+          --filter=@meetsanctum/app-testkit
+          --filter=./catalog/apps/energy
+          --filter=./catalog/apps/moods
+          --filter=./catalog/apps/natural-light
+          --filter=./catalog/apps/weather
+      - run: rustup toolchain install
+      - run: cargo build --locked --package sanctum-box
+      - run: node --test --test-timeout=60000 crates/box/tests/apps.test.mjs
