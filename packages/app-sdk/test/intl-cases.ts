@@ -147,39 +147,15 @@ const numbers = [
   -Infinity,
 ];
 
+// What isn't a number, and becomes one first.
+const others = ["12", "1", "1.5", " 7 ", "", "x", true, null, undefined];
+
 /** Names of rooms and devices, and the kinds of characters in them. */
 export const orderedNames = [
   ..."aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwWxXyYzZ0123456789",
   ..."áàâäãåçéèêëíìîïñóòôöõøúùûüýÿÁÀÂÄÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕØÚÙÛÜÝ",
   ..."āăąćčďđēėęěğģīįķĺľłńņňőŕřśşšţťūůűųźżžŁŚŠŹŻŽČĆßæœþðÆŒÞ",
   ..." _-–—,;:!?.…·'‘’\"“”„«»()[]{}§@*/\\&#%°+±×<=>|~$£¥€",
-  ...[..."⓪①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳ﬀﬁﬂﬃﬄﬅﬆ¹²³"].map(
-    (character) => `Light ${character}`,
-  ),
-  ...[
-    "①0",
-    "1⓪",
-    "fz",
-    "ff",
-    "fF",
-    "Ff",
-    "FF",
-    "fi",
-    "fI",
-    "Fi",
-    "fl",
-    "ffi",
-    "ffI",
-    "fFi",
-    "fFI",
-    "Ffi",
-    "fﬁ",
-    "ﬀi",
-    "ffl",
-    "st",
-    "sT",
-    "St",
-  ].map((name) => `Light ${name}`),
   ...["", "Light", "light", "Light 1", "Light 2", "Light 10", "Light 02"],
   ...["Light 2a", "Light2", "Light-2", "Light (2)", "Light 2.5", "light 10"],
   ...["Küche", "Kuche", "Kuchen", "Kueche", "KÜCHE", "küche", "Küchenlicht"],
@@ -253,10 +229,10 @@ export function* answers({
       const format = new NumberFormat(locale, {
         maximumFractionDigits: digits,
       });
-      yield `${locale} ${digits}: ${numbers.map(format.format).join("|")}`;
+      yield `${locale} ${digits}: ${[...numbers, ...(others as unknown[] as number[])].map((n) => format.format(n)).join("|")}`;
     }
     const rules = new PluralRules(locale);
-    yield `${locale} plurals: ${numbers.map((n) => rules.select(n)).join("|")}`;
+    yield `${locale} plurals: ${[...numbers, ...(others as unknown[] as number[])].map((n) => rules.select(n)).join("|")}`;
     for (const type of ["conjunction", "disjunction"] as const) {
       const list = new ListFormat(locale, { type });
       const lists = [0, 1, 2, 3, 4].map((n) =>

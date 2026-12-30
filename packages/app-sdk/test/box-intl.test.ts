@@ -1,15 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BoxCalls } from "../src/box-calls.js";
-import { answers, orderedNames } from "./intl-cases.js";
+import { answers, dateFormats, orderedNames } from "./intl-cases.js";
 
 // The zones' rules as Node knows them, which the box program brings to a box.
+const nodeIntl = Intl;
 const formats = new Map<string, Intl.DateTimeFormat>();
 function zoneOffset(timeZone: string, at: number) {
   let format = formats.get(timeZone);
   if (!format) {
     try {
-      format = new Intl.DateTimeFormat("en-US", {
+      format = new nodeIntl.DateTimeFormat("en-US", {
         timeZone,
         timeZoneName: "longOffset",
       });
@@ -31,7 +32,88 @@ function zoneOffset(timeZone: string, at: number) {
 (globalThis as { sanctumBox?: Partial<BoxCalls> }).sanctumBox = { zoneOffset };
 const { BoxIntl } = await import("../src/box-intl.js");
 
+/**
+ * What the SDK's clock and words write with an `Intl`: every text the home
+ * clock has, so that a new one is asked for as well.
+ */
+async function written(intl: unknown) {
+  // Both keep the formats they made, so each `Intl` gets its own.
+  vi.resetModules();
+  vi.stubGlobal("Intl", intl);
+  const { homeClock, hourCycles } = await import("../src/clock.js");
+  const words = await import("../src/words.js");
+  const answers: Record<string, unknown> = {};
+  const moments = [
+    ...[0, 5, 11, 12, 18, 23].map((hour) => Date.UTC(2026, hour, 9, hour, 7)),
+    // Each day of a week, and the nights the clocks change in Zurich.
+    ...[1, 2, 3, 4, 5, 6, 7].map((day) => Date.UTC(2026, 8, day, 13, 5, 9)),
+    Date.UTC(2026, 2, 29, 1),
+    Date.UTC(2026, 9, 25, 1),
+    NaN,
+  ];
+  for (const language of ["en", "de"] as const) {
+    for (const hourCycle of hourCycles) {
+      for (const timeZone of ["Europe/Zurich", "America/New_York", "UTC"]) {
+        const clock = homeClock({ timeZone, hourCycle, language });
+        const asked = `${language} ${hourCycle} ${timeZone}`;
+        answers[asked] = clock.timeZone;
+        for (const [name, method] of Object.entries(clock)) {
+          if (!name.endsWith("Text")) continue;
+          const text = method as (of: number | string) => string;
+          const of =
+            name === "wallTimeText" ? ["00:00", "7:30", "19:05"] : moments;
+          answers[`${asked} ${name}`] = of.map((each) => text(each));
+        }
+        answers[`${asked} parts`] = moments
+          .filter((at) => !Number.isNaN(at))
+          .map((at) => [clock.parts(at), clock.date(at), clock.startOfDay(at)]);
+      }
+    }
+    for (const maximumFractionDigits of [undefined, 0, 1, 2, 3]) {
+      answers[`${language} number ${maximumFractionDigits}`] = [
+        0, 1, -1.25, 21.45, 1250.5, 1234567.891,
+      ].map((value) =>
+        words.number(
+          language,
+          value,
+          maximumFractionDigits === undefined
+            ? undefined
+            : { maximumFractionDigits },
+        ),
+      );
+    }
+    answers[`${language} plural`] = [0, 1, 1.5, 2, 1000].map((count) =>
+      words.plural(language, count, { one: "# light", other: "# lights" }),
+    );
+    for (const options of dateOptions) {
+      answers[`${language} date ${JSON.stringify(options)}`] = moments.map(
+        (at) => words.date(language, at, options),
+      );
+    }
+  }
+  return answers;
+}
+
+// The formats of a day that both languages have.
+const dateOptions = dateFormats
+  .filter(([locale]) => locale === "de-DE")
+  .map(([, options]) => ({ timeZone: "Europe/Zurich", ...options }));
+
 describe("a box's Intl", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("writes every text of the home clock and the words as Node's", async () => {
+    const node = await written(Intl);
+    vi.unstubAllGlobals();
+    const texts = Object.keys(node).filter((asked) => asked.endsWith("Text"));
+    // Two languages, two hour cycles and three zones, nine texts at least.
+    expect(texts.length).toBeGreaterThanOrEqual(12 * 9);
+    expect(await written(BoxIntl)).toEqual(node);
+  });
+
   it("answers as Node's for everything the SDK and apps ask", () => {
     const nodes = answers(Intl);
     let asked = 0;

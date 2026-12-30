@@ -332,5 +332,10 @@ describe("the home clock", () => {
   it("knows the runtime's time zones", () => {
     expect(isTimeZone(zurich)).toBe(true);
     expect(isTimeZone("Mars/Olympus")).toBe(false);
+    for (const offset of ["+01:00", "+0100", "+01", "-05:30"]) {
+      expect(isTimeZone(offset)).toBe(false);
+      expect(homeClock({ timeZone: offset }).timeZone).toBe(hostTimeZone());
+    }
+    expect(isTimeZone("Etc/GMT-1")).toBe(true);
   });
 });

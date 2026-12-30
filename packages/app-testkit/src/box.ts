@@ -1,6 +1,7 @@
 import { jobRequest, keptWorkflow } from "@meetsanctum/app-sdk";
 import { buildBox } from "@meetsanctum/app-sdk/box-build";
 import type { BoxCalls, BoxValue } from "@meetsanctum/app-sdk/box-calls";
+import { isTimeZone, localParts } from "@meetsanctum/app-sdk/clock";
 import { migrateDatabase } from "@meetsanctum/app-sdk/storage";
 import Database from "better-sqlite3";
 import { createHash, randomBytes } from "node:crypto";
@@ -159,7 +160,6 @@ export async function startBox(options: {
   const logs: string[] = [];
   const connections = new Map<number, Socket>();
   const timers = new Map<number, NodeJS.Timeout>();
-  const zoneFormats = new Map<string, Intl.DateTimeFormat>();
   let database: Database.Database | undefined;
   let written: [Socket, Buffer][] = [];
   let isOver = false;
@@ -324,26 +324,13 @@ export async function startBox(options: {
       value: Buffer.from(bytes).toString("utf8"),
     }),
     zoneOffset(timeZone: string, at: number) {
-      let format = zoneFormats.get(timeZone);
-      if (!format) {
-        try {
-          format = new Intl.DateTimeFormat("en-US", {
-            timeZone,
-            timeZoneName: "longOffset",
-          });
-        } catch {
-          return { value: null };
-        }
-        zoneFormats.set(timeZone, format);
-      }
-      const name = format
-        .formatToParts(at)
-        .find((part) => part.type === "timeZoneName")!.value;
-      const [, sign, hours = "0", minutes = "0", seconds = "0"] =
-        /^GMT(?:([+-])(\d\d):(\d\d)(?::(\d\d))?)?$/.exec(name)!;
-      const offset =
-        Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
-      return { value: sign === "-" ? -offset : offset };
+      if (!isTimeZone(timeZone)) return { value: null };
+      const { year, month, day, hour, minute, second } = localParts(
+        at,
+        timeZone,
+      );
+      const wall = Date.UTC(year, month - 1, day, hour, minute, second);
+      return { value: wall / 1000 - Math.floor(at / 1000) };
     },
     parseUrl(url: string, base?: string) {
       let parsed: URL;
