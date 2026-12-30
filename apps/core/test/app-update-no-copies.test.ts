@@ -13,6 +13,7 @@ import {
   versions,
   versionEntries,
 } from "./app-update-support.js";
+import { fixtureApps } from "./support.js";
 
 useCleanUps();
 
@@ -90,7 +91,10 @@ describe("updates without data copies", () => {
   });
 
   it("resumes the new build and its data after a start is interrupted before commit", async () => {
-    const home = await versions();
+    // Its table comes with a migration: an app may not make one itself.
+    const home = await versions({
+      migrationsFolder: join(fixtureApps, "notes", "migrations"),
+    });
     const begin = vi.fn(async () => {
       throw new ManagerRefusal("no copies", 409, "no_copies");
     });
@@ -103,17 +107,14 @@ describe("updates without data copies", () => {
     const two = version("2.0.0", {
       seen,
       start: async (ctx) => {
-        await ctx.storage.db.run(
-          sql`CREATE TABLE IF NOT EXISTS saved (value TEXT)`,
-        );
         if (hold) {
           await ctx.storage.db.run(
-            sql`INSERT INTO saved VALUES ('from the new build')`,
+            sql`INSERT INTO notes (text) VALUES ('from the new build')`,
           );
           wrote = true;
           await new Promise(() => undefined);
         } else {
-          data.push(await ctx.storage.db.all(sql`SELECT value FROM saved`));
+          data.push(await ctx.storage.db.all(sql`SELECT text FROM notes`));
         }
       },
     });
@@ -131,7 +132,7 @@ describe("updates without data copies", () => {
     await running(again, id);
 
     expect(seen).toEqual([{ reason: "updated", from: "1.0.0" }]);
-    expect(data).toEqual([[{ value: "from the new build" }]]);
+    expect(data).toEqual([[["from the new build"]]]);
     expect(begin).toHaveBeenCalledTimes(2);
     expect(home.calls.filter((call) => /BEGIN|COMMIT|UNDO/.test(call))).toEqual(
       [],

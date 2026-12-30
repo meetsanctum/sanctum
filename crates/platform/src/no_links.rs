@@ -117,6 +117,8 @@ mod tests {
             io::ErrorKind::NotFound
         );
         assert!(Folder::open(path.join("secret")).is_err());
+        // Windows removes no folder that is open.
+        drop((package, inner));
         fs::remove_dir_all(path).unwrap();
     }
 
@@ -138,6 +140,7 @@ mod tests {
             let error = package.get(name).err().unwrap();
             assert_eq!(error.to_string(), "it is a link", "{name}");
         }
+        drop(package);
         fs::remove_dir_all(path).unwrap();
     }
 }

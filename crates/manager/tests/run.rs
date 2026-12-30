@@ -397,17 +397,23 @@ fn apps_start_say_things_and_stop() {
     assert_eq!(manager.event(), started(id));
     let [other] = reports.all([id]);
     let start: Value = serde_json::from_str(other.line("start ").unwrap()).unwrap();
-    let inside = |path: &str| folder.data().join(path).display().to_string();
+    // Joined piece by piece, as each system writes a path in its own way.
+    let inside = |path: [&str; 3]| {
+        let path = path
+            .iter()
+            .fold(folder.data(), |path, part| path.join(part));
+        path.display().to_string()
+    };
     let (_, staged) = ask(&folder.data(), "GET", "/api/apps/staged", "");
     let build = staged["apps"][id]["folder"].as_str().unwrap();
     assert_eq!(
         start,
         json!({
             "id": id,
-            "package": inside(&format!("packages/{id}/{build}")),
-            "core": inside(&format!("s/{id}/core.sock")),
+            "package": inside(["packages", id, build]),
+            "core": inside(["s", id, "core.sock"]),
             "memoryMb": 64,
-            "data": inside(&format!("apps/{id}/app.db")),
+            "data": inside(["apps", id, "app.db"]),
             "dataMb": 256,
         })
     );
