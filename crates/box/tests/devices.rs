@@ -508,6 +508,47 @@ fn another_boxs_connections_are_out_of_reach() {
     ));
 }
 
+/// As when many devices go silent together, and each has a connection closing and
+/// another opening.
+#[test]
+fn a_connection_too_many_is_refused_and_opens_once_there_is_room() {
+    let device = Device::new();
+    let work = "const next = () => box.connect('127.0.0.1', PORT);
+         globalThis.open ??= (Array.from({ length: 127 }, next), 0);
+         globalThis.refused ??= 0;
+         if (event.type === 'timer') next();
+         if (event.type === 'closed') {
+           if (++refused <= 2) say(event.error);
+           box.setTimer(20);
+         }
+         if (event.type === 'connected' && ++open >= 128) {
+           say(open);
+           if (open === 128) { next(); box.close(to); next(); }
+         }"
+    .replace("PORT", &device.port.to_string());
+    let mut program = with(&device, &work);
+    let mut sockets: Vec<_> = (0..128).map(|_| device.accept()).collect();
+    assert_eq!(program.answer(), 128);
+    // One while 128 are open, and one while one of them closes.
+    for _ in 0..2 {
+        let refusal = "The app has 128 connections to devices already";
+        assert_eq!(program.answer(), refusal);
+    }
+    thread::sleep(Duration::from_millis(100));
+    assert!(device.is_alone());
+    // The device closes the one the app closed. No other has ended.
+    let is_ended = |socket: &mut TcpStream| {
+        socket.set_nonblocking(true).unwrap();
+        matches!(socket.read(&mut [0]), Ok(0))
+    };
+    let ended = sockets.iter_mut().position(is_ended).unwrap();
+    drop(sockets.swap_remove(ended));
+    let _again = device.accept();
+    assert_eq!(program.answer(), 129);
+    assert!(!sockets.iter_mut().any(is_ended));
+    assert!(device.is_alone());
+}
+
 #[test]
 fn connections_have_an_end() {
     let device = Device::new();
@@ -515,11 +556,11 @@ fn connections_have_an_end() {
     for (work, reason) in [
         (
             format!("for (;;) box.connect('127.0.0.1', {port});"),
-            "It had over 128 connections to devices at once",
+            "It started over 2000 connections to devices in 10 seconds",
         ),
         (
             "for (;;) box.connect('10.0.0.1', 80);".into(),
-            "It had over 128 connections to devices at once",
+            "It started over 2000 connections to devices in 10 seconds",
         ),
         (
             format!("for (;;) box.close(box.connect('127.0.0.1', {port}));"),

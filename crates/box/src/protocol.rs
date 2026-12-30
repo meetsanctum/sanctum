@@ -62,6 +62,8 @@ pub struct Stop {
 pub enum Report {
     /// What it may reach is now what the order with this count said, and every
     /// connection to anything else is gone. For a start, before its bundle runs.
+    /// A read already handed to a turn as the order came can still reach the app
+    /// just after this.
     Reaches {
         id: String,
         count: u64,

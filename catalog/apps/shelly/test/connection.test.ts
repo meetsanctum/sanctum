@@ -8,6 +8,7 @@ import {
 import {
   openSession,
   PasswordNeeded,
+  Unreachable,
   WrongPassword,
   type Notification,
   type Session,
@@ -174,6 +175,26 @@ describe("connecting to an owned device", () => {
       expect(kept.snapshot).not.toBeNull();
     },
   );
+
+  // As the box program does past the connections an app may have at once.
+  it("tries again further and further apart while each connection is refused at once", async () => {
+    const at: number[] = [];
+    vi.mocked(openSession).mockImplementation(async () => {
+      at.push(Date.now());
+      throw new Unreachable("Refused");
+    });
+    const { connection: refused, reachable } = connection();
+    refused.start();
+    await vi.advanceTimersByTimeAsync(500);
+    const pauses = at.slice(1).map((ms, index) => ms - at[index]!);
+    expect(pauses).toEqual([10, 20, 40, 80, 100, 100, 100]);
+    expect(reachable).toHaveBeenLastCalledWith(false);
+
+    const opened = device();
+    vi.mocked(openSession).mockImplementation(opened.open);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reachable).toHaveBeenLastCalledWith(true);
+  });
 
   it("rejects a different identity before reporting it or sending commands", async () => {
     const other = device("shellyplus1-other");

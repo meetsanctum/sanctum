@@ -98,10 +98,14 @@ export type BoxCalls = {
    * address that is no single device's. One that isn't allowed is `closed`
    * with an `error` that says so, and so is an open one once its device is no
    * longer allowed: what was written and hadn't gone by then never goes, and
-   * what had arrived and wasn't delivered never comes.
+   * what had arrived and wasn't delivered never comes. Only a read already
+   * handed to a turn as the change came can still reach the app, just after the
+   * program has said that the change holds.
    *
-   * A device that leaves over 1 MB of what was written waiting has its
-   * connection closed.
+   * An app has up to 128 connections to devices at once, those still opening or
+   * closing among them. One more is `closed` with an `error` that says so, and
+   * can be tried again later. A device that leaves over 1 MB of what was written
+   * waiting has its connection closed.
    */
   connect(address: string, port: number): number;
 

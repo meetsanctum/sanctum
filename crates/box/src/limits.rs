@@ -19,9 +19,13 @@ pub const CONNECTION_FILES: usize = 5;
 /// Bytes written that nobody has taken. A message to the core has at most
 /// 1 MB.
 pub const WAITING_BYTES: usize = 16 * 1024 * 1024;
-/// Connections to devices open, opening, closing, or over without the app having
-/// heard so.
+/// Connections to devices open, opening or closing. Past it one more is refused,
+/// and the box goes on: devices that go silent together have two each for a
+/// while.
 pub const DEVICE_CONNECTIONS: usize = 128;
+/// Those, and the ones that are over without the app having heard so, such as
+/// refused ones. Past it the box ends.
+pub const DEVICE_LINKS: usize = 2_000;
 /// The files they take besides one each: what waits for them, and wakes that.
 pub const DEVICE_FILES: usize = 4;
 /// Connections to devices started within `CONNECT_WINDOW`.

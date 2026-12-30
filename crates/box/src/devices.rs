@@ -152,10 +152,10 @@ impl Devices {
     pub fn connect(self: &Arc<Self>, id: u64, address: &[u8], port: f64) -> Result<(), Ending> {
         let mut state = self.lock();
         state.count_start()?;
-        if state.links.len() >= limits::DEVICE_CONNECTIONS {
+        if state.links.len() >= limits::DEVICE_LINKS {
             return Err(Ending::failed(format!(
-                "It had over {} connections to devices at once",
-                limits::DEVICE_CONNECTIONS
+                "It had over {} connections to devices whose end it hadn't heard of",
+                limits::DEVICE_LINKS
             )));
         }
         let link = match self.open(&mut state, id, destination(address, port)) {
@@ -185,6 +185,13 @@ impl Devices {
         let may = state.reach.as_ref().is_some_and(|reach| reach.allows(to));
         if !may || !(self.is_device)(*to.ip()) {
             return Err(refusal(to));
+        }
+        let sockets = state.links.values().filter(|link| link.has_socket());
+        if sockets.count() >= limits::DEVICE_CONNECTIONS {
+            return Err(format!(
+                "The app has {} connections to devices already",
+                limits::DEVICE_CONNECTIONS
+            ));
         }
         let mut start = || -> io::Result<TcpStream> {
             let registry = match &state.waits {
@@ -481,6 +488,10 @@ impl Link {
         }
     }
 
+    fn has_socket(&self) -> bool {
+        !matches!(self.phase, Phase::Over)
+    }
+
     /// Whether the app hears what has arrived.
     fn is_heard(&self) -> bool {
         !self.is_cut && !matches!(self.phase, Phase::Closing(_))
@@ -662,6 +673,29 @@ mod tests {
         assert_eq!(inbox.next(Some(Instant::now())), Next::Due);
         assert!(devices.closed(1));
         devices.finish(Instant::now() + SOON);
+    }
+
+    /// However slowly it asks.
+    #[test]
+    fn connections_the_app_never_hears_the_end_of_are_limited() {
+        let (_listener, _, inbox, devices) = device();
+        let connect = |id| {
+            devices.lock().started = None;
+            devices.connect(id, b"10.0.0.1", 80.0)
+        };
+        let most = limits::DEVICE_LINKS as u64;
+        for id in 1..=most {
+            connect(id).unwrap();
+        }
+        assert_eq!(
+            connect(most + 1).unwrap_err().reason,
+            "It had over 2000 connections to devices whose end it hadn't heard of"
+        );
+        // Each it hears of makes room.
+        assert!(matches!(next(&inbox), Next::Event(Event::Closed(1, _))));
+        assert!(devices.closed(1));
+        connect(most + 1).unwrap();
+        devices.finish(Instant::now());
     }
 
     #[test]
