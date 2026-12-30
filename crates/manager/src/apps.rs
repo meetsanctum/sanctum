@@ -189,7 +189,7 @@ pub fn delete_data(handle: &Handle, apps: &Path, app: &AppId) -> Result<(), Kept
 
 /// Removes a folder with all in it. A link goes itself, and never what it
 /// leads to.
-fn remove(folder: &Path) -> io::Result<()> {
+pub fn remove(folder: &Path) -> io::Result<()> {
     let removed = fs::symlink_metadata(folder).and_then(|about| {
         if about.is_dir() {
             fs::remove_dir_all(folder)

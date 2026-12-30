@@ -12,6 +12,7 @@ mod folders;
 mod groups;
 mod keep;
 mod logs;
+mod packages;
 mod run;
 mod server;
 mod state;
