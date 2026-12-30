@@ -4,7 +4,6 @@ mod addresses;
 mod book;
 mod hostile;
 mod network;
-mod probe;
 mod restart;
 mod timing;
 mod wire;

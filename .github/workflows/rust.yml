@@ -43,16 +43,14 @@ jobs:
       - run: rustup toolchain install
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Probe multicast
-        if: runner.os == 'macOS'
-        run: |
-          /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
-          cargo test -p sanctum-home-network --locked probe_multicast -- --ignored --nocapture
-          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER=sudo cargo test -p sanctum-home-network --locked probe_multicast -- --ignored --nocapture
       - run: cargo test --workspace --locked
         if: runner.os != 'macOS'
       - run: cargo test --workspace --locked --exclude sanctum-home-network
         if: runner.os == 'macOS'
+      # macOS keeps a program off the local network until someone allows it,
+      # which nobody can on a hosted runner: a send to the mDNS group ends
+      # with "No route to host". Root is let through, so the tests that need
+      # the network run as root there.
       - run: cargo test -p sanctum-home-network --locked
         if: runner.os == 'macOS'
         env:
