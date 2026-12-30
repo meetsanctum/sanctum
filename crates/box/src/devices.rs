@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use mio::net::TcpStream;
 use mio::{Events, Interest, Poll, Registry, Token, Waker};
-use sanctum_platform::tcp::can_shut;
+use sanctum_platform::tcp;
 use socket2::SockRef;
 
 use crate::ending::Ending;
@@ -71,6 +71,8 @@ struct Link {
     out: VecDeque<u8>,
     /// Bytes the system has taken for the device.
     sent: u64,
+    /// There once it is open.
+    ending: Option<tcp::Ending>,
     /// Reads that wait for the box.
     queued: usize,
     can_read: bool,
@@ -481,6 +483,7 @@ impl Link {
             phase,
             out: VecDeque::new(),
             sent: 0,
+            ending: None,
             queued: 0,
             can_read: false,
             can_write: false,
@@ -532,6 +535,7 @@ impl Link {
                 // What a turn writes goes together already. Without it, it is
                 // only slower.
                 let _ = socket.set_nodelay(true);
+                self.ending = Some(tcp::Ending::new(&socket)?);
                 self.phase = Phase::Open(socket);
             }
             inbox.push_device(Event::Connected(id));
@@ -579,12 +583,12 @@ impl Link {
         if self.out.is_empty() {
             // An idle connection keeps no room for what it sent.
             self.out = VecDeque::new();
-            if let Phase::Closing(closing) = &mut self.phase
+            if let (Phase::Closing(closing), Some(ending)) = (&mut self.phase, &self.ending)
                 && !closing.is_shut
             {
                 // Until then a change of the app's reach still has to discard
                 // what the device hasn't got.
-                if can_shut(&closing.socket, self.sent)? {
+                if ending.can_shut(&closing.socket, self.sent)? {
                     closing.look = None;
                     closing.is_shut = true;
                     closing.socket.shutdown(Shutdown::Write)?;

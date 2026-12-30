@@ -2,20 +2,54 @@
 
 use std::io;
 
-/// Whether a connection's sending end can be shut so that aborting the
-/// connection still discards what the system has yet to send of the `written`
-/// bytes. That is always so here.
 #[cfg(unix)]
-pub fn can_shut(_socket: &impl std::os::fd::AsFd, _written: u64) -> io::Result<bool> {
-    Ok(true)
+use std::os::fd::AsFd as Socket;
+#[cfg(windows)]
+use std::os::windows::io::AsSocket as Socket;
+
+/// Tells when a connection's sending end can be shut so that aborting the
+/// connection still discards what the system has yet to send.
+///
+/// That is always so on macOS and Linux. Windows, once the end is shut, sends
+/// everything that was written, aborted or not: there it can be shut only when
+/// the other side has it all.
+pub struct Ending {
+    /// What the system had counted as sent before anything was written, such as
+    /// for connecting.
+    #[cfg(windows)]
+    before: u64,
 }
 
-/// Whether a connection's sending end can be shut so that aborting the
-/// connection still discards what the system has yet to send of the `written`
-/// bytes. Once the end is shut, Windows sends all of them, aborted or not, so
-/// only when the other side has them.
+impl Ending {
+    /// For a connection that is open, and that nothing was written to yet.
+    pub fn new(socket: &impl Socket) -> io::Result<Self> {
+        #[cfg(unix)]
+        let _ = socket;
+        Ok(Self {
+            #[cfg(windows)]
+            before: sent(socket)?.0,
+        })
+    }
+
+    /// Whether the end can be shut now, with this many bytes written.
+    pub fn can_shut(&self, socket: &impl Socket, written: u64) -> io::Result<bool> {
+        #[cfg(unix)]
+        let can = {
+            let _ = (socket, written);
+            true
+        };
+        #[cfg(windows)]
+        let can = {
+            let (sent, is_all_there) = sent(socket)?;
+            is_all_there && sent.saturating_sub(self.before) >= written
+        };
+        Ok(can)
+    }
+}
+
+/// The bytes sent on a connection, and whether the other side has them all.
 #[cfg(windows)]
-pub fn can_shut(socket: &impl std::os::windows::io::AsSocket, written: u64) -> io::Result<bool> {
+fn sent(socket: &impl Socket) -> io::Result<(u64, bool)> {
     use std::os::windows::io::AsRawSocket;
     use std::ptr;
     use windows_sys::Win32::Networking::WinSock::{SIO_TCP_INFO, TCP_INFO_v0, WSAIoctl};
@@ -24,8 +58,8 @@ pub fn can_shut(socket: &impl std::os::windows::io::AsSocket, written: u64) -> i
     let mut info = TCP_INFO_v0::default();
     let mut length = 0;
     // SAFETY: the socket is open while it is borrowed, the pointers are to the
-    // two values above with their sizes, and without an OVERLAPPED the call is
-    // over when it returns.
+    // values above with their sizes, and without an OVERLAPPED the call is over
+    // when it returns.
     let failed = unsafe {
         WSAIoctl(
             socket.as_socket().as_raw_socket() as _,
@@ -43,9 +77,9 @@ pub fn can_shut(socket: &impl std::os::windows::io::AsSocket, written: u64) -> i
         return Err(io::Error::last_os_error());
     }
     // Whether what was sent again counts as sent isn't documented. If it
-    // doesn't, this says no for longer than it has to.
+    // doesn't, this is less than what was sent, and never more.
     let sent = info.BytesOut.saturating_sub(info.BytesRetrans.into());
-    Ok(info.BytesInFlight == 0 && sent >= written)
+    Ok((sent, info.BytesInFlight == 0))
 }
 
 #[cfg(test)]
@@ -64,7 +98,9 @@ mod tests {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let mut from = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (mut to, _) = listener.accept().unwrap();
-        assert!(can_shut(&from, 0).unwrap());
+        let ending = Ending::new(&from).unwrap();
+        assert!(ending.can_shut(&from, 0).unwrap());
+        assert_eq!(ending.can_shut(&from, 1).unwrap(), cfg!(unix));
 
         // As much as the system keeps while nobody reads.
         from.set_nonblocking(true).unwrap();
@@ -72,16 +108,16 @@ mod tests {
         while let Ok(length) = from.write(&[7; 1_000_000]) {
             written += length as u64;
         }
-        assert_eq!(can_shut(&from, written).unwrap(), cfg!(unix));
+        assert_eq!(ending.can_shut(&from, written).unwrap(), cfg!(unix));
 
         to.set_read_timeout(Some(SOON)).unwrap();
         to.read_exact(&mut vec![0; written as usize]).unwrap();
         let since = Instant::now();
-        while !can_shut(&from, written).unwrap() {
+        while !ending.can_shut(&from, written).unwrap() {
             assert!(since.elapsed() < SOON, "never taken");
             thread::sleep(Duration::from_millis(1));
         }
-        // It counts the bytes alone.
-        assert_eq!(can_shut(&from, written + 1).unwrap(), cfg!(unix));
+        // It counts what was written alone.
+        assert_eq!(ending.can_shut(&from, written + 1).unwrap(), cfg!(unix));
     }
 }
