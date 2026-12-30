@@ -26,7 +26,7 @@ bool HOST(open)(const uint8_t key[32], const uint8_t nonce[12],
 #define TAG 16
 // What one call takes of anything but the bytes of a hash, as the program has
 // it: SECRET_BYTES in limits.rs.
-#define MOST (16 * 1024 * 1024)
+#define MOST (1024 * 1024)
 
 // Bytes that have one length.
 static const uint8_t *fixed_argument(JSContext *ctx, JSValueConst value,
@@ -47,7 +47,7 @@ static const uint8_t *message_argument(JSContext *ctx, JSValueConst value,
   const uint8_t *bytes = bytes_argument(ctx, value, length);
   if (!bytes) return NULL;
   if (*length > MOST) {
-    JS_ThrowRangeError(ctx, "This call takes up to 16 MB");
+    JS_ThrowRangeError(ctx, "This call takes up to 1 MB");
     return NULL;
   }
   return bytes;
@@ -160,7 +160,7 @@ CALL(open) {
   if (length < TAG)
     return JS_ThrowRangeError(ctx, "This call takes the tag's 16 bytes too");
   if (length - TAG > MOST)
-    return JS_ThrowRangeError(ctx, "This call takes up to 16 MB");
+    return JS_ThrowRangeError(ctx, "This call takes up to 1 MB");
   uint8_t *bytes = js_malloc(ctx, length);
   if (!bytes) return JS_EXCEPTION;
   memcpy(bytes, sealed, length);

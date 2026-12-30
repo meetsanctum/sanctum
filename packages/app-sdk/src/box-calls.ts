@@ -197,7 +197,7 @@ export type BoxCalls = {
   sha512(bytes: Uint8Array): Uint8Array;
 
   // The calls from here to `open` fail on a key, nonce, seed or signature of
-  // another length than theirs, and on over 16 MB of anything but what is
+  // another length than theirs, and on over 1 MB of anything but what is
   // hashed.
 
   /** The HMAC of the bytes with this hash: 32 or 64 bytes. */

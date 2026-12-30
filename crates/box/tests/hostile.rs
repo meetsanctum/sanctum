@@ -75,7 +75,7 @@ fn a_turn_that_does_not_end_is_stopped() {
         (
             "encrypting",
             later(
-                "const b = new Uint8Array(1.6e7), k = b.slice(0, 32), n = b.slice(0, 12);
+                "const b = new Uint8Array(1e6), k = b.slice(0, 32), n = b.slice(0, 12);
                  for (;;) box.seal(k, n, n, b);",
             ),
         ),

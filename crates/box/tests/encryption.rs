@@ -263,7 +263,7 @@ fn a_wrong_length_or_type_fails_and_names_no_secret() {
 fn very_large_inputs_are_taken_up_to_a_limit_and_fail_past_it() {
     let mut program = Program::new();
     let bundle = "const box = sanctumBox; box.listen(() => {});
-         const most = new Uint8Array(16 * 1024 * 1024).fill(7), over = new Uint8Array(most.length + 1);
+         const most = new Uint8Array(1024 * 1024).fill(7), over = new Uint8Array(most.length + 1);
          const key = most.slice(0, 32), nonce = most.slice(0, 12), none = new Uint8Array();
          const sealed = box.seal(key, nonce, none, most);
          const opened = box.open(key, nonce, none, sealed);
@@ -279,9 +279,9 @@ fn very_large_inputs_are_taken_up_to_a_limit_and_fail_past_it() {
     assert_eq!(
         program.answer(),
         json!([
-            16 * 1024 * 1024 + 16,
+            1024 * 1024 + 16,
             true,
-            ["RangeError: This call takes up to 16 MB"]
+            ["RangeError: This call takes up to 1 MB"]
         ])
     );
 }

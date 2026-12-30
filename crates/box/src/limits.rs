@@ -51,7 +51,7 @@ pub const LOG_WINDOW: Duration = Duration::from_secs(10);
 pub const LINE_BYTES: usize = 8 * 1024;
 /// Bytes a call for encryption takes at once, besides those it hashes in parts:
 /// such a call is over before the turn's time is looked at again.
-pub const SECRET_BYTES: usize = 16 * 1024 * 1024;
+pub const SECRET_BYTES: usize = 1024 * 1024;
 /// Bytes of a URL to parse.
 pub const URL_BYTES: usize = 1024 * 1024;
 
