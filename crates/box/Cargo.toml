@@ -8,7 +8,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["zeroize"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 getrandom.workspace = true
+hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
 if-addrs.workspace = true
 # The time zones' rules and nothing of the system's.
 jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
@@ -22,6 +25,7 @@ socket2.workspace = true
 url.workspace = true
 # Without a compiler: the platform build has compiled the engine.
 wasmtime = { workspace = true, features = ["runtime", "std"] }
+x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize"] }
 
 [lints]
 workspace = true

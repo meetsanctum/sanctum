@@ -49,6 +49,9 @@ pub const LOG_LINES: u32 = 1_000;
 pub const LOG_WINDOW: Duration = Duration::from_secs(10);
 /// Bytes of one log line, or of the reason a box ends for: the rest is cut.
 pub const LINE_BYTES: usize = 8 * 1024;
+/// Bytes a call for encryption takes at once, besides those it hashes in parts:
+/// such a call is over before the turn's time is looked at again.
+pub const SECRET_BYTES: usize = 16 * 1024 * 1024;
 /// Bytes of a URL to parse.
 pub const URL_BYTES: usize = 1024 * 1024;
 
