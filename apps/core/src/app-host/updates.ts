@@ -81,6 +81,10 @@ export type AppUpdateManager = Pick<
   | "keptAppCopy"
 >;
 
+// A manager that keeps no copies has nothing to go back to and runs one build of an
+// app at a time, so a new build starts on the data as it is, with no row: a failure
+// is any app's, and a start cut short begins as this one did.
+
 const defaultTurnPauseMs = 5_000;
 const defaultSettleMs = 1_000;
 const defaultRetryAfterMs = 30 * 60_000;
@@ -138,6 +142,8 @@ export function createAppUpdates(options: {
   // version that fails is tried again, as on a first move, since going back
   // would start what can't run.
   const noWayBack = new Set<string>();
+  // The builds starting without a copy, by their apps' ids, until they commit.
+  const inPlace = new Map<string, AppUpdateRow>();
   const staysOnNew = (row: AppUpdateRow) =>
     isMove(row) || noWayBack.has(row.id);
 
@@ -341,6 +347,13 @@ export function createAppUpdates(options: {
           .run();
       });
       log(`apps: ${appId} starts on ${row.toVersion}, from ${row.fromVersion}`);
+      host.launch(entry, true);
+    },
+    startInPlace(entry, row) {
+      const appId = entry.manifest.id;
+      inPlace.set(appId, row);
+      forget(appId);
+      log(`apps: ${appId} starts on ${row.toVersion}, without a copy`);
       host.launch(entry, true);
     },
   });
@@ -562,6 +575,7 @@ export function createAppUpdates(options: {
       const row = rowOf(appId);
       if (row?.status === "undoing" || row?.status === "canceling")
         return "its data hasn't been restored";
+      if (inPlace.get(appId)?.toFolder === folder) return undefined;
       const last = versions.last(appId);
       // A loaded retry gets its new waiting row only once arrive runs.
       const isRetryPending =
@@ -647,6 +661,10 @@ export function createAppUpdates(options: {
           update: row.id,
         };
       }
+      const moved = inPlace.get(entry.manifest.id);
+      if (moved?.toFolder === entry.apartIn) {
+        return { info: { reason: "updated", from: moved.fromVersion } };
+      }
       return { info: versions.startInfo(entry.manifest) };
     },
 
@@ -654,6 +672,14 @@ export function createAppUpdates(options: {
     committing(manifest: StaticManifest) {
       const appId = manifest.id;
       const row = rowOf(appId);
+      const moved = inPlace.get(appId);
+      if (moved && !row) {
+        inPlace.delete(appId);
+        recordEnd(manifest, "version.update", "ok", {
+          from: moved.fromVersion,
+          to: moved.toVersion,
+        });
+      }
       const span = row && { from: row.fromVersion, to: row.toVersion };
       if (row?.status === "starting" && row.restores) {
         recordEnd(manifest, "version.back", "ok", span!);

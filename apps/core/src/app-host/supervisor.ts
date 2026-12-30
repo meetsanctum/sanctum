@@ -44,6 +44,8 @@ export type Supervision = {
   waitingFor?: AppWait<Localized>;
   // When it failed, within the last ten minutes.
   failures: number[];
+  // When what it ran in ended under it, within the same time.
+  spared: number[];
   lastFailure?: AppFailure;
   // How often it has been tried again while waiting.
   retries: number;
@@ -104,6 +106,7 @@ export function newSupervision(now: Date): Supervision {
     since: now,
     isFirstStart: true,
     failures: [],
+    spared: [],
     retries: 0,
     isDown: false,
     quiet: false,
@@ -287,7 +290,33 @@ export function createSupervisor(options: {
       return;
     }
     become(entry, "restarting", change);
-    const pauseMs = pauseOf(restartPauses, failures.length - 1);
+    startAgain(entry, generation, failures.length);
+  }
+
+  // What it ran in ended, as the manager says, and took it along. That says
+  // nothing of the app, so it isn't counted and never given up on for it.
+  function spared(entry: InstalledApp) {
+    const supervision = of(entry);
+    if (supervision.isEnded || entry.off) return;
+    const generation = ++supervision.generation;
+    supervision.endingConnection = entry.link.isConnected();
+    const at = now().getTime();
+    const times = [
+      ...supervision.spared.filter((when) => at - when < failureWindowMs),
+      at,
+    ];
+    log(`apps: ${entry.app.id} ended with what it ran in`);
+    become(entry, "restarting", {
+      spared: times,
+      waitingFor: undefined,
+      retries: 0,
+    });
+    startAgain(entry, generation, times.length);
+  }
+
+  // After a pause that grows with how often it has ended lately.
+  function startAgain(entry: InstalledApp, generation: number, times: number) {
+    const pauseMs = pauseOf(restartPauses, times - 1);
     void stopContainer(entry).then(() => {
       if (!isCurrent(entry, generation) || of(entry).phase !== "restarting")
         return;
@@ -463,6 +492,10 @@ export function createSupervisor(options: {
           log(`apps: ${id}'s container stopped before it said hello`);
           clearTimeout(of(entry).timer);
           of(entry).timer = undefined;
+          if (container.blameless) {
+            spared(entry);
+            return;
+          }
           failed(
             entry,
             container.outOfMemory ? "out_of_memory" : "failed_start",
@@ -484,7 +517,7 @@ export function createSupervisor(options: {
   async function howItStopped(
     entry: InstalledApp,
     generation: number,
-  ): Promise<AppFailure> {
+  ): Promise<AppFailure | "blameless"> {
     const started = Date.now();
     while (
       isCurrent(entry, generation) &&
@@ -494,6 +527,7 @@ export function createSupervisor(options: {
         .appContainer(entry.app.id)
         .catch(() => undefined);
       if (container?.state === "stopped") {
+        if (container.blameless) return "blameless";
         if (container.outOfMemory) return "out_of_memory";
         if (container.exitCode !== killedExitCode) return "crashed";
       }
@@ -608,7 +642,9 @@ export function createSupervisor(options: {
       become(entry, "restarting");
       void (async () => {
         const failure = hung ? "hung" : await howItStopped(entry, generation);
-        if (isCurrent(entry, generation)) failed(entry, failure);
+        if (!isCurrent(entry, generation)) return;
+        if (failure === "blameless") spared(entry);
+        else failed(entry, failure);
       })();
     },
 
@@ -631,6 +667,7 @@ export function createSupervisor(options: {
         isAdding: false,
         waitingFor: undefined,
         failures: [],
+        spared: [],
         lastFailure: undefined,
         retries: 0,
         isDown: false,
