@@ -26,8 +26,7 @@ pub struct Request {
     pub method: String,
     /// The path without the query.
     pub path: String,
-    /// What follows `?`, or nothing. Kept for answers that depend on it.
-    #[allow(dead_code)]
+    /// What follows `?`, or nothing.
     pub query: String,
     pub body: Vec<u8>,
 }
