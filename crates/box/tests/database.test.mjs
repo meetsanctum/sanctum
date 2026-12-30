@@ -426,15 +426,7 @@ test(
     t.after(() => rm(copies, { recursive: true, force: true }));
     await promisify(execFile)(
       "cargo",
-      [
-        "test",
-        "-p",
-        "sanctum-box",
-        "--locked",
-        "--bin",
-        "sanctum-box",
-        "crashes",
-      ],
+      ["test", "-p", "sanctum-box", "--locked", "--lib", "crashes"],
       { cwd: root, env: { ...process.env, SANCTUM_BOX_STOPS: copies } },
     );
     let looked = 0;

@@ -397,3 +397,25 @@ test("an app whose stop hook never ends stops at its deadline", async (t) => {
   assert.ok(took >= 290 && took < 3_000, `${took} ms`);
   assert.deepEqual(box.logs, ["stop:shutdown"]);
 });
+
+// Shelly's own tests run in a box too, with the devices they need
+// (catalog/apps/shelly/test/boxed.ts).
+test("shelly starts, and starts again on the database it has", async (t) => {
+  const packageDir = join(root, "catalog/apps/shelly");
+  const bundle = await readFile(join(packageDir, "dist/box.js"), "utf8");
+  const folder = await install(t, { packageDir, bundle });
+  // What a driver says as it starts.
+  const calls = {
+    ...emptyHome(),
+    present: async () => undefined,
+    found: async () => undefined,
+  };
+  for (let n = 0; n < 2; n++) {
+    const box = await run(t, { folder, calls });
+    assert.deepEqual(await box.prepared(), { ready: true });
+    assert.deepEqual(await box.start(), { ok: true });
+    await box.core.beat();
+    await box.stopWell();
+    assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
+  }
+});

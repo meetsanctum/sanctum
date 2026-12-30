@@ -55,14 +55,37 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 
-/** Opens a socket to a device, resolving once it's open. */
-export function openSession(options: {
+type Opening = {
   url: string;
   password: string | null;
   /** How long it may take to open, and to answer each call, in ms. */
   answerMs: number;
   notified(notification: Notification): void;
-}): Promise<Session> {
+};
+
+/** A try that fails sooner was turned away; later, nothing answered it. */
+const silentMs = 1_000;
+
+/**
+ * Opens a socket to a device, resolving once it's open. A device on weak
+ * Wi-Fi goes silent for seconds at a time, and Node gives up on connecting
+ * after about ten: one that didn't answer is tried again for as long as it
+ * may take to open.
+ */
+export async function openSession(options: Opening): Promise<Session> {
+  const until = Date.now() + options.answerMs;
+  for (;;) {
+    const since = Date.now();
+    try {
+      return await openOnce(options, until - since);
+    } catch (error) {
+      const now = Date.now();
+      if (now - since < silentMs || now >= until) throw error;
+    }
+  }
+}
+
+function openOnce(options: Opening, withinMs: number): Promise<Session> {
   const { url, password, answerMs } = options;
   // Its name to the device, which sends its notifications to it.
   const src = `sanctum-${randomBytes(4).toString("hex")}`;
@@ -184,7 +207,7 @@ export function openSession(options: {
     const opening = setTimeout(() => {
       reject(new Unreachable("It didn't connect"));
       end("It didn't connect");
-    }, answerMs);
+    }, withinMs);
     socket.onopen = () => {
       clearTimeout(opening);
       resolve(session);

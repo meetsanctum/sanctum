@@ -9,6 +9,7 @@ use wasmtime::{Store, Trap, TypedFunc, UpdateDeadline};
 
 use crate::calls::Host;
 use crate::connection::Connections;
+use crate::devices::Devices;
 use crate::ending::Ending;
 use crate::engine::Engine;
 use crate::inbox::{Event, Inbox, Next};
@@ -24,12 +25,14 @@ pub fn run(
     start: Start,
     output: &Output,
     inbox: &Arc<Inbox>,
+    devices: &Arc<Devices>,
     usage: &Arc<Usage>,
 ) -> Ending {
     // Dropped last, after the engine and its memory, also in a panic.
     let around = Around {
         inbox: Arc::clone(inbox),
         connections: Arc::default(),
+        devices: Arc::clone(devices),
         usage: Arc::clone(usage),
     };
     let sealed = Sealed::new(engine, start, output, &around);
@@ -42,13 +45,18 @@ pub fn run(
 struct Around {
     inbox: Arc<Inbox>,
     connections: Arc<Connections>,
+    devices: Arc<Devices>,
     usage: Arc<Usage>,
 }
 
 impl Drop for Around {
     fn drop(&mut self) {
         self.inbox.close();
+        // Side by side, so both together have this long.
+        let until = Instant::now() + limits::LAST_WRITES;
+        self.devices.close_all(until);
         self.connections.finish(limits::LAST_WRITES);
+        self.devices.finish(until);
     }
 }
 
@@ -79,6 +87,7 @@ impl<'a> Sealed<'a> {
             output,
             Arc::clone(&around.inbox),
             Arc::clone(&around.connections),
+            Arc::clone(&around.devices),
         );
         let mut store = Store::new(engine.ready.module().engine(), host);
         store.limiter(|host| host);
@@ -141,11 +150,12 @@ impl<'a> Sealed<'a> {
         let host = self.store.data_mut();
         match event {
             Event::Connected(id) if host.opened(id) => self.deliver(CONNECTED, id, None),
-            Event::Data(id, bytes) if host.has(id) => self.deliver(DATA, id, Some(bytes)),
+            Event::Data(id, bytes) if host.takes(id) => self.deliver(DATA, id, Some(bytes)),
             Event::Closed(id, error) if host.closed(id) => {
                 self.deliver(CLOSED, id, error.map(String::into_bytes))
             }
             Event::Stop(within_ms) => self.deliver(STOP, within_ms, None),
+            Event::Failed(reason) => Err(Ending::failed(reason)),
             // The box had closed that connection.
             _ => Ok(()),
         }

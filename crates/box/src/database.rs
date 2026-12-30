@@ -474,6 +474,7 @@ mod tests {
     use std::time::Duration;
 
     use crate::connection::Connections;
+    use crate::devices::Devices;
     use crate::inbox::Inbox;
     use crate::output::Output;
     use crate::protocol::Start;
@@ -559,19 +560,22 @@ mod tests {
         .unwrap();
         fs::write(folder.join("migrations/empty.sql"), "").unwrap();
         let (output, writing) = Output::start(io::sink()).unwrap();
+        let inbox = Arc::new(Inbox::default());
         let mut host = Host::new(
             Start {
                 id: "sanctum.example".into(),
                 package: folder.clone(),
                 core: "unused".into(),
                 memory_mb: 64,
+                reach: None,
                 data: None,
                 data_mb: None,
             },
             Vec::new(),
             output.of("sanctum.example"),
-            Arc::new(Inbox::default()),
+            Arc::clone(&inbox),
             Arc::new(Connections::default()),
+            Arc::new(Devices::new(|_| false, inbox, None)),
         );
         host.deadline = Some((Instant::now() + Duration::from_millis(1), limits::TURN));
         assert_eq!(

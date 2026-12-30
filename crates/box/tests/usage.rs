@@ -5,17 +5,7 @@ mod support;
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use support::{APP, Core, Program};
-
-/// The bytes of an app's memory and its milliseconds of a processor.
-fn used(program: &mut Program, id: &str) -> (u64, u64) {
-    program.say(&format!(r#"{{"usage":{{"id":"{id}"}}}}"#));
-    let used = program.report("usage", id);
-    (
-        used["memoryBytes"].as_u64().unwrap(),
-        used["processorMs"].as_u64().unwrap(),
-    )
-}
+use support::{APP, Core, Program, used};
 
 #[test]
 fn memory_and_processor_time_are_an_apps_own_and_only_grow_while_it_works() {

@@ -1,6 +1,6 @@
 import { describeDriver } from "@meetsanctum/app-testkit";
 
-import { createShellyApp } from "../src/index.js";
+import { testApp } from "./app.js";
 import type { FakeShelly } from "./fake-shelly.js";
 import { shelly, timings } from "./homes.js";
 
@@ -11,7 +11,7 @@ import { shelly, timings } from "./homes.js";
 const devices = new Map<string, FakeShelly>();
 
 describeDriver({
-  app: createShellyApp({ timings }),
+  app: testApp({ timings }),
   kinds: ["thermostat", "sensor", "switch"],
   async add(kind, core) {
     const device = await shelly(kind === "switch" ? "plus-1" : "wall-display");

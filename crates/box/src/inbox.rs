@@ -15,6 +15,8 @@ pub enum Event {
     Data(u64, Vec<u8>),
     Closed(u64, Option<String>),
     Stop(u64),
+    /// The program can't go on with the box's connections.
+    Failed(String),
 }
 
 /// What a box does next.
@@ -38,8 +40,24 @@ pub struct Inbox {
 struct State {
     /// With when each arrived.
     events: VecDeque<(Instant, Event)>,
+    /// Those of connections to devices, apart so that none holds up the core's.
+    devices: VecDeque<(Instant, Event)>,
     must_end: Option<Instant>,
     is_over: bool,
+}
+
+impl State {
+    /// Takes the event that arrived first, unless `due` came before it.
+    fn pop(&mut self, due: Option<Instant>) -> Option<Event> {
+        let arrived = |events: &VecDeque<(Instant, Event)>| events.front().map(|(at, _)| *at);
+        let next = match (arrived(&self.events), arrived(&self.devices)) {
+            (Some(event), Some(device)) if device < event => &mut self.devices,
+            (None, Some(_)) => &mut self.devices,
+            _ => &mut self.events,
+        };
+        next.pop_front_if(|(arrived, _)| due.is_none_or(|due| *arrived <= due))
+            .map(|(_, event)| event)
+    }
 }
 
 impl Inbox {
@@ -61,6 +79,24 @@ impl Inbox {
         state.events.push_back((Instant::now(), event));
         self.arrived.notify_one();
         true
+    }
+
+    /// Adds an event of a connection to a device, without waiting: whoever
+    /// reads from devices keeps what waits here small.
+    pub fn push_device(&self, event: Event) {
+        let mut state = self.lock();
+        if !state.is_over {
+            state.devices.push_back((Instant::now(), event));
+            self.arrived.notify_one();
+        }
+    }
+
+    /// Takes back every event of a connection to a device.
+    pub fn forget_device(&self, connection: u64) {
+        self.lock().devices.retain(|(_, event)| {
+            !matches!(event, Event::Connected(id) | Event::Data(id, _) | Event::Closed(id, _)
+                if *id == connection)
+        });
     }
 
     /// Tells the box to stop. It is ended soon after `within` if it is still
@@ -96,10 +132,7 @@ impl Inbox {
             if state.must_end.is_some_and(|must_end| now >= must_end) {
                 return Next::MustEnd;
             }
-            if let Some((arrived, _)) = state.events.front()
-                && due.is_none_or(|due| *arrived <= due)
-                && let Some((_, event)) = state.events.pop_front()
-            {
+            if let Some(event) = state.pop(due) {
                 self.has_room.notify_one();
                 return Next::Event(event);
             }
@@ -127,6 +160,7 @@ impl Inbox {
         let mut state = self.lock();
         state.is_over = true;
         state.events.clear();
+        state.devices.clear();
         self.has_room.notify_all();
     }
 }

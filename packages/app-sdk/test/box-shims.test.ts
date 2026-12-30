@@ -52,7 +52,14 @@ describe("a box's Buffer and encodings", () => {
     expect(BoxBuffer.byteLength("Zürich", encoding)).toBe(7);
   });
 
-  it.each(["hex", "latin1", "ucs2", "base64url"])(
+  it("writes hex, and reads none", () => {
+    expect(BoxBuffer.from([0, 10, 255]).toString("hex")).toBe("000aff");
+    const refusal = "A box's Buffer has no hex encoding";
+    expect(() => BoxBuffer.from("ab", "hex")).toThrow(refusal);
+    expect(() => BoxBuffer.byteLength("ab", "hex")).toThrow(refusal);
+  });
+
+  it.each(["latin1", "ucs2", "base64url"])(
     "refuses %s rather than answer wrong text",
     (encoding) => {
       const refusal = `A box's Buffer has no ${encoding} encoding`;
