@@ -4,6 +4,9 @@ import { localizedSchema } from "./localized.js";
 import { permissionRequestSchema } from "./permissions.js";
 
 const reverseDnsId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
+// An app's id names the folder of its data, and Windows takes these names for
+// devices, whatever follows the first dot.
+const notADevice = /^(?!(con|prn|aux|nul|com[0-9]|lpt[0-9])\.)/;
 // SemVer 2.0: numeric identifiers cannot have leading zeroes; build metadata can.
 const semver =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
@@ -107,7 +110,11 @@ export const mainPage = "main";
 export const appManifestSchema = z.object({
   id: z
     .string()
-    .regex(reverseDnsId, "use a reverse-DNS id such as sanctum.example"),
+    .regex(reverseDnsId, "use a reverse-DNS id such as sanctum.example")
+    .regex(
+      notADevice,
+      "begin with another word: Windows keeps con, prn, aux, nul, com0 to com9 and lpt0 to lpt9 for devices",
+    ),
   // Its name, in English and the other languages it has it in, unless it's
   // a brand: "Weather" and "Wetter", but "Zigbee" in every language.
   name: localizedSchema(z.string().min(1)),

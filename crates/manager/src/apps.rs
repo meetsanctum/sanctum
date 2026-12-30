@@ -253,15 +253,38 @@ mod tests {
             "a.1b",
             "1a.b",
             "-a.b",
-            "con.app",
-            "nul.x",
-            "aux.x",
-            "prn.x",
-            "com1.x",
-            "lpt9.x",
             &format!("{longest}b"),
         ] {
             assert_eq!(AppId::parse(id), None, "{id:?}");
+        }
+    }
+
+    /// The same cases as in `packages/app-sdk/test/app-id.test.ts`, whose rule
+    /// tells an app's developer first.
+    #[test]
+    fn an_id_does_not_begin_with_a_name_windows_keeps_for_a_device() {
+        let numbered = |name| (0..=9).map(move |number| format!("{name}{number}"));
+        let names = ["con", "prn", "aux", "nul"].map(String::from);
+        for name in names
+            .into_iter()
+            .chain(numbered("com"))
+            .chain(numbered("lpt"))
+        {
+            for id in [format!("{name}.example"), format!("{name}.example.more")] {
+                assert_eq!(AppId::parse(&id), None, "{id}");
+            }
+        }
+        for id in [
+            "console.example",
+            "com.example",
+            "com10.example",
+            "com-1.example",
+            "lpt.example",
+            "con-1.example",
+            "sanctum.con",
+            "sanctum.nul.com1",
+        ] {
+            assert!(AppId::parse(id).is_some(), "{id}");
         }
     }
 
