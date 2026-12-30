@@ -30,6 +30,23 @@ fn opened(work: &str) -> String {
     )
 }
 
+/// Opens the database, then does these one after another, each in a turn of its
+/// own, as a slow computer needs long for much at once. One that returns false
+/// is done again. They share `said`.
+fn in_turns(steps: &[&str]) -> String {
+    let steps: String = steps
+        .iter()
+        .map(|step| format!("() => {{ {step} }},"))
+        .collect();
+    format!(
+        "{HELPERS} box.openDatabase('migrations'); const said = {{}}; const steps = [{steps}];
+         box.listen(() => {{
+           if (steps[0]() !== false) steps.shift();
+           if (steps.length) box.setTimer(0);
+         }}); box.setTimer(0);"
+    )
+}
+
 /// What an app with a database of its own answers.
 fn evaluate(code: &str) -> Value {
     evaluate_with(code, &[TABLE], 64)
@@ -358,7 +375,7 @@ fn opening_may_take_the_time_to_load_and_no_more() {
 #[test]
 fn what_sqlite_holds_counts_as_the_apps_memory() {
     let works = [
-        "q(`${numbers(1e9)} SELECT i FROM n ORDER BY random()`);",
+        "q(`${numbers(1e9)} SELECT randomblob(1000) FROM n ORDER BY random()`);",
         "q(`${numbers(1e9)} SELECT DISTINCT hex(randomblob(500)) FROM n`, [], 'run');",
         "q(`${numbers(1e9)} SELECT group_concat(hex(randomblob(500))) FROM n`);",
         "q('SELECT zeroblob(900000000)');",
@@ -385,19 +402,22 @@ const MB: u64 = 1024 * 1024;
 fn a_full_database_says_so_and_goes_on() {
     let mut program = Program::new();
     program.start_with_data(
-        &opened(
-            "const row = 'INSERT INTO items (value) VALUES (randomblob(?))';
-             let kept = 0;
-             const fill = () => { for (;;) { q(row, [100000]); kept++; } };
-             const full = [caught(fill), caught(() => q(row, [100000]))];
-             const inside = q('SELECT count(*), sum(length(value)) FROM items')[0];
-             const many = caught(() => q('UPDATE items SET value = randomblob(200000)'));
-             const after = [box.inTransaction(), q('SELECT count(*), sum(length(value)) FROM items')[0]];
-             q('DELETE FROM items WHERE id % 2'); q(row, [100000]);
-             const left = q('SELECT count(*) FROM items')[0][0];
-             box.syncDatabase();
-             say({ full, many, kept, inside, after, left });",
-        ),
+        &in_turns(&[
+            // 4 MB in each turn, until no more fit.
+            "said.row = 'INSERT INTO items (value) VALUES (randomblob(?))'; said.kept ??= 0;
+             const over = caught(() => {
+               for (let n = 0; n < 40; n++) { q(said.row, [100000]); said.kept++; }
+             });
+             if (over === 'fine') return false;
+             said.full = [over, caught(() => q(said.row, [100000]))];",
+            "said.inside = q('SELECT count(*), sum(length(value)) FROM items')[0];",
+            "said.many = caught(() => q('UPDATE items SET value = randomblob(200000)'));
+             said.after = [box.inTransaction()];",
+            "said.after.push(q('SELECT count(*), sum(length(value)) FROM items')[0]);",
+            "q('DELETE FROM items WHERE id % 2'); q(said.row, [100000]);",
+            "said.left = q('SELECT count(*) FROM items')[0][0];
+             box.syncDatabase(); say(said);",
+        ]),
         &[TABLE],
         32,
     );
@@ -413,17 +433,14 @@ fn a_full_database_says_so_and_goes_on() {
     assert!(size(&program) <= 32 * MB, "{}", size(&program));
 }
 
-/// Fills the table with small rows, some in each turn, then does this.
-fn filled(until: &str, then: &str) -> String {
-    format!(
-        "{HELPERS} box.openDatabase('migrations');
-         const full = () => {{
-           const rows = `${{numbers(20000)}} INSERT INTO items (value) SELECT hex(randomblob(50)) FROM n`;
-           const over = caught(() => {{ q(rows); }});
-           return over === `{FULL}` || {until};
-         }};
-         box.listen(() => {{ if (!full()) return box.setTimer(0); {then} }}); box.setTimer(0);"
-    )
+/// Fills the table with small rows, some in each turn, then does these as
+/// `in_turns` does.
+fn filled(until: &str, then: &[&str]) -> String {
+    let fill = format!(
+        "const rows = `${{numbers(20000)}} INSERT INTO items (value) SELECT hex(randomblob(50)) FROM n`;
+         return caught(() => {{ q(rows); }}) === `{FULL}` || {until};"
+    );
+    in_turns(&[&[fill.as_str()], then].concat())
 }
 
 #[test]
@@ -432,11 +449,17 @@ fn a_full_database_lets_go_of_every_other_row() {
     program.start_with_data(
         &filled(
             "false",
-            "const count = () => q('SELECT count(*) FROM items')[0][0];
-             const before = count();
-             q('DELETE FROM items WHERE id % 2');
-             const between = `${numbers(20000)} INSERT INTO items (id, value) SELECT 2 * i - 1, hex(randomblob(50)) FROM n`;
-             say([before, count(), caught(() => { q(between); })]);",
+            &[
+                "said.before = q('SELECT count(*) FROM items')[0][0];",
+                // In one transaction, so that the log holds every page.
+                "q('BEGIN'); said.done = 0;",
+                "q('DELETE FROM items WHERE id % 2 AND id > ? AND id <= ?', [said.done, said.done += 40000]);
+                 return said.done >= said.before;",
+                "q('COMMIT');",
+                "said.after = q('SELECT count(*) FROM items')[0][0];",
+                "const between = `${numbers(20000)} INSERT INTO items (id, value) SELECT 2 * i - 1, hex(randomblob(50)) FROM n`;
+                 say([said.before, said.after, caught(() => { q(between); })]);",
+            ],
         ),
         &[TABLE],
         32,
@@ -465,7 +488,7 @@ fn a_migration_may_write_a_large_table_anew() {
     let say = format!("say({count}); box.closeDatabase(); box.end(0, '');");
     // About 14 MB.
     program.start_with_data(
-        &filled("q('SELECT max(id) FROM items')[0][0] >= 120000", &say),
+        &filled("q('SELECT max(id) FROM items')[0][0] >= 120000", &[&say]),
         &[TABLE],
         32,
     );
@@ -480,15 +503,18 @@ fn a_migration_may_write_a_large_table_anew() {
 fn the_log_takes_one_transaction_over_everything() {
     let mut program = Program::new();
     program.start_with_data(
-        &opened(
-            "for (let n = 0; n < 500; n++) q('INSERT INTO items (value) VALUES (zeroblob(50000))');
-             q('BEGIN');
-             // However often it changes them, each page is in the log once.
-             for (let n = 0; n < 4; n++) q('UPDATE items SET value = randomblob(50000)');
-             const inside = box.inTransaction();
-             q('ROLLBACK'); q('UPDATE items SET note = 1 WHERE id = 1');
-             say([inside, q('SELECT count(*) FROM items WHERE value = zeroblob(50000)')]);",
-        ),
+        &in_turns(&[
+            // 5 MB in each turn, here and below.
+            "for (let n = 0; n < 100; n++) q('INSERT INTO items (value) VALUES (zeroblob(50000))');
+             return q('SELECT count(*) FROM items')[0][0] >= 500;",
+            "q('BEGIN'); said.part = 0;",
+            // However often it changes them, each page is in the log once.
+            "q('UPDATE items SET value = randomblob(50000) WHERE id % 5 = ?', [said.part % 5]);
+             return ++said.part === 4 * 5;",
+            "said.inside = box.inTransaction(); q('ROLLBACK');",
+            "q('UPDATE items SET note = 1 WHERE id = 1');
+             say([said.inside, q('SELECT count(*) FROM items WHERE value = zeroblob(50000)')]);",
+        ]),
         &[TABLE],
         32,
     );
