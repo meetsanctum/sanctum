@@ -76,9 +76,9 @@ export const zones = [
 
 const hour = 3_600_000;
 
-/** Every day for some years, around each change of the clocks, and far off. */
+/** Far off, then every day for some years and around each change of the clocks. */
 function moments(offsetAt: (at: number) => string) {
-  const found: number[] = [
+  const far = [
     0,
     -1,
     -0.5,
@@ -94,22 +94,30 @@ function moments(offsetAt: (at: number) => string) {
     Date.UTC(1999, 11, 31, 23, 59, 59, 999),
     Date.UTC(2099, 6, 1),
   ];
+  // A day in each month, and every weekday.
+  const some = Array.from({ length: 24 }, (_, n) =>
+    Date.UTC(2026, n % 12, 1 + n, n, 7, 9),
+  );
+  const found = [...far, ...some];
   for (const year of [2011, 2024, 2025]) {
+    let offset = offsetAt(Date.UTC(year, 0, 1));
     for (let day = 0; day < 366; day++) {
       let before = Date.UTC(year, 0, 1 + day);
       found.push(before + 13 * hour + 1_234_567);
       let after = before + 24 * hour;
-      if (offsetAt(before) === offsetAt(after)) continue;
+      const earlier = offset;
+      offset = offsetAt(after);
+      if (offset === earlier) continue;
       while (after - before > 1) {
         const middle = Math.floor((before + after) / 2);
-        if (offsetAt(middle) === offsetAt(before)) before = middle;
+        if (offsetAt(middle) === earlier) before = middle;
         else after = middle;
       }
       for (const by of [-hour, -1, 0, 1, hour / 2, hour])
         found.push(after + by);
     }
   }
-  return found;
+  return { all: found, some: [...far, ...some] };
 }
 
 const numbers = [
@@ -212,13 +220,17 @@ export function* answers({
       const wall = Date.UTC(year!, month! - 1, day, hour, minute, second);
       return String(wall - at);
     };
-    const all = moments(offsetAt);
+    const { all, some } = moments(offsetAt);
     for (const [locale, options] of dateFormats) {
+      // The first format reads every part of a date. The others write the same
+      // parts, so all the days in one zone do for them.
+      const asks =
+        options === dateFormats[0]![1] || timeZone === zones[0] ? all : some;
       const format = new DateTimeFormat(locale, { timeZone, ...options });
       const asked = `${timeZone} ${locale} ${JSON.stringify(options)}`;
-      for (let from = 0; from < all.length; from += 50) {
-        const some = all.slice(from, from + 50);
-        yield `${asked} ${some[0]}: ${some.map((at) => format.format(at)).join("|")}`;
+      for (let from = 0; from < asks.length; from += 50) {
+        const next = asks.slice(from, from + 50);
+        yield `${asked} ${next[0]}: ${next.map((at) => format.format(at)).join("|")}`;
       }
     }
     const read = all.slice(0, 4).map((at) => parts.formatToParts(at));
@@ -242,10 +254,11 @@ export function* answers({
     }
     for (const numeric of [true, false]) {
       const { compare } = new Collator(locale, { numeric });
-      for (const a of orderedNames) {
-        const signs = orderedNames.map(
-          (b) => "<=>"[Math.sign(compare(a, b)) + 1],
-        );
+      // All of them with each other in the two that words.ts sorts in.
+      const isUsed = locale === "en-GB" || locale === "de-DE";
+      const names = isUsed ? orderedNames : orderedNames.slice(-60);
+      for (const a of names) {
+        const signs = names.map((b) => "<=>"[Math.sign(compare(a, b)) + 1]);
         yield `${locale} ${numeric} ${JSON.stringify(a)}: ${signs.join("")}`;
       }
     }
