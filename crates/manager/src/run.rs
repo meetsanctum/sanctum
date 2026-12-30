@@ -203,6 +203,19 @@ impl Handle {
     pub(crate) fn to_nobody(audit: Arc<Audit>) -> Self {
         Self(mpsc::channel().0, audit)
     }
+
+    /// Of a manager with no running apps, answering state requests alone.
+    pub(crate) fn to_idle(audit: Arc<Audit>) -> Self {
+        let (sender, events) = mpsc::channel();
+        std::thread::spawn(move || {
+            while let Ok(event) = events.recv() {
+                if let Event::AskState(_, answer) = event {
+                    let _ = answer.send(State::Unknown);
+                }
+            }
+        });
+        Self(sender, audit)
+    }
 }
 
 /// The manager of one data folder.
@@ -435,6 +448,19 @@ impl Manager {
                 self.next_run += 1;
                 self.last_reach += 1;
                 let (run, count) = (self.next_run, self.last_reach);
+                // A changed priority must stop the old run before moving groups.
+                let elsewhere = self.groups.iter().any(|group| {
+                    group.priority != start.0 && group.state(&start.1.id) == State::Running
+                });
+                if elsewhere {
+                    let _ = answer.try_send(Err(Refused::Runs));
+                    return;
+                }
+                for group in &mut self.groups {
+                    if group.priority != start.0 {
+                        group.forget(&start.1.id);
+                    }
+                }
                 self.group(start.0).start(*start, keep, run, count, answer);
             }
             Event::Reach(id, run, policy, reach, answer) => {

@@ -25,11 +25,13 @@ const ID_CHARS: usize = 128;
 const TEXT_BYTES: usize = LINE_BYTES as usize;
 
 /// Which of the two programs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 pub enum Priority {
     /// For apps someone waits for.
     High,
     /// For apps that work on their own, which give way to everything else.
+    #[default]
     Background,
 }
 

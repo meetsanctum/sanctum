@@ -169,7 +169,11 @@ export async function versions(options: { migrationsFolder?: string } = {}) {
           }
           await options.beforeLoad?.();
           const older = staged.get(version);
-          if (!older) throw new Error(`Nothing is staged in ${version}`);
+          if (!older) {
+            throw Object.assign(new Error(`Nothing is staged in ${version}`), {
+              code: "ENOENT",
+            });
+          }
           return packageOf(older, version);
         },
       },
@@ -200,6 +204,7 @@ export async function versions(options: { migrationsFolder?: string } = {}) {
 
   return {
     coreWith,
+    removePackage: (folder: string) => staged.delete(folder),
     ranInTheCore,
     containers,
     calls: fake.calls,

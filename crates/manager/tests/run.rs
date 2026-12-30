@@ -23,29 +23,13 @@ mod apps;
 mod boxes;
 #[path = "run/discovery.rs"]
 mod discovery;
+#[path = "run/packages.rs"]
+mod packages;
+
+use packages::{APPS, DRIVERS, build};
 
 /// How long anything that should happen at once may take.
 const SOON: Duration = Duration::from_secs(10);
-
-/// The apps built for every test. What each does the stand-in says.
-const APPS: [&str; 6] = [
-    "sanctum.example",
-    "sanctum.one",
-    "sanctum.two",
-    "sanctum.crash",
-    "sanctum.victim",
-    "sanctum.full",
-];
-/// Those that connect devices, and so run in the program of high priority.
-const DRIVERS: [&str; 7] = [
-    "sanctum.other",
-    "sanctum.forger",
-    "sanctum.impostor",
-    "sanctum.chatter",
-    "sanctum.hang",
-    "sanctum.mute",
-    "sanctum.liar",
-];
 
 /// The stand-in, which cargo builds with the tests, beside the manager.
 fn stand_in() -> PathBuf {
@@ -75,16 +59,6 @@ impl Folder {
     fn built(&self) -> PathBuf {
         self.0.join("built")
     }
-}
-
-/// Builds an app into the folder of its id.
-fn build(folder: &Folder, id: &str, version: &str, permissions: &[&str]) {
-    let app = folder.built().join(id);
-    std::fs::create_dir_all(app.join("dist")).unwrap();
-    let permissions: Vec<_> = permissions.iter().map(|id| json!({ "id": id })).collect();
-    let manifest = json!({ "id": id, "version": version, "permissions": permissions });
-    std::fs::write(app.join("sanctum-app.json"), manifest.to_string()).unwrap();
-    std::fs::write(app.join("dist/box.js"), "").unwrap();
 }
 
 impl Drop for Folder {
@@ -289,7 +263,12 @@ impl Drop for Running {
 fn start_app(data: &Path, id: &str, more: Value) -> (u16, Value) {
     let (_, staged) = ask(data, "GET", "/api/apps/staged", "");
     let folder = &staged["apps"][id]["folder"];
-    let mut body = json!({ "folder": folder, "memoryMb": 64, "dataMb": 256 });
+    let priority = if DRIVERS.contains(&id) {
+        "high"
+    } else {
+        "background"
+    };
+    let mut body = json!({ "folder": folder, "memoryMb": 64, "dataMb": 256, "priority": priority });
     for (name, value) in more.as_object().unwrap() {
         body[name] = value.clone();
     }

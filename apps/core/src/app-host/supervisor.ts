@@ -403,6 +403,11 @@ export function createSupervisor(options: {
               folder: apartIn,
               memoryMb: manifest.runtime.memory,
               dataMb: manifest.runtime.data,
+              priority:
+                entry.origin === "system" ||
+                manifest.permissions.some(({ id }) => id === "devices.register")
+                  ? "high"
+                  : "background",
               ...(keep ? { keep } : {}),
               ...(lan ? { lan } : {}),
             });

@@ -86,7 +86,7 @@ export function createUpdateStart(options: {
     } catch (error) {
       if (!isCurrent(entry)) return "left";
       const refusal = error instanceof ManagerRefusal ? error : undefined;
-      if (refusal?.code === "no_copies" && !row.restores) {
+      if (refusal?.code === "no_copies" && !row.restores && !isMove(row)) {
         forget(row);
         options.startInPlace(entry, row);
         return "began";

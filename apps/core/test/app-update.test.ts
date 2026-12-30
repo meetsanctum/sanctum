@@ -6,7 +6,6 @@ import { z } from "zod";
 import { useCleanUps } from "./app-apart-support.js";
 import { appSettings, appUpdates } from "../src/app-host/schema.js";
 import { falls, id, version, type Seen } from "./app-update-fixtures.js";
-import { ManagerRefusal } from "../src/manager.js";
 import { claimed, post } from "./support.js";
 import {
   committedOf,
@@ -70,34 +69,6 @@ describe("an update that works", () => {
         detail: { from: "1.0.0", to: "2.0.0" },
       },
     ]);
-  });
-
-  it("starts a new build on its data as it is under a manager that keeps no copies", async () => {
-    const home = await versions();
-    home.manager.beginAppUpdate = async () => {
-      throw new ManagerRefusal("no copies", 409, "no_copies");
-    };
-    await running(await home.coreWith(version("1.0.0")), id);
-    const seen: Seen = [];
-
-    const core = await home.coreWith(version("1.0.0", { seen }), {
-      folder: "1.0.0+rebuilt",
-    });
-    await running(core, id);
-
-    expect(seen).toEqual([{ reason: "updated", from: "1.0.0" }]);
-    expect(rowOf(core)).toBeUndefined();
-    expect(committedOf(core)?.folder).toBe("1.0.0+rebuilt");
-    expect(versionEntries(core)).toMatchObject([
-      { action: "version.update", outcome: "ok" },
-    ]);
-    // It is any app from then on, and starts as one.
-    seen.length = 0;
-    const again = await home.coreWith(version("1.0.0", { seen }), {
-      folder: "1.0.0+rebuilt",
-    });
-    await running(again, id);
-    expect(seen).toEqual([{ reason: "started" }]);
   });
 
   it("names the app in its entries once it's gone", async () => {

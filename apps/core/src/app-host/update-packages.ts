@@ -6,6 +6,20 @@ import type { AppUpdateRow } from "./updates.js";
 export const canRunPackage = (pkg: ApartPackage) =>
   speaksThisCore(pkg) && servesAppApi(pkg.apart.manifest);
 
+// A removed package offers no way back. Other read failures may be temporary.
+export async function canRunFrom(
+  loadPackage: (appId: string, folder: string) => Promise<ApartPackage>,
+  appId: string,
+  folder: string,
+) {
+  try {
+    return canRunPackage(await loadPackage(appId, folder));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 // Selecting the build for an update or its recovery, before the host
 // installs anything from it.
 export function createUpdatePackages(options: {

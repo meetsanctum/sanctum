@@ -562,7 +562,8 @@ fn reopened(before: &[&str], rows: &str, after: &[&str]) -> Value {
         program.ended(APP),
         Ended {
             code: 0,
-            reason: String::new()
+            reason: String::new(),
+            cause: "app".into(),
         }
     );
     program.start_with_data(

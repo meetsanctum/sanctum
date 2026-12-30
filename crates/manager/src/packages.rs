@@ -21,7 +21,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use crate::apps::{AppId, remove};
-use crate::groups::{Priority, written};
+use crate::groups::written;
 use crate::say;
 
 const MANIFEST: &str = "sanctum-app.json";
@@ -38,11 +38,6 @@ const DEPTH: usize = 8;
 /// The longest version that names a folder.
 const VERSION_BYTES: usize = 64;
 
-/// The app that is part of Sanctum itself: what people press waits for it.
-const MOODS: &str = "sanctum.moods";
-/// What an app that connects devices asks for.
-const CONNECTS_DEVICES: &str = "devices.register";
-
 /// An app's package, laid out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
@@ -50,8 +45,6 @@ pub struct Package {
     /// The name of its folder, which says which build it is.
     pub folder: String,
     pub path: PathBuf,
-    /// Which of the two programs it runs in.
-    pub priority: Priority,
 }
 
 /// The packages laid out, by their apps' ids.
@@ -63,13 +56,6 @@ struct Manifest {
     id: String,
     version: String,
     migrations: Option<String>,
-    #[serde(default)]
-    permissions: Vec<Permission>,
-}
-
-#[derive(Deserialize)]
-struct Permission {
-    id: String,
 }
 
 /// A package's files by their paths in it, with `/` between, and what is in
@@ -325,19 +311,10 @@ fn put(packages: &Path, id: &AppId, manifest: &Manifest, files: &Files) -> io::R
             return Err(error);
         }
     }
-    let connects_devices = manifest
-        .permissions
-        .iter()
-        .any(|permission| permission.id == CONNECTS_DEVICES);
     Ok(Package {
         version: manifest.version.clone(),
         folder,
         path,
-        priority: if connects_devices || id.as_str() == MOODS {
-            Priority::High
-        } else {
-            Priority::Background
-        },
     })
 }
 
@@ -669,19 +646,5 @@ mod tests {
         assert!(home.lay_out().is_empty());
 
         assert!(lay_out(&home.0.join("nowhere"), &home.packages()).is_err());
-    }
-
-    #[test]
-    fn moods_and_what_connects_devices_come_first() {
-        let home = Home::new("priority");
-        home.build("moods", MOODS, &["places.read"]);
-        home.build("driver", "sanctum.driver", &[CONNECTS_DEVICES]);
-        home.build("weather", "sanctum.weather", &["places.location"]);
-
-        let packages = home.lay_out();
-
-        assert_eq!(packages[MOODS].priority, Priority::High);
-        assert_eq!(packages["sanctum.driver"].priority, Priority::High);
-        assert_eq!(packages["sanctum.weather"].priority, Priority::Background);
     }
 }

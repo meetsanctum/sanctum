@@ -24,7 +24,11 @@ import type { InstalledApp } from "./installed.js";
 import { appUpdates } from "./schema.js";
 import type { AppSettingsStore } from "./settings.js";
 import type { AppVersions } from "./versions.js";
-import { canRunPackage, createUpdatePackages } from "./update-packages.js";
+import {
+  canRunFrom,
+  canRunPackage,
+  createUpdatePackages,
+} from "./update-packages.js";
 import { createAppUpdateProgress } from "./update-progress.js";
 import { createUpdateRecovery } from "./update-recovery.js";
 import { createUpdateTurns } from "./update-turns.js";
@@ -145,12 +149,6 @@ export function createAppUpdates(options: {
   const inPlace = new Map<string, AppUpdateRow>();
   const staysOnNew = (row: AppUpdateRow) =>
     isMove(row) || noWayBack.has(row.id);
-
-  // Whether this core can run the version in that folder. One whose manifest
-  // can't be read throws, so the caller tries again before it decides.
-  async function canRun(appId: string, folder: string) {
-    return canRunPackage(await options.loadPackage(appId, folder));
-  }
 
   // Go back confirms a data copy. It cannot approve network access that
   // the current version gave up when it committed.
@@ -322,7 +320,7 @@ export function createAppUpdates(options: {
       if (
         !isMove(row) &&
         !row.restores &&
-        !(await canRun(appId, row.fromFolder))
+        !(await canRunFrom(options.loadPackage, appId, row.fromFolder))
       ) {
         noWayBack.add(row.id);
       }

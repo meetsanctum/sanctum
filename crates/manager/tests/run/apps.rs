@@ -74,6 +74,32 @@ fn a_core_that_starts_again_keeps_the_apps_that_run_as_it_would_start_them() {
 }
 
 #[test]
+fn the_core_chooses_an_apps_group_and_can_move_it_between_groups() {
+    let folder = Folder::new();
+    let reports = Reports::new(&folder);
+    let manager = running(&folder, &reports);
+    manager.begin(&reports, APP, json!({ "priority": "high" }));
+    manager.begin(&reports, "sanctum.one", json!({ "priority": "background" }));
+
+    // Moving the same app stops its old run first, even when keep is requested.
+    assert_eq!(
+        manager.start_app(APP, json!({ "priority": "background", "keep": true })),
+        anew()
+    );
+    assert_eq!(manager.event(), stopped(APP));
+    assert_eq!(manager.event(), started(APP));
+    reports.all([APP]);
+    assert_eq!(manager.state(APP), json!({ "state": "running" }));
+
+    // Ending the high-priority program leaves both background apps running.
+    manager.begin(&reports, "sanctum.hang", json!({ "priority": "high" }));
+    assert_eq!(manager.stop_app("sanctum.hang"), 204);
+    for id in [APP, "sanctum.one"] {
+        assert_eq!(manager.state(id), json!({ "state": "running" }));
+    }
+}
+
+#[test]
 fn an_app_reaches_what_the_newest_policy_of_its_run_says() {
     let folder = Folder::new();
     let reports = Reports::new(&folder);
@@ -189,6 +215,7 @@ fn a_start_that_cannot_go_is_refused_for_good() {
         (json!({ "folder": "../sanctum.one" }), 404),
         (json!({ "folder": null }), 400),
         (json!({ "memoryMb": 0 }), 400),
+        (json!({ "priority": "urgent" }), 400),
         (json!({ "memoryMb": 1025 }), 400),
         (json!({ "dataMb": 16 }), 400),
         (json!({ "lan": policy(0, &[]) }), 400),

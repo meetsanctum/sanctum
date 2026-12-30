@@ -18,7 +18,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::apps::{self, AppId};
-use crate::groups::{App, Cause, Ended};
+use crate::groups::{App, Cause, Ended, Priority};
 use crate::packages::{Package, Packages};
 use crate::reach::{IsHome, Policy, Reach};
 use crate::run::Handle;
@@ -66,6 +66,8 @@ struct Start {
     folder: String,
     memory_mb: u32,
     data_mb: Option<u32>,
+    #[serde(default)]
+    priority: Priority,
     #[serde(default)]
     keep: bool,
     lan: Option<Policy>,
@@ -150,7 +152,7 @@ impl Starts {
         let until = Instant::now() + PROGRAM;
         loop {
             let named = policy.map(Policy::name);
-            let start = (package.priority, new(), named);
+            let start = (asked.priority, new(), named);
             match self.handle.start(start, asked.keep, REACHES) {
                 Ok(run) => return Response::ok(self.started(&run, policy)),
                 // The core wants it afresh, or it is another build of it.

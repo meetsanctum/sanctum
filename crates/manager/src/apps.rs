@@ -340,6 +340,74 @@ mod tests {
     }
 
     #[test]
+    fn starting_and_deleting_data_wait_for_the_same_apps_turn() {
+        use std::sync::{Arc, Barrier};
+
+        use crate::audit::Audit;
+        use crate::packages::Package;
+
+        let folder = Folder::new("turns");
+        let audit = Arc::new(Audit::open(folder.0.join("audit.json")).unwrap());
+        let mut starts = Starts::of_nobody(&folder.0, audit.clone());
+        starts.handle = Handle::to_idle(audit);
+        let app = AppId::parse("sanctum.example").unwrap();
+        starts.packages.insert(
+            app.as_str().into(),
+            Package {
+                version: "1.0.0".into(),
+                folder: "1.0.0+test".into(),
+                path: folder.0.join("package"),
+            },
+        );
+        let data = database(&folder.apps(), &app);
+        // Once its turn is free, start refuses the oversized data without a program.
+        fs::File::create(&data)
+            .unwrap()
+            .set_len(100 * 1024 * 1024)
+            .unwrap();
+        let body = br#"{"folder":"1.0.0+test","memoryMb":64,"dataMb":32}"#;
+        let barrier = Barrier::new(2);
+        let turn = starts.turns.take(app.as_str()).unwrap();
+        thread::scope(|scope| {
+            let (done, heard) = mpsc::sync_channel(1);
+            let (starts, app, barrier) = (&starts, &app, &barrier);
+            let request = scope.spawn(move || {
+                barrier.wait();
+                done.send(starts.start(app, body).status).unwrap();
+            });
+            barrier.wait();
+            assert!(matches!(
+                heard.recv_timeout(Duration::from_millis(100)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ));
+            assert!(data.exists());
+            drop(turn);
+            assert_eq!(heard.recv_timeout(Duration::from_secs(2)).unwrap(), 409);
+            request.join().unwrap();
+        });
+
+        let turn = starts.turns.take(app.as_str()).unwrap();
+        thread::scope(|scope| {
+            let (done, heard) = mpsc::sync_channel(1);
+            let (starts, app, barrier) = (&starts, &app, &barrier);
+            let request = scope.spawn(move || {
+                barrier.wait();
+                done.send(delete_data(starts, app)).unwrap();
+            });
+            barrier.wait();
+            assert!(matches!(
+                heard.recv_timeout(Duration::from_millis(100)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ));
+            assert!(data.exists());
+            drop(turn);
+            assert!(heard.recv_timeout(Duration::from_secs(2)).unwrap().is_ok());
+            request.join().unwrap();
+        });
+        assert!(!data.exists());
+    }
+
+    #[test]
     fn links_go_themselves_and_what_they_lead_to_stays_and_counts_for_nothing() {
         let folder = Folder::new("b");
         let link = sanctum_platform::test_support::link;
