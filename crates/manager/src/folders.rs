@@ -2,10 +2,14 @@
 //! read:
 //!
 //! ```text
+//! apps/         a folder of data for each app, its database app.db in it
 //! core/         the core's data: its database, the home's key, a file per app
 //! logs/         what the core and the programs apps run in say
 //! s/            where the core listens for apps
+//! audit.json    what the manager did on its own, for Activity
+//! host-ca.json  the host's certificate authority, its key with it
 //! manager.json  what the manager remembers, such as the host's id
+//! signing.json  when it last signed a certificate
 //! manager.sock  where it answers the core
 //! ```
 
@@ -32,7 +36,12 @@ impl Folders {
         };
         folders.check_length(socket::longest_path())?;
         data_folder::create(&folders.root)?;
-        for folder in [folders.core(), folders.logs(), folders.sockets()] {
+        for folder in [
+            folders.apps(),
+            folders.core(),
+            folders.logs(),
+            folders.sockets(),
+        ] {
             data_folder::create(folder)?;
         }
         Ok(folders)
@@ -67,6 +76,16 @@ impl Folders {
     /// The folder itself.
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Where each app's data is, in a folder named by its id.
+    pub fn apps(&self) -> PathBuf {
+        self.root.join("apps")
+    }
+
+    /// What the manager did on its own.
+    pub fn audit(&self) -> PathBuf {
+        self.root.join("audit.json")
     }
 
     /// The core's data folder.

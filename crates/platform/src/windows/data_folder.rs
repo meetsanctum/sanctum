@@ -1,3 +1,4 @@
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::ptr;
@@ -64,6 +65,11 @@ pub fn create(path: &Path) -> io::Result<()> {
         return Err(io::Error::from_raw_os_error(error as i32));
     }
     Ok(())
+}
+
+/// It takes its rights from the data folder, whose one entry is this person's.
+pub fn private_file(path: &Path) -> io::Result<File> {
+    File::create_new(path)
 }
 
 fn check_owner(path: &Path, mine: PSECURITY_DESCRIPTOR) -> io::Result<()> {

@@ -18,13 +18,21 @@ use crate::inbox::{Event, Inbox, Next};
 use crate::limits;
 use crate::output::Output;
 use crate::protocol::Start;
+use crate::usage::Usage;
 
 /// Runs an app until it is over, and answers how it ended.
-pub fn run(engine: &Engine, start: Start, output: &Output, inbox: &Arc<Inbox>) -> Ending {
+pub fn run(
+    engine: &Engine,
+    start: Start,
+    output: &Output,
+    inbox: &Arc<Inbox>,
+    usage: &Arc<Usage>,
+) -> Ending {
     // Dropped last, after the engine and its memory, also in a panic.
     let around = Around {
         inbox: Arc::clone(inbox),
         connections: Arc::default(),
+        usage: Arc::clone(usage),
     };
     let sealed = Sealed::new(engine, start, output, &around);
     match sealed.and_then(|mut sealed| sealed.live()) {
@@ -36,6 +44,7 @@ pub fn run(engine: &Engine, start: Start, output: &Output, inbox: &Arc<Inbox>) -
 struct Around {
     inbox: Arc<Inbox>,
     connections: Arc<Connections>,
+    usage: Arc<Usage>,
 }
 
 impl Drop for Around {
@@ -48,6 +57,7 @@ impl Drop for Around {
 struct Sealed<'a> {
     engine: &'a Engine,
     store: Store<Host>,
+    usage: Arc<Usage>,
     bundle: Vec<u8>,
     initialize: TypedFunc<(), ()>,
     start: TypedFunc<u32, i32>,
@@ -75,7 +85,9 @@ impl<'a> Sealed<'a> {
         let mut store = Store::new(engine.ready.module().engine(), host);
         store.limiter(|host| host);
         // Called at each tick of the clock while the engine works.
-        store.epoch_deadline_callback(|state| {
+        let usage = Arc::clone(&around.usage);
+        store.epoch_deadline_callback(move |state| {
+            usage.note(&state);
             state.data().check_time()?;
             Ok(UpdateDeadline::Continue(1))
         });
@@ -83,6 +95,7 @@ impl<'a> Sealed<'a> {
         store.data_mut().memory = instance.get_memory(&mut store, "memory");
         Ok(Self {
             engine,
+            usage: Arc::clone(&around.usage),
             bundle,
             initialize: instance
                 .get_typed_func(&mut store, "_initialize")
@@ -159,6 +172,7 @@ impl<'a> Sealed<'a> {
         self.store.data_mut().deadline = Some((Instant::now() + limit, limit));
         let done = work(&mut self.store).map_err(ending)?;
         drop(ticking);
+        self.usage.note(&self.store);
         self.store.data_mut().send_written();
         Ok(done)
     }

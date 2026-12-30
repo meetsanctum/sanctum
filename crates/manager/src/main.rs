@@ -9,7 +9,7 @@ use sanctum_manager::{AppEvent, Manager, Settings, Timing, tell, vital};
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
-Usage: sanctum run --node <program> --core <file> --plain-http [options]
+Usage: sanctum run --node <program> --core <file> [options]
 
   --node <program>       the Node program that runs the core
   --core <file>          the core's built entry file
@@ -17,8 +17,10 @@ Usage: sanctum run --node <program> --core <file> --plain-http [options]
   --box <program>        the program apps run in [sanctum-box beside this one]
   --port <port>          the core's port [4100]
   --speaker-port <port>  where smart speakers fetch announcements [4180]
-  --plain-http           the core serves this computer alone, over plain HTTP,
-                         without waiting for a certificate
+  --plain-http           the core serves plain HTTP, without a certificate
+
+The core serves this computer alone, on 127.0.0.1: over HTTPS, with a
+certificate this program signs, unless --plain-http is given.
 ";
 
 fn main() -> ExitCode {

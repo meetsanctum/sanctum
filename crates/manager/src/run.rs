@@ -7,7 +7,7 @@
 //! ever waits. A group's program writes as fast as it likes, though, so its
 //! news has a few places in that queue and no more.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,6 +18,9 @@ use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{self, Listener};
 
 use crate::api::{self, Facts};
+use crate::apps::{Asked, Kept as KeptData, Used};
+use crate::audit::{Audit, Entry};
+use crate::certificate::{Authority, Now};
 use crate::folders::Folders;
 use crate::groups::{App, AppEvent, Command, Input, Priority, Said, harmless, logged, written};
 use crate::keep::{Kept, Pipes, how};
@@ -51,8 +54,8 @@ pub struct Settings {
     pub port: Option<u16>,
     /// The port smart speakers fetch from, where not the usual one.
     pub speaker_port: Option<u16>,
-    /// The core serves plain HTTP, to this computer alone, rather than wait for
-    /// a certificate.
+    /// The core serves plain HTTP rather than HTTPS with a certificate of the
+    /// host CA's. Either way it serves this computer alone.
     pub plain_http: bool,
     /// How long the manager waits.
     pub timing: Timing,
@@ -92,6 +95,9 @@ enum Event {
     Said(Priority, u64, Said),
     Start(Priority, App),
     StopApp(String, Duration),
+    AskUsage(String, SyncSender<Used>),
+    Hold(String, SyncSender<Result<(), KeptData>>),
+    LetGo(String),
 }
 
 #[derive(Clone, Copy)]
@@ -102,7 +108,7 @@ enum Which {
 
 /// Asks the manager for things, from any thread.
 #[derive(Clone)]
-pub struct Handle(Sender<Event>);
+pub struct Handle(Sender<Event>, Arc<Audit>);
 
 impl Handle {
     /// Ends everything and returns from [`Manager::run`].
@@ -119,6 +125,43 @@ impl Handle {
     pub fn stop_app(&self, id: impl Into<String>, within: Duration) {
         let _ = self.0.send(Event::StopApp(id.into(), within));
     }
+
+    /// Keeps something the manager did for Activity.
+    pub fn record(&self, entry: Entry) {
+        self.1.record(entry);
+    }
+
+    /// Asks an app's program what the app uses. `answer` is dropped if the app
+    /// isn't running.
+    pub(crate) fn ask_usage(&self, id: &str, answer: SyncSender<Used>) {
+        let _ = self.0.send(Event::AskUsage(id.into(), answer));
+    }
+
+    /// Keeps an app that isn't running from starting, until what this returns
+    /// is dropped.
+    pub(crate) fn hold(&self, id: &str) -> Result<Held, KeptData> {
+        let (answer, heard) = mpsc::sync_channel(1);
+        let _ = self.0.send(Event::Hold(id.into(), answer));
+        heard.recv().unwrap_or(Err(KeptData::Busy))?;
+        Ok(Held(self.clone(), id.into()))
+    }
+}
+
+#[cfg(test)]
+impl Handle {
+    /// Of a manager that has gone.
+    pub(crate) fn to_nobody(audit: Arc<Audit>) -> Self {
+        Self(mpsc::channel().0, audit)
+    }
+}
+
+/// An app that can't start.
+pub(crate) struct Held(Handle, String);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = self.0.0.send(Event::LetGo(std::mem::take(&mut self.1)));
+    }
 }
 
 /// A group's program and the apps in it.
@@ -131,6 +174,7 @@ struct Group {
     /// its reader go on, and drop what it would have queued.
     news: Option<Receiver<()>>,
     apps: BTreeSet<String>,
+    asked: Asked,
 }
 
 /// The manager of one data folder.
@@ -144,6 +188,9 @@ pub struct Manager {
     /// Closing it asks the core to stop.
     core_input: Option<std::process::ChildStdin>,
     groups: [Group; 2],
+    /// The apps that can't start for now.
+    held: HashSet<String>,
+    audit: Arc<Audit>,
 }
 
 impl Manager {
@@ -151,12 +198,6 @@ impl Manager {
     /// [`io::ErrorKind::AddrInUse`] while another manager has the folder,
     /// which is left as it is.
     pub fn new(settings: &Settings) -> io::Result<Self> {
-        if !settings.plain_http {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "--plain-http is required: this manager serves no HTTPS certificates",
-            ));
-        }
         for (what, path) in [("Node", &settings.node), ("the core", &settings.core)] {
             if !path.is_file() {
                 return Err(io::Error::new(
@@ -176,9 +217,16 @@ impl Manager {
                 format!("another Sanctum runs on {}", folders.root().display()),
             )
         })?;
+        let (sender, events) = mpsc::channel();
+        let audit = Arc::new(Audit::open(folders.audit())?);
+        let host_id = state::host_id(&folders.state_file())?;
         let facts = Facts {
-            host_id: state::host_id(&folders.state_file())?,
+            authority: Authority::open(folders.root(), &host_id, Now::read())?,
+            host_id,
             started: Instant::now(),
+            apps: folders.apps(),
+            handle: Handle(sender.clone(), Arc::clone(&audit)),
+            audit: Arc::clone(&audit),
         };
         let timing = settings.timing;
         let kept = |name, program| {
@@ -204,6 +252,7 @@ impl Manager {
                 input: None,
                 news: None,
                 apps: BTreeSet::new(),
+                asked: Asked::default(),
             })
         };
         let groups = [
@@ -222,7 +271,6 @@ impl Manager {
         )?;
         say!("answering the core at {}", path.display());
         say!("logs are in {}", folders.logs().display());
-        let (sender, events) = mpsc::channel();
         Ok(Self {
             server,
             sender,
@@ -232,12 +280,14 @@ impl Manager {
             core_log,
             core_input: None,
             groups,
+            held: HashSet::new(),
+            audit,
         })
     }
 
     /// Asks this manager for things while it runs.
     pub fn handle(&self) -> Handle {
-        Handle(self.sender.clone())
+        Handle(self.sender.clone(), Arc::clone(&self.audit))
     }
 
     /// Runs the core and the groups until asked to stop, telling `apps` what
@@ -333,6 +383,11 @@ impl Manager {
                     group.said(said, apps);
                 }
             }
+            Event::Start(_, App { id, .. }) if self.held.contains(&id) => apps(AppEvent::Ended {
+                id,
+                code: None,
+                reason: "its data is being deleted".into(),
+            }),
             Event::Start(priority, app) => {
                 let group = self.group(priority);
                 let id = app.id.clone();
@@ -361,6 +416,31 @@ impl Manager {
                         reason: "it isn't running".into(),
                     }),
                 }
+            }
+            Event::AskUsage(id, answer) => {
+                let group = self
+                    .groups
+                    .iter_mut()
+                    .find(|group| group.apps.contains(&id));
+                if let Some(group) = group
+                    && let Some(input) = &group.input
+                {
+                    input.send(&Command::Usage { id: id.clone() });
+                    group.asked.add(id, answer);
+                }
+            }
+            Event::Hold(id, answer) => {
+                let runs = self.groups.iter().any(|group| group.apps.contains(&id));
+                let _ = answer.send(if runs {
+                    Err(KeptData::Running)
+                } else if self.held.insert(id) {
+                    Ok(())
+                } else {
+                    Err(KeptData::Busy)
+                });
+            }
+            Event::LetGo(id) => {
+                self.held.remove(&id);
             }
         }
     }
@@ -440,7 +520,8 @@ impl Group {
                 let reason = harmless(&id, &reason);
                 apps(AppEvent::Ended { id, code, reason });
             }
-            Said::Started { id } | Said::Ended { id, .. } => {
+            Said::Usage { id, used } if self.apps.contains(&id) => self.asked.answer(&id, used),
+            Said::Started { id } | Said::Ended { id, .. } | Said::Usage { id, .. } => {
                 let id = written(&id);
                 let left_out = format!("left out news of {id}, which isn't in this program");
                 self.log.line(left_out.as_bytes());
@@ -454,6 +535,7 @@ impl Group {
     fn gone(&mut self, reason: &str, apps: &mut impl FnMut(AppEvent)) {
         self.input = None;
         self.news = None;
+        self.asked.clear();
         for id in std::mem::take(&mut self.apps) {
             apps(AppEvent::Ended {
                 id,
@@ -499,4 +581,59 @@ fn core_program(settings: &Settings, folders: &Folders) -> Program {
         program = program.env("CORE_PLAIN_HTTP", "true");
     }
     program
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_cannot_start_while_its_data_is_being_deleted() {
+        let data = std::env::temp_dir().join(format!("sm-held-{}", std::process::id()));
+        // Neither is started here.
+        let this = std::env::current_exe().unwrap();
+        let mut manager = Manager::new(&Settings {
+            data: data.clone(),
+            node: this.clone(),
+            core: this.clone(),
+            box_program: this,
+            port: None,
+            speaker_port: None,
+            plain_http: false,
+            timing: Timing::default(),
+        })
+        .unwrap();
+        let start = || {
+            let app = App {
+                id: "sanctum.example".into(),
+                package: String::new(),
+                core: String::new(),
+                memory_mb: 64,
+            };
+            Event::Start(Priority::High, app)
+        };
+        let hold = |manager: &mut Manager| {
+            let (answer, heard) = mpsc::sync_channel(1);
+            manager.take(Event::Hold("sanctum.example".into(), answer), &mut |_| {});
+            heard.recv().unwrap()
+        };
+        let why = |manager: &mut Manager| {
+            let mut ended = String::new();
+            manager.take(start(), &mut |event| match event {
+                AppEvent::Ended { reason, .. } => ended = reason,
+                AppEvent::Started { .. } => {}
+            });
+            ended
+        };
+
+        assert!(hold(&mut manager).is_ok());
+        assert_eq!(why(&mut manager), "its data is being deleted");
+        assert!(matches!(hold(&mut manager), Err(KeptData::Busy)));
+        manager.take(Event::LetGo("sanctum.example".into()), &mut |_| {});
+        // Its program isn't up in this test, which is the next thing to say.
+        assert_eq!(why(&mut manager), "the apps' program isn't running");
+
+        manager.server.close();
+        std::fs::remove_dir_all(data).unwrap();
+    }
 }

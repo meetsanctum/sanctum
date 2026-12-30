@@ -5,6 +5,7 @@
 
 #[cfg(feature = "box-engine")]
 pub mod box_engine;
+pub mod clock;
 pub mod data_folder;
 pub mod host;
 pub mod network;

@@ -16,9 +16,22 @@ getrandom.workspace = true
 # The parser hyper uses. A server would bring an async runtime, or could not
 # serve a named pipe: the platform's sockets are read and written blocking.
 httparse.workspace = true
+if-addrs.workspace = true
+# The host CA. All of it in Rust: other libraries bring C, and with it a C
+# compiler for each system, or are larger. The tables that make signing faster
+# are left out, as a certificate is signed once in two months.
+p256 = { version = "0.14", default-features = false, features = [
+    "ecdsa",
+    "getrandom",
+    "pem",
+    "std",
+] }
 sanctum-platform = { path = "../platform" }
 serde.workspace = true
 serde_json.workspace = true
+# Names itself in the certificates p256 signs.
+sha2 = { workspace = true, features = ["oid"] }
+x509-cert = { version = "0.3", default-features = false, features = ["builder", "pem", "std"] }
 
 [dev-dependencies]
 serde_json.workspace = true

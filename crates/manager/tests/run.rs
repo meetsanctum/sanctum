@@ -14,6 +14,9 @@ use sanctum_manager::{App, AppEvent, Handle, Manager, Priority, Settings, Timing
 use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{Listener, Stream};
 
+#[path = "run/answers.rs"]
+mod answers;
+
 /// How long anything that should happen at once may take.
 const SOON: Duration = Duration::from_secs(10);
 
@@ -575,25 +578,24 @@ fn sanctum() -> &'static Path {
 }
 
 #[test]
-fn without_plain_http_it_fails_before_creating_the_data_folder() {
-    let folder = Folder::new();
-    let core = folder.0.join("core");
-    std::fs::write(&core, "").unwrap();
+fn the_core_serves_plain_http_only_where_the_command_line_says_so() {
+    for (plain_http, told) in [(false, None), (true, Some("true"))] {
+        let folder = Folder::new();
+        let reports = Reports::new(&folder);
+        let settings = Settings {
+            plain_http,
+            ..settings(&folder, &reports, "wait")
+        };
+        let manager = arguments(&settings)
+            .into_iter()
+            .fold(Program::new(sanctum()), Program::arg)
+            .start()
+            .unwrap();
+        let [core, ..] = reports.all(["core", "group", "group"]);
 
-    let output = Command::new(sanctum())
-        .args(["run", "--node"])
-        .arg(stand_in())
-        .arg("--core")
-        .arg(core)
-        .arg("--data")
-        .arg(folder.data())
-        .output()
-        .unwrap();
-
-    assert_eq!(output.status.code(), Some(1));
-    let said = String::from_utf8_lossy(&output.stderr);
-    assert!(said.contains("--plain-http is required"), "{said}");
-    assert!(!folder.data().exists());
+        assert_eq!(core.line("env CORE_PLAIN_HTTP="), told);
+        assert_eq!(manager.running.stop(SOON), Ending::Code(0));
+    }
 }
 
 #[test]

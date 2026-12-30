@@ -29,7 +29,7 @@ pub fn host_id(path: &Path) -> io::Result<String> {
 }
 
 /// A random UUID (version 4).
-fn random_id() -> io::Result<String> {
+pub fn random_id() -> io::Result<String> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).map_err(|error| io::Error::other(error.to_string()))?;
     bytes[6] = bytes[6] & 0x0f | 0x40;

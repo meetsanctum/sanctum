@@ -18,6 +18,7 @@ mod limits;
 mod output;
 mod protocol;
 mod sealed;
+mod usage;
 
 use std::io;
 use std::process::{self, ExitCode};
@@ -82,6 +83,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 boxes.stop(stop);
                 Ok(())
             }
+            Order::Usage { id } => boxes.usage(&id),
         });
         if let Err(refusal) = done {
             eprintln!("Refused an order: {refusal}");

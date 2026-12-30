@@ -13,6 +13,7 @@ use crate::limits;
 use crate::output::Output;
 use crate::protocol::{Start, Stop};
 use crate::sealed;
+use crate::usage::Usage;
 
 /// The most boxes in one program.
 const BOXES: usize = 64;
@@ -26,10 +27,17 @@ const STACK: usize = sanctum_platform::box_engine::STACK + 512 * 1024;
 
 pub struct Boxes(Arc<Shared>);
 
+/// What reaches a box from outside its thread.
+#[derive(Default)]
+struct Running {
+    inbox: Arc<Inbox>,
+    usage: Arc<Usage>,
+}
+
 struct Shared {
     engine: Engine,
     output: Output,
-    running: Mutex<HashMap<String, Arc<Inbox>>>,
+    running: Mutex<HashMap<String, Running>>,
     ended: Condvar,
 }
 
@@ -46,7 +54,8 @@ impl Boxes {
     /// Starts an app. What becomes of it goes to the output.
     pub fn start(&self, app: Start) -> Result<(), String> {
         let id = app.id.clone();
-        let inbox = Arc::new(Inbox::default());
+        let this = Running::default();
+        let (inbox, usage) = (Arc::clone(&this.inbox), Arc::clone(&this.usage));
         {
             let mut running = self.0.lock();
             // Not reported as ended, which would say that the one running is.
@@ -58,7 +67,7 @@ impl Boxes {
                 self.0.output.ended(&id, Ending::failed(reason));
                 return Ok(());
             }
-            running.insert(id.clone(), Arc::clone(&inbox));
+            running.insert(id.clone(), this);
         }
         let shared = Arc::clone(&self.0);
         let thread = thread::Builder::new()
@@ -70,7 +79,7 @@ impl Boxes {
                 // Everything of that box goes with it; what boxes share is
                 // whole after every step, also where a lock was held.
                 let ran = panic::catch_unwind(AssertUnwindSafe(|| {
-                    sealed::run(&shared.engine, app, &shared.output, &inbox)
+                    sealed::run(&shared.engine, app, &shared.output, &inbox, &usage)
                 }));
                 let ending = ran.unwrap_or_else(|panic| Ending::panicked(&*panic));
                 shared.over(&id, ending);
@@ -84,16 +93,27 @@ impl Boxes {
 
     /// Stops an app. One that has ended meanwhile has said so.
     pub fn stop(&self, stop: Stop) {
-        if let Some(inbox) = self.0.lock().get(&stop.id) {
-            inbox.stop(Duration::from_millis(stop.within_ms.into()));
+        if let Some(running) = self.0.lock().get(&stop.id) {
+            running
+                .inbox
+                .stop(Duration::from_millis(stop.within_ms.into()));
         }
+    }
+
+    /// Reports what an app uses.
+    pub fn usage(&self, id: &str) -> Result<(), String> {
+        // Under the lock, so that nothing is said of an app that has ended.
+        let running = self.0.lock();
+        let app = running.get(id).ok_or(format!("{id} isn't running"))?;
+        self.0.output.usage(id, app.usage.read());
+        Ok(())
     }
 
     /// Stops every app, and waits at most `limit` for them.
     pub fn stop_all(&self, within: Duration, limit: Duration) {
         let running = self.0.lock();
-        for inbox in running.values() {
-            inbox.stop(within);
+        for app in running.values() {
+            app.inbox.stop(within);
         }
         let _ = self
             .0
@@ -103,7 +123,7 @@ impl Boxes {
 }
 
 impl Shared {
-    fn lock(&self) -> MutexGuard<'_, HashMap<String, Arc<Inbox>>> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, Running>> {
         self.running.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
