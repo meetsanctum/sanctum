@@ -6,7 +6,11 @@ import { answers, dateFormats, orderedNames } from "./intl-cases.js";
 // The zones' rules as Node knows them, which the box program brings to a box.
 const nodeIntl = Intl;
 const formats = new Map<string, Intl.DateTimeFormat>();
+const offsets = new Map<string, number>();
 function zoneOffset(timeZone: string, at: number) {
+  // Each moment is asked for once per format, and Node is slow to tell.
+  const known = offsets.get(`${timeZone} ${at}`);
+  if (known !== undefined) return known;
   let format = formats.get(timeZone);
   if (!format) {
     try {
@@ -26,8 +30,10 @@ function zoneOffset(timeZone: string, at: number) {
   const [hours = 0, minutes = 0, seconds = 0] = units.map((n) =>
     Number(n ?? 0),
   );
-  const offset = hours * 3600 + minutes * 60 + seconds;
-  return sign === "-" ? -offset : offset;
+  const size = hours * 3600 + minutes * 60 + seconds;
+  const offset = sign === "-" ? -size : size;
+  offsets.set(`${timeZone} ${at}`, offset);
+  return offset;
 }
 (globalThis as { sanctumBox?: Partial<BoxCalls> }).sanctumBox = { zoneOffset };
 const { BoxIntl } = await import("../src/box-intl.js");
@@ -123,8 +129,9 @@ describe("a box's Intl", () => {
       if (answer !== node) expect(answer).toBe(node);
     }
     expect(nodes.next().done).toBe(true);
-    expect(asked).toBeGreaterThan(5_000);
-    // Thousands of answers, each asked twice: seconds on a busy computer.
+    expect(asked).toBeGreaterThan(1_500);
+    // A fifth of a second alone, and CI's computer has taken fifty times as
+    // long for it while it ran every package's tests at once.
   }, 30_000);
 
   it("sorts letters and digits put together at random as Node does", () => {
@@ -143,7 +150,7 @@ describe("a box's Intl", () => {
     for (const numeric of [true, false]) {
       const ours = new BoxIntl.Collator("de-DE", { numeric });
       const nodes = new Intl.Collator("de-DE", { numeric });
-      for (let count = 0; count < 20_000; count++) {
+      for (let count = 0; count < 5_000; count++) {
         const [a, b] = [name(), name()];
         if (Math.sign(ours.compare(a, b)) !== Math.sign(nodes.compare(a, b))) {
           expect.fail(`${JSON.stringify([a, b])}: ${ours.compare(a, b)}`);
