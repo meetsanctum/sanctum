@@ -35,9 +35,8 @@ pub fn damaged(path: &Path, why: &str) -> io::Error {
 /// Writes the file at `path`, for the person running this alone.
 pub fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let partial = path.with_extension("json.partial");
-    let mut file = data_folder::private_file(&partial)?;
-    serde_json::to_writer_pretty(io::BufWriter::new(&file), value)?;
-    file.write_all(b"\n")?;
+    let file = data_folder::private_file(&partial)?;
+    write_json(&file, value)?;
     file.sync_all()?;
     drop(file);
     fs::rename(&partial, path)?;
@@ -47,10 +46,39 @@ pub fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
     Ok(())
 }
 
+fn write_json(writer: impl Write, value: &impl Serialize) -> io::Result<()> {
+    let mut writer = io::BufWriter::new(writer);
+    serde_json::to_writer_pretty(&mut writer, value)?;
+    writer.write_all(b"\n")?;
+    writer.flush()
+}
+
 /// Waits until what was renamed or removed in `folder` is on the disk. Only
 /// some systems open a folder to sync it.
 pub fn sync_folder(folder: &Path) {
     if let Ok(folder) = File::open(folder) {
         let _ = folder.sync_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_buffered_write_is_reported() {
+        struct Fails;
+
+        impl Write for Fails {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("no room"))
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        assert!(write_json(Fails, &serde_json::json!({ "saved": true })).is_err());
     }
 }

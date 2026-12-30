@@ -68,6 +68,9 @@ fn names_a_device(first: &str) -> bool {
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Used {
+    /// Assigned by the manager for each start, across both groups.
+    #[serde(skip)]
+    pub run: u64,
     pub memory_bytes: u64,
     /// Counts up since the app started.
     pub processor_ms: u64,
@@ -93,6 +96,10 @@ impl Asked {
 
     pub fn clear(&mut self) {
         self.0.clear();
+    }
+
+    pub fn forget(&mut self, id: &str) {
+        self.0.retain(|(asked, ..)| asked != id);
     }
 }
 
@@ -124,6 +131,9 @@ pub fn usage(handle: &Handle, apps: &Path, app: &AppId) -> Value {
 /// The share of one core used between two answers, in percent. None if it
 /// started again in between.
 fn share(((before, from), (after, to)): ((Used, Instant), (Used, Instant))) -> Option<f64> {
+    if before.run != after.run {
+        return None;
+    }
     let used = after.processor_ms.checked_sub(before.processor_ms)?;
     let passed = to.duration_since(from).as_secs_f64() * 1000.0;
     (passed > 0.0).then_some(used as f64 / passed * 100.0)
@@ -295,17 +305,18 @@ mod tests {
         assert!(folder.apps().join("sanctum.example-two").exists());
     }
 
-    #[cfg(unix)]
     #[test]
     fn links_go_themselves_and_what_they_lead_to_stays_and_counts_for_nothing() {
         let folder = Folder::new("b");
-        let link = std::os::unix::fs::symlink::<PathBuf, PathBuf>;
+        let link = sanctum_platform::test_support::link;
         let beside = folder.0.join("beside");
         let data = folder.apps().join("sanctum.example");
-        link(beside.clone(), data.join("folder")).unwrap();
-        link(beside.join("file"), data.join("more/file")).unwrap();
+        if !link(beside.clone(), data.join("folder")).unwrap() {
+            return;
+        }
+        assert!(link(beside.join("file"), data.join("more/file")).unwrap());
         let linked = folder.apps().join("sanctum.linked");
-        link(beside.clone(), linked.clone()).unwrap();
+        assert!(link(beside.clone(), linked.clone()).unwrap());
         assert_eq!(bytes_in(&data), Some(0));
         assert_eq!(bytes_in(&linked), None);
 
@@ -320,6 +331,7 @@ mod tests {
     #[test]
     fn a_share_is_of_one_core_and_none_over_a_restart() {
         let used = |processor_ms| Used {
+            run: 1,
             memory_bytes: 0,
             processor_ms,
         };
@@ -329,6 +341,11 @@ mod tests {
         assert_eq!(share(((used(100), now), (used(900), later))), Some(40.0));
         assert_eq!(share(((used(900), now), (used(100), later))), None);
         assert_eq!(share(((used(0), now), (used(1), now))), None);
+        let restarted = Used {
+            run: 2,
+            ..used(900)
+        };
+        assert_eq!(share(((used(100), now), (restarted, later))), None);
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //! ever waits. A group's program writes as fast as it likes, though, so its
 //! news has a few places in that queue and no more.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -173,7 +173,7 @@ struct Group {
     /// The places the program's news takes in the queue. Dropping this lets
     /// its reader go on, and drop what it would have queued.
     news: Option<Receiver<()>>,
-    apps: BTreeSet<String>,
+    apps: BTreeMap<String, u64>,
     asked: Asked,
 }
 
@@ -188,6 +188,7 @@ pub struct Manager {
     /// Closing it asks the core to stop.
     core_input: Option<std::process::ChildStdin>,
     groups: [Group; 2],
+    next_run: u64,
     /// The apps that can't start for now.
     held: HashSet<String>,
     audit: Arc<Audit>,
@@ -251,7 +252,7 @@ impl Manager {
                 log: Log::open(folders.logs().join(file))?,
                 input: None,
                 news: None,
-                apps: BTreeSet::new(),
+                apps: BTreeMap::new(),
                 asked: Asked::default(),
             })
         };
@@ -280,6 +281,7 @@ impl Manager {
             core_log,
             core_input: None,
             groups,
+            next_run: 0,
             held: HashSet::new(),
             audit,
         })
@@ -389,12 +391,14 @@ impl Manager {
                 reason: "its data is being deleted".into(),
             }),
             Event::Start(priority, app) => {
+                self.next_run += 1;
+                let run = self.next_run;
                 let group = self.group(priority);
                 let id = app.id.clone();
                 match &group.input {
                     Some(input) => {
                         input.send(&Command::Start(app));
-                        group.apps.insert(id);
+                        group.apps.entry(id).or_insert(run);
                     }
                     None => apps(AppEvent::Ended {
                         id,
@@ -404,7 +408,10 @@ impl Manager {
                 }
             }
             Event::StopApp(id, within) => {
-                let group = self.groups.iter().find(|group| group.apps.contains(&id));
+                let group = self
+                    .groups
+                    .iter()
+                    .find(|group| group.apps.contains_key(&id));
                 match group.and_then(|group| group.input.as_ref()) {
                     Some(input) => input.send(&Command::Stop {
                         id,
@@ -421,7 +428,7 @@ impl Manager {
                 let group = self
                     .groups
                     .iter_mut()
-                    .find(|group| group.apps.contains(&id));
+                    .find(|group| group.apps.contains_key(&id));
                 if let Some(group) = group
                     && let Some(input) = &group.input
                 {
@@ -430,7 +437,7 @@ impl Manager {
                 }
             }
             Event::Hold(id, answer) => {
-                let runs = self.groups.iter().any(|group| group.apps.contains(&id));
+                let runs = self.groups.iter().any(|group| group.apps.contains_key(&id));
                 let _ = answer.send(if runs {
                     Err(KeptData::Running)
                 } else if self.held.insert(id) {
@@ -515,12 +522,16 @@ impl Group {
     /// program.
     fn said(&mut self, said: Said, apps: &mut impl FnMut(AppEvent)) {
         match said {
-            Said::Started { id } if self.apps.contains(&id) => apps(AppEvent::Started { id }),
-            Said::Ended { id, code, reason } if self.apps.remove(&id) => {
+            Said::Started { id } if self.apps.contains_key(&id) => apps(AppEvent::Started { id }),
+            Said::Ended { id, code, reason } if self.apps.remove(&id).is_some() => {
+                self.asked.forget(&id);
                 let reason = harmless(&id, &reason);
                 apps(AppEvent::Ended { id, code, reason });
             }
-            Said::Usage { id, used } if self.apps.contains(&id) => self.asked.answer(&id, used),
+            Said::Usage { id, mut used } if self.apps.contains_key(&id) => {
+                used.run = self.apps[&id];
+                self.asked.answer(&id, used);
+            }
             Said::Started { id } | Said::Ended { id, .. } | Said::Usage { id, .. } => {
                 let id = written(&id);
                 let left_out = format!("left out news of {id}, which isn't in this program");
@@ -536,7 +547,7 @@ impl Group {
         self.input = None;
         self.news = None;
         self.asked.clear();
-        for id in std::mem::take(&mut self.apps) {
+        for (id, _) in std::mem::take(&mut self.apps) {
             apps(AppEvent::Ended {
                 id,
                 code: None,

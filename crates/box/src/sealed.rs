@@ -222,3 +222,6 @@ fn read(package: &Path, name: &str, limit: u64) -> Result<Vec<u8>, Ending> {
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests;

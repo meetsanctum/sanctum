@@ -10,7 +10,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use x509_cert::der::DateTime;
 
 use crate::{files, say, state};
@@ -40,7 +40,7 @@ pub struct Entry {
     pub reason: Option<String>,
     /// What else there is to say, an object.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub detail: Option<Value>,
+    pub detail: Option<Map<String, Value>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -181,7 +181,7 @@ mod tests {
         audit.record(Entry {
             outcome: Outcome::Failed,
             reason: Some("No room".into()),
-            detail: Some(json!({ "service": "zigbee2mqtt" })),
+            detail: Some(Map::from_iter([("service".into(), json!("zigbee2mqtt"))])),
             ..did("service.wait")
         });
 

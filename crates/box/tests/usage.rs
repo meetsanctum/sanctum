@@ -2,9 +2,10 @@
 
 mod support;
 
+use std::io::Write;
 use std::time::{Duration, Instant};
 
-use support::{APP, Program};
+use support::{APP, Core, Program};
 
 /// The bytes of an app's memory and its milliseconds of a processor.
 fn used(program: &mut Program, id: &str) -> (u64, u64) {
@@ -20,20 +21,30 @@ fn used(program: &mut Program, id: &str) -> (u64, u64) {
 fn memory_and_processor_time_are_an_apps_own_and_only_grow_while_it_works() {
     const MB: u64 = 1024 * 1024;
     let mut program = Program::new();
+    let core = Core::listen(&program);
     program.start("rests", "sanctumBox.listen(() => {});");
-    // Works for a while, and is seen at it, then takes 20 MB.
+    // Keeps working until the test releases it, then takes 20 MB.
     program.start(
         APP,
         "const box = sanctumBox;
          const kept = [];
-         box.listen(() => {
-           box.log('works');
-           for (const until = Date.now() + 1500; Date.now() < until;);
-           kept.push(new Uint8Array(20 * 1024 * 1024).fill(1));
-           box.log('done');
-         });
-         box.setTimer(0);",
+         let timer;
+         box.connectCore();
+         box.listen((event) => {
+           if (event.type === 'connected') {
+             box.log('works');
+             timer = box.setTimer(0);
+           } else if (event.type === 'timer') {
+             for (let n = 0; n < 10000; n++) Math.sqrt(n);
+             timer = box.setTimer(0);
+           } else if (event.type === 'data') {
+             box.clearTimer(timer);
+             kept.push(new Uint8Array(20 * 1024 * 1024).fill(1));
+             box.log('done');
+           }
+         });",
     );
+    let mut connection = core.accept();
     program.started("rests");
     assert_eq!(program.log(APP), "works");
     let since = Instant::now();
@@ -46,6 +57,7 @@ fn memory_and_processor_time_are_an_apps_own_and_only_grow_while_it_works() {
         std::thread::sleep(Duration::from_millis(20));
     };
     assert!(program.logs.is_empty(), "it was done: {:?}", program.logs);
+    connection.write_all(b"done").unwrap();
     assert_eq!(program.log(APP), "done");
     // Noted once the turn that logged this is over.
     let (memory, ms) = loop {

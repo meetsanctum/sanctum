@@ -188,7 +188,6 @@ fn what_a_power_cut_left_half_written_is_no_ca() {
     assert_eq!(folder.stored().certificate, ca.certificate());
 }
 
-#[cfg_attr(windows, ignore = "the data folder's rights cover its files there")]
 #[test]
 fn only_this_person_can_read_the_ca_file() {
     let folder = Folder::new();
@@ -196,14 +195,7 @@ fn only_this_person_can_read_the_ca_file() {
     std::fs::write(folder.0.join("host-ca.json.partial"), "").unwrap();
     folder.open(unsure(NOW)).unwrap();
 
-    let listed = std::process::Command::new("ls")
-        .arg("-l")
-        .arg(folder.ca_file())
-        .output()
-        .unwrap();
-
-    let listed = String::from_utf8(listed.stdout).unwrap();
-    assert!(listed.starts_with("-rw-------"), "{listed}");
+    sanctum_platform::test_support::assert_private_file(folder.ca_file());
 }
 
 #[test]
@@ -223,6 +215,12 @@ fn the_cores_certificate_is_for_90_days_an_hour_back_and_its_names() {
         SubjectPublicKeyInfo::from_key(&expected).unwrap()
     );
     let certificate = parsed(&issued.certificate);
+    let authority = public_key(&issued.ca).to_der().unwrap();
+    let authority = VerifyingKey::from_public_key_der(&authority).unwrap();
+    let signature = DerSignature::from_bytes(certificate.signature().raw_bytes()).unwrap();
+    authority
+        .verify(&certificate.tbs_certificate().to_der().unwrap(), &signature)
+        .unwrap();
     let own = certificate.tbs_certificate();
     assert_eq!(own.subject().to_string(), "CN=sanctum-dev.local");
     assert_eq!(own.issuer(), parsed(&issued.ca).tbs_certificate().subject());

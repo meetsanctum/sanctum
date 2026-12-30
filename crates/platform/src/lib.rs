@@ -13,6 +13,8 @@ pub mod open_files;
 pub mod program;
 pub mod socket;
 pub mod stop;
+#[cfg(feature = "test-support")]
+pub mod test_support;
 
 #[cfg_attr(unix, path = "unix/mod.rs")]
 #[cfg_attr(windows, path = "windows/mod.rs")]
