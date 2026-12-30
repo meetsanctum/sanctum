@@ -176,7 +176,12 @@ export class BoxBuffer extends Uint8Array {
     return whole;
   }
 
-  override toString(encoding?: string, start?: number, end?: number): string {
+  override toString(encoding?: string, start = 0, end = this.length): string {
+    if (start <= 0) start = 0;
+    else if (start >= this.length) return "";
+    else start = Math.trunc(start) || 0;
+    end = end > this.length ? this.length : Math.trunc(end) || 0;
+    if (end <= start) return "";
     return encodingOf(encoding).write(this.subarray(start, end));
   }
 
@@ -314,7 +319,11 @@ const numbers = {
 } as const;
 
 for (const [name, kind] of Object.entries(numbers)) {
-  const size = Number(/\d+$/.exec(kind)![0]) / 8;
+  const bits = BigInt(/\d+$/.exec(kind)![0]);
+  const size = Number(bits) / 8;
+  const isSigned = !kind.includes("Uint");
+  const lowest = isSigned ? -(2n ** (bits - 1n)) : 0n;
+  const highest = 2n ** (isSigned ? bits - 1n : bits) - 1n;
   for (const ending of size === 1 ? [""] : ["LE", "BE"]) {
     const isLittle = ending === "LE";
     const view = ({ buffer, byteOffset, byteLength }: BoxBuffer) =>
@@ -326,12 +335,11 @@ for (const [name, kind] of Object.entries(numbers)) {
         return get(view(this), offset);
       },
       [`write${name}${ending}`](this: BoxBuffer, value: never, offset = 0) {
-        const to = view(this);
-        to[`set${kind}`](offset, value, isLittle);
         // A whole number that doesn't fit throws, as Node's does.
-        if (!kind.startsWith("Float") && get(to, offset) !== value) {
+        if (!kind.startsWith("Float") && (value < lowest || value > highest)) {
           throw new RangeError(`${String(value)} is no ${name}`);
         }
+        view(this)[`set${kind}`](offset, value, isLittle);
         return offset + size;
       },
     });

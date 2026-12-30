@@ -3,7 +3,7 @@ import { abortError, type BoxAbortSignal } from "./box-web.js";
 // What a box's bundle gets for "node:events".
 
 type Listener = (...args: any[]) => void;
-type Entry = { listener: Listener; isOnce: boolean };
+type Entry = { listener: Listener; isOnce: boolean; fired?: boolean };
 
 export class EventEmitter {
   // Each list is replaced, not changed, so an event goes to those who listened
@@ -57,7 +57,11 @@ export class EventEmitter {
       return false;
     }
     for (const entry of entries) {
-      if (entry.isOnce) this.#remove(name, entry);
+      if (entry.isOnce) {
+        if (entry.fired) continue;
+        entry.fired = true;
+        this.#remove(name, entry);
+      }
       entry.listener.apply(this, args);
     }
     return true;

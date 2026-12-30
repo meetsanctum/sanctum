@@ -56,6 +56,24 @@ describe.each([
     expect(emitter.removeAllListeners().emit("a")).toBe(false);
   });
 
+  it("calls a once listener only once across nested emissions", () => {
+    const emitter = new EventEmitter();
+    const heard: string[] = [];
+    emitter.on("a", (nested: boolean) => {
+      heard.push(nested ? "nested" : "outer");
+      if (!nested) emitter.emit("a", true);
+    });
+    emitter.once("a", () => {
+      heard.push("once");
+      emitter.emit("a", true);
+    });
+
+    emitter.emit("a", false);
+
+    expect(heard).toEqual(["outer", "nested", "once", "nested"]);
+    expect(emitter.listenerCount("a")).toBe(1);
+  });
+
   it("takes away one listener at a time, a waiting one too", () => {
     const emitter = new EventEmitter();
     const twice = () => {};

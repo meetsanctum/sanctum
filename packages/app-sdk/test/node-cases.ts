@@ -292,7 +292,28 @@ function* buffers(): Generator<string> {
       ]),
     ].join(" ");
   }
+  const signed = [
+    ["Int8", 8],
+    ["Int16LE", 16],
+    ["Int16BE", 16],
+    ["Int32LE", 32],
+    ["Int32BE", 32],
+  ] as const;
+  const bigSigned = ["BigInt64LE", "BigInt64BE"] as const;
+  // The lowest and the highest that fit, and those next to them that don't.
   const writes: ((to: Buffer) => number)[] = [
+    ...signed.flatMap(([kind, bits]) =>
+      [-1, 0].flatMap((off) => [
+        (to: Buffer) => to[`write${kind}`](-(2 ** (bits - 1)) + off, 1),
+        (to: Buffer) => to[`write${kind}`](2 ** (bits - 1) + off, 1),
+      ]),
+    ),
+    ...bigSigned.flatMap((kind) =>
+      [-1n, 0n].flatMap((off) => [
+        (to: Buffer) => to[`write${kind}`](-(2n ** 63n) + off, 1),
+        (to: Buffer) => to[`write${kind}`](2n ** 63n + off, 1),
+      ]),
+    ),
     (to) => to.writeUInt8(200, 15),
     (to) => to.writeUInt8(256),
     (to) => to.writeUInt8(-1),
@@ -325,9 +346,10 @@ function* buffers(): Generator<string> {
     (to) => to.write("abcd", 3, "hex"),
   ];
   for (const [n, write] of writes.entries()) {
-    const to = Buffer.alloc(16);
+    // Not zeros, so that a refused write that left some shows.
+    const to = Buffer.alloc(16, 0x5a);
     const wrote = tried(() => write(to));
-    yield `write ${n} ${wrote} ${wrote === "throws" ? "" : to.toString("hex")}`;
+    yield `write ${n} ${wrote} ${to.toString("hex")}`;
   }
 
   const text = Buffer.from("a sound of sounds\r\n\r\nand");
