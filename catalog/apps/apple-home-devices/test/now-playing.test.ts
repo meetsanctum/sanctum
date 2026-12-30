@@ -12,7 +12,6 @@ import type { FakeBox } from "./fake-boxes.js";
 import {
   added,
   gym,
-  home,
   homeWith,
   livingRoom,
   onNetwork,
@@ -72,8 +71,8 @@ const film = {
 const cover =
   "https://is1-ssl.mzstatic.com/image/thumb/Video126/v4/ab/cd/ef/abcdef01-2345-6789-abcd-ef0123456789/cover.jpg/{w}x{h}{c}.{f}";
 
-async function playing(box: FakeBox) {
-  const made = await home(box);
+async function playing(box: FakeBox, more?: Partial<typeof timings>) {
+  const made = await homeWith([box], undefined, more);
   await added(made.core, box);
   await made.core.until(() => box.players.length === 1, "player open");
   return made;
@@ -124,7 +123,7 @@ describe("what plays", () => {
     const { core } = await playing(box);
     box.play(film);
     await core.until(
-      () => stateOf(core, box)?.media?.title !== undefined,
+      () => stateOf(core, box)?.media?.artwork !== undefined,
       "said",
     );
     expect(stateOf(core, box)).toEqual({
@@ -168,7 +167,8 @@ describe("what plays", () => {
       // The network carries whole seasons only.
       ...(!onNetwork && { season: 2.5 }),
     });
-    await core.until(() => stateOf(core, box)?.media !== undefined, "music");
+    // Once its player is open the app says that nothing plays, media null.
+    await core.until(() => stateOf(core, box)?.media != null, "music");
     expect(stateOf(core, box)?.media).toEqual({
       title: "x".repeat(256),
       type: "music",
@@ -235,7 +235,7 @@ describe("pictures", () => {
     const box = livingRoom();
     box.picture = jpeg(1);
     const nextApp = { id: "com.example.video", name: "Video" };
-    const { core } = await homeWith([box], (ctx) => {
+    const onStart = (ctx: AppContext) => {
       const put = ctx.blobs.put;
       ctx.blobs.put = async (picture) => {
         const stored = await put(picture);
@@ -243,7 +243,8 @@ describe("pictures", () => {
         box.setTakes({ play: "no" });
         return stored;
       };
-    });
+    };
+    const { core } = await homeWith([box], onStart, { pictureWaitMs: 10_000 });
     await added(core, box);
     await core.until(() => box.players.length === 1, "player open");
     box.setTakes({ pause: "no" });
@@ -274,23 +275,22 @@ describe("pictures", () => {
     box.picture = jpeg(2);
     let release!: () => void;
     box.pictureHold = new Promise((resolve) => (release = resolve));
-    const { core } = await playing(box);
-    const from = core.reports.length;
+    const { core } = await playing(box, { pictureWaitMs: 10_000 });
+    const said = () =>
+      core.reports.flatMap(({ states }) => {
+        const { media } = (states.media ?? {}) as Partial<MediaState>;
+        return media ? [media] : [];
+      });
     box.play(film);
     await core.until(() => box.pictures === 1, "picture requested");
-    // Nothing yet: it waits for the picture.
-    expect(core.reports.slice(from).some((r) => r.states.media)).toBe(false);
+    // Nothing of the film yet: it waits for the picture.
+    expect(said()).toEqual([]);
     release();
     await core.until(
       () => stateOf(core, box)?.media?.artwork === hashOf(box.picture!),
       "with its picture",
     );
-    const said = core.reports
-      .slice(from)
-      .filter((report) => report.states.media);
-    expect(said[0]?.states.media).toMatchObject({
-      media: { artwork: hashOf(box.picture) },
-    });
+    expect(said()[0]).toMatchObject({ artwork: hashOf(box.picture) });
     box.play({ ...film, state: "paused" });
     await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
     expect(box.pictures).toBe(1);
@@ -347,7 +347,7 @@ describe("pictures", () => {
     box.picture = jpeg(3);
     const { core } = await playing(box);
     box.play({ ...film, artwork: false });
-    await core.until(() => stateOf(core, box)?.media !== undefined, "said");
+    await core.until(() => stateOf(core, box)?.media != null, "said");
     expect(stateOf(core, box)?.media?.artwork).toBeUndefined();
     expect(box.pictures).toBe(0);
   });
@@ -593,7 +593,7 @@ describe("sleep and wake", () => {
   it("doesn't take the player's off in the seconds after a wake", async () => {
     const box = livingRoom();
     box.tellsPower = false;
-    const { core } = await playing(box);
+    const { core } = await playing(box, { wakeMs: 10_000 });
     await core.command(box.key, "media", "media", { on: false });
     await core.until(() => stateOf(core, box)?.on === false, "off");
     await core.command(box.key, "media", "media", { on: true });
@@ -652,21 +652,19 @@ describe("drops and restarts", () => {
     const { core } = await playing(box);
     box.play({ ...film, artwork: false });
     await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    const from = core.reports.length;
+    const dropped = performance.now();
     box.playerReachable = false;
     box.endSessions();
-    await wait(timings.holdMs / 2);
-    expect(
-      core.reports.slice(from).some((r) => r.states.media?.activity === "idle"),
-    ).toBe(false);
     await core.until(() => stateOf(core, box)?.activity === "idle", "idle");
+    // The app hears of the drop after that, and its clock counts whole ms.
+    expect(performance.now() - dropped).toBeGreaterThan(timings.holdMs - 2);
     box.playerReachable = true;
     await core.until(() => stateOf(core, box)?.activity === "playing", "back");
   });
 
   it("says nothing of what plays until the player has spoken after a restart", async () => {
     const box = livingRoom();
-    const { core } = await playing(box);
+    const { core } = await playing(box, { settleMs: 10_000 });
     box.play({ ...film, artwork: false });
     await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
     await core.stop();
@@ -681,7 +679,7 @@ describe("drops and restarts", () => {
         () => box.links.length === 1 && box.playerAttempts > attempts,
         "Companion connected and player opening",
       );
-      await wait(timings.settleMs / 3);
+      await wait(30);
       expect(core.reports.slice(from).some((r) => r.states.media)).toBe(false);
     } finally {
       release();

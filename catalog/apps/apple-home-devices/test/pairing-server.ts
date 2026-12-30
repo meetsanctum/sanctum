@@ -9,6 +9,8 @@ import {
 
 import { SRP, SrpServer } from "fast-srp-hap";
 
+import "./powers.js";
+
 // The library keeps what it speaks to itself; a fake box speaks the same.
 import {
   opened,

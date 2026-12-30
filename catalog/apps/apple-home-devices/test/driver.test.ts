@@ -306,7 +306,7 @@ describe("adding", () => {
 
     const later = await core.startAdd(box.key);
     expect(later.asks.map((each) => each.id)).toEqual(["airplayCode"]);
-    expect(box.open).toBe(1);
+    await core.until(() => box.open === 1, "earlier pairing closed");
     expect(box.showing.has("companion")).toBe(false);
   });
 
@@ -441,7 +441,7 @@ describe("connected", () => {
     await core.until(() => core.latest(box.key, "media")?.on === true, "on");
     box.setPower(false);
     await core.until(() => core.latest(box.key, "media")?.on === false, "off");
-    expect(box.players).toHaveLength(0);
+    await core.until(() => box.players.length === 0, "player closed");
   });
 
   it("keeps the TV's volume while it's off, when it offers none", async () => {
@@ -587,6 +587,7 @@ describe("connected", () => {
     await added(core, missing);
     await added(core, kept);
     await core.stop();
+    await core.until(() => kept.links.length === 0, "connection closed");
     core.secrets.delete(`box:${missing.key}`);
 
     await core.start();
@@ -601,6 +602,7 @@ describe("connected", () => {
     await added(core, invalid);
     await added(core, legacy);
     await core.stop();
+    await core.until(() => legacy.links.length === 0, "connection closed");
 
     const invalidSecret = secretOf(invalid.key);
     const wrong = JSON.parse(core.secrets.get(invalidSecret)!);

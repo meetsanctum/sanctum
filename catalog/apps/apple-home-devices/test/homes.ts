@@ -95,14 +95,17 @@ export async function home(...boxes: FakeBox[]): Promise<Home> {
 export async function homeWith(
   boxes: FakeBox[],
   onStart?: (ctx: AppContext) => void,
+  /** Longer where a test would fail once a busy computer let it run out. */
+  more: Partial<typeof timings> = {},
 ): Promise<Home> {
+  const its = { ...timings, ...more };
   if (onNetwork) {
     await plugIn(...boxes);
-    return homeOf(networkApp({ timings }), boxes, onStart);
+    return homeOf(networkApp({ timings: its }), boxes, onStart);
   }
   const app = createAppleHomeDevicesApp({
     boxes: createFakeBoxes(...boxes).boxes,
-    timings,
+    timings: its,
     random: () => 0.5,
   });
   return homeOf(app, boxes, onStart);

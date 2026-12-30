@@ -65,7 +65,10 @@ describe("a HomePod", () => {
       media: null,
       volume: 40,
     });
-    expect(core.availability.get(box.key)).toBe("online");
+    await core.until(
+      () => core.availability.get(box.key) === "online",
+      "online",
+    );
     // Nothing of it is kept: it pairs afresh each time.
     expect(core.secrets.size).toBe(0);
   });
@@ -116,7 +119,10 @@ describe("a HomePod", () => {
     await core.until(() => stateOf(core, box)?.volume === 65, "fresh volume");
     expect(box.playersOpened).toBe(2);
     expect(box.players).toHaveLength(1);
-    expect(core.availability.get(box.key)).toBe("online");
+    await core.until(
+      () => core.availability.get(box.key) === "online",
+      "online",
+    );
   });
 
   it("sends Play where the player already says it plays", async () => {
@@ -307,7 +313,7 @@ describe("a HomePod", () => {
         "the cover's address",
       );
       expect(stateOf(core, box)?.media).not.toHaveProperty("artwork");
-      expect(box.pictures).toBe(requests);
+      await core.until(() => box.pictures === requests, "picture asked for");
     },
   );
 
@@ -429,11 +435,14 @@ describe("a HomePod", () => {
 
   it("connects again after a restart, once it's seen", async () => {
     const { core, box } = await addedSpeaker();
+    await core.until(() => stateOf(core, box)?.volume === 40, "volume");
     await core.stop();
+    await core.until(() => box.players.length === 0, "player closed");
+    box.level = 45;
     await core.start();
     await core.discovered({ found: box.sightings(), lost: [] });
     await core.until(() => box.players.length === 1, "player open again");
-    await core.until(() => stateOf(core, box)?.volume === 40, "reported");
+    await core.until(() => stateOf(core, box)?.volume === 45, "reported");
   });
 
   // An address of the home's, which a fake box can't be at on the network.

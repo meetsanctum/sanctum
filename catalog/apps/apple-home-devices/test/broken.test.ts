@@ -12,6 +12,7 @@ import {
   timings,
 } from "./homes.js";
 import { Line } from "./line.js";
+import { withTheLibrarysPowers } from "./powers.js";
 
 // Boxes that break off a pairing or send nonsense in it, as anything on the
 // network that answers under a box's name could: the attempt ends, and the app
@@ -102,6 +103,13 @@ describe.each(steps)("a box that, in %s's answer %i,", (protocol, step) => {
     }
   });
 });
+
+it("adds a box with the library's own powers", { timeout: 30_000 }, () =>
+  withTheLibrarysPowers(async () => {
+    const { core, box } = await start(livingRoom());
+    await added(core, box);
+  }),
+);
 
 it("gives up on a box that falls silent", { timeout: 30_000 }, async () => {
   const silent = async (protocol: "airplay" | "companion", step: number) => {
