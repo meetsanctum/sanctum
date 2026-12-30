@@ -1,14 +1,17 @@
 //! Rounds over mDNS itself.
 
-use std::net::SocketAddrV4;
+use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 
-use super::wire::{GROUP, Lines, device, local, questions, response, start, text, wait_for};
-use crate::addresses::HostNetworks;
+use super::wire::{
+    GROUP, Lines, device, hears, is_answer, listener, local, packet_that, questions, response,
+    says, start, text, wait_for,
+};
+use crate::addresses::{HostNetworks, Subnet};
 use crate::announce::Announcement;
 use crate::worker::Config;
 use crate::{HomeNetwork, Options, State};
@@ -65,22 +68,28 @@ fn announces_follows_reports_renames_and_takes_back() {
         ServiceEvent::ServiceResolved(_)
     )));
 
-    // The name is taken.
+    // The name is taken. The library answers a question about the first name
+    // for the renamed home too, so what is heard under that name says nothing
+    // about it.
     let mut other = announcement("test-host-0002");
     other.port = 4998;
     let second = start(&local, Some(other), &second_log);
-    let renamed = wait_for(&finder, &services, patience, |found| found.port == 4998);
+    let renamed = wait_for(&finder, &services, patience, |found| {
+        found.port == 4998 && found.name != "Sanctum test"
+    });
     assert_eq!(renamed.name, "Sanctum test (2)");
     assert!(second_log.has("announcing as \"Sanctum test (2)\""));
 
-    // A report changes the announcement under the name it has now, and leaves
-    // no other behind.
+    // A report changes the announcement under the name it has now.
     second.report(true, Some("test-home-0002"));
     let mut updated = false;
     let until = Instant::now() + Duration::from_secs(4);
     while let Ok(event) = events.recv_timeout(until.saturating_duration_since(Instant::now())) {
         match event {
             ServiceEvent::ServiceResolved(service) if service.port == 4998 => {
+                if service.fullname.starts_with("Sanctum test.") {
+                    continue;
+                }
                 assert!(
                     service.fullname.starts_with("Sanctum test (2)."),
                     "{}",
@@ -127,29 +136,117 @@ fn takes_back_an_announcement_it_has_only_just_changed() {
         }),
         &Lines::default(),
     );
-    let raw = ServiceDaemon::new_with_port(local.port).unwrap();
-    let events = raw.browse(&format!("{SERVICE}.local.")).unwrap();
-    let patience = Duration::from_secs(20);
-    let hears = |wanted: &dyn Fn(&ServiceEvent) -> bool| {
-        let until = Instant::now() + patience;
-        while let Ok(event) = events.recv_timeout(until.saturating_duration_since(Instant::now())) {
-            if wanted(&event) {
-                return true;
-            }
-        }
-        false
-    };
-    assert!(hears(&|event| matches!(
-        event,
-        ServiceEvent::ServiceResolved(service) if service.port == 4996
-    )));
+    let (raw, events) = listener(&local, SERVICE);
 
     host.report(true, None);
     std::thread::sleep(Duration::from_millis(100));
     host.stop();
-    assert!(hears(&|event| matches!(
+    assert!(hears(&events, |event| matches!(
         event,
         ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test brief.")
+    )));
+    let _ = raw.shutdown();
+}
+
+// The computer's own packets can reach the library seconds late, as they have
+// on a busy Mac.
+#[test]
+fn keeps_its_name_when_its_own_last_announcement_arrives_late() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    const NAME: &str = "Sanctum test late";
+    let socket = device(&local);
+    let lines = Lines::default();
+    let host = start(
+        &local,
+        Some(Announcement {
+            service: SERVICE.to_string(),
+            name: NAME.to_string(),
+            host_id: "test-host-0005".to_string(),
+            home_id: None,
+            claimed: false,
+            port: 4995,
+        }),
+        &lines,
+    );
+    let old = packet_that(&socket, |packet| {
+        is_answer(packet) && says(packet, NAME) && says(packet, "claimed=0")
+    });
+    let (raw, events) = listener(&local, SERVICE);
+
+    host.report(true, None);
+    std::thread::sleep(Duration::from_millis(100));
+    socket
+        .send_to(&old, SocketAddrV4::new(GROUP, local.port))
+        .unwrap();
+    // Long enough to probe for another name, were it taken for another's.
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(!lines.has("announcing as"), "it took another name");
+    host.stop();
+    assert!(hears(&events, |event| matches!(
+        event,
+        ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test late.")
+    )));
+    let _ = raw.shutdown();
+}
+
+// A network that is joined may have another home of the same name on it.
+#[test]
+fn announces_from_the_start_on_a_network_it_joins() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    const NAME: &str = "Sanctum test joined";
+    let socket = device(&local);
+    let joined = Arc::new(AtomicBool::new(false));
+    let config = {
+        let (name, subnet, joined) = (local.name.clone(), local.subnet, joined.clone());
+        let other = Subnet {
+            address: Ipv4Addr::new(192, 0, 2, 1),
+            netmask: Ipv4Addr::new(255, 255, 255, 0),
+        };
+        Config {
+            port: local.port,
+            physical: Arc::new(move |interface, _| interface == name),
+            networks: Box::new(move || HostNetworks {
+                home: std::iter::once(subnet)
+                    .chain(joined.load(Ordering::Relaxed).then_some(other))
+                    .collect(),
+                ..HostNetworks::default()
+            }),
+        }
+    };
+    let options = Options {
+        announcement: Some(Announcement {
+            service: SERVICE.to_string(),
+            name: NAME.to_string(),
+            host_id: "test-host-0006".to_string(),
+            home_id: None,
+            claimed: false,
+            port: 4994,
+        }),
+        log: Arc::new(|_| {}),
+    };
+    let host = HomeNetwork::start_on(config, options).unwrap();
+    let (raw, events) = listener(&local, SERVICE);
+    host.report(true, None);
+    // Whether it is a probe for the name: a question with records to claim.
+    let probe = |packet: &[u8]| {
+        !is_answer(packet) && packet.len() > 12 && packet[8..10] != [0, 0] && says(packet, NAME)
+    };
+    packet_that(&socket, |packet| {
+        is_answer(packet) && says(packet, "claimed=1")
+    });
+
+    joined.store(true, Ordering::Relaxed);
+    let probed = packet_that(&socket, probe);
+    assert!(says(&probed, "claimed=1"));
+    packet_that(&socket, |packet| {
+        is_answer(packet) && says(packet, "claimed=1")
+    });
+    host.stop();
+    assert!(hears(&events, |event| matches!(
+        event,
+        ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test joined.")
     )));
     let _ = raw.shutdown();
 }

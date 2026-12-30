@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use flume::Receiver;
+use mdns_sd::{ServiceDaemon, ServiceEvent};
 use socket2::{Domain, Protocol, Socket, Type};
 
 use crate::addresses::{HostNetworks, Subnet};
@@ -150,7 +152,7 @@ pub(super) fn device(local: &Local) -> UdpSocket {
 // A program run for the first time can be held off the network for a few
 // seconds, as on macOS, so the timing starts once a message comes back.
 fn wait_until_heard(socket: &UdpSocket, port: u16) {
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + HELD_OFF;
     let mut packet = [0; 9_000];
     while Instant::now() < until {
         let _ = socket.send_to(&[0; 12], SocketAddrV4::new(GROUP, port));
@@ -161,6 +163,65 @@ fn wait_until_heard(socket: &UdpSocket, port: u16) {
         }
     }
     panic!("a message sent to the group didn't come back");
+}
+
+/// The next packet heard that passes.
+pub(super) fn packet_that(socket: &UdpSocket, pass: impl Fn(&[u8]) -> bool) -> Vec<u8> {
+    let until = Instant::now() + Duration::from_secs(20);
+    let mut packet = [0; 9_000];
+    while Instant::now() < until {
+        if let Ok(length) = socket.recv(&mut packet)
+            && pass(&packet[..length])
+        {
+            return packet[..length].to_vec();
+        }
+    }
+    panic!("no such packet was heard");
+}
+
+/// Whether a packet is an answer, and whether it says `text`.
+pub(super) fn is_answer(packet: &[u8]) -> bool {
+    packet.len() > 12 && packet[2] & 0x80 != 0
+}
+
+pub(super) fn says(packet: &[u8], text: &str) -> bool {
+    packet
+        .windows(text.len())
+        .any(|part| part == text.as_bytes())
+}
+
+// macOS holds a new program's sockets off the network for a while, the longer
+// the busier the computer is: more than 20 seconds has been seen.
+const HELD_OFF: Duration = Duration::from_secs(60);
+
+/// A listener for `service`, that has resolved what answers it already.
+pub(super) fn listener(local: &Local, service: &str) -> (ServiceDaemon, Receiver<ServiceEvent>) {
+    let daemon = ServiceDaemon::new_with_port(local.port).unwrap();
+    let events = daemon.browse(&format!("{service}.local.")).unwrap();
+    assert!(hears_within(HELD_OFF, &events, |event| matches!(
+        event,
+        ServiceEvent::ServiceResolved(_)
+    )));
+    (daemon, events)
+}
+
+/// Whether an event that passes is heard within 20 seconds.
+pub(super) fn hears(events: &Receiver<ServiceEvent>, pass: impl Fn(&ServiceEvent) -> bool) -> bool {
+    hears_within(Duration::from_secs(20), events, pass)
+}
+
+fn hears_within(
+    patience: Duration,
+    events: &Receiver<ServiceEvent>,
+    pass: impl Fn(&ServiceEvent) -> bool,
+) -> bool {
+    let until = Instant::now() + patience;
+    while let Ok(event) = events.recv_timeout(until.saturating_duration_since(Instant::now())) {
+        if pass(&event) {
+            return true;
+        }
+    }
+    false
 }
 
 /// The questions for `service` heard until `until`, as time since `start`.

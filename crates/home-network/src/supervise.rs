@@ -43,6 +43,8 @@ pub(crate) fn run(
         }
         let what = match ended {
             Ok(Ok(Ended::Stopped)) => return,
+            // Not a failure: the next one starts at once.
+            Ok(Ok(Ended::Joined)) => continue,
             Ok(Ok(Ended::LibraryGone)) => "the library stopped".to_string(),
             Ok(Err(error)) => format!("can't start: {error}"),
             Err(_) => "finding and announcing failed".to_string(),

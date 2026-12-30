@@ -35,9 +35,10 @@ const SETTLE: Duration = Duration::from_millis(250);
 // After the library has sent a question, and before it would ask again.
 const LISTEN_AFTER: Duration = Duration::from_millis(500);
 const LOOK_AT_NETWORKS: Duration = Duration::from_secs(5);
-// The library asks whether others have a new or changed record before it
-// announces it, for up to a second.
-const ANNOUNCING: Duration = Duration::from_millis(1_200);
+// How long a report waits for the library's word that what was registered
+// before is announced. Probing for it takes about a second, and another if it
+// has to make way for another's probe.
+const ANNOUNCED_WITHIN: Duration = Duration::from_secs(3);
 
 pub(crate) enum Command {
     Want {
@@ -59,6 +60,8 @@ pub(crate) enum Ended {
     Stopped,
     /// The library's thread is gone.
     LibraryGone,
+    /// A network has been joined, to announce on from the start.
+    Joined,
 }
 
 /// Where to look, which a test narrows.
@@ -110,7 +113,12 @@ pub(crate) struct Worker {
     // The name it has now, and the one the library knows it by.
     announced_as: String,
     registered: Option<String>,
-    registered_at: Instant,
+    // When what was last registered was, until the library says it has
+    // announced it, and whether it has announced anything under this name.
+    awaiting: Option<Duration>,
+    was_announced: bool,
+    // A report still to be announced.
+    changed: bool,
     searches: BTreeMap<String, Search>,
     now: Duration,
     access: Access,
@@ -218,7 +226,9 @@ impl Worker {
                 .unwrap_or_default(),
             announcement,
             registered: None,
-            registered_at: Instant::now(),
+            awaiting: None,
+            was_announced: false,
+            changed: false,
             searches: BTreeMap::new(),
             now,
             access: Access::default(),
@@ -238,7 +248,10 @@ impl Worker {
         }
         self.announce();
         loop {
-            self.step();
+            if self.step() {
+                (self.log)("mDNS: a new network; announcing from the start");
+                return Ended::Joined;
+            }
             let woke = self.wait(commands);
             self.tick(clock);
             match woke {
@@ -247,12 +260,8 @@ impl Worker {
                 Woke::Command(Command::Report { claimed, home_id }) => {
                     self.report(claimed, home_id);
                 }
-                Woke::Daemon(Some(DaemonEvent::NameChange(change))) => {
-                    if !matches!(change.rr_type, RRType::A | RRType::AAAA) {
-                        self.renamed(&change.new_name);
-                    }
-                }
-                Woke::Daemon(Some(_)) | Woke::Due => {}
+                Woke::Daemon(Some(event)) => self.hear_library(event),
+                Woke::Due => {}
                 Woke::Daemon(None) => return Ended::LibraryGone,
                 Woke::Found(service, event) => self.found(&service, event),
             }
@@ -271,19 +280,34 @@ impl Worker {
         }
     }
 
-    // Does what is due.
-    fn step(&mut self) {
+    // Does what is due. True where a fresh worker has to take over.
+    fn step(&mut self) -> bool {
         let now = self.now;
         if now >= self.look_at {
             self.look_at = now + LOOK_AT_NETWORKS;
             let networks = (self.config.networks)();
             // Wi-Fi that connects later, or a new address.
             if networks != self.networks {
+                // The library would announce on a joined network what it was
+                // given last without probing for the name, once that has been
+                // announced elsewhere.
+                let joined = networks
+                    .home
+                    .iter()
+                    .any(|subnet| !self.networks.home.contains(subnet));
+                if joined && self.was_announced {
+                    return true;
+                }
                 self.networks = networks;
                 self.take();
                 self.ask_at_once();
                 self.probe();
             }
+        }
+        // A report waits until what was registered before is announced, so
+        // that the library's word is about one registration at a time.
+        if self.changed && self.awaiting.is_none_or(|at| now >= at + ANNOUNCED_WITHIN) {
+            self.announce();
         }
         if now >= self.access.due() {
             self.probe();
@@ -303,6 +327,7 @@ impl Worker {
         if self.settle_at.is_some_and(|at| now >= at) {
             self.take();
         }
+        false
     }
 
     fn wait(&self, commands: &Receiver<Command>) -> Woke {
@@ -311,6 +336,11 @@ impl Worker {
             .flat_map(|search| [Some(search.round.due()), search.listen_at])
             .flatten()
             .chain(self.settle_at)
+            .chain(
+                self.awaiting
+                    .filter(|_| self.changed)
+                    .map(|at| at + ANNOUNCED_WITHIN),
+            )
             .chain([self.look_at, self.access.due()])
             .min()
             .unwrap_or_default();
@@ -463,18 +493,25 @@ impl Worker {
         }
     }
 
+    // The name is probed for until it has been announced, and never by this
+    // daemon after that. A change is announced as it is (RFC 6762 section
+    // 8.4): while probing, the library takes its own last announcement, heard
+    // late, for another's claim to the name, and sends no goodbye.
     fn announce(&mut self) {
+        self.changed = false;
         let Some(announcement) = &self.announcement else {
             return;
         };
-        let registered = announcement.info().and_then(|info| {
+        let probe = !self.was_announced;
+        let registered = announcement.info().and_then(|mut info| {
+            info.set_requires_probe(probe);
             let fullname = info.get_fullname().to_string();
             retrying(|| self.daemon.register(info.clone())).map(|()| fullname)
         });
         match registered {
             Ok(fullname) => {
                 self.registered = Some(fullname);
-                self.registered_at = Instant::now();
+                self.awaiting = Some(self.now);
             }
             Err(error) => (self.log)(&format!("mDNS: not announcing: {error}")),
         }
@@ -495,7 +532,23 @@ impl Worker {
             u8::from(claimed),
             home.map(|home| format!(" home={home}")).unwrap_or_default()
         ));
-        self.announce();
+        self.changed = true;
+    }
+
+    fn hear_library(&mut self, event: DaemonEvent) {
+        match event {
+            // It has only the one service to announce.
+            DaemonEvent::Announce(..) => {
+                self.awaiting = None;
+                self.was_announced = true;
+            }
+            DaemonEvent::NameChange(change)
+                if !matches!(change.rr_type, RRType::A | RRType::AAAA) =>
+            {
+                self.renamed(&change.new_name);
+            }
+            _ => {}
+        }
     }
 
     fn renamed(&mut self, fullname: &str) {
@@ -507,6 +560,7 @@ impl Worker {
         {
             (self.log)(&format!("mDNS: announcing as \"{name}\""));
             self.announced_as = name;
+            self.was_announced = false;
         }
     }
 }
@@ -516,10 +570,6 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         let patience = Duration::from_secs(2);
-        // Until a change is announced, the library takes nothing back.
-        if self.registered.is_some() {
-            thread::sleep(ANNOUNCING.saturating_sub(self.registered_at.elapsed()));
-        }
         if let Some(fullname) = &self.registered
             && let Ok(done) = retrying(|| self.daemon.unregister(fullname))
             && done.recv_timeout(patience).is_ok()
