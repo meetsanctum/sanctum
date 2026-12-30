@@ -18,7 +18,7 @@ use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{self, Listener};
 
 use crate::api::{self, Facts};
-use crate::discovery::{self, Discovery, Network};
+use crate::discovery::{self, Claimed, Discovery, Network};
 use crate::folders::Folders;
 use crate::groups::{App, AppEvent, Command, Input, Priority, Said, harmless, logged, written};
 use crate::keep::{Kept, Pipes, how};
@@ -185,7 +185,7 @@ impl Manager {
         let facts = Facts {
             host_id,
             started: Instant::now(),
-            state_file: folders.state_file(),
+            claimed: Claimed::new(folders.state_file()),
             discovery: discovery.clone(),
         };
         let timing = settings.timing;

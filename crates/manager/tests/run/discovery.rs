@@ -2,10 +2,9 @@
 //! device listens on, and announcing as a test.
 
 use std::io::Write;
-use std::net::{Ipv4Addr, UdpSocket};
+use std::net::UdpSocket;
 use std::sync::Arc;
 
-use mdns_sd::{ServiceDaemon, ServiceInfo};
 use sanctum_home_network::{HomeNetwork, Options};
 use sanctum_manager::Network;
 use serde_json::{Value, json};
@@ -56,115 +55,6 @@ fn found(data: &Path) -> Value {
         assert!(Instant::now() < deadline, "the network never came");
         thread::sleep(Duration::from_millis(50));
     }
-}
-
-/// A made-up device on a physical subnet, with none of the host's addresses.
-fn device_address() -> Option<Ipv4Addr> {
-    let interfaces = if_addrs::get_if_addrs().unwrap();
-    let physical = |interface: &if_addrs::Interface| {
-        sanctum_platform::network::is_physical(&interface.name, interface.index.unwrap_or(0))
-    };
-    for interface in &interfaces {
-        let if_addrs::IfAddr::V4(v4) = &interface.addr else {
-            continue;
-        };
-        if !interface.is_oper_up()
-            || interface.is_loopback()
-            || v4.ip.is_link_local()
-            || !physical(interface)
-        {
-            continue;
-        }
-        let mask = u32::from(v4.netmask);
-        let subnet = u32::from(v4.ip) & mask;
-        for host in 1..=254u32 {
-            if host & mask != 0 || host == !mask {
-                continue;
-            }
-            let address = Ipv4Addr::from(subnet | host);
-            let excluded = interfaces.iter().any(|interface| {
-                let if_addrs::IfAddr::V4(v4) = &interface.addr else {
-                    return false;
-                };
-                address == v4.ip
-                    || (!interface.is_loopback() && !physical(interface) && {
-                        let mask = u32::from(v4.netmask);
-                        u32::from(address) & mask == u32::from(v4.ip) & mask
-                    })
-            });
-            if !excluded {
-                return Some(address);
-            }
-        }
-    }
-    assert!(std::env::var_os("CI").is_none(), "no physical IPv4 subnet");
-    eprintln!("NOT TESTED: no physical IPv4 subnet for a discovery round");
-    None
-}
-
-/// Takes the test service off the network even when an assertion fails.
-struct Device(ServiceDaemon);
-
-impl Drop for Device {
-    fn drop(&mut self) {
-        let _ = self.0.shutdown();
-    }
-}
-
-#[test]
-fn an_announced_device_reaches_the_core_through_the_manager() {
-    let Some(address) = device_address() else {
-        return;
-    };
-    let folder = Folder::new();
-    let reports = Reports::new(&folder);
-    let port = free_port();
-    let mut settings = on_the_network(&folder, &reports, port);
-    settings.network.as_mut().unwrap().announce = None;
-    let manager = Running::start(&settings);
-    let _running = reports.all(["core", "group", "group"]);
-    let data = folder.data();
-    found(&data);
-    let device = Device(ServiceDaemon::new_with_port(port).unwrap());
-    let info = ServiceInfo::new(
-        &format!("{TEST_SERVICE}.local."),
-        "Sanctum test device",
-        "test-device.local.",
-        address.to_string().as_str(),
-        4997,
-        &[("id", "test-device-0001")][..],
-    )
-    .unwrap();
-    device.0.register(info).unwrap();
-
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let sighting = loop {
-        let (status, answer) = ask(&data, "GET", QUESTION, "");
-        assert_eq!(status, 200, "{answer}");
-        if let Some(sighting) = answer["found"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|sighting| sighting["name"] == "Sanctum test device")
-        {
-            break sighting.clone();
-        }
-        assert!(Instant::now() < deadline, "no device sighting: {answer}");
-        thread::sleep(Duration::from_millis(100));
-    };
-
-    assert_eq!(
-        sighting,
-        json!({
-            "service": TEST_SERVICE,
-            "name": "Sanctum test device",
-            "host": "test-device.local",
-            "addresses": [address.to_string()],
-            "port": 4997,
-            "txt": { "id": "test-device-0001" },
-        })
-    );
-    manager.stop();
 }
 
 #[test]

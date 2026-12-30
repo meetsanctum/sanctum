@@ -9,6 +9,11 @@ use super::*;
 
 const SOON: Duration = Duration::from_secs(10);
 const HOME: &str = "test-home-0001";
+/// What the stand-in network answers: one device found.
+const ANSWER: &str = concat!(
+    r#"{"after":"run:1","full":true,"found":[{"service":"_hap._tcp","name":"A device","#,
+    r#""host":"device.local","addresses":["192.0.2.7"],"port":80,"txt":{"id":"1"}}],"lost":[]}"#,
+);
 
 /// What a stand-in for the home's network was asked and told.
 #[derive(Default)]
@@ -24,7 +29,7 @@ impl Looking for Fake {
     fn answer(&self, after: Option<&str>, services: &[String]) -> String {
         let question = (after.map(str::to_owned), services.to_vec());
         self.0.asked.lock().unwrap().push(question);
-        r#"{"after":"run:1","full":true,"found":[],"lost":[]}"#.into()
+        ANSWER.into()
     }
 
     fn report(&self, claimed: bool, home_id: Option<&str>) {
@@ -56,6 +61,22 @@ impl Drop for StateFile {
     }
 }
 
+/// A log, and the lines said to it.
+fn listening() -> (Log, Arc<Mutex<Vec<String>>>) {
+    let said = Arc::new(Mutex::new(Vec::new()));
+    let lines = Arc::clone(&said);
+    let log: Log = Arc::new(move |line: &str| lines.lock().unwrap().push(line.to_owned()));
+    (log, said)
+}
+
+fn wait_until(what: &str, is: impl Fn() -> bool) {
+    let deadline = Instant::now() + SOON;
+    while !is() {
+        assert!(Instant::now() < deadline, "{what}");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// A discovery whose network the test hands over, or refuses, each time it is
 /// tried.
 struct Tried {
@@ -70,11 +91,7 @@ struct Tried {
 
 impl Tried {
     fn new(state_file: &Path) -> Self {
-        let said = Arc::new(Mutex::new(Vec::new()));
-        let log: Log = {
-            let said = Arc::clone(&said);
-            Arc::new(move |line: &str| said.lock().unwrap().push(line.to_owned()))
-        };
+        let (log, said) = listening();
         let discovery = Discovery::new(state::home(state_file).unwrap(), log);
         let (next, outcomes) = mpsc::channel();
         let (tried, tries) = mpsc::channel();
@@ -106,16 +123,16 @@ impl Tried {
     /// Hands the network over and waits until it is taken.
     fn hand_over(&self) {
         self.next.send(true).unwrap();
-        let deadline = Instant::now() + SOON;
-        while self.discovery.shared.lock().network.is_none() {
-            assert!(Instant::now() < deadline, "the network was not taken");
-            thread::sleep(Duration::from_millis(1));
-        }
+        wait_until("the network was not taken", || {
+            self.discovery.shared.lock().network.is_some()
+        });
     }
 
     fn report(&self, state_file: &Path, claimed: bool) -> u16 {
         let body = json!({ "claimed": claimed, "homeId": HOME }).to_string();
-        super::claimed(state_file, Some(&*self.discovery), body.as_bytes()).status
+        Claimed::new(state_file.into())
+            .put(Some(&*self.discovery), body.as_bytes())
+            .status
     }
 
     fn ask(&self, query: &str) -> thread::JoinHandle<Response> {
@@ -125,11 +142,9 @@ impl Tried {
     }
 
     fn wait_for_asking(&self, count: usize) {
-        let deadline = Instant::now() + SOON;
-        while self.discovery.shared.lock().asking != count {
-            assert!(Instant::now() < deadline, "not {count} asking");
-            thread::sleep(Duration::from_millis(1));
-        }
+        wait_until("not as many asking", || {
+            self.discovery.shared.lock().asking == count
+        });
     }
 
     /// Stops, while a try may be waiting to hear how it went.
@@ -201,7 +216,8 @@ fn it_tries_until_the_network_is_there_and_says_why_once() {
 
     tried.hand_over();
 
-    assert_eq!(body(waiting.join().unwrap())["after"], "run:1");
+    // What the network found reaches the core as the network wrote it.
+    assert_eq!(waiting.join().unwrap().body.as_deref(), Some(ANSWER));
     assert_eq!(
         *tried.told.reports.lock().unwrap(),
         [(true, Some(HOME.to_owned()))]
@@ -210,10 +226,9 @@ fn it_tries_until_the_network_is_there_and_says_why_once() {
         *tried.told.asked.lock().unwrap(),
         [(Some("not-yet".to_owned()), vec!["_hap._tcp".to_owned()])]
     );
-    let deadline = Instant::now() + SOON;
-    while tried.said.lock().unwrap().len() < 2 && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(1));
-    }
+    wait_until("it did not say it started", || {
+        tried.said.lock().unwrap().len() == 2
+    });
     assert_eq!(
         *tried.said.lock().unwrap(),
         [
@@ -224,6 +239,32 @@ fn it_tries_until_the_network_is_there_and_says_why_once() {
     let told = Arc::clone(&tried.told);
     tried.stop();
     assert!(told.stopped.load(Ordering::SeqCst));
+}
+
+#[test]
+fn a_panic_while_the_network_starts_is_a_failed_start() {
+    let (log, said) = listening();
+    let discovery = Discovery::<Fake>::new((false, None), log);
+    let wait = Duration::from_millis(1);
+    let mut tries = 0;
+
+    discovery
+        .start(wait, wait, move |_, _| {
+            tries += 1;
+            assert!(tries > 2, "on purpose");
+            Ok(Fake(Arc::default()))
+        })
+        .unwrap();
+
+    wait_until("it was not tried again", || said.lock().unwrap().len() == 2);
+    assert!(discovery.shared.lock().network.is_some());
+    assert_eq!(
+        *said.lock().unwrap(),
+        [
+            "mDNS: can't start, trying again until it does: starting it panicked",
+            "mDNS: started"
+        ]
+    );
 }
 
 #[test]
@@ -266,10 +307,9 @@ fn questions_past_the_few_that_may_wait_are_turned_away() {
 }
 
 #[test]
-fn a_report_that_cant_be_taken_or_kept_is_refused() {
+fn a_report_that_cant_be_taken_is_refused() {
     let file = StateFile::new();
-    let report =
-        |file: &Path, body: &str| super::claimed::<Fake>(file, None, body.as_bytes()).status;
+    let claimed = Claimed::new(file.0.clone());
     for body in [
         "",
         "claimed",
@@ -279,14 +319,38 @@ fn a_report_that_cant_be_taken_or_kept_is_refused() {
         r#"{"claimed": true, "homeId": "short"}"#,
         r#"{"claimed": true, "homeId": "test home 0001"}"#,
     ] {
-        assert_eq!(report(&file.0, body), 400, "{body}");
+        let status = claimed.put::<Fake>(None, body.as_bytes()).status;
+        assert_eq!(status, 400, "{body}");
     }
     assert!(!file.0.exists());
+}
 
-    let nowhere = file.0.join("manager.json");
-    fs::write(&file.0, "{}").unwrap();
+#[test]
+fn a_report_that_cant_be_kept_is_refused_and_said_once_until_one_is() {
+    let file = StateFile::new();
+    // A file where the folder of the manager's file should be.
+    let folder = file.0.with_file_name("in-the-way");
+    fs::write(&folder, "").unwrap();
+    let (log, said) = listening();
+    let claimed = Claimed {
+        log,
+        ..Claimed::new(folder.join("manager.json"))
+    };
     let body = r#"{"claimed": false, "homeId": "test-home-0001"}"#;
-    assert_eq!(report(&nowhere, body), 503);
+    let put = || claimed.put::<Fake>(None, body.as_bytes()).status;
+
+    assert_eq!([put(), put()], [503, 503]);
+    fs::remove_file(&folder).unwrap();
+    fs::create_dir(&folder).unwrap();
+    assert_eq!([put(), put()], [204, 204]);
+
+    let said = said.lock().unwrap();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].starts_with("can't keep what the core reports of the home: "),
+        "{said:?}"
+    );
+    assert_eq!(said[1], "what the core reports of the home is kept again");
 }
 
 #[test]

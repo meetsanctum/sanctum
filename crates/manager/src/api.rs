@@ -2,14 +2,13 @@
 //! updates, and says so: each answer is in the shape the core checks it
 //! against. A request not named here answers 404.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
 use sanctum_platform::host;
 use serde_json::{Value, json};
 
-use crate::discovery::{self, Discovery};
+use crate::discovery::{Claimed, Discovery};
 use crate::server::{Request, Response};
 
 /// There is nothing newer to go to: it runs what was built from source.
@@ -20,8 +19,8 @@ pub struct Facts {
     /// The id apps paired with this Sanctum know it by.
     pub host_id: String,
     pub started: Instant,
-    /// The manager's own file.
-    pub state_file: PathBuf,
+    /// What the core reports of the home.
+    pub claimed: Claimed,
     /// The home's network, unless the manager is told to leave it alone.
     pub discovery: Option<Arc<Discovery>>,
 }
@@ -61,9 +60,7 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
             Some(discovery) => discovery.sightings(&request.query),
             None => Response::error(503, "This manager doesn't look for devices"),
         },
-        ("PUT", ["api", "claimed"]) => {
-            discovery::claimed(&facts.state_file, facts.discovery.as_deref(), &request.body)
-        }
+        ("PUT", ["api", "claimed"]) => facts.claimed.put(facts.discovery.as_deref(), &request.body),
         ("PUT", ["api", "displays"]) => Response::json(
             503,
             json!({ "error": "This host serves no wall displays", "code": "unavailable" }),
@@ -124,6 +121,7 @@ fn status() -> Value {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::time::Duration;
 
     use super::*;
@@ -134,7 +132,7 @@ mod tests {
                 host_id: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73".into(),
                 started: Instant::now() - Duration::from_secs(3),
                 // Never written: no test here reports anything it takes.
-                state_file: PathBuf::new(),
+                claimed: Claimed::new(PathBuf::new()),
                 discovery: None,
             },
             &Request {

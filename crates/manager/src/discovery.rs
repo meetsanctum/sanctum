@@ -7,7 +7,9 @@
 mod tests;
 
 use std::io;
-use std::path::Path;
+use std::panic::{self, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -118,7 +120,7 @@ pub fn begin(
         };
         say!("mDNS: not announcing the home{why}");
     }
-    let log: Log = Arc::new(|what: &str| say!("{what}"));
+    let log = said();
     let discovery = Discovery::new(state::home(state_file)?, log.clone());
     let core_port = settings.port.unwrap_or(CORE_PORT);
     let host_id = host_id.to_owned();
@@ -139,6 +141,11 @@ pub fn begin(
         },
     )?;
     Ok(Some(Arc::new(discovery)))
+}
+
+/// Says what the manager's parts hand it.
+fn said() -> Log {
+    Arc::new(|what: &str| say!("{what}"))
 }
 
 /// What the home is announced as, under `service`.
@@ -206,7 +213,12 @@ impl<N: Looking> Discovery<N> {
                     }
                     (inner.claimed, inner.home_id.clone())
                 };
-                match network(claimed, home_id.as_deref()) {
+                // A panic is a failed start like any other, tried again: it
+                // must not end the manager, as one of a later worker doesn't.
+                let started =
+                    panic::catch_unwind(AssertUnwindSafe(|| network(claimed, home_id.as_deref())))
+                        .unwrap_or_else(|_| Err("starting it panicked".into()));
+                match started {
                     Ok(found) => {
                         let mut inner = shared.lock();
                         if !inner.stopping {
@@ -326,25 +338,48 @@ impl<N: Looking> Drop for Discovery<N> {
     }
 }
 
-/// Answers `PUT /api/claimed`: what only the core knows of the home is kept in
-/// the file at `state_file`, so that it is announced right after a restart,
-/// and announced. The core says it again until it is taken.
-pub fn claimed<N: Looking>(
-    state_file: &Path,
-    discovery: Option<&Discovery<N>>,
-    body: &[u8],
-) -> Response {
-    let Some((claimed, home_id)) = reported(body) else {
-        return Response::error(400, "Invalid claimed state");
-    };
-    if let Err(error) = state::keep_home(state_file, claimed, &home_id) {
-        say!("can't keep what the core reports of the home: {error}");
-        return Response::error(503, "The report couldn't be kept");
+/// What only the core knows of the home, as it reports it: kept in the
+/// manager's file, so that it is announced right after a restart.
+pub struct Claimed {
+    file: PathBuf,
+    log: Log,
+    /// Whether the last report couldn't be kept, which has been said.
+    failing: AtomicBool,
+}
+
+impl Claimed {
+    /// Keeps reports in the file at `file`.
+    pub fn new(file: PathBuf) -> Self {
+        Self {
+            file,
+            log: said(),
+            failing: AtomicBool::new(false),
+        }
     }
-    if let Some(discovery) = discovery {
-        discovery.report(claimed, &home_id);
+
+    /// Answers `PUT /api/claimed`: the report is kept and announced. The core
+    /// says it again until it is taken.
+    pub fn put<N: Looking>(&self, discovery: Option<&Discovery<N>>, body: &[u8]) -> Response {
+        let Some((claimed, home_id)) = reported(body) else {
+            return Response::error(400, "Invalid claimed state");
+        };
+        if let Err(error) = state::keep_home(&self.file, claimed, &home_id) {
+            // The core asks again for as long as this goes on.
+            if !self.failing.swap(true, Ordering::SeqCst) {
+                (self.log)(&format!(
+                    "can't keep what the core reports of the home: {error}"
+                ));
+            }
+            return Response::error(503, "The report couldn't be kept");
+        }
+        if self.failing.swap(false, Ordering::SeqCst) {
+            (self.log)("what the core reports of the home is kept again");
+        }
+        if let Some(discovery) = discovery {
+            discovery.report(claimed, &home_id);
+        }
+        Response::empty()
     }
-    Response::empty()
 }
 
 /// Whether the host is claimed and the home's id, as a report says.
