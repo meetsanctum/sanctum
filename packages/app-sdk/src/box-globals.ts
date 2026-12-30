@@ -1,4 +1,5 @@
 import { box } from "./box-host.js";
+import { addLanguages } from "./box-intl.js";
 import {
   currentCall,
   FollowingPromise,
@@ -49,3 +50,4 @@ Object.assign(globalThis, {
   URL: BoxURL,
   AbortController: BoxAbortController,
 });
+addLanguages();

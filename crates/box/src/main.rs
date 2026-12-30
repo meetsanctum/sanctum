@@ -18,6 +18,7 @@ mod limits;
 mod output;
 mod protocol;
 mod sealed;
+mod zones;
 
 use std::io;
 use std::process::{self, ExitCode};

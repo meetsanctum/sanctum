@@ -17,9 +17,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { buildBox } from "../../../packages/app-sdk/dist/box-build.js";
+import { answers } from "../../../packages/app-sdk/test/intl-cases.ts";
 import { emptyHome } from "../../../packages/app-testkit/dist/box.js";
 import { createCorePeer } from "../../../packages/app-testkit/dist/core-peer.js";
 
@@ -102,16 +104,7 @@ async function run(
   };
 }
 
-// How far each gets with an empty database. Moods and Weather work out times
-// with Intl, which the engine doesn't have.
-const apps = {
-  energy: { ok: true },
-  moods: { ok: false, message: "Intl is not defined" },
-  "natural-light": { ok: true },
-  weather: { ok: false, message: "Intl is not defined" },
-};
-
-for (const [name, started] of Object.entries(apps)) {
+for (const name of ["energy", "moods", "natural-light", "weather"]) {
   const packageDir = join(root, "catalog/apps", name);
   const read = () => readFile(join(packageDir, "dist/box.js"), "utf8");
 
@@ -128,14 +121,14 @@ for (const [name, started] of Object.entries(apps)) {
     assert.deepEqual(box.core.violations, []);
   });
 
-  test(`${name} gets ready and goes as far as it can`, async (t) => {
+  test(`${name} gets ready and starts with an empty database`, async (t) => {
     const box = await run(t, {
       packageDir,
       bundle: await read(),
       before: forgetfulDatabase,
     });
     assert.deepEqual(await box.prepared(), { ready: true });
-    assert.deepEqual(await box.start(), started);
+    assert.deepEqual(await box.start(), { ok: true });
     await box.core.beat();
     assert.deepEqual(await box.stop(2_000), { code: 0, reason: "Stopped" });
     assert.deepEqual(box.core.violations, []);
@@ -143,13 +136,32 @@ for (const [name, started] of Object.entries(apps)) {
   });
 }
 
-async function testBundle(t) {
+async function testBundle(t, entry = "index.ts") {
   const folder = await mkdtemp(join(tmpdir(), "box-build-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const outfile = join(folder, "box.js");
-  await buildBox(testApp, { entry: "index.ts", outfile });
+  await buildBox(testApp, { entry, outfile });
   return readFile(outfile, "utf8");
 }
+
+test("dates, numbers, lists and names' order are as Node writes them", async (t) => {
+  const box = await run(t, {
+    packageDir: testApp,
+    bundle: await testBundle(t, "languages.ts"),
+    before: forgetfulDatabase,
+  });
+  assert.deepEqual(await box.prepared(), { ready: true });
+  const started = await Promise.race([box.start(), box.ended]);
+  assert.deepEqual(started, { ok: true });
+  while (box.logs.at(-1) !== "done") {
+    const over = await Promise.race([box.ended, delay(20)]);
+    assert.equal(over, undefined);
+  }
+  const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
+  let asked = 0;
+  for (const answer of answers(Intl)) assert.equal(answered[asked++], answer);
+  assert.equal(asked, answered.length);
+});
 
 const waits = [
   "await",

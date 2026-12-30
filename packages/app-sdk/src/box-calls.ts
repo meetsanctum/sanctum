@@ -161,6 +161,13 @@ export type BoxCalls = {
   /** Bytes that aren't UTF-8 decode as replacement characters. */
   decodeUtf8(bytes: Uint8Array): string;
 
+  /**
+   * The seconds east of UTC in an IANA time zone at a moment in ms, or null for
+   * a zone it doesn't know. The rules come with the program, not from the
+   * system, so every host answers alike.
+   */
+  zoneOffset(timeZone: string, at: number): number | null;
+
   /** `url` against `base`, as the URL Standard parses it, or null. */
   parseUrl(url: string, base?: string): BoxUrl | null;
 };

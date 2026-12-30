@@ -16,6 +16,7 @@ use crate::inbox::Inbox;
 use crate::limits;
 use crate::output::BoxOutput;
 use crate::protocol::Start;
+use crate::zones;
 
 /// How much is hashed between two looks at the clock.
 const HASHED_AT_ONCE: usize = 1024 * 1024;
@@ -429,6 +430,14 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
             };
             host.answer = answer;
             Ok(host.answer.len() as i32)
+        },
+    )?;
+    linker.func_wrap(
+        BOX,
+        "zone_offset",
+        |mut call: Call, at: u32, length: u32, ms: f64| {
+            let (memory, _) = parts(&mut call)?;
+            Ok(zones::offset(read(memory, at, length)?, ms).unwrap_or(i32::MIN))
         },
     )?;
     linker.func_wrap(BOX, "now", || {
