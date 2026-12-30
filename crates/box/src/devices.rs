@@ -639,6 +639,31 @@ mod tests {
         devices.finish(Instant::now() + SOON);
     }
 
+    /// Event delivery stays paused until the permission change has returned.
+    #[test]
+    fn a_busy_box_never_gets_what_waited_for_it() {
+        let (listener, port, inbox, devices) = device();
+        devices.connect(1, b"127.0.0.1", port.into()).unwrap();
+        let (mut socket, _) = listener.accept().unwrap();
+        assert_eq!(next(&inbox), Next::Event(Event::Connected(1)));
+        assert!(devices.opened(1));
+        socket.set_write_timeout(Some(SOON)).unwrap();
+        socket.write_all(&[7; 40_000]).unwrap();
+        // Wait for a read to be queued, without taking it from the inbox.
+        let until = Instant::now() + SOON;
+        while devices.lock().links.get(&1).unwrap().queued == 0 {
+            assert!(Instant::now() < until, "no bytes waited for the box");
+            thread::yield_now();
+        }
+        devices.change_reach(reach(1, &[])).unwrap();
+        assert!(!devices.took(1));
+        let refusal = format!("The app may not reach 127.0.0.1:{port}");
+        assert_eq!(next(&inbox), Next::Event(Event::Closed(1, Some(refusal))));
+        assert_eq!(inbox.next(Some(Instant::now())), Next::Due);
+        assert!(devices.closed(1));
+        devices.finish(Instant::now() + SOON);
+    }
+
     #[test]
     fn a_panic_leaves_no_connection_and_tells_the_box() {
         let (listener, port, inbox, devices) = device();

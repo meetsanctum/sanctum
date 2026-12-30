@@ -357,8 +357,10 @@ export class BoxWebSocket {
   }
 
   #agreeToClose(payload: Uint8Array) {
-    const code =
-      payload.length === 0 ? 1005 : (payload[0]! << 8) | (payload[1] ?? 0);
+    if (payload.length === 1) {
+      throw new Broken("The device closed it with half a code");
+    }
+    const code = payload.length === 0 ? 1005 : (payload[0]! << 8) | payload[1]!;
     // Those a device may send: 1005, 1006 and 1015 are never sent.
     const isKnown =
       (code >= 1000 && code <= 1014 && ![1004, 1005, 1006].includes(code)) ||

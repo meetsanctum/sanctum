@@ -52,8 +52,15 @@ pub fn is_device(address: Ipv4Addr) -> bool {
     let Ok(interfaces) = if_addrs::get_if_addrs() else {
         return false;
     };
+    is_device_on(
+        address,
+        interfaces.into_iter().map(|interface| interface.addr),
+    )
+}
+
+fn is_device_on(address: Ipv4Addr, interfaces: impl IntoIterator<Item = IfAddr>) -> bool {
     names_a_device(address)
-        && interfaces.iter().all(|interface| match &interface.addr {
+        && interfaces.into_iter().all(|interface| match interface {
             IfAddr::V4(own) => !is_taken(address, own.ip, own.netmask),
             IfAddr::V6(_) => true,
         })
@@ -193,11 +200,26 @@ mod tests {
         ] {
             assert!(!is_device(address(never)), "{never}");
         }
-        assert!(names_a_device(address("192.168.1.20")));
         for interface in if_addrs::get_if_addrs().unwrap() {
             if let IfAddr::V4(own) = interface.addr {
                 assert!(!is_device(own.ip), "{}", own.ip);
             }
+        }
+    }
+
+    #[test]
+    fn devices_on_and_beyond_this_computers_network_are_allowed() {
+        let own = IfAddr::V4(if_addrs::Ifv4Addr {
+            ip: address("192.168.1.5"),
+            netmask: address("255.255.255.0"),
+            prefixlen: 24,
+            broadcast: Some(address("192.168.1.255")),
+        });
+        for allowed in ["192.168.1.20", "192.168.2.20", "192.168.2.255"] {
+            assert!(is_device_on(address(allowed), [own.clone()]), "{allowed}");
+        }
+        for denied in ["192.168.1.5", "192.168.1.0", "192.168.1.255", "127.0.0.1"] {
+            assert!(!is_device_on(address(denied), [own.clone()]), "{denied}");
         }
     }
 

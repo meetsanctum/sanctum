@@ -113,7 +113,7 @@ fn a_connection_carries_bytes_both_ways() {
     let device = Device::new();
     let mut program = with(
         &device,
-        "if (event.type === 'data') { box.write(to, event.bytes); box.write(to, event.bytes); }
+        "if (event.type === 'data') box.write(to, event.bytes);
          else say(event);
          if (event.type === 'connected') box.write(to, box.encodeUtf8('hello'));",
     );
@@ -126,9 +126,9 @@ fn a_connection_carries_bytes_both_ways() {
     stream.read_exact(&mut hello).unwrap();
     assert_eq!(&hello, b"hello");
     stream.write_all(&[0, 255, 128]).unwrap();
-    let mut echo = [0; 6];
+    let mut echo = [0; 3];
     stream.read_exact(&mut echo).unwrap();
-    assert_eq!(echo, [0, 255, 128, 0, 255, 128]);
+    assert_eq!(echo, [0, 255, 128]);
     drop(stream);
     assert_eq!(
         program.answer(),
@@ -381,25 +381,6 @@ fn a_connection_the_app_had_closed_is_cut_too() {
     program.reach(APP, &reach(2, &[]));
     assert_eq!((program.reaches(APP), program.reaches(APP)), (1, 2));
     nothing_more_comes(&mut stream);
-}
-
-/// What had arrived and waited for the box is as gone as the rest.
-#[test]
-fn a_busy_box_never_gets_what_waited_for_it() {
-    let device = Device::new();
-    let mut program = with(
-        &device,
-        "if (event.type === 'connected') {
-           say('busy'); const until = Date.now() + 500; while (Date.now() < until);
-         } else say(event.type);",
-    );
-    let mut stream = device.accept();
-    assert_eq!(program.answer(), "busy");
-    stream.write_all(&[7; 40_000]).unwrap();
-    thread::sleep(Duration::from_millis(100));
-    program.reach(APP, &reach(2, &[]));
-    assert_eq!((program.reaches(APP), program.reaches(APP)), (1, 2));
-    assert_eq!(program.answer(), "closed");
 }
 
 /// An app that never rests: it opens connections as fast as it can and sends

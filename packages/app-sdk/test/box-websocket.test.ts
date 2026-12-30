@@ -281,6 +281,7 @@ describe("a box's open WebSocket", () => {
     ["a ping that is too long", 1002, [0x89, 126, 0, 126]],
     ["text that isn't UTF-8", 1007, [0x81, 1, 0xff]],
     ["half a code to close with", 1002, [0x88, 1, 3]],
+    ["half a code that would otherwise be accepted", 1002, [0x88, 1, 0x0c]],
     ["a code nobody may send", 1002, [0x88, 2, 3, 0xee]],
   ])("ends on %s", (_what, code, bytes) => {
     const { socket, events } = open();
