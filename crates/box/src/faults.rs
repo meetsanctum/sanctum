@@ -19,6 +19,7 @@ pub enum Use {
     Cut,
     Sync,
     Delete,
+    SyncFolder,
 }
 
 /// The use that fails, counted from now, and how. Then what it was.
@@ -41,6 +42,7 @@ pub fn at(data: Option<&Path>, what: Use) -> io::Result<()> {
     }
     if fault.left == 0 {
         fault.hit = Some(what);
+        crate::crashes::add(data, Step::Failed);
         return Err(fault.error.into());
     }
     fault.left -= 1;
@@ -79,7 +81,7 @@ fn a_disk_that_fails_once_is_told_and_loses_nothing() {
     let work = package(&folder, "work", WORK);
     let look = package(&folder, "look", LOOK);
     let next = AtomicUsize::new(0);
-    let counts = Mutex::new([0; 5]);
+    let counts = Mutex::new([0; 6]);
     thread::scope(|scope| {
         for worker in 0..thread::available_parallelism().map_or(4, |cores| cores.get().min(8)) {
             let (work, look, folder) = (&work, &look, &folder);
@@ -130,11 +132,12 @@ fn a_disk_that_fails_once_is_told_and_loses_nothing() {
                     }
                     // Whatever comes after a failed sync isn't saved, and no
                     // sync says it is.
-                    if hit == Use::Sync {
-                        let failed = steps.iter().position(
-                            |step| matches!(step, Step::Said(line) if line.starts_with("failed")),
-                        );
-                        let after = failed.map_or(&[][..], |at| &steps[at..]);
+                    if matches!(hit, Use::Sync | Use::SyncFolder) {
+                        let failed = steps
+                            .iter()
+                            .position(|step| matches!(step, Step::Failed))
+                            .unwrap();
+                        let after = &steps[failed..];
                         assert_eq!(last(after, "synced"), 0, "{what}");
                     }
 
@@ -151,9 +154,10 @@ fn a_disk_that_fails_once_is_told_and_loses_nothing() {
         }
     });
     let counts = counts.into_inner().unwrap();
-    println!("Failed reads, writes, cuts, syncs and deletes: {counts:?}");
+    println!("Failed reads, writes, cuts, syncs, deletes and folder syncs: {counts:?}");
     assert!(counts[Use::Read as usize] > 5 && counts[Use::Write as usize] > 50);
     assert!(counts[Use::Sync as usize] > 5);
     assert!(counts[Use::Cut as usize] > 0 && counts[Use::Delete as usize] > 0);
+    assert!(counts[Use::SyncFolder as usize] > 0);
     let _ = fs::remove_dir_all(folder);
 }

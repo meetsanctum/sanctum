@@ -76,6 +76,23 @@ fn rows_go_in_and_come_back() {
 }
 
 #[test]
+fn get_reports_a_commit_that_fails_after_its_first_row() {
+    let tables = "CREATE TABLE parents (id INTEGER PRIMARY KEY);--> statement-breakpoint
+        CREATE TABLE children (parent INTEGER REFERENCES parents(id) DEFERRABLE INITIALLY DEFERRED);";
+    assert_eq!(
+        evaluate_with(
+            "const failed = caught(() => q('INSERT INTO children VALUES (1) RETURNING parent', [], 'get'));
+             const after = q('SELECT * FROM children');
+             q('INSERT INTO parents VALUES (1)');
+             return [failed, after, q('INSERT INTO children VALUES (1) RETURNING parent', [], 'get')];",
+            &[tables],
+            64,
+        ),
+        json!(["FOREIGN KEY constraint failed", [], [1]])
+    );
+}
+
+#[test]
 fn only_what_an_app_may_run_runs() {
     let refused = [
         // Another file.

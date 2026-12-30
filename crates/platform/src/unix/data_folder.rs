@@ -31,3 +31,7 @@ pub fn create(path: &Path) -> io::Result<()> {
     }
     fs::set_permissions(path, Permissions::from_mode(0o700))
 }
+
+pub fn sync(path: &Path) -> io::Result<()> {
+    fs::File::open(path)?.sync_all()
+}

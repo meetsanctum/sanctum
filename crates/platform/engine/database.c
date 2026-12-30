@@ -459,7 +459,10 @@ CALL(query) {
     if (!bind(ctx, statement, i + 1, values[i])) goto out;
   result = answered(ctx, statement, method);
 out:
-  sqlite3_finalize(statement);
+  if (sqlite3_finalize(statement) != SQLITE_OK && !JS_IsException(result)) {
+    JS_FreeValue(ctx, result);
+    result = failed(ctx);
+  }
   while (taken > 0) JS_FreeValue(ctx, values[--taken]);
   js_free(ctx, values);
   JS_FreeCString(ctx, sql);

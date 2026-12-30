@@ -4,16 +4,17 @@
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Instant;
 
-use sanctum_platform::database_lock;
+use sanctum_platform::{data_folder, database_lock};
 use sha2::{Digest, Sha256};
 use wasmtime::{Caller, Linker, Result};
 
 use crate::calls::{BOX, Host, parts, read, room};
 #[cfg(test)]
 use crate::crashes::Step;
+use crate::ending::Ending;
 #[cfg(test)]
 use crate::faults::Use;
 use crate::limits;
@@ -36,8 +37,8 @@ pub struct Database {
     /// Its path, and the bytes the database may take without its log.
     place: Option<(PathBuf, u64)>,
     files: [Option<Open>; 3],
-    /// The most bytes each file may have.
-    most: [u64; 3],
+    /// The most bytes each file may have, fixed before the box writes any.
+    most: Option<[u64; 3]>,
     /// A sync failed. The system may forget what it couldn't write and call the
     /// next one done, so this box changes nothing any more.
     has_failed: bool,
@@ -106,15 +107,23 @@ impl Database {
         })?;
         // Only now: until then another program may have been at work on it.
         data.size = data.file.metadata().map_err(failed)?.len();
-        let had = data.size;
-        let waits = self.size(LOG as u32).unwrap_or(0);
-        // What the database had, and what waits in its log, always fits, also
-        // under a limit that is lower by now. And the log always takes one
-        // transaction that changes every page: a full database has to let go
-        // of rows, and a migration may write a table anew.
-        let pages = limit.max(had).div_ceil(limits::PAGE);
-        let log = pages * (limits::PAGE + limits::PAGE_HEAD) + limits::LOG_WAITS;
-        self.most = [limit.max(had + waits), log, limit];
+        if self.most.is_none() {
+            let had = data.size;
+            let waits = self.size(LOG as u32).unwrap_or(0);
+            let journal = self.size(2).unwrap_or(0);
+            // What was there before this box wrote anything fits, also under
+            // a lower limit. The log takes one transaction over every page.
+            // Reopening never turns the box's own writes into more allowance.
+            let pages = limit.max(had).div_ceil(limits::PAGE);
+            let log = pages
+                .saturating_mul(limits::PAGE + limits::PAGE_HEAD)
+                .saturating_add(limits::LOG_WAITS);
+            self.most = Some([
+                limit.max(had.saturating_add(waits)),
+                log.max(waits),
+                limit.max(journal),
+            ]);
+        }
         Ok((limit / 1024) as i32)
     }
 
@@ -179,10 +188,12 @@ impl Database {
     fn write(&mut self, file: u32, bytes: &[u8], at: u64) -> io::Result<()> {
         self.may_change()?;
         let end = at.saturating_add(bytes.len() as u64);
-        let most = self.most.get(file as usize).copied().unwrap_or(0);
-        let open = self.get(file)?;
-        // One that was larger to begin with may keep its size.
-        if end > most.max(open.size) {
+        let most = self
+            .most
+            .and_then(|most| most.get(file as usize).copied())
+            .unwrap_or(0);
+        self.get(file)?;
+        if end > most {
             return Err(ErrorKind::QuotaExceeded.into());
         }
         #[cfg(test)]
@@ -234,11 +245,12 @@ impl Database {
             self.has_failed = true;
             return Err(error);
         }
-        let is_new = std::mem::take(&mut open.is_new);
+        let is_new = open.is_new;
         #[cfg(test)]
         self.keep(Step::Synced(file as usize));
         if is_new {
-            self.sync_folder();
+            self.sync_folder()?;
+            self.get(file)?.is_new = false;
         }
         Ok(())
     }
@@ -254,21 +266,31 @@ impl Database {
         fs::remove_file(self.path(file)?)?;
         #[cfg(test)]
         self.keep(Step::Deleted(file));
-        self.sync_folder();
-        Ok(())
+        self.sync_folder()
     }
 
     /// Puts a file's coming or going on the disk. Not every system can, and one
     /// that can't does so by itself.
-    fn sync_folder(&self) {
-        let folder = self.place.as_ref().and_then(|(path, _)| path.parent());
-        let synced = folder.map(|folder| File::open(folder)?.sync_all());
+    fn sync_folder(&mut self) -> io::Result<()> {
         #[cfg(test)]
-        if let Some(Ok(())) = synced {
-            self.keep(Step::SyncedFolder);
-        }
+        let fault = self.may_fail(Use::SyncFolder);
         #[cfg(not(test))]
-        let _ = synced;
+        let fault = Ok(());
+        let synced = fault.and_then(|()| {
+            let folder = self
+                .place
+                .as_ref()
+                .and_then(|(path, _)| path.parent())
+                .ok_or(ErrorKind::NotFound)?;
+            data_folder::sync(folder)
+        });
+        if let Err(error) = synced {
+            self.has_failed = true;
+            return Err(error);
+        }
+        #[cfg(test)]
+        self.keep(Step::SyncedFolder);
+        Ok(())
     }
 }
 
@@ -295,7 +317,7 @@ fn answer(host: &mut Host, text: Result<Vec<u8>, String>) -> i32 {
 
 /// The migrations in a folder of the package, as Drizzle Kit writes them: a
 /// journal that names them in order, and a file of statements for each.
-fn migrations(package: &Path, folder: &str) -> Result<Vec<u8>, String> {
+fn migrations(host: &Host, folder: &str) -> Result<Vec<u8>, Ending> {
     #[derive(serde::Deserialize)]
     struct Journal {
         entries: Vec<Entry>,
@@ -305,19 +327,20 @@ fn migrations(package: &Path, folder: &str) -> Result<Vec<u8>, String> {
         when: u64,
         tag: String,
     }
-    let read = |name: &str, limit| {
-        package::read(package, &format!("{folder}/{name}"), limit).map_err(|ending| ending.reason)
-    };
+    host.check_time()?;
+    let read =
+        |name: &str, limit| package::read(&host.app.package, &format!("{folder}/{name}"), limit);
     let journal = read("meta/_journal.json", limits::MIGRATIONS_BYTES)?;
     let journal: Journal = serde_json::from_slice(&journal)
-        .map_err(|error| format!("Its {folder}/meta/_journal.json: {error}"))?;
+        .map_err(|error| Ending::failed(format!("Its {folder}/meta/_journal.json: {error}")))?;
     let mut all = Vec::new();
     for Entry { when, tag } in journal.entries {
+        host.check_time()?;
         let left = limits::MIGRATIONS_BYTES.saturating_sub(all.len() as u64);
         let sql = String::from_utf8(read(&format!("{tag}.sql"), left)?)
             .ok()
             .filter(|sql| !sql.contains('\0'))
-            .ok_or_else(|| format!("Its {folder}/{tag}.sql isn't text"))?;
+            .ok_or_else(|| Ending::failed(format!("Its {folder}/{tag}.sql isn't text")))?;
         let hash: String = Sha256::digest(&sql)
             .iter()
             .map(|byte| format!("{byte:02x}"))
@@ -367,8 +390,11 @@ pub fn link(linker: &mut Linker<Host>) -> Result<()> {
             Err("The name of its migrations' folder is over 1 KB".into())
         } else {
             let folder = String::from_utf8_lossy(read(memory, at, length)?);
-            migrations(&host.app.package, &folder)
+            migrations(host, &folder).map_err(|ending| ending.reason)
         };
+        // Package errors are returned to JavaScript; a deadline or stop ends
+        // the box even when the app catches errors from opening its database.
+        host.check_time()?;
         Ok(answer(host, found))
     })?;
     linker.func_wrap(
@@ -438,4 +464,121 @@ pub fn link(linker: &mut Linker<Host>) -> Result<()> {
         outcome(on_disk(call.data_mut(), |files| files.delete(file)))
     })?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use crate::connection::Connections;
+    use crate::inbox::Inbox;
+    use crate::output::Output;
+    use crate::protocol::Start;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("box-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn reopening_never_increases_the_files_allowances() {
+        let folder = folder("quota");
+        let mut database = Database::new(Some((folder.join("app.db"), 32 * 1024 * 1024)));
+        database.take().unwrap();
+        let most = database.most.unwrap();
+        for _ in 0..4 {
+            database.open(LOG, true).unwrap();
+            database.open(2, true).unwrap();
+            for (file, most) in most.into_iter().enumerate() {
+                database.write(file as u32, &[1], most - 1).unwrap();
+            }
+            database.files = Default::default();
+            database.take().unwrap();
+            database.open(LOG, false).unwrap();
+            database.open(2, false).unwrap();
+            for (file, most) in most.into_iter().enumerate() {
+                assert_eq!(
+                    database.write(file as u32, &[1], most).unwrap_err().kind(),
+                    ErrorKind::QuotaExceeded
+                );
+            }
+            database.files[LOG] = None;
+            database.files[2] = None;
+        }
+        drop(database);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn oversized_files_can_recover_without_granting_more_growth() {
+        let folder = folder("recovery-quota");
+        for (suffix, size) in NAMES.into_iter().zip([48, 56, 40]) {
+            let file = File::create(folder.join(format!("app.db{suffix}"))).unwrap();
+            file.set_len(size * 1024 * 1024).unwrap();
+        }
+        let mut database = Database::new(Some((folder.join("app.db"), 32 * 1024 * 1024)));
+        database.take().unwrap();
+        database.open(LOG, false).unwrap();
+        database.open(2, false).unwrap();
+        let most = database.most.unwrap();
+        assert_eq!(most[DATA], 104 * 1024 * 1024);
+        // Recovery may copy the waiting log into the database, and keep or
+        // shorten every file that was over its limit when this box began.
+        for (file, most) in most.into_iter().enumerate() {
+            database.write(file as u32, &[1], most - 1).unwrap();
+            database.truncate(file as u32, 4096).unwrap();
+        }
+        database.files = Default::default();
+        database.take().unwrap();
+        assert_eq!(database.most, Some(most));
+        assert_eq!(
+            database
+                .write(DATA as u32, &[1], most[DATA])
+                .unwrap_err()
+                .kind(),
+            ErrorKind::QuotaExceeded
+        );
+        drop(database);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn migration_files_stop_loading_when_the_deadline_expires() {
+        let folder = folder("migration-time");
+        fs::create_dir_all(folder.join("migrations/meta")).unwrap();
+        let entry = serde_json::json!({ "when": 1, "tag": "empty" });
+        let journal = serde_json::json!({ "entries": vec![entry; 100_000] });
+        fs::write(
+            folder.join("migrations/meta/_journal.json"),
+            journal.to_string(),
+        )
+        .unwrap();
+        fs::write(folder.join("migrations/empty.sql"), "").unwrap();
+        let (output, writing) = Output::start(io::sink()).unwrap();
+        let mut host = Host::new(
+            Start {
+                id: "sanctum.example".into(),
+                package: folder.clone(),
+                core: "unused".into(),
+                memory_mb: 64,
+                data: None,
+                data_mb: None,
+            },
+            Vec::new(),
+            output.of("sanctum.example"),
+            Arc::new(Inbox::default()),
+            Arc::new(Connections::default()),
+        );
+        host.deadline = Some((Instant::now() + Duration::from_millis(1), limits::TURN));
+        assert_eq!(
+            migrations(&host, "migrations"),
+            Err(Ending::time(limits::TURN))
+        );
+        drop((host, output));
+        writing.join().unwrap();
+        fs::remove_dir_all(folder).unwrap();
+    }
 }

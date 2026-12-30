@@ -34,6 +34,7 @@ pub enum Step {
     Synced(usize),
     Deleted(usize),
     SyncedFolder,
+    Failed,
     Said(String),
 }
 
@@ -169,7 +170,7 @@ fn apply(files: &mut Files, step: &Step) {
         }
         Step::Cut(file, size) => files.entry(*file).or_default().truncate(*size as usize),
         Step::Deleted(file) => drop(files.remove(file)),
-        Step::Synced(_) | Step::SyncedFolder | Step::Said(_) => {}
+        Step::Synced(_) | Step::SyncedFolder | Step::Failed | Step::Said(_) => {}
     }
 }
 
