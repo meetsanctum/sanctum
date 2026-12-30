@@ -65,6 +65,13 @@ const envSchema = z.object({
     .string()
     .min(1)
     .default("../manager/data/manager.sock"),
+  // The folder where the core listens for apps that run apart, a folder for
+  // each. Left out, it is the one the host's containers share; where that
+  // can't be made, whoever runs the core names another.
+  CORE_APP_SOCKETS_DIR: z.string().min(1).optional(),
+  // Stops the core once its standard input closes. A program that runs the
+  // core can ask it to stop this way on every system.
+  CORE_STOPS_WITH_INPUT: booleanFlag,
   // The apps a new home starts with, with commas between: those every home
   // with lights uses. Every other app the image ships waits to be added.
   CORE_NEW_HOME_APPS: z
@@ -95,6 +102,10 @@ export type CoreConfig = {
   packagesDir: string;
   kitDir: string;
   managerSocket: string;
+  // Left out, the app host's own default.
+  appSocketsDir?: string;
+  // Left out, as by tests that make their own, the input is not watched.
+  stopsWithInput?: boolean;
   newHomeApps: string[];
   version: string;
 };
@@ -128,6 +139,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     packagesDir: parsed.CORE_PACKAGES_DIR,
     kitDir: parsed.CORE_KIT_DIR,
     managerSocket: parsed.CORE_MANAGER_SOCKET,
+    appSocketsDir: parsed.CORE_APP_SOCKETS_DIR,
+    stopsWithInput: parsed.CORE_STOPS_WITH_INPUT,
     newHomeApps: parsed.CORE_NEW_HOME_APPS.split(",")
       .map((app) => app.trim())
       .filter((app) => app.length > 0),
