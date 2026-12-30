@@ -39,6 +39,12 @@ const LOOK_AT_NETWORKS: Duration = Duration::from_secs(5);
 // before is announced. Probing for it takes about a second, and another if it
 // has to make way for another's probe.
 const ANNOUNCED_WITHIN: Duration = Duration::from_secs(3);
+// macOS can keep a socket just opened from hearing anything for more than half
+// a second, when many open at once, and the library has done probing for a
+// name 750 ms after it is registered: it would not hear that the name is
+// taken. So a fresh daemon waits before it registers a name to probe for. A
+// socket deaf for longer than the wait still misses that.
+const BEFORE_PROBING: Duration = Duration::from_secs(2);
 // The library keeps the records of any answer, for any name, and some of them
 // for as long as it runs. A home's network holds far fewer than this: past it,
 // a fresh daemon takes over. The library counts them only once it has read all
@@ -128,6 +134,8 @@ pub(crate) struct Worker {
     // The name it has now, and the one the library knows it by.
     announced_as: String,
     registered: Option<String>,
+    // When to register, for the first time, a name that is to be probed for.
+    register_at: Option<Duration>,
     // When what was last registered was, until the library says it has
     // announced it, and whether it has announced anything under this name.
     awaiting: Option<Duration>,
@@ -244,6 +252,7 @@ impl Worker {
                 .unwrap_or_default(),
             announcement,
             registered: None,
+            register_at: None,
             awaiting: None,
             was_announced: false,
             changed: false,
@@ -275,7 +284,11 @@ impl Worker {
                 announcement.service, announcement.name
             ));
         }
-        self.announce();
+        if self.was_announced {
+            self.announce();
+        } else {
+            self.register_at = Some(self.now + BEFORE_PROBING);
+        }
         loop {
             if self.step() {
                 (self.log)("mDNS: a new network; announcing from the start");
@@ -348,6 +361,10 @@ impl Worker {
                 self.probe();
             }
         }
+        if self.register_at.is_some_and(|at| now >= at) {
+            self.register_at = None;
+            self.announce();
+        }
         // A report waits until what was registered before is announced, so
         // that the library's word is about one registration at a time.
         if self.changed && self.awaiting.is_none_or(|at| now >= at + ANNOUNCED_WITHIN) {
@@ -387,6 +404,7 @@ impl Worker {
             .flat_map(|search| [Some(search.round.due()), search.listen_at])
             .flatten()
             .chain(self.settle_at)
+            .chain(self.register_at)
             .chain(
                 self.awaiting
                     .filter(|_| self.changed)
@@ -553,6 +571,10 @@ impl Worker {
     // late, for another's claim to the name, and sends no goodbye.
     fn announce(&mut self) {
         self.changed = false;
+        // The first registration, still to come, takes what has changed by then.
+        if self.register_at.is_some() {
+            return;
+        }
         let Some(announcement) = &self.announcement else {
             return;
         };

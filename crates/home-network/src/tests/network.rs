@@ -253,6 +253,66 @@ fn announces_from_the_start_on_a_network_it_joins() {
     let _ = raw.shutdown();
 }
 
+fn waiting(name: &str, host_id: &str) -> Announcement {
+    Announcement {
+        service: "_sanctum-test._tcp".to_string(),
+        name: name.to_string(),
+        host_id: host_id.to_string(),
+        home_id: None,
+        claimed: false,
+        port: 4989,
+    }
+}
+
+// A socket just opened may hear nothing for a while.
+#[test]
+fn waits_before_it_probes_for_a_name_and_asks_meanwhile() {
+    let Some(local) = local() else { return };
+    const NAME: &str = "Sanctum test waits";
+    let socket = device(&local);
+    let started = Instant::now();
+    let host = start(
+        &local,
+        Some(waiting(NAME, "test-host-0010")),
+        &Lines::default(),
+    );
+    host.report(true, None);
+    host.answer_within(Duration::ZERO, None, &["_sanctum-test._tcp"]);
+    packet_that(&socket, |packet| {
+        !is_answer(packet) && says(packet, "_sanctum-test") && !says(packet, NAME)
+    });
+    assert!(started.elapsed() < Duration::from_millis(1_500));
+    let probed = packet_that(&socket, |packet| probes(packet, NAME));
+    assert!(started.elapsed() >= Duration::from_millis(1_900));
+    // What was reported meanwhile is in the first announcement.
+    assert!(says(&probed, "claimed=1"));
+    host.stop();
+}
+
+#[test]
+fn stops_at_once_and_says_nothing_of_a_name_it_has_yet_to_probe_for() {
+    let Some(local) = local() else { return };
+    const NAME: &str = "Sanctum test stopped early";
+    let socket = device(&local);
+    let host = start(
+        &local,
+        Some(waiting(NAME, "test-host-0011")),
+        &Lines::default(),
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    let stopping = Instant::now();
+    host.stop();
+    assert!(stopping.elapsed() < Duration::from_secs(1));
+    // No probe, no announcement and no goodbye.
+    let until = Instant::now() + Duration::from_millis(2_500);
+    let mut packet = [0; 9_000];
+    while Instant::now() < until {
+        if let Ok(length) = socket.recv(&mut packet) {
+            assert!(!says(&packet[..length], NAME));
+        }
+    }
+}
+
 #[test]
 fn keeps_its_new_name_and_says_no_goodbye_on_a_network_it_joins() {
     let Some(local) = local() else { return };
