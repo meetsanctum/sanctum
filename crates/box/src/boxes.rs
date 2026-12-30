@@ -13,24 +13,31 @@ use crate::inbox::Inbox;
 use crate::limits;
 use crate::output::Output;
 use crate::protocol::{ReachOf, Start, Stop};
-use crate::reach::IsDevice;
+use crate::reach::{IsDevice, Reach};
 use crate::sealed;
 
 /// The most boxes in one program.
 const BOXES: usize = 64;
-/// The files the program has open when every box has all the connections it may,
-/// and some to spare: its input and output, the packages being read, and what
-/// connections that just ended haven't let go of yet. macOS starts programs with
-/// 256.
+/// The files the program has open when every box has its database and all the
+/// connections it may, and some to spare: its input and output, the packages
+/// being read, and what connections that just ended haven't let go of yet.
+/// macOS starts programs with 256.
 pub const OPEN_FILES: u32 = (BOXES
     * (limits::CONNECTIONS * limits::CONNECTION_FILES
         + limits::DEVICE_CONNECTIONS
-        + limits::DEVICE_FILES)
+        + limits::DEVICE_FILES
+        + limits::DATABASE_FILES)
     + 256) as u32;
 /// The stack of a box's thread: the engine's, and room for the calls it makes.
 const STACK: usize = sanctum_platform::box_engine::STACK + 512 * 1024;
 
 pub struct Boxes(Arc<Shared>);
+
+/// What reaches a box from outside its thread.
+struct Running {
+    inbox: Arc<Inbox>,
+    devices: Arc<Devices>,
+}
 
 struct Shared {
     engine: Engine,
@@ -40,10 +47,12 @@ struct Shared {
     ended: Condvar,
 }
 
-/// What reaches a box from outside.
-struct Running {
-    inbox: Arc<Inbox>,
-    devices: Arc<Devices>,
+impl Running {
+    fn new(is_device: IsDevice, reach: Option<Reach>) -> Self {
+        let inbox = Arc::default();
+        let devices = Arc::new(Devices::new(is_device, Arc::clone(&inbox), reach));
+        Self { inbox, devices }
+    }
 }
 
 impl Boxes {
@@ -60,11 +69,10 @@ impl Boxes {
     /// Starts an app. What becomes of it goes to the output.
     pub fn start(&self, mut app: Start) -> Result<(), String> {
         let id = app.id.clone();
-        let inbox = Arc::new(Inbox::default());
         let reach = app.reach.take();
         let count = reach.as_ref().map(|reach| reach.count);
-        let devices = Devices::new(self.0.is_device, Arc::clone(&inbox), reach);
-        let devices = Arc::new(devices);
+        let this = Running::new(self.0.is_device, reach);
+        let (inbox, devices) = (Arc::clone(&this.inbox), Arc::clone(&this.devices));
         {
             let mut running = self.0.lock();
             // Not reported as ended, which would say that the one running is.
@@ -76,11 +84,7 @@ impl Boxes {
                 self.0.output.ended(&id, Ending::failed(reason));
                 return Ok(());
             }
-            let its = Running {
-                inbox: Arc::clone(&inbox),
-                devices: Arc::clone(&devices),
-            };
-            running.insert(id.clone(), its);
+            running.insert(id.clone(), this);
             // Here, so that it comes before what the next order brings.
             if let Some(count) = count {
                 self.0.output.reaches(&id, count);
@@ -110,8 +114,10 @@ impl Boxes {
 
     /// Stops an app. One that has ended meanwhile has said so.
     pub fn stop(&self, stop: Stop) {
-        if let Some(its) = self.0.lock().get(&stop.id) {
-            its.inbox.stop(Duration::from_millis(stop.within_ms.into()));
+        if let Some(running) = self.0.lock().get(&stop.id) {
+            running
+                .inbox
+                .stop(Duration::from_millis(stop.within_ms.into()));
         }
     }
 
@@ -120,11 +126,11 @@ impl Boxes {
     pub fn reach(&self, change: ReachOf) -> Result<(), String> {
         // Held until it is reported, so that no report comes after the box's end.
         let running = self.0.lock();
-        let Some(its) = running.get(&change.id) else {
+        let Some(app) = running.get(&change.id) else {
             return Ok(());
         };
         let count = change.reach.count;
-        its.devices.change_reach(change.reach)?;
+        app.devices.change_reach(change.reach)?;
         self.0.output.reaches(&change.id, count);
         Ok(())
     }
@@ -132,8 +138,8 @@ impl Boxes {
     /// Stops every app, and waits at most `limit` for them.
     pub fn stop_all(&self, within: Duration, limit: Duration) {
         let running = self.0.lock();
-        for its in running.values() {
-            its.inbox.stop(within);
+        for app in running.values() {
+            app.inbox.stop(within);
         }
         let _ = self
             .0
@@ -176,6 +182,8 @@ mod tests {
             core: folder.join("core.sock"),
             memory_mb: 64,
             reach: None,
+            data: None,
+            data_mb: None,
         }
     }
 

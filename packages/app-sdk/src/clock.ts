@@ -37,8 +37,12 @@ const partsFormat = (timeZone: string) =>
     second: "2-digit",
   });
 
-/** Whether the runtime knows a time zone, such as Europe/Zurich. */
+/**
+ * Whether the runtime knows a time zone, such as Europe/Zurich. An offset such
+ * as +01:00 isn't one: Node takes it, but a box and older web views don't.
+ */
 export function isTimeZone(timeZone: string) {
+  if (/^[+-]/.test(timeZone)) return false;
   try {
     partsFormat(timeZone);
     return true;

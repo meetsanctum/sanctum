@@ -3,6 +3,7 @@
 //! the core on a local socket.
 
 mod api;
+mod discovery;
 mod folders;
 mod groups;
 mod keep;
@@ -15,6 +16,7 @@ mod threads;
 use std::fmt;
 use std::io::{self, Write};
 
+pub use discovery::Network;
 pub use groups::{App, AppEvent, Priority};
 pub use run::{Handle, Manager, Settings, Timing};
 pub use threads::{Vital, vital};

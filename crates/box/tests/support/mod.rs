@@ -4,6 +4,8 @@
 // Each test binary uses a part of this.
 #![allow(dead_code)]
 
+pub mod device;
+
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -68,6 +70,9 @@ pub struct Ended {
 pub struct Program {
     pub child: Child,
     pub folder: Folder,
+    /// Of an app with a database, and what it may reach, if anything.
+    pub memory_mb: u32,
+    pub reach: Value,
     input: Option<ChildStdin>,
     reports: Receiver<Value>,
     /// The log lines passed over, with the app that logged each.
@@ -85,12 +90,29 @@ impl Program {
     /// `examples/devices-here.rs` has that rule, which cargo builds with the
     /// tests.
     pub fn with_devices_here() -> Self {
+        Self::run(Command::new(Self::devices_here()))
+    }
+
+    /// The same, which the system lets have this many files open and no more,
+    /// where a shell can say so.
+    pub fn with_devices_here_and_files(most: usize) -> Self {
+        let shell = Path::new("/bin/sh");
+        if !shell.exists() {
+            return Self::with_devices_here();
+        }
+        let mut command = Command::new(shell);
+        let limited = format!("ulimit -n {most} && exec \"$0\"");
+        command.args(["-c", &limited]).arg(Self::devices_here());
+        Self::run(command)
+    }
+
+    fn devices_here() -> PathBuf {
         let built = Path::new(PROGRAM).parent().unwrap().join("examples");
         let name = format!("devices-here{}", std::env::consts::EXE_SUFFIX);
         let program = built.join(name);
         let missing = "run `cargo build -p sanctum-box --examples` first";
         assert!(program.is_file(), "{missing}");
-        Self::run(Command::new(program))
+        program
     }
 
     /// One the system lets have few files open at first, where a shell can say
@@ -129,6 +151,8 @@ impl Program {
             input: child.stdin.take(),
             child,
             folder: Folder::new(),
+            memory_mb: 64,
+            reach: Value::Null,
             reports,
             logs: Vec::new(),
             others: Vec::new(),
@@ -186,6 +210,21 @@ impl Program {
     /// The count of the reach it reports next for this app.
     pub fn reaches(&mut self, id: &str) -> u64 {
         self.report("reaches", id)["count"].as_u64().unwrap()
+    }
+
+    /// Starts the one app with a database in the program's folder, which has
+    /// these migrations, each with its statements.
+    pub fn start_with_data(&mut self, bundle: &str, migrations: &[&str], data_mb: u32) {
+        let package = self.folder.package(APP, bundle);
+        write_migrations(&package.join("migrations"), migrations);
+        let start = json!({ "id": APP, "package": package, "core": self.folder.join("core"),
+            "memoryMb": self.memory_mb, "data": self.data(), "dataMb": data_mb,
+            "reach": self.reach });
+        self.say(&json!({ "start": start }).to_string());
+    }
+
+    pub fn data(&self) -> PathBuf {
+        self.folder.join("data").join("app.db")
     }
 
     pub fn stop(&mut self, id: &str, within_ms: u32) {
@@ -246,7 +285,8 @@ impl Program {
 
     /// What the app in `bundle` evaluates to: it says so in its log as JSON.
     pub fn answer(&mut self) -> Value {
-        serde_json::from_str(&self.log(APP)).unwrap()
+        let line = self.log(APP);
+        serde_json::from_str(&line).unwrap_or_else(|_| panic!("the app said: {line}"))
     }
 
     /// Waits for the program itself to end.
@@ -266,6 +306,23 @@ impl Drop for Program {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// A folder of migrations as Drizzle Kit writes one.
+pub fn write_migrations(folder: &Path, migrations: &[&str]) {
+    fs::create_dir_all(folder.join("meta")).unwrap();
+    let tag = |index| format!("{index:04}_step");
+    let entries: Vec<_> = (0..migrations.len())
+        .map(|index| {
+            json!({ "idx": index, "version": "6", "when": 1_790_000_000_000_u64 + index as u64,
+                "tag": tag(index), "breakpoints": true })
+        })
+        .collect();
+    let journal = json!({ "version": "7", "dialect": "sqlite", "entries": entries });
+    fs::write(folder.join("meta/_journal.json"), journal.to_string()).unwrap();
+    for (index, sql) in migrations.iter().enumerate() {
+        fs::write(folder.join(tag(index) + ".sql"), sql).unwrap();
     }
 }
 

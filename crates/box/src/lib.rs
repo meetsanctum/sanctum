@@ -11,16 +11,23 @@ compile_error!("The box program needs panic unwinding to isolate worker failures
 mod boxes;
 mod calls;
 mod connection;
+#[cfg(test)]
+mod crashes;
+mod database;
 mod device_calls;
 mod devices;
 mod ending;
 mod engine;
+#[cfg(test)]
+mod faults;
 mod inbox;
 mod limits;
 mod output;
+mod package;
 mod protocol;
 mod reach;
 mod sealed;
+mod zones;
 
 use std::io;
 use std::process::{self, ExitCode};

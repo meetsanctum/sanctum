@@ -56,6 +56,25 @@ pub const URL_BYTES: usize = 1024 * 1024;
 pub const BUNDLE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MANIFEST_BYTES: u64 = 1024 * 1024;
 
+/// The files a database takes of those a program may have open: its own, its
+/// log, its journal and, for a moment, their folder.
+pub const DATABASE_FILES: usize = 4;
+/// The bytes of a database's page, and what the log adds to each.
+pub const PAGE: u64 = 4096;
+pub const PAGE_HEAD: u64 = 24;
+/// Bytes of the log for what waits there from earlier transactions, besides
+/// room for one that changes every page. The engine empties it after 1,000
+/// pages, 4 MB.
+pub const LOG_WAITS: u64 = 8 * 1024 * 1024;
+/// Bytes of the name of a package's folder of migrations.
+pub const FOLDER_BYTES: u32 = 1024;
+/// For what the database reads, writes and syncs in each turn, besides the
+/// turn's own time: other programs may keep the disk busy, and a memory card
+/// can stand still for seconds.
+pub const DISK: Duration = Duration::from_secs(10);
+/// Bytes of a package's migrations, together.
+pub const MIGRATIONS_BYTES: u64 = 4 * 1024 * 1024;
+
 /// How long a box that was stopped may go on past the time it was given.
 pub const STOP_GRACE: Duration = Duration::from_millis(500);
 /// How long a box that is over waits for what it wrote to be taken.

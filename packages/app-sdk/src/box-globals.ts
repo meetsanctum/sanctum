@@ -1,4 +1,5 @@
 import { box } from "./box-host.js";
+import { addLanguages } from "./box-intl.js";
 import {
   currentCall,
   FollowingPromise,
@@ -75,3 +76,4 @@ Object.assign(globalThis, {
   AbortController: BoxAbortController,
   WebSocket: BoxWebSocket,
 });
+addLanguages();

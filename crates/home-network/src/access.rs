@@ -49,8 +49,20 @@ pub(crate) struct Access {
 }
 
 impl Access {
+    #[cfg(test)]
     pub fn state(&self) -> State {
         self.state
+    }
+
+    /// What the state is to be, after a message that went as `reach`, where
+    /// it was `before`. Only a message that went says the network is there
+    /// again: not another failure, nor a refusal that hasn't lasted, as a
+    /// fresh worker's first ones.
+    pub fn next_state(&self, before: State, reach: Option<Reach>) -> State {
+        match self.state {
+            State::Open if reach != Some(Reach::Sent) => before,
+            state => state,
+        }
     }
 
     /// When to send the next message.

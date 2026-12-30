@@ -2,9 +2,6 @@
 //! its end.
 
 use std::convert::Infallible;
-use std::fs::{self, File};
-use std::io::{self, Read};
-use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -18,6 +15,7 @@ use crate::engine::Engine;
 use crate::inbox::{Event, Inbox, Next};
 use crate::limits;
 use crate::output::Output;
+use crate::package;
 use crate::protocol::Start;
 
 /// Runs an app until it is over, and answers how it ended.
@@ -75,8 +73,8 @@ impl<'a> Sealed<'a> {
         output: &Output,
         around: &Around,
     ) -> Result<Self, Ending> {
-        let bundle = read(&start.package, "dist/box.js", limits::BUNDLE_BYTES)?;
-        let manifest = read(&start.package, "sanctum-app.json", limits::MANIFEST_BYTES)?;
+        let bundle = package::read(&start.package, "dist/box.js", limits::BUNDLE_BYTES)?;
+        let manifest = package::read(&start.package, "sanctum-app.json", limits::MANIFEST_BYTES)?;
         let output = output.of(&start.id);
         let host = Host::new(
             start,
@@ -171,7 +169,9 @@ impl<'a> Sealed<'a> {
         work: impl FnOnce(&mut Store<Host>) -> wasmtime::Result<T>,
     ) -> Result<T, Ending> {
         let ticking = self.engine.ticks.during_turn();
-        self.store.data_mut().deadline = Some((Instant::now() + limit, limit));
+        let host = self.store.data_mut();
+        host.deadline = Some((Instant::now() + limit, limit));
+        host.patience = limits::DISK;
         let done = work(&mut self.store).map_err(ending)?;
         drop(ticking);
         self.store.data_mut().send_written();
@@ -196,30 +196,4 @@ fn ending(error: wasmtime::Error) -> Ending {
             None => Ending::failed(format!("Its engine failed: {error:#}")),
         },
     }
-}
-
-/// Reads a file of an app's package, which the app's maker packed: a link in
-/// it that leads out of the package would hand the app someone else's file.
-fn read(package: &Path, name: &str, limit: u64) -> Result<Vec<u8>, Ending> {
-    let failed = |error: io::Error| Ending::failed(format!("Its package's {name}: {error}"));
-    let package = package.canonicalize().map_err(failed)?;
-    let path = package.join(name).canonicalize().map_err(failed)?;
-    if !path.starts_with(&package) {
-        return Err(Ending::failed(format!(
-            "Its {name} leads out of its package"
-        )));
-    }
-    // Before opening it: opening a pipe would wait for its other end.
-    if !fs::metadata(&path).map_err(failed)?.is_file() {
-        return Err(Ending::failed(format!("Its {name} isn't a file")));
-    }
-    let mut bytes = Vec::new();
-    File::open(&path)
-        .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
-        .map_err(failed)?;
-    if bytes.len() as u64 > limit {
-        let limit = limit / 1024 / 1024;
-        return Err(Ending::failed(format!("Its {name} is over {limit} MB")));
-    }
-    Ok(bytes)
 }

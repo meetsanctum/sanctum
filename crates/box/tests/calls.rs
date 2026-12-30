@@ -132,6 +132,19 @@ fn urls_are_parsed_as_the_standard_says() {
 }
 
 #[test]
+fn a_zones_offset_comes_with_the_program() {
+    assert_eq!(
+        evaluate(
+            "const at = Date.UTC(2025, 6, 1);
+             return ['Europe/Zurich', 'America/St_Johns', 'UTC', 'Mars/Base', '', '\\ud800', 'x'.repeat(1e6)]
+               .map((zone) => box.zoneOffset(zone, at))
+               .concat([NaN, Infinity, -Infinity].map((at) => box.zoneOffset('UTC', at)));"
+        ),
+        json!([7200, -9000, 0, null, null, null, null, 0, 0, 0])
+    );
+}
+
+#[test]
 fn a_bad_argument_fails_the_call_and_runs_nothing_of_the_apps() {
     let answers = evaluate(
         "let ran = 0;
@@ -154,6 +167,7 @@ fn a_bad_argument_fails_the_call_and_runs_nothing_of_the_apps() {
            sha256: [[all.concat(1, detached, outside)]],
            encodeUtf8: [[all.filter((value) => !isText(value)).concat(1)]],
            decodeUtf8: [[all.concat(1, detached, outside)]],
+           zoneOffset: [[all.filter((value) => !isText(value)).concat(1), [0]], [['UTC'], all]],
            parseUrl: [[all.filter((value) => !isText(value)).concat(1), ['x']],
              [['x'], all.filter((value) => !isText(value) && value !== undefined).concat(1)]],
          };
@@ -204,23 +218,10 @@ fn numbers_that_name_nothing_do_nothing() {
 }
 
 #[test]
-fn a_box_has_one_listener_and_no_database() {
+fn a_box_has_one_listener() {
     assert_eq!(
-        evaluate(
-            "const tries = [
-               () => box.listen(() => {}), () => box.openDatabase(null), () => box.query('', [], 'run'),
-               () => box.inTransaction(), () => box.syncDatabase(), () => box.closeDatabase(),
-             ];
-             return tries.map((go) => { try { return `${go()}`; } catch (e) { return e.message; } });"
-        ),
-        json!([
-            "This box has a listener already",
-            "This box has no database",
-            "This box has no database",
-            "This box has no database",
-            "This box has no database",
-            "undefined"
-        ])
+        evaluate("try { box.listen(() => {}); } catch (error) { return error.message; }"),
+        json!("This box has a listener already")
     );
 }
 
@@ -250,7 +251,8 @@ fn the_calls_are_all_there() {
             "sha1",
             "sha256",
             "syncDatabase",
-            "write"
+            "write",
+            "zoneOffset"
         ])
     );
 }

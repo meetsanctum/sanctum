@@ -5,8 +5,11 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   copyFile,
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -15,45 +18,62 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { buildBox } from "../../../packages/app-sdk/dist/box-build.js";
+import { answers } from "../../../packages/app-sdk/test/intl-cases.ts";
 import { emptyHome } from "../../../packages/app-testkit/dist/box.js";
 import { createCorePeer } from "../../../packages/app-testkit/dist/core-peer.js";
+import { bundleTests } from "./app-tests/build.mjs";
 
+const Database = createRequire(
+  new URL("../../../packages/app-testkit/package.json", import.meta.url),
+)("better-sqlite3");
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const program =
   process.env.SANCTUM_BOX ?? join(root, "target", "debug", "sanctum-box");
 const testApp = join(root, "packages/app-testkit/test/box-app");
 
-// A box has no database, and every app opens one before it is ready. Put ahead
-// of a bundle, this answers as an empty one that forgets what it is told.
-const forgetfulDatabase = `(() => {
-  const box = sanctumBox;
-  let open = false;
-  box.openDatabase = box.syncDatabase = () => {};
-  box.inTransaction = () => open;
-  box.query = (sql, _params, method) => {
-    if (/^\\s*begin/i.test(sql)) open = true;
-    if (/^\\s*(commit|rollback)\\s*;?\\s*$/i.test(sql)) open = false;
-    return method === "get" ? {} : { rows: [] };
-  };
-})();
-`;
+const databaseOf = (folder) => join(folder, "data", "app.db");
 
-/** Runs a package's bundle in a box of its own, until the test is over. */
-async function run(
-  t,
-  { packageDir, bundle, before = "", calls = emptyHome() },
-) {
+/** What a stopped app's database holds, as SQLite in Node reads it. */
+function rowsIn(folder, sql) {
+  const database = new Database(databaseOf(folder), { readonly: true });
+  try {
+    assert.equal(database.pragma("integrity_check", { simple: true }), "ok");
+    return database.prepare(sql).all();
+  } finally {
+    database.close();
+  }
+}
+
+/** An app's package with this bundle, and room for its database. */
+async function install(t, { packageDir, bundle }) {
   const folder = await mkdtemp(join(tmpdir(), "box-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
   const manifest = join(folder, "sanctum-app.json");
-  const socket = join(folder, "core.sock");
   await mkdir(join(folder, "dist"));
   await copyFile(join(packageDir, "sanctum-app.json"), manifest);
-  await writeFile(join(folder, "dist/box.js"), before + bundle);
+  const migrations = join(packageDir, "migrations");
+  if (existsSync(migrations)) {
+    await cp(migrations, join(folder, "migrations"), { recursive: true });
+  }
+  await writeFile(join(folder, "dist/box.js"), bundle);
+  return folder;
+}
+
+/**
+ * Runs a package's bundle in a box of its own, until the test is over: a
+ * package made for it, or one installed before, with the database it has.
+ */
+async function run(t, { calls = emptyHome(), ...app }) {
+  const folder = app.folder ?? (await install(t, app));
+  const manifest = join(folder, "sanctum-app.json");
+  const socket = join(folder, `${randomUUID().slice(0, 8)}.sock`);
   const { id } = JSON.parse(await readFile(manifest, "utf8"));
   const core = await createCorePeer({ socket, calls });
 
@@ -75,12 +95,13 @@ async function run(
     if (said.ended) end({ code: said.ended.code, reason: said.ended.reason });
   });
   const order = (value) => child.stdin.write(`${JSON.stringify(value)}\n`);
-  order({ start: { id, package: folder, core: socket, memoryMb: 128 } });
+  const data = databaseOf(folder);
+  const limits = { memoryMb: 128, dataMb: 256 };
+  order({ start: { id, package: folder, core: socket, data, ...limits } });
   t.after(async () => {
     child.stdin.end();
     await over;
     await core.close();
-    await rm(folder, { recursive: true, force: true });
   });
 
   return {
@@ -99,64 +120,213 @@ async function run(
       return Promise.race([core.prepared, ended]);
     },
     start: () => core.call({ kind: "start", reason: "started" }),
+    action: (action, input = {}) =>
+      core.call({ kind: "action", action, input }),
+    event: (event) => core.call({ kind: "event", event }),
+    /** Waits until the app has logged this line, or its box is over. */
+    async logged(line) {
+      while (logs.at(-1) !== line) {
+        const over = await Promise.race([ended, delay(20)]);
+        assert.equal(over, undefined);
+      }
+    },
+    async stopWell() {
+      assert.deepEqual(await this.stop(2_000), { code: 0, reason: "Stopped" });
+      assert.deepEqual(core.violations, []);
+      assert.deepEqual(core.refused, []);
+    },
   };
 }
 
-// How far each gets with an empty database. Moods and Weather work out times
-// with Intl, which the engine doesn't have.
-const apps = {
-  energy: { ok: true },
-  moods: { ok: false, message: "Intl is not defined" },
-  "natural-light": { ok: true },
-  shelly: { ok: true },
-  weather: { ok: false, message: "Intl is not defined" },
+const zurich = {
+  latitude: 47.3769,
+  longitude: 8.5417,
+  elevation: null,
+  timeZone: "Europe/Zurich",
+};
+const lamp = { device: "lamp", capability: "light" };
+
+// A home with a lamp in its office.
+const home = {
+  ...emptyHome(),
+  permissions: async () => ["places.location", "net:api.open-meteo.com"],
+  location: async () => zurich,
+  places: async () => ({
+    ...(await emptyHome().places()),
+    rooms: [{ id: "office", name: "Office", floorId: null }],
+  }),
+  devices: async () => [
+    {
+      id: "lamp",
+      name: "Lamp",
+      roomId: "office",
+      driverName: "Lamp",
+      type: "light",
+      availability: "online",
+      lastSeenAt: null,
+      firmware: null,
+      probe: false,
+      capabilities: [
+        {
+          id: "light",
+          kind: "light",
+          features: {
+            brightness: true,
+            colorTemperature: { min: 153, max: 454 },
+          },
+          state: { on: false, brightness: 60 },
+          observed: { on: false, brightness: 60 },
+        },
+      ],
+    },
+  ],
+  device: async (id) => (await home.devices()).find((each) => each.id === id),
+  // Weather asks for its forecast again, and keeps where it is for.
+  fetch: async () => ({ status: 500, headers: {}, body: "" }),
 };
 
-for (const [name, started] of Object.entries(apps)) {
-  const packageDir = join(root, "catalog/apps", name);
-  const read = () => readFile(join(packageDir, "dist/box.js"), "utf8");
+// What each app is asked to do, the rows it leaves, and what it answers from
+// them when it starts again.
+const apps = {
+  energy: {
+    async work(box) {
+      const settings = {
+        source: "oil",
+        sourceName: "Oil boiler",
+        distribution: "floor",
+        distributionName: "Ground floor",
+        outside: "weather",
+        flow: null,
+        back: null,
+        tank: true,
+        battery: false,
+        capacity: 4000,
+        reserve: 300,
+        lead: 14,
+        currency: "CHF",
+        tankName: "Öltank Süd",
+        batteryName: "Home",
+        batteryCapacity: 13.5,
+        charge: null,
+      };
+      const change = { type: "setup", settings };
+      return box.action("energy.update", { revision: 0, change });
+    },
+    rows: ["SELECT count(*) AS n FROM installation", [{ n: 1 }]],
+    async again(box) {
+      const { value } = await box.action("energy.overview");
+      assert.equal(value.revision, 1);
+      assert.match(JSON.stringify(value), /Öltank Süd/);
+    },
+  },
+  moods: {
+    work: (box) =>
+      box.action("moods.createMood", {
+        roomId: "office",
+        name: "Abends 🌙",
+        lights: [{ ...lamp, state: { on: true, brightness: 40 } }],
+      }),
+    rows: ["SELECT name FROM moods", [{ name: "Abends 🌙" }]],
+    async again(box) {
+      const { value } = await box.action("moods.moods", { roomId: "office" });
+      assert.match(JSON.stringify(value), /Abends 🌙/);
+    },
+  },
+  "natural-light": {
+    work: (box) =>
+      box.action("naturalLight.follow", { ...lamp, follow: false }),
+    rows: [
+      "SELECT device_id, capability_id FROM left_out_lights",
+      [{ device_id: "lamp", capability_id: "light" }],
+    ],
+    async again(box) {
+      const { ok } = await box.action("naturalLight.check");
+      assert.equal(ok, true);
+    },
+  },
+  weather: {
+    work: (box) => box.event({ name: "location.changed", location: zurich }),
+    rows: ["SELECT id FROM forecast_location", [{ id: 1 }]],
+    async again() {},
+  },
+};
 
-  test(`${name}'s bundle loads, meets the core and asks for its database`, async (t) => {
-    const box = await run(t, { packageDir, bundle: await read() });
-    assert.deepEqual(await box.prepared(), {
-      ready: false,
-      message: "This box has no database",
-    });
-    assert.deepEqual(await box.ended, {
-      code: 1,
-      reason: `sanctum.${name} could not get ready: This box has no database`,
-    });
-    assert.deepEqual(box.core.violations, []);
+for (const [name, app] of Object.entries(apps)) {
+  const packageDir = join(root, "catalog/apps", name);
+
+  test(`${name} makes its database, works, and finds it all when it starts again`, async (t) => {
+    const bundle = await readFile(join(packageDir, "dist/box.js"), "utf8");
+    const folder = await install(t, { packageDir, bundle });
+    const start = async () => {
+      const box = await run(t, { folder, calls: home });
+      assert.deepEqual(await box.prepared(), { ready: true });
+      assert.deepEqual(await box.start(), { ok: true });
+      await box.core.beat();
+      return box;
+    };
+    const first = await start();
+    const outcome = await app.work(first);
+    assert.equal(outcome.ok, true, JSON.stringify(outcome));
+    await first.stopWell();
+    const [sql, wanted] = app.rows;
+    assert.deepEqual(rowsIn(folder, sql), wanted);
+
+    const second = await start();
+    await app.again(second);
+    await second.stopWell();
+    assert.deepEqual(rowsIn(folder, sql), wanted);
+    const journal = join(packageDir, "migrations/meta/_journal.json");
+    const { entries } = JSON.parse(await readFile(journal, "utf8"));
+    const applied = rowsIn(folder, "SELECT * FROM __drizzle_migrations");
+    assert.equal(applied.length, entries.length);
   });
 
-  test(`${name} gets ready and goes as far as it can`, async (t) => {
-    const box = await run(t, {
-      packageDir,
-      bundle: await read(),
-      before: forgetfulDatabase,
-      // What a driver says as it starts.
-      calls: {
-        ...emptyHome(),
-        present: async () => undefined,
-        found: async () => undefined,
-      },
-    });
-    assert.deepEqual(await box.prepared(), { ready: true });
-    assert.deepEqual(await box.start(), started);
-    await box.core.beat();
-    assert.deepEqual(await box.stop(2_000), { code: 0, reason: "Stopped" });
-    assert.deepEqual(box.core.violations, []);
-    assert.deepEqual(box.core.refused, []);
+  test(`${name}'s own tests pass in a box`, async (t) => {
+    const { bundle, files } = await bundleTests(packageDir);
+    let passed = 0;
+    const left = [...files];
+    const runNext = async () => {
+      for (let file; (file = left.shift());) {
+        const named = `globalThis.testFile = ${JSON.stringify(file)};\n${bundle}`;
+        const box = await run(t, { packageDir, bundle: named });
+        assert.deepEqual(await box.prepared(), { ready: true }, file);
+        assert.deepEqual(await box.start(), { ok: true });
+        await box.logged("done");
+        const failed = box.logs.filter((line) => line.startsWith("failed "));
+        assert.equal(failed.length, 0, `${file}\n${failed.join("\n\n")}`);
+        const count = box.logs.filter((line) => line.startsWith("passed "));
+        assert.ok(count.length > 0, file);
+        passed += count.length;
+        await box.stop(2_000);
+      }
+    };
+    await Promise.all([runNext(), runNext(), runNext()]);
+    t.diagnostic(`${passed} tests of ${files.length} files`);
   });
 }
 
-async function testBundle(t) {
+async function testBundle(t, entry = "index.ts") {
   const folder = await mkdtemp(join(tmpdir(), "box-build-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const outfile = join(folder, "box.js");
-  await buildBox(testApp, { entry: "index.ts", outfile });
+  await buildBox(testApp, { entry, outfile });
   return readFile(outfile, "utf8");
 }
+
+test("dates, numbers, lists and names' order are as Node writes them", async (t) => {
+  const box = await run(t, {
+    packageDir: testApp,
+    bundle: await testBundle(t, "languages.ts"),
+  });
+  assert.deepEqual(await box.prepared(), { ready: true });
+  const started = await Promise.race([box.start(), box.ended]);
+  assert.deepEqual(started, { ok: true });
+  await box.logged("done");
+  const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
+  let asked = 0;
+  for (const answer of answers(Intl)) assert.equal(answered[asked++], answer);
+  assert.equal(asked, answered.length);
+});
 
 const waits = [
   "await",
@@ -181,7 +351,6 @@ test("the test app's calls follow their deliveries across every wait", async (t)
   const box = await run(t, {
     packageDir: testApp,
     bundle: await testBundle(t),
-    before: forgetfulDatabase,
     calls: { ...emptyHome(), device: async () => undefined },
   });
   assert.deepEqual(await box.prepared(), { ready: true });
@@ -218,7 +387,6 @@ test("an app whose stop hook never ends stops at its deadline", async (t) => {
   const box = await run(t, {
     packageDir: testApp,
     bundle: await testBundle(t),
-    before: forgetfulDatabase,
     calls: { ...emptyHome(), settings: async () => ({ holdStop: true }) },
   });
   assert.deepEqual(await box.prepared(), { ready: true });
@@ -228,4 +396,26 @@ test("an app whose stop hook never ends stops at its deadline", async (t) => {
   const took = performance.now() - since;
   assert.ok(took >= 290 && took < 3_000, `${took} ms`);
   assert.deepEqual(box.logs, ["stop:shutdown"]);
+});
+
+// Shelly's own tests run in a box too, with the devices they need
+// (catalog/apps/shelly/test/boxed.ts).
+test("shelly starts, and starts again on the database it has", async (t) => {
+  const packageDir = join(root, "catalog/apps/shelly");
+  const bundle = await readFile(join(packageDir, "dist/box.js"), "utf8");
+  const folder = await install(t, { packageDir, bundle });
+  // What a driver says as it starts.
+  const calls = {
+    ...emptyHome(),
+    present: async () => undefined,
+    found: async () => undefined,
+  };
+  for (let n = 0; n < 2; n++) {
+    const box = await run(t, { folder, calls });
+    assert.deepEqual(await box.prepared(), { ready: true });
+    assert.deepEqual(await box.start(), { ok: true });
+    await box.core.beat();
+    await box.stopWell();
+    assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
+  }
 });

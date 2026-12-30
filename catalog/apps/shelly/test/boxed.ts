@@ -54,13 +54,6 @@ function bundle() {
   return bundled;
 }
 
-// The driver keeps nothing in a database, and this program's boxes have none:
-// this answers in place of an empty one.
-const noDatabase = `sanctumBox.openDatabase = sanctumBox.syncDatabase = () => {};
-sanctumBox.inTransaction = () => false;
-sanctumBox.query = () => ({ rows: [] });
-`;
-
 /** The core's calls the driver makes, asked of its context in this process. */
 const callsOf = (ctx: AppContext): PeerCalls => ({
   ...emptyHome(),
@@ -89,7 +82,7 @@ async function openBox(
   );
   await writeFile(
     join(folder, "dist", "box.js"),
-    `${noDatabase}globalThis.shellyOptions = ${JSON.stringify(options)};\n${await bundle()}`,
+    `globalThis.shellyOptions = ${JSON.stringify(options)};\n${await bundle()}`,
   );
   const core = await createCorePeer({
     socket,
@@ -175,6 +168,7 @@ async function openBox(
     order({
       start: {
         ...{ id, package: folder, core: socket, memoryMb: 64 },
+        ...{ data: join(folder, "data", "app.db"), dataMb: 32 },
         reach: reach(),
       },
     });
