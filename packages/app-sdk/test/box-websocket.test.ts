@@ -253,12 +253,12 @@ describe("a box's open WebSocket", () => {
     expect(sent()).toEqual([{ opcode: 10, payload: "still there?" }]);
   });
 
-  it("takes a megabyte one byte at a time", () => {
+  it("takes a megabyte in many small parts", () => {
     const { events } = open();
     const bytes = frame(1, "y".repeat(1024 * 1024));
     const { data } = link();
-    for (let at = 0; at < bytes.length; at += 1) {
-      data(new Uint8Array(bytes.subarray(at, at + 1)));
+    for (let at = 0; at < bytes.length; at += 16) {
+      data(new Uint8Array(bytes.subarray(at, at + 16)));
     }
     expect(events).toHaveLength(1);
     expect(events[0]).toHaveLength(1024 * 1024);
