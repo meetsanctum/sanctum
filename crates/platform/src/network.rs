@@ -2,9 +2,9 @@
 
 // Linux says where each interface's device is: the virtual ones are under
 // /virtual/. It lists interfaces that are down too, so Wi-Fi that connects
-// later is still covered. Elsewhere, such as on macOS, the name tells.
+// later is still covered. Elsewhere the name tells.
 /// Whether the named and indexed interface reaches a physical network.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn is_physical(name: &str, _index: u32) -> bool {
     const DEVICES: &str = "/sys/class/net";
     if std::fs::metadata(DEVICES).is_err() {
@@ -14,7 +14,20 @@ pub fn is_physical(name: &str, _index: u32) -> bool {
         .is_ok_and(|path| !path.to_string_lossy().contains("/virtual/"))
 }
 
-#[cfg_attr(windows, allow(dead_code))]
+// macOS names network hardware en0 and on. It has too many names for what
+// isn't, such as VPNs and virtual machines' networks, to list them.
+/// Whether the named and indexed interface reaches a physical network.
+#[cfg(target_os = "macos")]
+pub fn is_physical(name: &str, _index: u32) -> bool {
+    is_macos_hardware_name(name)
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn is_macos_hardware_name(name: &str) -> bool {
+    name.starts_with("en")
+}
+
+#[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
 fn is_virtual_name(name: &str) -> bool {
     const VIRTUAL: [&str; 18] = [
         "lo",
@@ -70,7 +83,28 @@ pub fn is_physical(_name: &str, index: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_virtual_name;
+    use super::{is_macos_hardware_name, is_virtual_name};
+
+    #[test]
+    fn takes_only_network_hardware_on_macos() {
+        for name in ["en0", "en7", "en12"] {
+            assert!(is_macos_hardware_name(name), "{name}");
+        }
+        for name in [
+            "lo0",
+            "ppp0",
+            "ipsec0",
+            "vmnet8",
+            "vmenet0",
+            "vnic0",
+            "feth0",
+            "utun3",
+            "awdl0",
+            "bridge100",
+        ] {
+            assert!(!is_macos_hardware_name(name), "{name}");
+        }
+    }
 
     #[test]
     fn leaves_loopback_vpns_and_containers_out_by_name() {

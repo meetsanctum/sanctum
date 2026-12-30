@@ -54,4 +54,5 @@ jobs:
       - run: cargo test -p sanctum-home-network --locked
         if: runner.os == 'macOS'
         env:
-          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo
+          # sudo would drop CI, which makes a test with no network fail.
+          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo --preserve-env=CI

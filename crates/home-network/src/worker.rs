@@ -8,8 +8,8 @@
 //! ends the library's own questions.
 //!
 //! A worker has one daemon of the library's. It ends when that daemon's
-//! thread is gone, and dropping it takes the announcement back and ends the
-//! daemon.
+//! thread is gone, or when a fresh one has to take over, and dropping it takes
+//! the announcement back and ends the daemon.
 
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::net::{IpAddr, Ipv4Addr};
@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use flume::{Receiver, Selector};
 use mdns_sd::{
-    DaemonEvent, IfKind, IfPredicate, RRType, ResolvedService, ServiceDaemon, ServiceEvent,
+    DaemonEvent, IfKind, IfPredicate, Metrics, RRType, ResolvedService, ServiceDaemon, ServiceEvent,
 };
 
 use crate::access::{Access, State, send_nothing};
@@ -39,6 +39,13 @@ const LOOK_AT_NETWORKS: Duration = Duration::from_secs(5);
 // before is announced. Probing for it takes about a second, and another if it
 // has to make way for another's probe.
 const ANNOUNCED_WITHIN: Duration = Duration::from_secs(3);
+// The library keeps the records of any answer, for any name, and some of them
+// for as long as it runs. A home's network holds far fewer than this: past it,
+// a fresh daemon takes over. The library counts them only once it has read all
+// that waits for it, so a sender faster than it reads isn't held back by this
+// until it pauses.
+const MOST_RECORDS: i64 = 20_000;
+const COUNT_RECORDS: Duration = Duration::from_millis(250);
 
 pub(crate) enum Command {
     Want {
@@ -62,6 +69,12 @@ pub(crate) enum Ended {
     LibraryGone,
     /// A network has been joined, to announce on from the start.
     Joined,
+    /// The name is another's: a daemon that holds no other is to announce
+    /// this one.
+    Renamed(String),
+    /// The library holds more records than a home's network has. With the
+    /// name it had, and whether that was announced.
+    Flooded(String, bool),
 }
 
 /// Where to look, which a test narrows.
@@ -100,6 +113,7 @@ enum Woke {
     Command(Command),
     Daemon(Option<DaemonEvent>),
     Found(String, Option<ServiceEvent>),
+    Counted(Option<Metrics>),
     Due,
 }
 
@@ -119,6 +133,9 @@ pub(crate) struct Worker {
     was_announced: bool,
     // A report still to be announced.
     changed: bool,
+    // When to count the library's records again, and the count asked for.
+    count_at: Duration,
+    counting: Option<Receiver<Metrics>>,
     searches: BTreeMap<String, Search>,
     now: Duration,
     access: Access,
@@ -229,6 +246,8 @@ impl Worker {
             awaiting: None,
             was_announced: false,
             changed: false,
+            count_at: now + COUNT_RECORDS,
+            counting: None,
             searches: BTreeMap::new(),
             now,
             access: Access::default(),
@@ -237,6 +256,15 @@ impl Worker {
         };
         worker.want(services, Vec::new());
         Ok(worker)
+    }
+
+    /// Takes over the name a worker before had, and whether it was announced.
+    pub fn carry_on(&mut self, name: String, announced: bool) {
+        if let Some(announcement) = &mut self.announcement {
+            announcement.name.clone_from(&name);
+            self.announced_as = name;
+            self.was_announced = announced;
+        }
     }
 
     pub fn run(mut self, commands: &Receiver<Command>, clock: &mut Clock) -> Ended {
@@ -260,7 +288,20 @@ impl Worker {
                 Woke::Command(Command::Report { claimed, home_id }) => {
                     self.report(claimed, home_id);
                 }
-                Woke::Daemon(Some(event)) => self.hear_library(event),
+                Woke::Daemon(Some(event)) => {
+                    if let Some(name) = self.hear_library(event) {
+                        self.leave_quietly();
+                        return Ended::Renamed(name);
+                    }
+                }
+                Woke::Counted(counts) => {
+                    self.counting = None;
+                    if counts.is_some_and(|counts| records_in(&counts) > MOST_RECORDS) {
+                        let (name, announced) = (self.announced_as.clone(), self.was_announced);
+                        self.leave_quietly();
+                        return Ended::Flooded(name, announced);
+                    }
+                }
                 Woke::Due => {}
                 Woke::Daemon(None) => return Ended::LibraryGone,
                 Woke::Found(service, event) => self.found(&service, event),
@@ -312,6 +353,13 @@ impl Worker {
         if now >= self.access.due() {
             self.probe();
         }
+        // The count comes in through the wait, so nothing waits on it.
+        if now >= self.count_at {
+            self.count_at = now + COUNT_RECORDS;
+            if self.counting.is_none() {
+                self.counting = self.daemon.get_metrics().ok();
+            }
+        }
         let mut listen = Vec::new();
         let mut ask = Vec::new();
         for (service, search) in &self.searches {
@@ -341,7 +389,7 @@ impl Worker {
                     .filter(|_| self.changed)
                     .map(|at| at + ANNOUNCED_WITHIN),
             )
-            .chain([self.look_at, self.access.due()])
+            .chain([self.look_at, self.access.due(), self.count_at])
             .min()
             .unwrap_or_default();
         let mut selector = Selector::new()
@@ -353,6 +401,9 @@ impl Worker {
             if let Some(events) = &search.events {
                 selector = selector.recv(events, |event| Woke::Found(service.clone(), event.ok()));
             }
+        }
+        if let Some(counting) = &self.counting {
+            selector = selector.recv(counting, |counts| Woke::Counted(counts.ok()));
         }
         selector
             .wait_timeout(due.saturating_sub(self.now))
@@ -535,7 +586,8 @@ impl Worker {
         self.changed = true;
     }
 
-    fn hear_library(&mut self, event: DaemonEvent) {
+    // The name the library has moved to, when it has.
+    fn hear_library(&mut self, event: DaemonEvent) -> Option<String> {
         match event {
             // It has only the one service to announce.
             DaemonEvent::Announce(..) => {
@@ -545,24 +597,39 @@ impl Worker {
             DaemonEvent::NameChange(change)
                 if !matches!(change.rr_type, RRType::A | RRType::AAAA) =>
             {
-                self.renamed(&change.new_name);
+                return self.renamed(&change.new_name);
             }
             _ => {}
         }
+        None
     }
 
-    fn renamed(&mut self, fullname: &str) {
-        let Some(announcement) = &self.announcement else {
-            return;
-        };
-        if let Some(name) = instance_name(fullname, &announcement.service)
-            && name != self.announced_as
-        {
-            (self.log)(&format!("mDNS: announcing as \"{name}\""));
-            self.announced_as = name;
-            self.was_announced = false;
-        }
+    // The library goes on answering for the first name too, with this home's
+    // port and record, when that name has capitals: a fresh daemon holds only
+    // the new one.
+    fn renamed(&self, fullname: &str) -> Option<String> {
+        let announcement = self.announcement.as_ref()?;
+        let name = instance_name(fullname, &announcement.service)
+            .filter(|name| *name != self.announced_as)?;
+        (self.log)(&format!("mDNS: announcing as \"{name}\""));
+        Some(name)
     }
+
+    // Ends without a goodbye. After a rename the library's own could still
+    // name the first name, another's; after a flood the home is to stay
+    // listed. A daemon on no interface sends none.
+    fn leave_quietly(&mut self) {
+        self.registered = None;
+        let _ = retrying(|| self.daemon.disable_interface(IfKind::All));
+    }
+}
+
+fn records_in(counts: &Metrics) -> i64 {
+    counts
+        .iter()
+        .filter(|(kind, _)| kind.starts_with("cached-"))
+        .map(|(_, count)| count)
+        .sum()
 }
 
 // Takes the announcement back before the daemon ends, so that the next

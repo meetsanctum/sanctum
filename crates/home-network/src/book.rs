@@ -20,7 +20,10 @@ const KEPT_CHANGES: usize = 1_000;
 // A network full of made-up names mustn't take the manager's memory: beyond
 // these, new names are passed over.
 const MAX_HEARD_PER_SERVICE: usize = 2_048;
-const MAX_SIGHTINGS: usize = 2_048;
+// Each service has its own room, so that one type's made-up devices don't keep
+// another's out. The core takes 10,000 in all.
+const MAX_SIGHTINGS_PER_SERVICE: usize = 2_048;
+const MAX_SIGHTINGS: usize = 8_192;
 
 /// What the core hears: what changed after its `after`, or every sighting.
 #[derive(Clone, Debug, Serialize)]
@@ -212,17 +215,27 @@ impl Book {
     }
 
     fn keys_of(&self, service: &str) -> Vec<Key> {
+        self.of(service).cloned().collect()
+    }
+
+    fn count_of(&self, service: &str) -> usize {
+        self.of(service).count()
+    }
+
+    fn of<'a>(&'a self, service: &'a str) -> impl Iterator<Item = &'a Key> {
         self.sightings
             .range((service.to_string(), String::new())..)
             .map(|(key, _)| key)
-            .take_while(|key| key.0 == service)
-            .cloned()
-            .collect()
+            .take_while(move |key| key.0 == service)
     }
 
     fn keep(&mut self, key: Key, sighting: Sighting, seen_at: Duration) {
         let before = self.sightings.get(&key);
-        if before.is_none() && self.sightings.len() >= MAX_SIGHTINGS {
+        let full = || {
+            self.sightings.len() >= MAX_SIGHTINGS
+                || self.count_of(&key.0) >= MAX_SIGHTINGS_PER_SERVICE
+        };
+        if before.is_none() && full() {
             return;
         }
         let changed = before.is_none_or(|kept| kept.sighting != sighting);

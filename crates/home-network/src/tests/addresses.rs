@@ -2,7 +2,7 @@ use std::net::Ipv4Addr;
 
 use crate::addresses::{HostNetworks, Subnet, is_home_address};
 use crate::announce::{Announcement, SERVICE};
-use crate::interfaces::host_networks;
+use crate::interfaces::{Interface, host_networks, networks_of};
 
 pub(crate) fn address(text: &str) -> Ipv4Addr {
     text.parse().unwrap()
@@ -24,6 +24,34 @@ pub(crate) fn networks() -> HostNetworks {
             .to_vec(),
         virtual_subnets: vec![subnet("172.17.0.1", "255.255.0.0")],
     }
+}
+
+// A Linux container bridge with nothing on it is down, and keeps its address.
+#[test]
+fn keeps_the_hosts_own_addresses_on_interfaces_that_are_down() {
+    let interface = |at: &str, up, physical| Interface {
+        address: address(at),
+        netmask: address("255.255.255.0"),
+        loopback: false,
+        up,
+        physical,
+    };
+    let networks = networks_of([
+        interface("172.17.0.1", false, false),
+        interface("192.168.1.10", true, true),
+        interface("192.168.2.10", false, true),
+    ]);
+
+    assert_eq!(
+        networks.own,
+        ["172.17.0.1", "192.168.1.10", "192.168.2.10"].map(address)
+    );
+    assert_eq!(
+        networks.virtual_subnets,
+        [subnet("172.17.0.1", "255.255.255.0")]
+    );
+    assert_eq!(networks.home, [subnet("192.168.1.10", "255.255.255.0")]);
+    assert!(!is_home_address(address("172.17.0.1"), &networks));
 }
 
 #[test]

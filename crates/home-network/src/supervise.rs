@@ -28,13 +28,22 @@ pub(crate) fn run(
 ) {
     let mut next = Some(first);
     let mut wait = None;
+    // The name the next worker takes over, and whether it was announced.
+    let mut carried = None;
     loop {
         let started = Instant::now();
         // Caught, so that this thread's own failure is noticed too.
         let ended = panic::catch_unwind(AssertUnwindSafe(|| {
             let worker = match next.take() {
                 Some(worker) => worker,
-                None => Worker::new(shared.clone(), log.clone(), config.clone(), clock.now())?,
+                None => {
+                    let mut worker =
+                        Worker::new(shared.clone(), log.clone(), config.clone(), clock.now())?;
+                    if let Some((name, announced)) = carried.take() {
+                        worker.carry_on(name, announced);
+                    }
+                    worker
+                }
             };
             mdns_sd::Result::Ok(worker.run(&commands, &mut clock))
         }));
@@ -45,6 +54,16 @@ pub(crate) fn run(
             Ok(Ok(Ended::Stopped)) => return,
             // Not a failure: the next one starts at once.
             Ok(Ok(Ended::Joined)) => continue,
+            Ok(Ok(Ended::Renamed(name))) => {
+                carried = Some((name, false));
+                continue;
+            }
+            // With a wait that grows, as for a failure, while it goes on: the
+            // announcement stays listed meanwhile, as no goodbye was sent.
+            Ok(Ok(Ended::Flooded(name, announced))) => {
+                carried = Some((name, announced));
+                "the network sends more records than a home has".to_string()
+            }
             Ok(Ok(Ended::LibraryGone)) => "the library stopped".to_string(),
             Ok(Err(error)) => format!("can't start: {error}"),
             Err(_) => "finding and announcing failed".to_string(),

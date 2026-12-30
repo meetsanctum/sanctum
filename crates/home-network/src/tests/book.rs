@@ -373,6 +373,38 @@ fn takes_only_so_many_of_thousands_of_names() {
 }
 
 #[test]
+fn keeps_one_services_names_from_crowding_out_anothers() {
+    let mut pretend = Pretend::new();
+    pretend.book.want(&[SERVICE, "_other._udp"]);
+    for each in 0..2_048 {
+        pretend.hear(&format!("sensor-{each}"), kitchen());
+    }
+    pretend.book.take(pretend.now, &pretend.networks);
+    pretend
+        .book
+        .hear("_other._udp", "lamp", kitchen(), pretend.now);
+    pretend.book.take(pretend.now, &pretend.networks);
+    let found = pretend.book.answer(None).found;
+    assert!(found.iter().any(|sighting| sighting.name == "lamp"));
+}
+
+#[test]
+fn keeps_no_more_in_all_than_the_core_takes() {
+    let mut pretend = Pretend::new();
+    let services: Vec<String> = (0..11).map(|n| format!("_kind{n}._tcp")).collect();
+    let services: Vec<&str> = services.iter().map(String::as_str).collect();
+    pretend.book.want(&services);
+    for service in &services {
+        for each in 0..1_000 {
+            let name = format!("sensor-{each}");
+            pretend.book.hear(service, &name, kitchen(), pretend.now);
+        }
+    }
+    pretend.book.take(pretend.now, &pretend.networks);
+    assert_eq!(pretend.book.answer(None).found.len(), 8_192);
+}
+
+#[test]
 fn writes_control_characters_in_names_as_javascript_does() {
     let mut pretend = Pretend::new();
     let heard = Heard {

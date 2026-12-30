@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 
 use super::wire::{
-    GROUP, Lines, device, hears, is_answer, listener, local, packet_that, questions, response,
-    says, start, text, wait_for,
+    GROUP, Lines, device, hears, is_answer, listener, local, name, packet_that, questions, record,
+    response, says, start, text, wait_for,
 };
 use crate::addresses::{HostNetworks, Subnet};
 use crate::announce::Announcement;
@@ -68,28 +68,22 @@ fn announces_follows_reports_renames_and_takes_back() {
         ServiceEvent::ServiceResolved(_)
     )));
 
-    // The name is taken. The library answers a question about the first name
-    // for the renamed home too, so what is heard under that name says nothing
-    // about it.
+    // The name is taken.
     let mut other = announcement("test-host-0002");
     other.port = 4998;
     let second = start(&local, Some(other), &second_log);
-    let renamed = wait_for(&finder, &services, patience, |found| {
-        found.port == 4998 && found.name != "Sanctum test"
-    });
+    let renamed = wait_for(&finder, &services, patience, |found| found.port == 4998);
     assert_eq!(renamed.name, "Sanctum test (2)");
     assert!(second_log.has("announcing as \"Sanctum test (2)\""));
 
-    // A report changes the announcement under the name it has now.
+    // A report changes the announcement under the name it has now, and leaves
+    // no other behind.
     second.report(true, Some("test-home-0002"));
     let mut updated = false;
     let until = Instant::now() + Duration::from_secs(4);
     while let Ok(event) = events.recv_timeout(until.saturating_duration_since(Instant::now())) {
         match event {
             ServiceEvent::ServiceResolved(service) if service.port == 4998 => {
-                if service.fullname.starts_with("Sanctum test.") {
-                    continue;
-                }
                 assert!(
                     service.fullname.starts_with("Sanctum test (2)."),
                     "{}",
@@ -248,6 +242,143 @@ fn announces_from_the_start_on_a_network_it_joins() {
         event,
         ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test joined.")
     )));
+    let _ = raw.shutdown();
+}
+
+#[test]
+fn answers_only_the_first_home_under_its_name() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    const NAME: &str = "Sanctum test twin";
+    // A host name is made of the id's first 8, so each home gets its own.
+    let home = |host_id: &str, port| Announcement {
+        service: SERVICE.to_string(),
+        name: NAME.to_string(),
+        host_id: host_id.to_string(),
+        home_id: None,
+        claimed: false,
+        port,
+    };
+    let first = start(&local, Some(home("first-home", 4991)), &Lines::default());
+    let (raw, events) = listener(&local, SERVICE);
+    let lines = Lines::default();
+    let second = start(&local, Some(home("other-home", 4992)), &lines);
+    let renamed = |event: &ServiceEvent| {
+        matches!(event, ServiceEvent::ServiceResolved(service) if service.port == 4992
+            && service.fullname.starts_with("Sanctum test twin (2)."))
+    };
+    assert!(hears(&events, renamed));
+    assert!(lines.has("announcing as \"Sanctum test twin (2)\""));
+
+    // Questions for the first name alone, of each kind that names a home.
+    let socket = device(&local);
+    // As a name is written: its length first, which "(2)" would change.
+    let first_name = format!("{}{NAME}", char::from(u8::try_from(NAME.len()).unwrap()));
+    for kind in [33u16, 16, 255] {
+        // An answer just multicast isn't sent again for a second.
+        std::thread::sleep(Duration::from_millis(1_500));
+        while socket.recv(&mut [0; 9_000]).is_ok() {}
+        let mut question = vec![0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        question.extend(name(&format!("{NAME}.{SERVICE}.local")));
+        question.extend_from_slice(&kind.to_be_bytes());
+        question.extend_from_slice(&[0, 1]);
+        socket
+            .send_to(&question, SocketAddrV4::new(GROUP, local.port))
+            .unwrap();
+        let until = Instant::now() + Duration::from_secs(2);
+        let mut answered = false;
+        let mut packet = [0; 9_000];
+        while Instant::now() < until {
+            let Ok(length) = socket.recv(&mut packet) else {
+                continue;
+            };
+            let packet = &packet[..length];
+            if is_answer(packet) && says(packet, &first_name) {
+                assert!(!says(packet, "other-home"), "type {kind}: the other's id");
+                assert!(
+                    !says(packet, "sanctum-otherhom"),
+                    "type {kind}: the other's host"
+                );
+                answered = true;
+            }
+        }
+        assert!(answered, "type {kind}: the first home didn't answer");
+    }
+
+    second.stop();
+    assert!(hears(&events, |event| matches!(
+        event,
+        ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test twin (2).")
+    )));
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(
+        !events.try_iter().any(|event| matches!(
+            event,
+            ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test twin.")
+        )),
+        "the first home was taken off the network"
+    );
+    first.stop();
+    let _ = raw.shutdown();
+}
+
+// The library keeps the address of any host an answer names.
+#[test]
+fn starts_a_fresh_daemon_before_made_up_records_fill_it() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    const NAME: &str = "Sanctum test flooded";
+    let socket = device(&local);
+    let lines = Lines::default();
+    let host = start(
+        &local,
+        Some(Announcement {
+            service: SERVICE.to_string(),
+            name: NAME.to_string(),
+            host_id: "test-host-0007".to_string(),
+            home_id: None,
+            claimed: false,
+            port: 4993,
+        }),
+        &lines,
+    );
+    let (raw, events) = listener(&local, SERVICE);
+
+    // 40,000 hosts, twice what the library may keep.
+    for packet in 0..1_000u32 {
+        let mut answer = vec![0, 0, 0x84, 0, 0, 0, 0, 40, 0, 0, 0, 0];
+        for each in 0..40 {
+            let owner = name(&format!("made-up-{}.local", packet * 40 + each));
+            answer.extend(record(&owner, 1, &[192, 0, 2, 1]));
+        }
+        socket
+            .send_to(&answer, SocketAddrV4::new(GROUP, local.port))
+            .unwrap();
+        if packet % 10 == 9 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    let until = Instant::now() + Duration::from_secs(20);
+    while !lines.has("more records than") {
+        assert!(Instant::now() < until, "the daemon was kept");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    // It goes without a goodbye, and the next one announces the home.
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(
+        !events
+            .try_iter()
+            .any(|event| matches!(event, ServiceEvent::ServiceRemoved(..))),
+        "the home was taken off the network"
+    );
+    let (again, _) = listener(&local, SERVICE);
+    host.stop();
+    assert!(hears(&events, |event| matches!(
+        event,
+        ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test flooded.")
+    )));
+    let _ = again.shutdown();
     let _ = raw.shutdown();
 }
 

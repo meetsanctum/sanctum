@@ -49,6 +49,11 @@ pub(super) fn local() -> Option<Local> {
         });
     let found = usable.max_by_key(|(physical, _, _)| *physical);
     if found.is_none() {
+        // A run on CI that tested nothing must not pass.
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no network interface for a round over mDNS"
+        );
         let _ = writeln!(
             std::io::stderr(),
             "NOT TESTED: no network interface for a round over mDNS"
