@@ -1117,8 +1117,6 @@ version = "0.0.0"
 dependencies = [
  "getrandom",
  "httparse",
- "if-addrs",
- "mdns-sd",
  "sanctum-home-network",
  "sanctum-platform",
  "serde",
