@@ -41,6 +41,7 @@ pub fn lock_for_sqlite(_file: &File) -> Result<(), TryLockError> {
 #[cfg(test)]
 mod tests {
     use std::fs::OpenOptions;
+    use std::time::{Duration, Instant};
 
     use super::*;
     use crate::database_lock::lock;
@@ -55,6 +56,15 @@ mod tests {
         };
         // As SQLite asks: for the process, on a handle of its own.
         let sqlite = |file: &File| lock_bytes(file, libc::F_SETLK);
+        // A program that another test starts just then has a copy of our handle
+        // for a moment, until it runs, and the lock with it.
+        let in_time = |is_free: &dyn Fn() -> bool| {
+            let since = Instant::now();
+            while !is_free() {
+                assert!(since.elapsed() < Duration::from_secs(10));
+                std::thread::yield_now();
+            }
+        };
 
         let ours = open();
         lock(&ours).unwrap();
@@ -64,10 +74,10 @@ mod tests {
         drop(ours);
 
         let theirs = open();
-        sqlite(&theirs).unwrap();
+        in_time(&|| sqlite(&theirs).is_ok());
         assert!(matches!(lock(&open()), Err(TryLockError::WouldBlock)));
         drop(theirs);
-        lock(&open()).unwrap();
+        in_time(&|| lock(&open()).is_ok());
         std::fs::remove_file(&path).unwrap();
     }
 }
