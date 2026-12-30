@@ -12,6 +12,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::run::Handle;
+use crate::running::State;
+use crate::starts::Starts;
 use crate::{files, say};
 
 /// The longest id, which fits every system's file names.
@@ -51,6 +53,11 @@ impl AppId {
     fn data(&self, apps: &Path) -> PathBuf {
         apps.join(&self.0)
     }
+}
+
+/// The file of an app's database, in the folder of every app's data.
+pub fn database(apps: &Path, app: &AppId) -> PathBuf {
+    app.data(apps).join("app.db")
 }
 
 /// Whether Windows takes a file of this name, whatever follows its first dot,
@@ -141,7 +148,7 @@ fn share(((before, from), (after, to)): ((Used, Instant), (Used, Instant))) -> O
 
 /// The bytes of the files in a folder and in those inside it, not of what
 /// links in it lead to. None if there is no such folder.
-fn bytes_in(folder: &Path) -> Option<u64> {
+pub fn bytes_in(folder: &Path) -> Option<u64> {
     let mut bytes = 0;
     let mut folders = vec![folder.to_owned()];
     if !fs::symlink_metadata(folder).ok()?.is_dir() {
@@ -169,16 +176,20 @@ fn bytes_in(folder: &Path) -> Option<u64> {
 pub enum Kept {
     /// It runs.
     Running,
-    /// Its data is being deleted, or the manager is stopping.
+    /// Another request about it isn't done.
     Busy,
     Failed(io::Error),
 }
 
 /// Deletes an app's data from the folder `apps`. It is gone for good once this
 /// returns, and so it is if there was none.
-pub fn delete_data(handle: &Handle, apps: &Path, app: &AppId) -> Result<(), Kept> {
+pub fn delete_data(starts: &Starts, app: &AppId) -> Result<(), Kept> {
     // It can't start while this is held.
-    let _held = handle.hold(app.as_str())?;
+    let _turn = starts.turns.take(app.as_str()).ok_or(Kept::Busy)?;
+    if matches!(starts.handle.state(app.as_str()), State::Running) {
+        return Err(Kept::Running);
+    }
+    let apps = &starts.data;
     remove(&app.data(apps)).map_err(Kept::Failed)?;
     // Also when it was gone already: a power cut may have come before the last
     // time was on the disk.

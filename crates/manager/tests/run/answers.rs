@@ -15,9 +15,9 @@ fn running(folder: &Folder, reports: &Reports) -> Running {
     manager
 }
 
-/// Starts an app in a group and waits until it says so.
-fn start(manager: &Running, reports: &Reports, priority: Priority, id: &str) {
-    manager.handle.start_app(priority, app(id, reports));
+/// Starts an app and waits until it says so.
+fn start(manager: &Running, id: &str) {
+    assert_eq!(manager.start_app(id, json!({})), anew());
     assert_eq!(manager.event(), started(id));
 }
 
@@ -92,7 +92,7 @@ fn what_an_app_uses_is_its_programs_word_and_null_while_it_does_not_run() {
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(data.join("app.db"), "12345").unwrap();
     let asleep = usage(APP);
-    start(&manager, &reports, Priority::Background, APP);
+    start(&manager, APP);
 
     let awake = usage(APP);
 
@@ -113,12 +113,8 @@ fn a_program_that_does_not_answer_holds_the_question_up_for_moments() {
     let reports = Reports::new(&folder);
     let manager = running(&folder, &reports);
     // One says nothing, one speaks for another.
-    for (id, priority) in [
-        ("sanctum.mute", Priority::High),
-        ("sanctum.liar", Priority::High),
-        (APP, Priority::Background),
-    ] {
-        start(&manager, &reports, priority, id);
+    for id in ["sanctum.mute", "sanctum.liar", APP] {
+        start(&manager, id);
     }
 
     for id in ["sanctum.mute", "sanctum.liar"] {
@@ -154,20 +150,20 @@ fn an_apps_data_is_deleted_once_it_has_stopped_and_again_without_complaint() {
         ask(&folder.data(), "GET", "/api/capabilities", "").1["deletesData"],
         true
     );
-    start(&manager, &reports, Priority::High, APP);
+    start(&manager, APP);
 
     assert_eq!(delete(APP), 409);
     // Another way to write it is no other app's.
     assert_eq!(delete("Sanctum.Example"), 400);
     assert!(data.join("app.db").exists());
-    manager.handle.stop_app(APP, SOON);
-    assert!(matches!(manager.event(), AppEvent::Ended { .. }));
+    assert_eq!(manager.stop_app(APP), 204);
+    assert_eq!(manager.event(), stopped(APP));
 
     assert_eq!(delete(APP), 204);
     assert!(!data.exists());
     assert_eq!(delete(APP), 204);
     // It can be added and run again.
-    start(&manager, &reports, Priority::High, APP);
+    start(&manager, APP);
 }
 
 #[test]

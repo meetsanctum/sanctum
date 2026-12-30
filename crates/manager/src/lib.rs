@@ -13,8 +13,11 @@ mod groups;
 mod keep;
 mod logs;
 mod packages;
+mod reach;
 mod run;
+mod running;
 mod server;
+mod starts;
 mod state;
 mod threads;
 
@@ -23,7 +26,8 @@ use std::io::{self, Write};
 
 pub use audit::{Entry, Outcome};
 pub use discovery::Network;
-pub use groups::{App, AppEvent, Priority};
+pub use groups::AppEvent;
+pub use reach::{IsHome, is_home};
 pub use run::{Handle, Manager, Settings, Timing};
 pub use threads::{Vital, vital};
 

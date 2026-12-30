@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use sanctum_home_network::{PORT, SERVICE, is_service_type};
-use sanctum_manager::{AppEvent, Manager, Network, Settings, Timing, tell, vital};
+use sanctum_manager::{AppEvent, Manager, Network, Settings, Timing, is_home, tell, vital};
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
@@ -16,6 +16,8 @@ Usage: sanctum run --node <program> --core <file> [options]
   --core <file>          the core's built entry file
   --data <folder>        the data folder [this user's own for Sanctum]
   --box <program>        the program apps run in [sanctum-box beside this one]
+  --apps <folder>        built apps this home can run, a folder for each
+  --kit <folder>         the built modules apps' pages import
   --port <port>          the core's port [4100]
   --speaker-port <port>  where smart speakers fetch announcements [4180]
   --this-computer-only   the core serves this computer alone, on 127.0.0.1,
@@ -76,6 +78,7 @@ fn run(settings: &Settings) -> io::Result<()> {
 
 fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, String> {
     let (mut data, mut node, mut core, mut box_program) = (None, None, None, None);
+    let (mut apps, mut kit) = (None, None);
     let (mut port, mut speaker_port) = (None, None);
     let (mut plain_http, mut this_computer_only) = (false, false);
     let (mut discovery, mut announce_as) = (true, None);
@@ -111,6 +114,8 @@ fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, S
             "--node" => node = Some(path(value()?)?),
             "--core" => core = Some(path(value()?)?),
             "--box" => box_program = Some(path(value()?)?),
+            "--apps" => apps = Some(path(value()?)?),
+            "--kit" => kit = Some(path(value()?)?),
             "--port" => port = Some(number(value()?)?),
             "--speaker-port" => speaker_port = Some(number(value()?)?),
             "--announce-as" => {
@@ -140,6 +145,9 @@ fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, S
         node: node.ok_or("--node is needed")?,
         core: core.ok_or("--core is needed")?,
         box_program: box_program.map_or_else(beside, Ok)?,
+        apps,
+        kit,
+        is_home,
         port,
         speaker_port,
         plain_http,

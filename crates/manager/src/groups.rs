@@ -4,10 +4,10 @@
 //! is left out.
 //!
 //! What an app wrote comes through here, and is made harmless here, before
-//! anything logs or prints it. News that an app started or ended counts only
-//! from the program the app is in.
+//! anything logs or prints it.
 
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::ChildStdin;
 use std::sync::mpsc::{self, Sender};
 
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::apps::Used;
 use crate::logs::LINE_BYTES;
+use crate::reach::Reach;
 use crate::threads::vital;
 
 /// The most of an id that is written. An app's own is far shorter.
@@ -36,14 +37,29 @@ pub enum Priority {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct App {
-    /// The app's id.
     pub id: String,
     /// The folder of its package.
-    pub package: String,
+    pub package: PathBuf,
     /// Where it reaches the core.
-    pub core: String,
+    pub core: PathBuf,
     /// The most memory it may hold, in megabytes.
     pub memory_mb: u32,
+    /// The file of its database, and the most megabytes of that.
+    pub data: PathBuf,
+    pub data_mb: u32,
+    /// The devices it may reach; none without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
+}
+
+impl App {
+    /// Whether this is the same build of the app with the same limits. What it
+    /// may reach can change while it runs.
+    pub fn is_as(&self, other: &Self) -> bool {
+        self.package == other.package
+            && self.memory_mb == other.memory_mb
+            && self.data_mb == other.data_mb
+    }
 }
 
 /// What a group's program is told.
@@ -56,16 +72,48 @@ pub enum Command {
         id: String,
         within_ms: u64,
     },
+    /// Replaces what an app may reach.
+    Reach {
+        id: String,
+        #[serde(flatten)]
+        reach: Reach,
+    },
     /// Asks what an app uses.
     Usage {
         id: String,
     },
 }
 
+/// What ended an app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Cause {
+    /// It ended itself, was stopped or failed.
+    #[default]
+    App,
+    /// It went past its memory.
+    Memory,
+    /// The program it ran in, which failed or had no room for it.
+    Program,
+}
+
+/// How an app ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ended {
+    /// Its exit code, if it had one.
+    pub code: Option<i32>,
+    pub cause: Cause,
+}
+
 /// What a group's program says.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Said {
+    /// What the app may reach is now what it was told with this count.
+    Reaches {
+        id: String,
+        count: u64,
+    },
     Started {
         id: String,
     },
@@ -74,6 +122,8 @@ pub enum Said {
         code: Option<i32>,
         #[serde(default)]
         reason: String,
+        #[serde(default)]
+        cause: Cause,
     },
     Log {
         id: String,
@@ -194,12 +244,16 @@ mod tests {
 
     #[test]
     fn commands_are_said_as_agreed() {
-        let start = Command::Start(App {
+        let app = App {
             id: "sanctum.example".into(),
             package: "/p".into(),
             core: "/c.sock".into(),
             memory_mb: 64,
-        });
+            data: "/d/app.db".into(),
+            data_mb: 256,
+            reach: None,
+        };
+        let start = Command::Start(app.clone());
         let stop = Command::Stop {
             id: "sanctum.example".into(),
             within_ms: 500,
@@ -207,7 +261,27 @@ mod tests {
 
         assert_eq!(
             serde_json::to_string(&start).unwrap(),
-            r#"{"start":{"id":"sanctum.example","package":"/p","core":"/c.sock","memoryMb":64}}"#
+            concat!(
+                r#"{"start":{"id":"sanctum.example","package":"/p","core":"/c.sock","#,
+                r#""memoryMb":64,"data":"/d/app.db","dataMb":256}}"#
+            )
+        );
+        let reaching = Command::Start(App {
+            reach: Some(Reach::nothing()),
+            ..app
+        });
+        let reaching = serde_json::to_string(&reaching).unwrap();
+        assert!(
+            reaching.ends_with(r#","reach":{"count":0,"addresses":[],"ports":[]}}}"#),
+            "{reaching}"
+        );
+        let reach = Command::Reach {
+            id: "sanctum.example".into(),
+            reach: Reach::nothing(),
+        };
+        assert_eq!(
+            serde_json::to_string(&reach).unwrap(),
+            r#"{"reach":{"id":"sanctum.example","count":0,"addresses":[],"ports":[]}}"#
         );
         assert_eq!(
             serde_json::to_string(&stop).unwrap(),
@@ -270,7 +344,7 @@ mod tests {
 
     #[test]
     fn what_a_program_says_is_understood() {
-        let said = |line| serde_json::from_str::<Said>(line).unwrap();
+        let said = |line: &str| serde_json::from_str::<Said>(line).unwrap();
 
         assert!(matches!(
             said(r#"{"started":{"id":"a"}}"#),
@@ -278,7 +352,23 @@ mod tests {
         ));
         assert!(matches!(
             said(r#"{"ended":{"id":"a","code":null,"reason":"killed"}}"#),
-            Said::Ended { code: None, .. }
+            Said::Ended {
+                code: None,
+                cause: Cause::App,
+                ..
+            }
+        ));
+        for (written, cause) in [
+            ("app", Cause::App),
+            ("memory", Cause::Memory),
+            ("program", Cause::Program),
+        ] {
+            let line = format!(r#"{{"ended":{{"id":"a","code":1,"cause":"{written}"}}}}"#);
+            assert!(matches!(said(&line), Said::Ended { cause: said, .. } if said == cause));
+        }
+        assert!(matches!(
+            said(r#"{"reaches":{"id":"a","count":7}}"#),
+            Said::Reaches { count: 7, .. }
         ));
         assert!(matches!(
             said(r#"{"log":{"id":"a","line":"hi"}}"#),

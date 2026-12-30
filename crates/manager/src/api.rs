@@ -1,8 +1,7 @@
-//! What the manager answers the core. It runs no containers, services or
-//! updates, and says so: each answer is in the shape the core checks it
-//! against. A request not named here answers 404.
+//! What the manager answers the core. It runs no services or updates, and says
+//! so: each answer is in the shape the core checks it against. A request not
+//! named here answers 404.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -14,9 +13,9 @@ use crate::apps::{self, AppId, Kept};
 use crate::audit::Audit;
 use crate::certificate::{Authority, Names, Now, Refusal};
 use crate::discovery::{Claimed, Discovery};
-use crate::run::Handle;
 use crate::say;
 use crate::server::{Request, Response};
+use crate::starts::Starts;
 
 /// There is nothing newer to go to: it runs what was built from source.
 const CHANNEL: &str = "dev";
@@ -27,9 +26,7 @@ pub struct Facts {
     pub host_id: String,
     pub started: Instant,
     pub authority: Authority,
-    /// Where each app's data is.
-    pub apps: PathBuf,
-    pub handle: Handle,
+    pub starts: Starts,
     pub audit: Arc<Audit>,
     /// What the core reports of the home.
     pub claimed: Claimed,
@@ -47,11 +44,11 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
             "uptimeSeconds": facts.started.elapsed().as_secs(),
         })),
         ("GET", ["api", "capabilities"]) => Response::ok(json!({
-            "appContainers": false,
-            "memoryLimits": false,
+            "appContainers": true,
+            "memoryLimits": true,
             "discovery": facts.discovery.is_some(),
-            "lan": false,
-            "portRanges": false,
+            "lan": true,
+            "portRanges": true,
             "deletesData": true,
             "reserves": false,
         })),
@@ -110,16 +107,37 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         | ("DELETE", ["api", "services", _, "core" | "data"]) => Response::empty(),
         (_, ["api", "services", ..]) => Response::error(404, "No such service"),
 
-        // Nothing is staged or being updated, and there is nothing to go back
-        // to.
-        ("GET", ["api", "apps", "staged"]) => Response::ok(json!({ "apps": {} })),
+        ("GET", ["api", "apps", "staged"]) => Response::ok(facts.starts.staged()),
+        ("GET", ["api", "apps", "containers"]) => Response::ok(facts.starts.list()),
+        (method, ["api", "apps", id, "container"]) => with_app(id, |app| match method {
+            "GET" => Response::ok(facts.starts.state(app)),
+            "PUT" => facts.starts.start(app, &request.body),
+            "DELETE" => facts.starts.remove(app),
+            _ => Response::error(404, "There is no such request"),
+        }),
+        ("POST", ["api", "apps", id, "container", "stop"]) => {
+            with_app(id, |app| facts.starts.stop(app, &request.body))
+        }
+        ("PUT", ["api", "apps", id, "container", "lan"]) => {
+            with_app(id, |app| facts.starts.reach(app, &request.body))
+        }
+
+        // Nothing is being updated, and there is nothing to go back to: the
+        // core starts a new build on its data as it is.
+        ("POST", ["api", "apps", _, "update"]) => Response::json(
+            409,
+            json!({ "error": "This manager keeps no copies of apps", "code": "no_copies" }),
+        ),
         ("GET", ["api", "apps", "updates"]) => Response::ok(json!({ "updates": {} })),
         ("GET", ["api", "apps", _, "update", "kept"]) => Response::ok(json!({ "kept": null })),
         ("GET", ["api", "apps", id, "usage"]) => with_app(id, |app| {
-            Response::ok(apps::usage(&facts.handle, &facts.apps, app))
+            Response::ok(apps::usage(&facts.starts.handle, &facts.starts.data, app))
         }),
         ("DELETE", ["api", "apps", id, "data"]) => with_app(id, |app| delete_data(facts, app)),
-        (_, ["api", "apps", ..]) => Response::error(503, "This manager runs no apps"),
+        (_, ["api", "apps", ..]) => Response::error(
+            503,
+            "This manager keeps no copies of apps and no room for them",
+        ),
 
         _ => Response::error(404, "There is no such request"),
     }
@@ -165,10 +183,10 @@ fn with_app(id: &str, answer: impl FnOnce(&AppId) -> Response) -> Response {
 }
 
 fn delete_data(facts: &Facts, app: &AppId) -> Response {
-    match apps::delete_data(&facts.handle, &facts.apps, app) {
+    match apps::delete_data(&facts.starts, app) {
         Ok(()) => Response::empty(),
         Err(Kept::Running) => Response::error(409, "The app is running"),
-        Err(Kept::Busy) => Response::error(503, "The app's data is being deleted"),
+        Err(Kept::Busy) => Response::error(503, "Another request about the app isn't done"),
         Err(Kept::Failed(error)) => {
             say!("couldn't delete the data of {}: {error}", app.as_str());
             Response::error(503, "The app's data couldn't be deleted")
@@ -218,8 +236,7 @@ mod tests {
             host_id: host_id.into(),
             started: Instant::now() - Duration::from_secs(3),
             authority: Authority::open(&folder, host_id, Now::read()).unwrap(),
-            apps: folder.join("apps"),
-            handle: Handle::to_nobody(Arc::clone(&audit)),
+            starts: Starts::of_nobody(&folder, Arc::clone(&audit)),
             audit,
             claimed: Claimed::new(folder.join("manager.json")),
             discovery: None,
@@ -261,11 +278,11 @@ mod tests {
         assert_eq!(
             body(ask("GET", "/api/capabilities")),
             json!({
-                "appContainers": false,
-                "memoryLimits": false,
+                "appContainers": true,
+                "memoryLimits": true,
                 "discovery": false,
-                "lan": false,
-                "portRanges": false,
+                "lan": true,
+                "portRanges": true,
                 "deletesData": true,
                 "reserves": false,
             })
@@ -341,6 +358,7 @@ mod tests {
                 json!({ "candidates": [] }),
             ),
             ("/api/apps/staged", json!({ "apps": {} })),
+            ("/api/apps/containers", json!({ "containers": [] })),
             ("/api/apps/updates", json!({ "updates": {} })),
             (
                 "/api/apps/sanctum.example/update/kept",
@@ -371,7 +389,13 @@ mod tests {
             ("PUT", "/api/claimed", 400),
             ("POST", "/api/update", 503),
             ("PUT", "/api/services/mosquitto", 404),
-            ("PUT", "/api/apps/sanctum.example/container", 503),
+            ("PUT", "/api/apps/sanctum.example/container", 400),
+            ("PUT", "/api/apps/sanctum.example/container/lan", 400),
+            ("POST", "/api/apps/sanctum.example/container", 404),
+            ("GET", "/api/apps/Sanctum.Example/container", 400),
+            ("POST", "/api/apps/capacity", 503),
+            ("POST", "/api/apps/sanctum.example/reservation", 503),
+            ("POST", "/api/apps/sanctum.example/update", 409),
             ("POST", "/api/certificate", 400),
             ("GET", "/api/audit?after=x", 400),
             ("GET", "/api/apps/Sanctum.Example/usage", 400),
@@ -387,6 +411,9 @@ mod tests {
             assert!(!body["error"].as_str().unwrap().is_empty(), "{path}");
             if path == "/api/displays" {
                 assert_eq!(body["code"], "unavailable");
+            }
+            if path.ends_with("/update") && method == "POST" && path.contains("apps") {
+                assert_eq!(body["code"], "no_copies");
             }
         }
     }
