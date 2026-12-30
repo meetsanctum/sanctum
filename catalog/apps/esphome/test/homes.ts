@@ -1,4 +1,5 @@
 import { createDriverCore, type DriverCore } from "@meetsanctum/app-testkit";
+import { boxedDriver } from "@meetsanctum/app-testkit/boxed-driver";
 import type { CapabilityKind } from "@meetsanctum/app-sdk";
 import { fileURLToPath } from "node:url";
 
@@ -23,8 +24,22 @@ export const timings = {
   askAgainMs: 150,
 };
 
-export const app = (overrides: Partial<typeof timings> = {}) =>
-  createEsphomeApp({ timings: { ...timings, ...overrides } });
+// With the box program's path in SANCTUM_BOX the app is its bundle in a real
+// box: `pnpm test:box`.
+const program = process.env.SANCTUM_BOX;
+
+export function app(overrides: Partial<typeof timings> = {}) {
+  const options = { timings: { ...timings, ...overrides } };
+  const made = createEsphomeApp(options);
+  if (!program) return made;
+  return boxedDriver({
+    program,
+    packageDir: fileURLToPath(new URL("..", import.meta.url)),
+    entry: "test/box-entry.ts",
+    options,
+    app: made,
+  });
+}
 
 /** A home with ESPHome running, and the devices it hears of. */
 export async function startHome(

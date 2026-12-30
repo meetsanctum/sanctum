@@ -1,8 +1,9 @@
 import type { AppDefinition } from "@meetsanctum/app-sdk";
+import { boxedDriver } from "@meetsanctum/app-testkit/boxed-driver";
+import { fileURLToPath } from "node:url";
 
 import type { DriverOptions } from "../src/driver.js";
 import { createShellyApp } from "../src/index.js";
-import { boxedApp } from "./boxed.js";
 
 // The app the driver's tests run: its code in this process, or with the box
 // program's path in SANCTUM_BOX its bundle in a real box: `pnpm test:box`. That
@@ -12,5 +13,14 @@ import { boxedApp } from "./boxed.js";
 
 const program = process.env.SANCTUM_BOX;
 
-export const testApp = (options: DriverOptions): AppDefinition =>
-  program ? boxedApp(program, options) : createShellyApp(options);
+export function testApp(options: DriverOptions): AppDefinition {
+  const app = createShellyApp(options);
+  if (!program) return app;
+  return boxedDriver({
+    program,
+    packageDir: fileURLToPath(new URL("..", import.meta.url)),
+    entry: "test/box-entry.ts",
+    options,
+    app,
+  });
+}

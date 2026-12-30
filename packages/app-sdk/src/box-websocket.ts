@@ -1,7 +1,8 @@
+import { BoxBuffer } from "./box-buffer.js";
 import { box } from "./box-host.js";
 import { links } from "./box-links.js";
 import { currentCall, runAs } from "./box-promises.js";
-import { BoxBuffer, BoxURL } from "./box-web.js";
+import { BoxURL } from "./box-web.js";
 
 // The web's WebSocket (RFC 6455) over the box's connections to devices, as far
 // as apps use it: `ws://` with an IPv4 address, text messages and the `on…`
@@ -185,7 +186,7 @@ export class BoxWebSocket {
   #isUpgraded = false;
   /** The message whose fragments are coming. */
   #message: Gathered | undefined;
-  #closing: number | undefined;
+  #closing: ReturnType<typeof setTimeout> | undefined;
 
   constructor(url: string, protocols?: unknown) {
     if (protocols !== undefined) {
@@ -253,10 +254,7 @@ export class BoxWebSocket {
       return;
     }
     this.#send(opcodes.close, new Uint8Array(0));
-    this.#closing = setTimeout(
-      () => this.#over(1006, ""),
-      closeMs,
-    ) as unknown as number;
+    this.#closing = setTimeout(() => this.#over(1006, ""), closeMs);
   }
 
   #send(opcode: number, payload: Uint8Array) {

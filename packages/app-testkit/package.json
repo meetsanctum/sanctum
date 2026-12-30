@@ -12,6 +12,10 @@
     "./box": {
       "types": "./dist/box.d.ts",
       "default": "./dist/box.js"
+    },
+    "./boxed-driver": {
+      "types": "./dist/boxed-driver.d.ts",
+      "default": "./dist/boxed-driver.js"
     }
   },
   "scripts": {

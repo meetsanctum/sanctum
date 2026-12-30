@@ -26,7 +26,8 @@ const parts = (url: URL) => ({
   parseUrl: (url, base) =>
     URL.canParse(url, base) ? parts(new URL(url, base)) : null,
 };
-const { BoxBuffer, BoxURL } = await import("../src/box-web.js");
+const { BoxBuffer } = await import("../src/box-buffer.js");
+const { BoxURL } = await import("../src/box-web.js");
 
 describe("a box's Buffer", () => {
   it.each(["", "a", "ab", "abc", "abcd", "Zürich → 8°C", "\0\x7f"])(
@@ -52,11 +53,25 @@ describe("a box's Buffer and encodings", () => {
     expect(BoxBuffer.byteLength("Zürich", encoding)).toBe(7);
   });
 
-  it("writes hex, and reads none", () => {
-    expect(BoxBuffer.from([0, 10, 255]).toString("hex")).toBe("000aff");
-    const refusal = "A box's Buffer has no hex encoding";
-    expect(() => BoxBuffer.from("ab", "hex")).toThrow(refusal);
-    expect(() => BoxBuffer.byteLength("ab", "hex")).toThrow(refusal);
+  it.each([
+    ["hex", "000aff"],
+    ["hex", "000AFF0"],
+    ["hex", "00zz11"],
+    ["hex", ""],
+    ["base64", "-_-_"],
+    ["base64", "+/ +/\n"],
+    ["base64", "YWJj=YWJj"],
+    ["base64", "Y"],
+    ["ascii", "Noise_NN"],
+    ["ascii", "Zürich"],
+  ] as const)("reads %s %j as Node does", (encoding, text) => {
+    const [ours, nodes] = [
+      BoxBuffer.from(text, encoding),
+      Buffer.from(text, encoding),
+    ];
+    expect([...ours]).toEqual([...nodes]);
+    expect(ours.toString(encoding)).toBe(nodes.toString(encoding));
+    expect(BoxBuffer.byteLength(text, encoding)).toBe(nodes.length);
   });
 
   it.each(["latin1", "ucs2", "base64url"])(

@@ -45,6 +45,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
+import { keepCalls } from "./context-calls.js";
 import { addingFlow, createAttempt, repairingFlow } from "./driver-asking.js";
 import { createDriverFound } from "./driver-found.js";
 import { createDriverReports, type Reported } from "./driver-reports.js";
@@ -400,12 +401,15 @@ export function createDriverCore(
   const context = (actor: Actor): AppContext =>
     createAppContext({ appId: app.id, actor, core });
   // The start hook's, which keeps the handlers of the events it follows.
-  const own = createAppContext({
-    appId: app.id,
-    actor: { kind: "app", id: app.id },
+  const own = keepCalls(
+    createAppContext({
+      appId: app.id,
+      actor: { kind: "app", id: app.id },
+      core,
+      handlers,
+    }),
     core,
-    handlers,
-  });
+  );
   const person = () => context({ kind: "user", id: "suite" });
 
   function driver() {
