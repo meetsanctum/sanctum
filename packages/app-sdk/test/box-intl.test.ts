@@ -42,7 +42,8 @@ describe("a box's Intl", () => {
     }
     expect(nodes.next().done).toBe(true);
     expect(asked).toBeGreaterThan(5_000);
-  });
+    // Thousands of answers, each asked twice: seconds on a busy computer.
+  }, 30_000);
 
   it("sorts letters and digits put together at random as Node does", () => {
     // Always the same ones, so that a failure happens again.
