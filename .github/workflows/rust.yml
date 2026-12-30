@@ -54,6 +54,18 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+        if: runner.os != 'macOS'
+      - run: cargo test --workspace --locked --exclude sanctum-home-network
+        if: runner.os == 'macOS'
+      # macOS keeps a program off the local network until someone allows it,
+      # which nobody can on a hosted runner: a send to the mDNS group ends
+      # with "No route to host". Root is let through, so the tests that need
+      # the network run as root there.
+      - run: cargo test -p sanctum-home-network --locked
+        if: runner.os == 'macOS'
+        env:
+          # sudo would drop CI, which makes a test with no network fail.
+          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo --preserve-env=CI
       - run: cargo build --release --locked --package sanctum-box
       - run: cargo test --release --locked --package sanctum-box --bin sanctum-box boxes::tests::a_panic_ends_its_own_box_and_no_other
 

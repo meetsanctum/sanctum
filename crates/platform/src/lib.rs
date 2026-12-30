@@ -7,6 +7,7 @@
 pub mod box_engine;
 pub mod data_folder;
 pub mod host;
+pub mod network;
 pub mod open_files;
 pub mod program;
 pub mod socket;

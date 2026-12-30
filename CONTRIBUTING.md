@@ -207,6 +207,7 @@ assets/brand               the brand's files, under their own licence
 crates/box                 the program that runs apps sealed, a JavaScript engine for each
 crates/manager             `sanctum`, which runs the core without Docker
 crates/platform            local sockets, programs and the data folder, per system, and the box's engine
+crates/home-network        finding devices over mDNS and announcing the home
 deploy/                    a host's installer and compose file; deploy/dev for development
 ```
 

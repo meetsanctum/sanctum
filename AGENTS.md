@@ -44,6 +44,8 @@ setup, the commands and the layout; these notes are the rules.
 - `crates/platform` — the Rust library for what differs between systems:
   local sockets, programs with their children, and the data folder. It holds
   the box program's engine too, as WebAssembly it compiles for each system.
+- `crates/home-network` — the Rust library that finds devices on the home's
+  network over mDNS and announces the home there.
 - `assets/brand` — `@meetsanctum/brand`, the brand's files under their own
   licence: the logo, the app icons, the desktop app's icon and the brand's
   photos.

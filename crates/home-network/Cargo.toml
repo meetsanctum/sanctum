@@ -1,0 +1,22 @@
+[package]
+name = "sanctum-home-network"
+description = "Finding devices on the home's network, and announcing the home there"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flume = { version = "0.12", default-features = false, features = ["select"] }
+if-addrs = "0.15"
+# Without its async API and its logging: the manager has a thread for this,
+# and little memory.
+mdns-sd = { version = "0.23.1", default-features = false }
+sanctum-platform = { path = "../platform" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+socket2 = "0.6"
+
+[lints]
+workspace = true

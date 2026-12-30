@@ -35,6 +35,8 @@ undocumented_unsafe_blocks = "warn"
 codegen-units = 1
 lto = true
 opt-level = "s"
-# A worker panic ends its box; the other boxes keep running.
+# A panic ends its thread, not the program, so a fault in one, such as in
+# reading what devices on the network send, leaves the rest running. A worker
+# panic in the box ends that box alone.
 panic = "unwind"
 strip = true

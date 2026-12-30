@@ -20,6 +20,7 @@ wasmtime = { workspace = true, optional = true, features = ["cranelift", "runtim
 libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+netdev = { version = "0.48", default-features = false }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
