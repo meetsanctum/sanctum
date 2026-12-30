@@ -2,11 +2,14 @@
 //! updates, and says so: each answer is in the shape the core checks it
 //! against. A request not named here answers 404.
 
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use sanctum_platform::host;
 use serde_json::{Value, json};
 
+use crate::discovery::{self, Discovery};
 use crate::server::{Request, Response};
 
 /// There is nothing newer to go to: it runs what was built from source.
@@ -17,6 +20,10 @@ pub struct Facts {
     /// The id apps paired with this Sanctum know it by.
     pub host_id: String,
     pub started: Instant,
+    /// The manager's own file.
+    pub state_file: PathBuf,
+    /// The home's network, unless the manager is told to leave it alone.
+    pub discovery: Option<Arc<Discovery>>,
 }
 
 pub fn answer(facts: &Facts, request: &Request) -> Response {
@@ -31,7 +38,7 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         ("GET", ["api", "capabilities"]) => Response::ok(json!({
             "appContainers": false,
             "memoryLimits": false,
-            "discovery": false,
+            "discovery": facts.discovery.is_some(),
             "lan": false,
             "portRanges": false,
             "deletesData": false,
@@ -50,9 +57,13 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         ("GET", ["api", "host", "space"]) | ("POST", ["api", "host", "space", "free"]) => {
             Response::error(503, "This manager frees no space")
         }
-        // Nothing announces this home on the network, so there is nothing to
-        // keep, and the core says it again and again until it is taken.
-        ("PUT", ["api", "claimed"]) => Response::empty(),
+        ("GET", ["api", "discovery"]) => match &facts.discovery {
+            Some(discovery) => discovery.sightings(&request.query),
+            None => Response::error(503, "This manager doesn't look for devices"),
+        },
+        ("PUT", ["api", "claimed"]) => {
+            discovery::claimed(&facts.state_file, facts.discovery.as_deref(), &request.body)
+        }
         ("PUT", ["api", "displays"]) => Response::json(
             503,
             json!({ "error": "This host serves no wall displays", "code": "unavailable" }),
@@ -122,6 +133,9 @@ mod tests {
             &Facts {
                 host_id: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73".into(),
                 started: Instant::now() - Duration::from_secs(3),
+                // Never written: no test here reports anything it takes.
+                state_file: PathBuf::new(),
+                discovery: None,
             },
             &Request {
                 method: method.into(),
@@ -232,8 +246,6 @@ mod tests {
         ] {
             assert_eq!(ask("DELETE", path), Response::empty());
         }
-        // Said again every few seconds for as long as it isn't taken.
-        assert_eq!(ask("PUT", "/api/claimed"), Response::empty());
     }
 
     #[test]
@@ -245,6 +257,8 @@ mod tests {
             ("GET", "/api/host/space", 503),
             ("POST", "/api/host/space/free", 503),
             ("PUT", "/api/displays", 503),
+            ("GET", "/api/discovery", 503),
+            ("PUT", "/api/claimed", 400),
             ("POST", "/api/update", 503),
             ("PUT", "/api/services/mosquitto", 404),
             ("PUT", "/api/apps/sanctum.example/container", 503),

@@ -16,6 +16,7 @@ getrandom.workspace = true
 # The parser hyper uses. A server would bring an async runtime, or could not
 # serve a named pipe: the platform's sockets are read and written blocking.
 httparse.workspace = true
+sanctum-home-network = { path = "../home-network" }
 sanctum-platform = { path = "../platform" }
 serde.workspace = true
 serde_json.workspace = true

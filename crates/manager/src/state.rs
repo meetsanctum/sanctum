@@ -3,22 +3,58 @@
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value};
 
-/// The host's id, which apps paired with this Sanctum know it by. It is made
-/// once and kept in the file at `path`; anything else the file holds stays.
-pub fn host_id(path: &Path) -> io::Result<String> {
-    let mut state: Map<String, Value> = match fs::read(path) {
+/// Held while the file is read and written again, so that no change is lost.
+static CHANGING: Mutex<()> = Mutex::new(());
+
+fn changing() -> MutexGuard<'static, ()> {
+    CHANGING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What the file at `path` holds: nothing before it is first written.
+fn read(path: &Path) -> io::Result<Map<String, Value>> {
+    match fs::read(path) {
         Ok(text) => serde_json::from_slice(&text).map_err(|error| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("{} can't be read: {error}", path.display()),
             )
-        })?,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Map::new(),
-        Err(error) => return Err(error),
-    };
+        }),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether the host is claimed and the home's id, as the core last reported
+/// them: unclaimed and none before it first did.
+pub fn home(path: &Path) -> io::Result<(bool, Option<String>)> {
+    let state = read(path)?;
+    let claimed = state.get("claimed").and_then(Value::as_bool);
+    let home_id = state.get("homeId").and_then(Value::as_str);
+    Ok((claimed.unwrap_or(false), home_id.map(str::to_owned)))
+}
+
+/// Keeps what the core reports, leaving the disk alone where it has it.
+pub fn keep_home(path: &Path, claimed: bool, home_id: &str) -> io::Result<()> {
+    let _changing = changing();
+    let mut state = read(path)?;
+    let (claimed, home_id) = (Value::from(claimed), Value::from(home_id));
+    if state.get("claimed") == Some(&claimed) && state.get("homeId") == Some(&home_id) {
+        return Ok(());
+    }
+    state.insert("claimed".into(), claimed);
+    state.insert("homeId".into(), home_id);
+    write(path, &Value::Object(state))
+}
+
+/// The host's id, which apps paired with this Sanctum know it by. It is made
+/// once and kept in the file at `path`; anything else the file holds stays.
+pub fn host_id(path: &Path) -> io::Result<String> {
+    let _changing = changing();
+    let mut state = read(path)?;
     if let Some(Value::String(id)) = state.get("hostId") {
         return Ok(id.clone());
     }

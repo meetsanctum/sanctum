@@ -5,7 +5,8 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use sanctum_manager::{AppEvent, Manager, Settings, Timing, tell, vital};
+use sanctum_home_network::{PORT, SERVICE, is_service_type};
+use sanctum_manager::{AppEvent, Manager, Network, Settings, Timing, tell, vital};
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
@@ -19,6 +20,10 @@ Usage: sanctum run --node <program> --core <file> --plain-http [options]
   --speaker-port <port>  where smart speakers fetch announcements [4180]
   --plain-http           the core serves this computer alone, over plain HTTP,
                          without waiting for a certificate
+  --no-discovery         leave the home's network alone: look for no devices
+                         and announce nothing
+  --announce-as <type>   announce the home under this service type, also with
+                         --plain-http, which otherwise announces nothing
 ";
 
 fn main() -> ExitCode {
@@ -67,11 +72,19 @@ fn run(settings: &Settings) -> io::Result<()> {
 fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, String> {
     let (mut data, mut node, mut core, mut box_program) = (None, None, None, None);
     let (mut port, mut speaker_port, mut plain_http) = (None, None, false);
+    let (mut discovery, mut announce_as) = (true, None);
     while let Some(argument) = arguments.next() {
         let name = argument.to_string_lossy().into_owned();
-        if name == "--plain-http" {
-            plain_http = true;
-            continue;
+        match name.as_str() {
+            "--plain-http" => {
+                plain_http = true;
+                continue;
+            }
+            "--no-discovery" => {
+                discovery = false;
+                continue;
+            }
+            _ => {}
         }
         let mut value = || arguments.next().ok_or(format!("{name} needs a value"));
         let path = |value: OsString| std::path::absolute(value).map_err(|error| error.to_string());
@@ -89,9 +102,25 @@ fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, S
             "--box" => box_program = Some(path(value()?)?),
             "--port" => port = Some(number(value()?)?),
             "--speaker-port" => speaker_port = Some(number(value()?)?),
+            "--announce-as" => {
+                let service = value()?.to_string_lossy().into_owned();
+                if !is_service_type(&service) {
+                    return Err(format!("{name} needs a service type, as {SERVICE} is"));
+                }
+                announce_as = Some(service);
+            }
             _ => return Err(format!("{name} isn't an option")),
         }
     }
+    if !discovery && announce_as.is_some() {
+        return Err("--announce-as and --no-discovery rule each other out".into());
+    }
+    let network = discovery.then(|| Network {
+        // A core serving plain HTTP answers this computer alone, so nothing
+        // on the network could reach what was announced.
+        announce: announce_as.or_else(|| (!plain_http).then(|| SERVICE.into())),
+        port: PORT,
+    });
     Ok(Settings {
         data: match data {
             Some(data) => data,
@@ -103,6 +132,7 @@ fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, S
         port,
         speaker_port,
         plain_http,
+        network,
         timing: Timing::default(),
     })
 }

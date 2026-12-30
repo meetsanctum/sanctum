@@ -18,6 +18,7 @@ use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{self, Listener};
 
 use crate::api::{self, Facts};
+use crate::discovery::{self, Discovery, Network};
 use crate::folders::Folders;
 use crate::groups::{App, AppEvent, Command, Input, Priority, Said, harmless, logged, written};
 use crate::keep::{Kept, Pipes, how};
@@ -54,6 +55,8 @@ pub struct Settings {
     /// The core serves plain HTTP, to this computer alone, rather than wait for
     /// a certificate.
     pub plain_http: bool,
+    /// What it does on the home's network; none for nothing at all.
+    pub network: Option<Network>,
     /// How long the manager waits.
     pub timing: Timing,
 }
@@ -136,6 +139,7 @@ struct Group {
 /// The manager of one data folder.
 pub struct Manager {
     server: Server,
+    discovery: Option<Arc<Discovery>>,
     sender: Sender<Event>,
     events: Receiver<Event>,
     timing: Timing,
@@ -176,9 +180,13 @@ impl Manager {
                 format!("another Sanctum runs on {}", folders.root().display()),
             )
         })?;
+        let host_id = state::host_id(&folders.state_file())?;
+        let discovery = discovery::begin(settings, &folders.state_file(), &host_id)?;
         let facts = Facts {
-            host_id: state::host_id(&folders.state_file())?,
+            host_id,
             started: Instant::now(),
+            state_file: folders.state_file(),
+            discovery: discovery.clone(),
         };
         let timing = settings.timing;
         let kept = |name, program| {
@@ -225,6 +233,7 @@ impl Manager {
         let (sender, events) = mpsc::channel();
         Ok(Self {
             server,
+            discovery,
             sender,
             events,
             timing,
@@ -385,6 +394,10 @@ impl Manager {
         self.core.finish(Instant::now() + self.timing.core_grace);
         // Its last lines say how stopping went.
         self.core_log.drain(Instant::now() + LAST_OUTPUT);
+        // Takes the announcement back, and answers what waits.
+        if let Some(discovery) = &self.discovery {
+            discovery.stop();
+        }
         for group in &mut self.groups {
             group.input = None;
         }
