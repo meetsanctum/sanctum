@@ -15,10 +15,11 @@
     "sanctum-app.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && sanctum-app box",
     "lint": "tsc -p tsconfig.json --noEmit",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run && sanctum-app manifest --check",
+    "test:box": "vitest run test/driver.test.ts test/conformance.test.ts -t '^(?!.*removed while it starts)'",
     "manifest": "sanctum-app manifest",
     "clean": "rm -rf dist .turbo"
   },

@@ -37,6 +37,9 @@ function fromBase64(text: string) {
   return bytes;
 }
 
+export const toHex = (bytes: Uint8Array) =>
+  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 // Another encoding throws, rather than pass for UTF-8 and answer wrong text.
 function isBase64(encoding: unknown) {
   if (encoding === "base64") return true;
@@ -46,7 +49,7 @@ function isBase64(encoding: unknown) {
   throw new Error(`A box's Buffer has no ${String(encoding)} encoding`);
 }
 
-/** Node's `Buffer`, for UTF-8 and base64. */
+/** Node's `Buffer`, for UTF-8 and base64, and written as hex. */
 export class BoxBuffer extends Uint8Array {
   // Uint8Array's `from` takes other things, so its types are looser here.
   static override from(
@@ -83,6 +86,7 @@ export class BoxBuffer extends Uint8Array {
   }
 
   override toString(encoding?: string): string {
+    if (encoding === "hex") return toHex(this);
     return isBase64(encoding) ? toBase64(this) : box.decodeUtf8(this);
   }
 }

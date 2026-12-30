@@ -40,11 +40,13 @@ size_t HOST(app_id)(void);
 size_t HOST(app_manifest)(void);
 void HOST(log)(const char *text, size_t length);
 double HOST(connect_core)(void);
+double HOST(connect)(const char *address, size_t length, double port);
 void HOST(write)(double connection, const uint8_t *bytes, size_t length);
 void HOST(close)(double connection);
 double HOST(set_timer)(double ms);
 void HOST(clear_timer)(double timer);
 void HOST(random)(void *to, size_t length);
+void HOST(sha1)(const uint8_t *bytes, size_t length, uint8_t to[20]);
 void HOST(sha256)(const uint8_t *bytes, size_t length, uint8_t *to);
 // The length of the URL's parts, each ended by a 0, or -1 when it isn't one.
 int32_t HOST(parse_url)(const char *url, size_t length, const char *base,
@@ -248,6 +250,17 @@ CALL(log) {
 
 CALL(connectCore) { return JS_NewNumber(ctx, host_connect_core()); }
 
+CALL(connect) {
+  double port;
+  size_t length;
+  if (!number_argument(ctx, arguments[1], &port)) return JS_EXCEPTION;
+  const char *address = text_argument(ctx, arguments[0], &length);
+  if (!address) return JS_EXCEPTION;
+  double connection = host_connect(address, length, port);
+  JS_FreeCString(ctx, address);
+  return JS_NewNumber(ctx, connection);
+}
+
 CALL(write) {
   double connection;
   size_t length;
@@ -295,6 +308,15 @@ CALL(sha256) {
   const uint8_t *bytes = bytes_argument(ctx, arguments[0], &length);
   if (!bytes) return JS_EXCEPTION;
   host_sha256(bytes, length, hash);
+  return JS_NewUint8ArrayCopy(ctx, hash, sizeof(hash));
+}
+
+CALL(sha1) {
+  size_t length;
+  uint8_t hash[20];
+  const uint8_t *bytes = bytes_argument(ctx, arguments[0], &length);
+  if (!bytes) return JS_EXCEPTION;
+  host_sha1(bytes, length, hash);
   return JS_NewUint8ArrayCopy(ctx, hash, sizeof(hash));
 }
 
@@ -413,6 +435,7 @@ static const JSCFunctionListEntry calls[] = {
     JS_CFUNC_DEF("end", 2, call_end),
     JS_CFUNC_DEF("log", 1, call_log),
     JS_CFUNC_DEF("connectCore", 0, call_connectCore),
+    JS_CFUNC_DEF("connect", 2, call_connect),
     JS_CFUNC_DEF("write", 2, call_write),
     JS_CFUNC_DEF("close", 1, call_close),
     JS_CFUNC_DEF("openDatabase", 1, call_openDatabase),
@@ -424,6 +447,7 @@ static const JSCFunctionListEntry calls[] = {
     JS_CFUNC_DEF("clearTimer", 1, call_clearTimer),
     JS_CFUNC_DEF("random", 1, call_random),
     JS_CFUNC_DEF("sha256", 1, call_sha256),
+    JS_CFUNC_DEF("sha1", 1, call_sha1),
     JS_CFUNC_DEF("encodeUtf8", 1, call_encodeUtf8),
     JS_CFUNC_DEF("decodeUtf8", 1, call_decodeUtf8),
     JS_CFUNC_DEF("parseUrl", 2, call_parseUrl),

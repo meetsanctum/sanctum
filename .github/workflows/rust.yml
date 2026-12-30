@@ -10,6 +10,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - crates/box/**
+      - catalog/apps/shelly/**
       - crates/platform/engine/**
       - catalog/apps/energy/**
       - catalog/apps/moods/**
@@ -32,6 +33,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - crates/box/**
+      - catalog/apps/shelly/**
       - crates/platform/engine/**
       - catalog/apps/energy/**
       - catalog/apps/moods/**
@@ -85,7 +87,9 @@ jobs:
           # sudo would drop CI, which makes a test with no network fail.
           CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo --preserve-env=CI
       - run: cargo build --release --locked --package sanctum-box
-      - run: cargo test --release --locked --package sanctum-box --bin sanctum-box boxes::tests::a_panic_ends_its_own_box_and_no_other
+      - run: cargo test --release --locked --package sanctum-box --lib boxes::tests::a_panic_ends_its_own_box_and_no_other
+      # The program as it ships never reaches the computer it runs on.
+      - run: cargo test --release --locked --package sanctum-box --test devices this_computer
 
   # The engine apps run in is committed as WebAssembly. This makes it again
   # from its pinned sources and compiler, and fails if it comes out different.
@@ -121,7 +125,14 @@ jobs:
           --filter=./catalog/apps/energy
           --filter=./catalog/apps/moods
           --filter=./catalog/apps/natural-light
+          --filter=./catalog/apps/shelly
           --filter=./catalog/apps/weather
       - run: rustup toolchain install
       - run: cargo build --locked --package sanctum-box
       - run: node --test --test-timeout=60000 crates/box/tests/*.test.mjs
+      # Shelly's own tests, its connections to the fake Shellys on this computer
+      # opened by the program, which only the example lets it reach.
+      - run: cargo build --locked --package sanctum-box --example devices-here
+      - run: pnpm --filter @meetsanctum/shelly test:box
+        env:
+          SANCTUM_BOX: ${{ github.workspace }}/target/debug/examples/devices-here

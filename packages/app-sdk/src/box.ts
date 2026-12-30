@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { BoxEvent } from "./box-calls.js";
 import { timerRan } from "./box-globals.js";
 import { box } from "./box-host.js";
+import { links } from "./box-links.js";
 import { callStore } from "./box-promises.js";
+import { toHex } from "./box-web.js";
 import { defineApp } from "./index.js";
 import { hostSession, type CoreConnection } from "./runner-session.js";
 import { createAppStorage } from "./storage-calls.js";
@@ -12,13 +14,6 @@ import { createAppStorage } from "./storage-calls.js";
 // runner.ts hosts it in a container.
 
 type Listeners = Parameters<CoreConnection["listen"]>[0];
-type Link = {
-  connected: () => void;
-  data: (bytes: Uint8Array) => void;
-  closed: (error?: string) => void;
-};
-
-const links = new Map<number, Link>();
 
 function connect() {
   return new Promise<CoreConnection>((resolve, reject) => {
@@ -66,9 +61,6 @@ function openStorage(options: { appId: string; migrationsFolder?: string }) {
   );
 }
 
-const hex = (bytes: Uint8Array) =>
-  [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-
 /** `load` imports the app's entry, so it runs only once the core welcomes it. */
 export function runBox(load: () => Promise<{ default?: unknown }>) {
   const { id, manifest } = box.app();
@@ -104,7 +96,7 @@ export function runBox(load: () => Promise<{ default?: unknown }>) {
       appId: id,
       package: {
         version: packaged.version,
-        manifest: hex(box.sha256(manifest)),
+        manifest: toHex(box.sha256(manifest)),
         async load() {
           const { default: entry } = await load();
           if (!entry || typeof entry !== "object") {

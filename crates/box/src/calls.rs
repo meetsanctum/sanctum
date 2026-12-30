@@ -12,6 +12,8 @@ use wasmtime::{Caller, Engine, Linker, Memory, ResourceLimiter, Result};
 
 use crate::connection::{Connection, Connections};
 use crate::database::{self, Database};
+use crate::device_calls;
+use crate::devices::Devices;
 use crate::ending::Ending;
 use crate::inbox::Inbox;
 use crate::limits;
@@ -23,7 +25,7 @@ use crate::zones;
 pub const BOX: &str = "box";
 
 /// How much is hashed between two looks at the clock.
-const HASHED_AT_ONCE: usize = 1024 * 1024;
+pub const HASHED_AT_ONCE: usize = 1024 * 1024;
 
 /// Logged in a test, this makes the program panic.
 #[cfg(test)]
@@ -48,7 +50,8 @@ pub struct Host {
     /// What was left of the turn when the database began to open.
     paused: Option<(Duration, Duration)>,
     connections: Arc<Connections>,
-    /// The connections the box may write to, or is waiting for.
+    pub devices: Arc<Devices>,
+    /// The connections to the core the box may write to, or is waiting for.
     links: HashMap<u64, Link>,
     last_link: u64,
     logged: (Instant, u32),
@@ -68,6 +71,7 @@ impl Host {
         output: BoxOutput,
         inbox: Arc<Inbox>,
         connections: Arc<Connections>,
+        devices: Arc<Devices>,
     ) -> Self {
         let place = app.data.clone().zip(app.data_mb);
         Self {
@@ -85,6 +89,7 @@ impl Host {
             deadline: None,
             timers: Timers::default(),
             connections,
+            devices,
             links: HashMap::new(),
             last_link: 0,
             logged: (Instant::now(), 0),
@@ -133,15 +138,24 @@ impl Host {
             .get_mut(&connection)
             .map(|link| link.is_open = true)
             .is_some()
+            || self.devices.opened(connection)
     }
 
-    pub fn has(&self, connection: u64) -> bool {
-        self.links.contains_key(&connection)
+    /// Whether the box is to get bytes that arrived on a connection.
+    pub fn takes(&self, connection: u64) -> bool {
+        self.links.contains_key(&connection) || self.devices.took(connection)
     }
 
     /// Lets go of a connection. Answers whether the box still had it.
     pub fn closed(&mut self, connection: u64) -> bool {
-        self.links.remove(&connection).is_some()
+        self.links.remove(&connection).is_some() || self.devices.closed(connection)
+    }
+
+    /// Closes a connection once what was written has gone.
+    fn close(&mut self, connection: u64) {
+        if self.links.remove(&connection).is_none() {
+            self.devices.close(connection);
+        }
     }
 
     /// Sends what each connection was given since the last time, together.
@@ -149,6 +163,13 @@ impl Host {
         for link in self.links.values_mut() {
             link.send();
         }
+        self.devices.send_written();
+    }
+
+    /// The id of a connection about to start.
+    pub fn next_link(&mut self) -> u64 {
+        self.last_link += 1;
+        self.last_link
     }
 
     fn log(&mut self, text: &[u8]) -> Result<(), Ending> {
@@ -182,8 +203,7 @@ impl Host {
                 limits::CONNECTIONS
             )));
         }
-        self.last_link += 1;
-        let id = self.last_link;
+        let id = self.next_link();
         let connection = self
             .connections
             .connect(id, self.app.core.clone(), Arc::clone(&self.inbox))
@@ -198,10 +218,15 @@ impl Host {
     }
 
     fn write(&mut self, connection: Option<u64>, bytes: &[u8]) -> Result<(), Ending> {
-        let link = connection.and_then(|id| self.links.get_mut(&id));
-        let Some(link) = link.filter(|link| link.is_open) else {
+        let Some(id) = connection else {
             return Ok(());
         };
+        let Some(link) = self.links.get_mut(&id) else {
+            return self.devices.write(id, bytes);
+        };
+        if !link.is_open {
+            return Ok(());
+        }
         if self.connections.waiting().saturating_add(bytes.len()) > limits::WAITING_BYTES {
             return Err(Ending::failed(format!(
                 "It wrote over {} MB that nobody has taken",
@@ -426,7 +451,7 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
     )?;
     linker.func_wrap(BOX, "close", |mut call: Call, connection: f64| {
         if let Some(id) = id(connection) {
-            call.data_mut().closed(id);
+            call.data_mut().close(id);
         }
     })?;
     linker.func_wrap(BOX, "set_timer", |mut call: Call, ms: f64| {
@@ -476,6 +501,7 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
             Ok(host.answer.len() as i32)
         },
     )?;
+    device_calls::add(&mut linker)?;
     linker.func_wrap(
         BOX,
         "zone_offset",
@@ -499,19 +525,22 @@ mod tests {
     use std::sync::mpsc::TryRecvError;
 
     fn host(output: &crate::output::Output) -> Host {
+        let inbox = Arc::new(Inbox::default());
         Host::new(
             Start {
                 id: "sanctum.example".into(),
                 package: "unused".into(),
                 core: "unused".into(),
                 memory_mb: 64,
+                reach: None,
                 data: None,
                 data_mb: None,
             },
             Vec::new(),
             output.of("sanctum.example"),
-            Arc::new(Inbox::default()),
+            Arc::clone(&inbox),
             Arc::new(Connections::default()),
+            Arc::new(Devices::new(|_| false, inbox, None)),
         )
     }
 

@@ -677,3 +677,36 @@ describe("a device the home has", () => {
     );
   });
 });
+
+// The box program lets an app have 128 connections to devices at once.
+describe.runIf(process.env.SANCTUM_BOX)("more Shellys than connections", () => {
+  it("keeps those it has, and connects the others once there is room", async () => {
+    const devices = await Promise.all(
+      Array.from({ length: 130 }, () => shelly("plus-1")),
+    );
+    const { core } = await homeWithTimings(
+      { firstPauseMs: 1_000, longestPauseMs: 1_000 },
+      ...devices,
+    );
+    const isOpen = (device: FakeShelly) => device.sockets.size === 1;
+    for (const device of devices.slice(0, 128)) await added(core, device);
+    // Two make room for the last two, and are back before they are tried again.
+    const waiting = devices.slice(0, 2);
+    await Promise.all(waiting.map((device) => device.stop()));
+    for (const device of devices.slice(128)) await added(core, device);
+    await Promise.all(waiting.map((device) => device.start()));
+    await core.until(
+      () => waiting.every((device) => offlineReports(core, device.key) > 0),
+      "both offline",
+    );
+    await new Promise((done) => setTimeout(done, 2_500));
+    expect(waiting.filter(isOpen)).toEqual([]);
+    expect(devices.slice(2).every(isOpen)).toBe(true);
+
+    await devices[2]!.stop();
+    await core.until(() => waiting.filter(isOpen).length === 1, "one is back");
+    await devices[3]!.stop();
+    await core.until(() => waiting.every(isOpen), "both are back");
+    expect(devices.slice(4).every(isOpen)).toBe(true);
+  }, 20_000);
+});

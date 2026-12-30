@@ -14,6 +14,7 @@ pub mod open_files;
 pub mod program;
 pub mod socket;
 pub mod stop;
+pub mod tcp;
 #[cfg(feature = "test-support")]
 pub mod test_support;
 

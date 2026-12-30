@@ -2,7 +2,7 @@ import { createDriverCore, type DriverCore } from "@meetsanctum/app-testkit";
 import { afterEach, expect } from "vitest";
 
 import type { Timings } from "../src/connection.js";
-import { createShellyApp } from "../src/index.js";
+import { testApp } from "./app.js";
 import { FakeShelly, recording } from "./fake-shelly.js";
 
 // Homes for the tests: a test core running the app against fake Shellys
@@ -55,7 +55,7 @@ export async function homeWithTimings(
   ...devices: FakeShelly[]
 ): Promise<Home> {
   const core = createDriverCore(
-    createShellyApp({ timings: { ...timings, ...overrides } }),
+    testApp({ timings: { ...timings, ...overrides } }),
   );
   await core.start();
   await core.discovered({

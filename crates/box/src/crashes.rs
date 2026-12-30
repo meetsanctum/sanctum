@@ -71,7 +71,7 @@ impl Running {
                 let _ = sender.send(line);
             }
         });
-        let boxes = Boxes::new(Engine::load().unwrap(), output);
+        let boxes = Boxes::new(Engine::load().unwrap(), output, |_| false);
         Self { boxes, reports }
     }
 
@@ -82,6 +82,7 @@ impl Running {
             package: package.into(),
             core: "unused".into(),
             memory_mb: 64,
+            reach: None,
             data: Some(data.into()),
             data_mb: Some(64),
         };

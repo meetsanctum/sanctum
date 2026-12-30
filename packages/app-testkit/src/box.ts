@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
-import { connect, type Socket } from "node:net";
+import { connect, isIPv4, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import vm from "node:vm";
@@ -18,7 +18,7 @@ import { createCorePeer, type PeerCalls } from "./core-peer.js";
 // the language and a box's calls, as it does on a host, with a fake core on the
 // other end of its connection and its database a real file outside it.
 
-export type { PeerCalls } from "./core-peer.js";
+export { createCorePeer, type PeerCalls } from "./core-peer.js";
 
 /** What a home with no rooms or devices answers an app as it starts. */
 export const emptyHome = (): PeerCalls => ({
@@ -98,9 +98,9 @@ const inside = `(function (cross) {
     return result.value;
   };
   const names = [
-    "app", "end", "log", "connectCore", "write", "close", "openDatabase",
+    "app", "end", "log", "connectCore", "connect", "write", "close", "openDatabase",
     "query", "inTransaction", "syncDatabase", "closeDatabase", "setTimer",
-    "clearTimer", "random", "sha256", "encodeUtf8", "decodeUtf8", "parseUrl",
+    "clearTimer", "random", "sha1", "sha256", "encodeUtf8", "decodeUtf8", "parseUrl",
     "zoneOffset",
   ];
   const calls = {};
@@ -139,6 +139,8 @@ export async function startBox(options: {
   entry?: string;
   /** Answers the app's calls to the core. */
   calls?: PeerCalls;
+  /** The devices it may connect to, this computer's own among them. */
+  reach?: { addresses: string[]; ports: number[] };
 }) {
   const manifest = readFileSync(join(options.packageDir, "sanctum-app.json"));
   const { id } = JSON.parse(manifest.toString("utf8")) as { id: string };
@@ -183,6 +185,23 @@ export async function startBox(options: {
     database?.close();
     database = undefined;
     finish({ code, reason });
+  }
+
+  // Tells the app what happens on a connection, by the id this answers.
+  function follow(link: Socket) {
+    const connection = ++lastId;
+    connections.set(connection, link);
+    let failure: string | undefined;
+    link.on("connect", () => send({ type: "connected", connection }));
+    link.on("data", (chunk: Buffer) =>
+      send({ type: "data", connection }, chunk),
+    );
+    link.on("error", (error) => (failure = error.message));
+    link.on("close", () => {
+      if (!connections.delete(connection)) return;
+      send({ type: "closed", connection, error: failure });
+    });
+    return connection;
   }
 
   const context = vm.createContext({}, { microtaskMode: "afterEvaluate" });
@@ -231,20 +250,16 @@ export async function startBox(options: {
       logs.push(message);
       return {};
     },
-    connectCore() {
+    connectCore: () => ({ value: follow(connect(socket)) }),
+    connect(address: string, port: number) {
+      const { addresses = [], ports = [] } = options.reach ?? {};
+      if (isIPv4(address) && addresses.includes(address)) {
+        if (ports.includes(port))
+          return { value: follow(connect(port, address)) };
+      }
       const connection = ++lastId;
-      const link = connect(socket);
-      connections.set(connection, link);
-      let failure: string | undefined;
-      link.on("connect", () => send({ type: "connected", connection }));
-      link.on("data", (chunk: Buffer) =>
-        send({ type: "data", connection }, chunk),
-      );
-      link.on("error", (error) => (failure = error.message));
-      link.on("close", () => {
-        if (!connections.delete(connection)) return;
-        send({ type: "closed", connection, error: failure });
-      });
+      const error = `The app may not reach ${address}:${port}`;
+      setImmediate(() => send({ type: "closed", connection, error }));
       return { value: connection };
     },
     write(connection: number, bytes: Uint8Array) {
@@ -316,6 +331,9 @@ export async function startBox(options: {
       return {};
     },
     random: (length: number) => ({ bytes: randomBytes(length) }),
+    sha1: (bytes: Uint8Array) => ({
+      bytes: createHash("sha1").update(Buffer.from(bytes)).digest(),
+    }),
     sha256: (bytes: Uint8Array) => ({
       bytes: createHash("sha256").update(Buffer.from(bytes)).digest(),
     }),
