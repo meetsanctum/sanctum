@@ -10,7 +10,7 @@ use sanctum_manager::{AppEvent, Manager, Network, Settings, Timing, tell, vital}
 use sanctum_platform::{data_folder, stop};
 
 const USAGE: &str = "\
-Usage: sanctum run --node <program> --core <file> --plain-http [options]
+Usage: sanctum run --node <program> --core <file> [options]
 
   --node <program>       the Node program that runs the core
   --core <file>          the core's built entry file
@@ -18,12 +18,17 @@ Usage: sanctum run --node <program> --core <file> --plain-http [options]
   --box <program>        the program apps run in [sanctum-box beside this one]
   --port <port>          the core's port [4100]
   --speaker-port <port>  where smart speakers fetch announcements [4180]
-  --plain-http           the core serves this computer alone, over plain HTTP,
-                         without waiting for a certificate
-  --no-discovery         leave the home's network alone: look for no devices
-                         and announce nothing
-  --announce-as <type>   announce the home under this service type, also with
-                         --plain-http, which otherwise announces nothing
+  --this-computer-only   the core serves this computer alone, on 127.0.0.1,
+                         and the home isn't announced
+  --plain-http           the core serves plain HTTP, without a certificate,
+                         and this computer alone
+  --no-discovery         look for no devices on the home's network and
+                         announce nothing there
+  --announce-as <type>   announce the home under this service type, for a
+                         test, also with --this-computer-only
+
+The core serves the home's network over HTTPS, with a certificate this program
+signs, and the home is announced there, so that apps on other devices find it.
 ";
 
 fn main() -> ExitCode {
@@ -71,13 +76,19 @@ fn run(settings: &Settings) -> io::Result<()> {
 
 fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, String> {
     let (mut data, mut node, mut core, mut box_program) = (None, None, None, None);
-    let (mut port, mut speaker_port, mut plain_http) = (None, None, false);
+    let (mut port, mut speaker_port) = (None, None);
+    let (mut plain_http, mut this_computer_only) = (false, false);
     let (mut discovery, mut announce_as) = (true, None);
     while let Some(argument) = arguments.next() {
         let name = argument.to_string_lossy().into_owned();
         match name.as_str() {
             "--plain-http" => {
                 plain_http = true;
+                this_computer_only = true;
+                continue;
+            }
+            "--this-computer-only" => {
+                this_computer_only = true;
                 continue;
             }
             "--no-discovery" => {
@@ -116,9 +127,9 @@ fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, S
         return Err("--announce-as and --no-discovery rule each other out".into());
     }
     let network = discovery.then(|| Network {
-        // A core serving plain HTTP answers this computer alone, so nothing
-        // on the network could reach what was announced.
-        announce: announce_as.or_else(|| (!plain_http).then(|| SERVICE.into())),
+        // Nothing on the network reaches a core that answers this computer
+        // alone.
+        announce: announce_as.or_else(|| (!this_computer_only).then(|| SERVICE.into())),
         port: PORT,
     });
     Ok(Settings {
@@ -132,6 +143,7 @@ fn settings(mut arguments: impl Iterator<Item = OsString>) -> Result<Settings, S
         port,
         speaker_port,
         plain_http,
+        this_computer_only,
         network,
         timing: Timing::default(),
     })
@@ -150,16 +162,25 @@ mod tests {
     #[test]
     fn the_network_options_set_what_is_found_and_announced() {
         const TEST_SERVICE: &str = "_sanctum-test._tcp";
-        for (options, plain_http, discovery, announce) in [
-            (&[][..], false, true, Some(SERVICE)),
-            (&["--plain-http"][..], true, true, None),
+        // Whether it serves plain HTTP and this computer alone, whether it
+        // looks for devices, and what it announces.
+        for (options, serves, discovery, announce) in [
+            (&[][..], (false, false), true, Some(SERVICE)),
+            (&["--this-computer-only"][..], (false, true), true, None),
+            (&["--plain-http"][..], (true, true), true, None),
             (
                 &["--plain-http", "--announce-as", TEST_SERVICE][..],
-                true,
+                (true, true),
                 true,
                 Some(TEST_SERVICE),
             ),
-            (&["--no-discovery"][..], false, false, None),
+            (
+                &["--this-computer-only", "--announce-as", TEST_SERVICE][..],
+                (false, true),
+                true,
+                Some(TEST_SERVICE),
+            ),
+            (&["--no-discovery"][..], (false, false), false, None),
         ] {
             let arguments = ["--node", "node", "--core", "core", "--data", "data"]
                 .into_iter()
@@ -168,7 +189,11 @@ mod tests {
 
             let settings = settings(arguments).unwrap();
 
-            assert_eq!(settings.plain_http, plain_http, "{options:?}");
+            assert_eq!(
+                (settings.plain_http, settings.this_computer_only),
+                serves,
+                "{options:?}"
+            );
             assert_eq!(settings.network.is_some(), discovery, "{options:?}");
             if let Some(network) = settings.network {
                 assert_eq!(network.port, PORT, "{options:?}");

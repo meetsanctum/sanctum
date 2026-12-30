@@ -113,12 +113,7 @@ pub fn begin(
         return Ok(None);
     };
     if network.announce.is_none() {
-        let why = if settings.plain_http {
-            ": with --plain-http the core answers this computer alone"
-        } else {
-            ""
-        };
-        say!("mDNS: not announcing the home{why}");
+        say!("mDNS: not announcing the home: the core answers this computer alone");
     }
     let log = said();
     let discovery = Discovery::new(state::home(state_file)?, log.clone());
@@ -357,13 +352,19 @@ impl Claimed {
         }
     }
 
-    /// Answers `PUT /api/claimed`: the report is kept and announced. The core
-    /// says it again until it is taken.
-    pub fn put<N: Looking>(&self, discovery: Option<&Discovery<N>>, body: &[u8]) -> Response {
+    /// Answers `PUT /api/claimed`: the report is kept and announced. A host
+    /// that was claimed and no longer is was reset, which `reset` hears of
+    /// first. The core says it again until it is taken.
+    pub fn put<N: Looking>(
+        &self,
+        discovery: Option<&Discovery<N>>,
+        reset: impl FnOnce() -> io::Result<()>,
+        body: &[u8],
+    ) -> Response {
         let Some((claimed, home_id)) = reported(body) else {
             return Response::error(400, "Invalid claimed state");
         };
-        if let Err(error) = state::keep_home(&self.file, claimed, &home_id) {
+        if let Err(error) = state::keep_home(&self.file, claimed, &home_id, reset) {
             // The core asks again for as long as this goes on.
             if !self.failing.swap(true, Ordering::SeqCst) {
                 (self.log)(&format!(

@@ -27,6 +27,7 @@ mod package;
 mod protocol;
 mod reach;
 mod sealed;
+mod usage;
 mod zones;
 
 use std::io;
@@ -96,6 +97,7 @@ fn run(is_device: IsDevice) -> Result<(), Box<dyn std::error::Error>> {
                 Ok(())
             }
             Order::Reach(change) => boxes.reach(change),
+            Order::Usage { id } => boxes.usage(&id),
         });
         if let Err(refusal) = done {
             eprintln!("Refused an order: {refusal}");

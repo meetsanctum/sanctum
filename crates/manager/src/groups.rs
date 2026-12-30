@@ -13,6 +13,7 @@ use std::sync::mpsc::{self, Sender};
 
 use serde::{Deserialize, Serialize};
 
+use crate::apps::Used;
 use crate::logs::LINE_BYTES;
 use crate::threads::vital;
 
@@ -55,6 +56,10 @@ pub enum Command {
         id: String,
         within_ms: u64,
     },
+    /// Asks what an app uses.
+    Usage {
+        id: String,
+    },
 }
 
 /// What a group's program says.
@@ -73,6 +78,11 @@ pub enum Said {
     Log {
         id: String,
         line: String,
+    },
+    Usage {
+        id: String,
+        #[serde(flatten)]
+        used: Used,
     },
 }
 
@@ -203,6 +213,13 @@ mod tests {
             serde_json::to_string(&stop).unwrap(),
             r#"{"stop":{"id":"sanctum.example","withinMs":500}}"#
         );
+        let usage = Command::Usage {
+            id: "sanctum.example".into(),
+        };
+        assert_eq!(
+            serde_json::to_string(&usage).unwrap(),
+            r#"{"usage":{"id":"sanctum.example"}}"#
+        );
     }
 
     #[test]
@@ -267,5 +284,14 @@ mod tests {
             said(r#"{"log":{"id":"a","line":"hi"}}"#),
             Said::Log { .. }
         ));
+        let Said::Usage { id, used } =
+            said(r#"{"usage":{"id":"a","memoryBytes":4096,"processorMs":12}}"#)
+        else {
+            panic!("not what an app uses");
+        };
+        assert_eq!(
+            (id.as_str(), used.memory_bytes, used.processor_ms),
+            ("a", 4096, 12)
+        );
     }
 }

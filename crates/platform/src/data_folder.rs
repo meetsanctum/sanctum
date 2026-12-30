@@ -1,5 +1,6 @@
 //! The folder that holds what Sanctum keeps on this machine.
 
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,16 @@ pub fn default_path() -> io::Result<PathBuf> {
 /// everyone else too.
 pub fn create(path: impl AsRef<Path>) -> io::Result<()> {
     sys::data_folder::create(path.as_ref())
+}
+
+/// Makes a new file at `path` that only the person running this can read,
+/// wherever it is copied to with its rights. A file already there is replaced.
+pub fn private_file(path: impl AsRef<Path>) -> io::Result<File> {
+    let path = path.as_ref();
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => sys::data_folder::private_file(path),
+    }
 }
 
 /// Persists the entries in a folder, where the system requires it. A file

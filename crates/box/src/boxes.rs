@@ -15,6 +15,7 @@ use crate::output::Output;
 use crate::protocol::{ReachOf, Start, Stop};
 use crate::reach::{IsDevice, Reach};
 use crate::sealed;
+use crate::usage::Usage;
 
 /// The most boxes in one program.
 const BOXES: usize = 64;
@@ -37,6 +38,7 @@ pub struct Boxes(Arc<Shared>);
 struct Running {
     inbox: Arc<Inbox>,
     devices: Arc<Devices>,
+    usage: Arc<Usage>,
 }
 
 struct Shared {
@@ -51,7 +53,12 @@ impl Running {
     fn new(is_device: IsDevice, reach: Option<Reach>) -> Self {
         let inbox = Arc::default();
         let devices = Arc::new(Devices::new(is_device, Arc::clone(&inbox), reach));
-        Self { inbox, devices }
+        let usage = Arc::default();
+        Self {
+            inbox,
+            devices,
+            usage,
+        }
     }
 }
 
@@ -73,6 +80,7 @@ impl Boxes {
         let count = reach.as_ref().map(|reach| reach.count);
         let this = Running::new(self.0.is_device, reach);
         let (inbox, devices) = (Arc::clone(&this.inbox), Arc::clone(&this.devices));
+        let usage = Arc::clone(&this.usage);
         {
             let mut running = self.0.lock();
             // Not reported as ended, which would say that the one running is.
@@ -100,7 +108,8 @@ impl Boxes {
                 // Everything of that box goes with it; what boxes share is
                 // whole after every step, also where a lock was held.
                 let ran = panic::catch_unwind(AssertUnwindSafe(|| {
-                    sealed::run(&shared.engine, app, &shared.output, &inbox, &devices)
+                    let (engine, output) = (&shared.engine, &shared.output);
+                    sealed::run(engine, app, output, &inbox, &devices, &usage)
                 }));
                 let ending = ran.unwrap_or_else(|panic| Ending::panicked(&*panic));
                 shared.over(&id, ending);
@@ -132,6 +141,15 @@ impl Boxes {
         let count = change.reach.count;
         app.devices.change_reach(change.reach)?;
         self.0.output.reaches(&change.id, count);
+        Ok(())
+    }
+
+    /// Reports what an app uses.
+    pub fn usage(&self, id: &str) -> Result<(), String> {
+        // Under the lock, so that nothing is said of an app that has ended.
+        let running = self.0.lock();
+        let app = running.get(id).ok_or(format!("{id} isn't running"))?;
+        self.0.output.usage(id, app.usage.read());
         Ok(())
     }
 

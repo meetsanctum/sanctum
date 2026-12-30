@@ -24,6 +24,10 @@ pub enum Order {
     Start(Start),
     Stop(Stop),
     Reach(ReachOf),
+    /// Asks what an app uses.
+    Usage {
+        id: String,
+    },
 }
 
 /// Starts an app in a box of its own.
@@ -90,6 +94,14 @@ pub enum Report {
     Log {
         id: String,
         line: String,
+    },
+    /// What an app uses: its memory, and the time a processor has worked for it
+    /// since it started.
+    #[serde(rename_all = "camelCase")]
+    Usage {
+        id: String,
+        memory_bytes: u64,
+        processor_ms: u64,
     },
 }
 
