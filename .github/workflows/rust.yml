@@ -12,6 +12,9 @@ on:
       - crates/box/**
       - crates/platform/engine/**
       - packages/app-sdk/src/box*
+      - packages/app-sdk/src/clock.ts
+      - packages/app-sdk/src/date-format.ts
+      - packages/app-sdk/src/words.ts
       - packages/app-sdk/src/storage*
       - packages/app-sdk/test/intl-cases.ts
       - packages/app-testkit/src/**
@@ -27,6 +30,9 @@ on:
       - crates/box/**
       - crates/platform/engine/**
       - packages/app-sdk/src/box*
+      - packages/app-sdk/src/clock.ts
+      - packages/app-sdk/src/date-format.ts
+      - packages/app-sdk/src/words.ts
       - packages/app-sdk/src/storage*
       - packages/app-sdk/test/intl-cases.ts
       - packages/app-testkit/src/**

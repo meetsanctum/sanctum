@@ -180,10 +180,8 @@ class DateTimeFormat {
     if (!this.#pattern) {
       throw new RangeError("A box has no date format without a locale");
     }
-    const ms = Number(at);
-    const offset = Number.isNaN(new Date(ms).getTime())
-      ? null
-      : box.zoneOffset(this.#timeZone, ms);
+    const ms = new Date(Number(at)).getTime();
+    const offset = Number.isNaN(ms) ? null : box.zoneOffset(this.#timeZone, ms);
     if (offset === null) throw new RangeError("Invalid time value");
     // Counted from the day's start: the wall clock may read a time past the
     // last a Date can hold.
@@ -250,7 +248,8 @@ class NumberFormat {
     this.format = this.format.bind(this);
   }
 
-  format(value: number) {
+  format(from: unknown) {
+    const value = Number(from);
     if (Number.isNaN(value)) return "NaN";
     const sign = value < 0 || Object.is(value, -0) ? "-" : "";
     if (!Number.isFinite(value)) return `${sign}∞`;
@@ -267,7 +266,8 @@ class PluralRules {
   }
 
   /** English and German: 1 has a form of its own. */
-  select(count: number) {
+  select(from: unknown) {
+    const count = Number(from);
     if (!Number.isFinite(count)) return "other";
     const [whole, fraction] = rounded(Math.abs(count), 3);
     return whole === "1" && !fraction ? "one" : "other";

@@ -81,6 +81,9 @@ function moments(offsetAt: (at: number) => string) {
   const found: number[] = [
     0,
     -1,
+    -0.5,
+    -1000.5,
+    1000.5,
     999,
     -8.64e15,
     8.64e15,
@@ -143,6 +146,9 @@ const numbers = [
   Infinity,
   -Infinity,
 ];
+
+// What isn't a number, and becomes one first.
+const others = ["12", "1", "1.5", " 7 ", "", "x", true, null, undefined];
 
 /** Names of rooms and devices, and the kinds of characters in them. */
 export const orderedNames = [
@@ -223,10 +229,10 @@ export function* answers({
       const format = new NumberFormat(locale, {
         maximumFractionDigits: digits,
       });
-      yield `${locale} ${digits}: ${numbers.map(format.format).join("|")}`;
+      yield `${locale} ${digits}: ${[...numbers, ...(others as unknown[] as number[])].map((n) => format.format(n)).join("|")}`;
     }
     const rules = new PluralRules(locale);
-    yield `${locale} plurals: ${numbers.map((n) => rules.select(n)).join("|")}`;
+    yield `${locale} plurals: ${[...numbers, ...(others as unknown[] as number[])].map((n) => rules.select(n)).join("|")}`;
     for (const type of ["conjunction", "disjunction"] as const) {
       const list = new ListFormat(locale, { type });
       const lists = [0, 1, 2, 3, 4].map((n) =>
