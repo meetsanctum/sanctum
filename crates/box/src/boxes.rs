@@ -253,4 +253,38 @@ mod tests {
         writing.join().unwrap();
         std::fs::remove_dir_all(folder).unwrap();
     }
+
+    #[test]
+    fn a_boxs_processor_time_is_never_told_without_its_memory() {
+        let folder = std::env::temp_dir().join(format!("box-usage-{}", std::process::id()));
+        let app = start(&folder, "works", "for (;;);");
+        let (output, writing) = Output::start(io::sink()).unwrap();
+        let this = Running::new(|_| false, None);
+        let (inbox, devices) = (Arc::clone(&this.inbox), Arc::clone(&this.devices));
+        let usage = Arc::clone(&this.usage);
+        let engine = Engine::load().unwrap();
+        let running = thread::Builder::new()
+            .stack_size(STACK)
+            .spawn(move || {
+                // Enough for the coarsest clock to show from the first look on.
+                while sanctum_platform::clock::thread_time().unwrap() < Duration::from_millis(50) {}
+                sealed::run(&engine, app, &output, &inbox, &devices, &usage)
+            })
+            .unwrap();
+
+        let since = Instant::now();
+        let first = loop {
+            let used = this.usage.read();
+            if used != (0, 0) {
+                break used;
+            }
+            assert!(since.elapsed() < Duration::from_secs(14));
+        };
+        this.inbox.stop(Duration::ZERO);
+        running.join().unwrap();
+        writing.join().unwrap();
+        std::fs::remove_dir_all(folder).unwrap();
+
+        assert!(first.0 > 0 && first.1 >= 50, "{first:?}");
+    }
 }
