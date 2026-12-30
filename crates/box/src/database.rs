@@ -269,8 +269,9 @@ impl Database {
         self.sync_folder()
     }
 
-    /// Puts a file's coming or going on the disk. Not every system can, and one
-    /// that can't does so by itself.
+    /// Puts a file's coming or going on the disk. Where the system or the file
+    /// system can't sync a folder, that counts as done, so that apps can still
+    /// write there. Any other error ends all writing, as a file's does.
     fn sync_folder(&mut self) -> io::Result<()> {
         #[cfg(test)]
         let fault = self.may_fail(Use::SyncFolder);

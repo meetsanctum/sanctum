@@ -19,7 +19,8 @@ pub fn create(path: impl AsRef<Path>) -> io::Result<()> {
     sys::data_folder::create(path.as_ref())
 }
 
-/// Persists the entries in a folder, where the system requires it.
+/// Persists the entries in a folder, where the system requires it. A file
+/// system that can't do that for a folder is no error.
 pub fn sync(path: &Path) -> io::Result<()> {
     sys::data_folder::sync(path)
 }
