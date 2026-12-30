@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use sanctum_platform::program::{Program, Started};
 use sanctum_platform::socket::{Listener, Stream};
+use sanctum_platform::stop;
 
 /// How long anything that should happen at once may take.
 pub const SOON: Duration = Duration::from_secs(10);
@@ -77,6 +78,30 @@ impl Drop for Killed {
     }
 }
 
+/// A shell that says `forking` and has several more, each forking one `sleep`
+/// after another without pause: for long enough to be ended while they do, and
+/// no more, should anything of them be left.
+#[cfg(unix)]
+pub fn forker(first: &str) -> Program {
+    let forks = "i=0; while [ $i -lt 50 ]; do /bin/sleep 10 & i=$((i+1)); done; wait";
+    Program::new("/bin/sh").arg("-c").arg(format!(
+        "{first}echo; echo forking; for n in 1 2 3 4; do ({forks}) & done; wait"
+    ))
+}
+
+/// Reads a forker's output to the line it starts forking with.
+#[cfg(unix)]
+pub fn wait_for_forking(output: &mut impl BufRead) {
+    let mut line = String::new();
+    while line != "forking\n" {
+        line.clear();
+        assert!(
+            output.read_line(&mut line).unwrap() > 0,
+            "it forked nothing"
+        );
+    }
+}
+
 /// Where helpers report, and hold a connection open for as long as they live.
 pub struct Reports {
     pub socket: PathBuf,
@@ -89,11 +114,8 @@ impl Reports {
         let listener = Listener::bind(&socket).unwrap();
         let (sender, accepted) = mpsc::channel();
         thread::spawn(move || {
-            while let Ok(stream) = listener.accept() {
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let mut role = String::new();
-                reader.read_line(&mut role).unwrap();
-                if sender.send((role.trim().to_owned(), stream)).is_err() {
+            while let Ok(mut stream) = listener.accept() {
+                if sender.send((read_role(&mut stream), stream)).is_err() {
                     break;
                 }
             }
@@ -119,13 +141,27 @@ impl Reports {
     }
 }
 
-/// Fails unless the helper on the other end is gone within `limit`: the system
-/// closes its connection when its process ends.
-pub fn assert_gone(mut stream: Stream, limit: Duration) {
+/// The line a helper reports its role in, read a byte at a time: what the
+/// helper writes after it stays on the connection.
+fn read_role(stream: &mut Stream) -> String {
+    let mut role = Vec::new();
+    let mut byte = [0];
+    loop {
+        stream.read_exact(&mut byte).unwrap();
+        if byte == *b"\n" {
+            return String::from_utf8(role).unwrap();
+        }
+        role.push(byte[0]);
+    }
+}
+
+/// Fails unless everything holding the other end is gone within `limit`: the
+/// system closes a process's connections and pipes when it ends.
+pub fn assert_gone(mut other: impl Read + Send + 'static, limit: Duration) {
     let (sender, closed) = mpsc::channel();
     thread::spawn(move || {
         let mut rest = Vec::new();
-        let _ = stream.read_to_end(&mut rest);
+        let _ = other.read_to_end(&mut rest);
         let _ = sender.send(());
     });
     closed
@@ -146,6 +182,46 @@ fn helper() {
     };
     let socket = PathBuf::from(env::var_os("HELPER_SOCKET").unwrap());
     match role.as_str() {
+        // Exits once its input has ended, as told.
+        "reader" => {
+            let _connection = report(&socket, &role);
+            std::io::stdin().read_to_end(&mut Vec::new()).unwrap();
+            std::process::exit(0);
+        }
+        "asked" => {
+            let mut requests = stop::listen().unwrap();
+            let _connection = report(&socket, &role);
+            requests.wait().unwrap();
+            std::process::exit(7);
+        }
+        "priority" => {
+            println!("\npriority {}", priority());
+            std::process::exit(0);
+        }
+        "owner" => {
+            let _reader = start(program("reader", &socket).ends_with_input());
+            report(&socket, &role);
+            forever();
+        }
+        "input-parent" => {
+            let mut tree = start(program("input-child", &socket).input());
+            tree.stdin
+                .take()
+                .unwrap()
+                .write_all(b"piped input")
+                .unwrap();
+            report(&socket, &role);
+            forever();
+        }
+        "input-child" => {
+            let mut input = Vec::new();
+            std::io::stdin().read_to_end(&mut input).unwrap();
+            let mut connection = report(&socket, &role);
+            connection.write_all(&input).unwrap();
+            // EOF on standard input does not end this program.
+            connection.read_exact(&mut [0]).unwrap();
+            std::process::exit(0);
+        }
         "parent" => {
             let ignore = env::var("HELPER_PASS").unwrap();
             let _tree = start(program("child", &socket).env("HELPER_IGNORE", ignore));
@@ -170,6 +246,14 @@ fn helper() {
             let _connection = report(&socket, &role);
             forever();
         }
+        #[cfg(unix)]
+        "forking-owner" => {
+            // The program, and all it forks, holds the pipe the test reads.
+            // SAFETY: dup2 takes no pointers.
+            unsafe { libc::dup2(1, 9) };
+            let _forker = start(forker("exec >&9; "));
+            forever();
+        }
         "listener" => {
             let listener = Listener::bind(&socket).unwrap();
             println!("\nlistening");
@@ -182,10 +266,24 @@ fn helper() {
             for (name, value) in env::vars() {
                 println!("\nenv {name}={value}");
             }
+            println!("\nfolder {}", env::current_dir().unwrap().display());
             eprintln!("to standard error");
             std::process::exit(3);
         }
         other => panic!("no role {other}"),
+    }
+}
+
+/// The scheduling priority of this process, as the system counts it.
+fn priority() -> i64 {
+    #[cfg(unix)]
+    // SAFETY: getpriority takes no pointers.
+    return i64::from(unsafe { libc::getpriority(libc::PRIO_PROCESS, 0) });
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetPriorityClass};
+        // SAFETY: the process's own pseudo handle.
+        i64::from(unsafe { GetPriorityClass(GetCurrentProcess()) })
     }
 }
 
