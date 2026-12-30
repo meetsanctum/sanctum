@@ -108,6 +108,7 @@ const apps = {
   energy: { ok: true },
   moods: { ok: false, message: "Intl is not defined" },
   "natural-light": { ok: true },
+  shelly: { ok: true },
   weather: { ok: false, message: "Intl is not defined" },
 };
 
@@ -133,6 +134,12 @@ for (const [name, started] of Object.entries(apps)) {
       packageDir,
       bundle: await read(),
       before: forgetfulDatabase,
+      // What a driver says as it starts.
+      calls: {
+        ...emptyHome(),
+        present: async () => undefined,
+        found: async () => undefined,
+      },
     });
     assert.deepEqual(await box.prepared(), { ready: true });
     assert.deepEqual(await box.start(), started);

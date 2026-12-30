@@ -234,6 +234,7 @@ fn the_calls_are_all_there() {
             "clearTimer",
             "close",
             "closeDatabase",
+            "connect",
             "connectCore",
             "decodeUtf8",
             "encodeUtf8",
@@ -246,6 +247,7 @@ fn the_calls_are_all_there() {
             "query",
             "random",
             "setTimer",
+            "sha1",
             "sha256",
             "syncDatabase",
             "write"

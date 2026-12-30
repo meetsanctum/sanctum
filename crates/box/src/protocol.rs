@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::reach::Reach;
+
 /// Bytes of an order.
 const ORDER_BYTES: usize = 64 * 1024;
 /// Bytes of a report, with the end of its line.
@@ -21,6 +23,7 @@ const AROUND_TEXT: usize = 1024;
 pub enum Order {
     Start(Start),
     Stop(Stop),
+    Reach(ReachOf),
 }
 
 /// Starts an app in a box of its own.
@@ -34,6 +37,16 @@ pub struct Start {
     pub core: PathBuf,
     /// The memory in its manifest.
     pub memory_mb: u32,
+    /// The devices it may reach. None without it.
+    pub reach: Option<Reach>,
+}
+
+/// Replaces what a running app may reach.
+#[derive(Debug, Deserialize)]
+pub struct ReachOf {
+    pub id: String,
+    #[serde(flatten)]
+    pub reach: Reach,
 }
 
 /// Stops an app, whose stop hook gets `within_ms`.
@@ -47,6 +60,12 @@ pub struct Stop {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Report {
+    /// What it may reach is now what the order with this count said, and every
+    /// connection to anything else is gone. For a start, before its bundle runs.
+    Reaches {
+        id: String,
+        count: u64,
+    },
     /// Its bundle has run, and listens.
     Started {
         id: String,

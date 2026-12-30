@@ -72,6 +72,11 @@ impl Output {
         }
     }
 
+    pub fn reaches(&self, id: &str, count: u64) {
+        let id = id.into();
+        self.send(Waiting::Report(Report::Reaches { id, count }));
+    }
+
     pub fn ended(&self, id: &str, Ending { code, reason }: Ending) {
         self.send(Waiting::Report(Report::Ended {
             id: id.into(),

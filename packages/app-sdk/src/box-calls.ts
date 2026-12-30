@@ -1,6 +1,7 @@
 // The calls a box offers: everything an app's bundle can reach outside its
 // JavaScript engine. A box is an engine with no files, environment or network
-// of its own. The box program puts these on the global `sanctumBox` before it
+// of its own: it has a connection to the core, and to the devices its app may
+// reach. The box program puts these on the global `sanctumBox` before it
 // runs the bundle, which takes them and removes the global. It is the wall:
 // app code is part of the bundle, so the program checks every argument as if
 // anything could have sent it.
@@ -18,7 +19,9 @@
 // A failed call throws an Error whose message says why; a call whose comment
 // names no failure doesn't fail. The program also has limits, on writes nobody
 // takes, log lines, timers, connections and rows among others: past one it
-// ends the box, saying which.
+// ends the box, saying which. A connection to a device is counted apart from
+// those to the core, and what a device sends waits in the network while the
+// box is busy, so no device holds up the core.
 //
 // Bytes cross as Uint8Arrays, both ways, and each is a copy its receiver keeps:
 // the bundle holds on to a `data` event's bytes after the event, and the
@@ -82,6 +85,25 @@ export type BoxCalls = {
    * event follows, or `closed` when the core doesn't listen.
    */
   connectCore(): number;
+
+  /**
+   * Starts a TCP connection to a device, answering with its id: a `connected`
+   * event follows, or `closed` when the device can't be reached. `address` is
+   * an IPv4 address in its one usual form, four decimal numbers with dots, and
+   * `port` a whole number from 1 to 65535.
+   *
+   * The core says which addresses and ports the app may reach, by what it was
+   * allowed, and may change it at any time. The program checks each connection
+   * as it opens it, and never opens one to the computer it runs on or to an
+   * address that is no single device's. One that isn't allowed is `closed`
+   * with an `error` that says so, and so is an open one once its device is no
+   * longer allowed: what was written and hadn't gone by then never goes, and
+   * what had arrived and wasn't delivered never comes.
+   *
+   * A device that leaves over 1 MB of what was written waiting has its
+   * connection closed.
+   */
+  connect(address: string, port: number): number;
 
   /**
    * Sends bytes on a connection, in order. What is written in one turn may go
@@ -154,6 +176,12 @@ export type BoxCalls = {
 
   /** The SHA-256 of the bytes, as 32 bytes. */
   sha256(bytes: Uint8Array): Uint8Array;
+
+  /**
+   * The SHA-1 of the bytes, as 20 bytes: for the WebSocket handshake alone,
+   * which is defined with it.
+   */
+  sha1(bytes: Uint8Array): Uint8Array;
 
   /** The text as UTF-8. */
   encodeUtf8(text: string): Uint8Array;

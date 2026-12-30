@@ -97,3 +97,39 @@ it("gives up on a connection that never opens", async () => {
   await opening;
   expect(Socket.instances[0]!.close).toHaveBeenCalledOnce();
 });
+
+// As Node does with a device whose link is silent: it gives up well before
+// the time the device has.
+it("tries a silent device again until its time is over", async () => {
+  const opening = openSession({ ...options, answerMs: 20_000 });
+  await vi.advanceTimersByTimeAsync(10_500);
+  Socket.instances[0]!.onerror();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(Socket.instances).toHaveLength(2);
+  const socket = Socket.instances[1]!;
+  socket.readyState = Socket.OPEN;
+  await vi.advanceTimersByTimeAsync(9_000);
+  socket.onopen();
+  await expect(opening).resolves.toHaveProperty("call");
+});
+
+it("gives up on a silent device once its time is over", async () => {
+  const opening = expect(
+    openSession({ ...options, answerMs: 20_000 }),
+  ).rejects.toThrow("didn't connect");
+  await vi.advanceTimersByTimeAsync(10_500);
+  Socket.instances[0]!.onerror();
+  await vi.advanceTimersByTimeAsync(9_500);
+  await opening;
+  expect(Socket.instances).toHaveLength(2);
+});
+
+it("takes a device that turns it away at its word", async () => {
+  const opening = expect(
+    openSession({ ...options, answerMs: 20_000 }),
+  ).rejects.toThrow("didn't connect");
+  await vi.advanceTimersByTimeAsync(20);
+  Socket.instances[0]!.onerror();
+  await opening;
+  expect(Socket.instances).toHaveLength(1);
+});

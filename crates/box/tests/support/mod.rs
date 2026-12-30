@@ -81,6 +81,18 @@ impl Program {
         Self::run(Command::new(PROGRAM))
     }
 
+    /// One to which this computer's loopback address is a device's. Only
+    /// `examples/devices-here.rs` has that rule, which cargo builds with the
+    /// tests.
+    pub fn with_devices_here() -> Self {
+        let built = Path::new(PROGRAM).parent().unwrap().join("examples");
+        let name = format!("devices-here{}", std::env::consts::EXE_SUFFIX);
+        let program = built.join(name);
+        let missing = "run `cargo build -p sanctum-box --examples` first";
+        assert!(program.is_file(), "{missing}");
+        Self::run(Command::new(program))
+    }
+
     /// One the system lets have few files open at first, where a shell can say
     /// so.
     pub fn with_few_open_files() -> Self {
@@ -151,6 +163,29 @@ impl Program {
         let core = self.folder.join("core");
         let start = json!({ "id": id, "package": package, "core": core, "memoryMb": memory_mb });
         self.say(&json!({ "start": start }).to_string());
+    }
+
+    /// Starts an app that may reach these ports of this computer, and more
+    /// addresses where given.
+    pub fn start_reaching(&mut self, id: &str, bundle: &str, reach: &Value) {
+        let package = self.folder.package(id, bundle);
+        let core = self.folder.join("core");
+        let start = json!({
+            "id": id, "package": package, "core": core, "memoryMb": 64, "reach": reach,
+        });
+        self.say(&json!({ "start": start }).to_string());
+    }
+
+    /// Changes what an app may reach.
+    pub fn reach(&mut self, id: &str, reach: &Value) {
+        let mut order = reach.clone();
+        order["id"] = id.into();
+        self.say(&json!({ "reach": order }).to_string());
+    }
+
+    /// The count of the reach it reports next for this app.
+    pub fn reaches(&mut self, id: &str) -> u64 {
+        self.report("reaches", id)["count"].as_u64().unwrap()
     }
 
     pub fn stop(&mut self, id: &str, within_ms: u32) {

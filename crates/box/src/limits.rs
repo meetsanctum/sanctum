@@ -19,6 +19,27 @@ pub const CONNECTION_FILES: usize = 5;
 /// Bytes written that nobody has taken. A message to the core has at most
 /// 1 MB.
 pub const WAITING_BYTES: usize = 16 * 1024 * 1024;
+/// Connections to devices open, opening, closing, or over without the app having
+/// heard so.
+pub const DEVICE_CONNECTIONS: usize = 128;
+/// The files they take besides one each: what waits for them, and wakes that.
+pub const DEVICE_FILES: usize = 4;
+/// Connections to devices started within `CONNECT_WINDOW`.
+pub const CONNECTS: u32 = 2_000;
+pub const CONNECT_WINDOW: Duration = Duration::from_secs(10);
+/// How long a device may take to connect.
+pub const CONNECT: Duration = Duration::from_secs(30);
+/// How long a connection the app closed may take to send the rest and hear that
+/// the device closed it too.
+pub const CLOSE: Duration = Duration::from_secs(5);
+/// Bytes written to one device that it hasn't taken. Past it that connection
+/// ends, and not the box. All a box's together have `WAITING_BYTES`, apart from
+/// the core's.
+pub const DEVICE_WAITING_BYTES: usize = 1024 * 1024;
+/// Bytes read from a device at once, and how many such reads wait for the box.
+/// What it sends beyond them stays in the network.
+pub const DEVICE_CHUNK: usize = 16 * 1024;
+pub const DEVICE_CHUNKS: usize = 2;
 /// Log lines within `LOG_WINDOW`.
 pub const LOG_LINES: u32 = 1_000;
 pub const LOG_WINDOW: Duration = Duration::from_secs(10);
