@@ -10,7 +10,12 @@
 //! A worker has one daemon of the library's. It ends when that daemon's
 //! thread is gone, or when a fresh one has to take over, and dropping it takes
 //! the announcement back and ends the daemon.
+//!
+//! Its `name` module holds on to the announced name.
 
+mod name;
+
+use std::collections::BTreeSet;
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::net::{IpAddr, Ipv4Addr};
 use std::ops::Deref;
@@ -20,7 +25,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use flume::{Receiver, Selector};
 use mdns_sd::{
-    DaemonEvent, IfKind, IfPredicate, Metrics, RRType, ResolvedService, ServiceDaemon, ServiceEvent,
+    DaemonEvent, IfKind, IfPredicate, Metrics, ResolvedService, ServiceDaemon, ServiceEvent,
 };
 
 use crate::access::{Access, State, send_nothing};
@@ -29,6 +34,7 @@ use crate::announce::Announcement;
 use crate::schedule::{Clock, Round};
 use crate::sighting::{Heard, txt_within_limits};
 use crate::{Log, Shared};
+use name::{instance_name, unescape};
 
 // A burst of answers is taken in once.
 const SETTLE: Duration = Duration::from_millis(250);
@@ -79,6 +85,9 @@ pub(crate) enum Ended {
     /// The name is another's: a daemon that holds no other is to announce
     /// this one.
     Renamed(String),
+    /// Another home is announced under this name too: a fresh daemon is to
+    /// ask for it again. With when this was.
+    Contested(String, Duration),
     /// The library holds more records than a home's network has. With the
     /// name it had, and whether that was announced.
     Flooded(String, bool),
@@ -120,6 +129,7 @@ enum Woke {
     Command(Command),
     Daemon(Option<DaemonEvent>),
     Found(String, Option<ServiceEvent>),
+    Watched(Option<ServiceEvent>),
     Counted(Option<Metrics>),
     Due,
 }
@@ -140,6 +150,14 @@ pub(crate) struct Worker {
     // announced it, and whether it has announced anything under this name.
     awaiting: Option<Duration>,
     was_announced: bool,
+    // What is heard of the type announced, while no search is for it, and
+    // whether that browse asks.
+    watch: Option<Receiver<ServiceEvent>>,
+    watch_asks: bool,
+    // The names other homes have been heard under, and when this one's was
+    // last asked for again, by this worker or one before.
+    others: BTreeSet<String>,
+    pub asked_again: Option<Duration>,
     // A report still to be announced.
     changed: bool,
     // When to count the library's records again, and the count asked for.
@@ -165,30 +183,6 @@ fn retrying<T>(mut call: impl FnMut() -> mdns_sd::Result<T>) -> mdns_sd::Result<
             done => return done,
         }
     }
-}
-
-// The library escapes a dot or backslash inside a label of a name.
-fn unescape(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        match chars.peek() {
-            Some(&next @ ('.' | '\\')) if c == '\\' => {
-                plain.push(next);
-                chars.next();
-            }
-            _ => plain.push(c),
-        }
-    }
-    plain
-}
-
-/// The instance name in a full name of a service's.
-pub(crate) fn instance_name(fullname: &str, service: &str) -> Option<String> {
-    let suffix = format!(".{service}.local.");
-    let at = fullname.len().checked_sub(suffix.len())?;
-    let (name, end) = (fullname.get(..at)?, fullname.get(at..)?);
-    end.eq_ignore_ascii_case(&suffix).then(|| unescape(name))
 }
 
 fn heard_of(resolved: &ResolvedService) -> Heard {
@@ -254,6 +248,10 @@ impl Worker {
             register_at: None,
             awaiting: None,
             was_announced: false,
+            watch: None,
+            watch_asks: false,
+            others: BTreeSet::new(),
+            asked_again: None,
             changed: false,
             count_at: now + COUNT_RECORDS,
             counting: None,
@@ -288,12 +286,26 @@ impl Worker {
         } else {
             self.register_at = Some(self.now + BEFORE_PROBING);
         }
+        self.watch();
         loop {
             if self.step() {
                 (self.log)("mDNS: a new network; announcing from the start");
                 let name = self.announced_as.clone();
                 self.leave_quietly();
                 return Ended::Joined(name);
+            }
+            if let Some(name) = self.name_after_claim() {
+                (self.log)(&format!("mDNS: announcing as \"{name}\""));
+                self.leave_quietly();
+                return Ended::Renamed(name);
+            }
+            if self.ask_again_at().is_some_and(|at| self.now >= at) {
+                let name = self.announced_as.clone();
+                (self.log)(&format!(
+                    "mDNS: another home is announced as \"{name}\" too; asking for the name again"
+                ));
+                self.leave_quietly();
+                return Ended::Contested(name, self.now);
             }
             let woke = self.wait(commands);
             self.tick(clock);
@@ -320,6 +332,12 @@ impl Worker {
                 Woke::Due => {}
                 Woke::Daemon(None) => return Ended::LibraryGone,
                 Woke::Found(service, event) => self.found(&service, event),
+                Woke::Watched(Some(event)) => self.watched(event),
+                // The library drops a browse that falls behind.
+                Woke::Watched(None) => {
+                    self.watch = None;
+                    self.watch();
+                }
             }
         }
     }
@@ -362,6 +380,7 @@ impl Worker {
         }
         if self.register_at.is_some_and(|at| now >= at) {
             self.register_at = None;
+            self.take_a_free_name();
             self.announce();
         }
         // A report waits until what was registered before is announced, so
@@ -404,6 +423,7 @@ impl Worker {
             .flatten()
             .chain(self.settle_at)
             .chain(self.register_at)
+            .chain(self.ask_again_at())
             .chain(
                 self.awaiting
                     .filter(|_| self.changed)
@@ -421,6 +441,9 @@ impl Worker {
             if let Some(events) = &search.events {
                 selector = selector.recv(events, |event| Woke::Found(service.clone(), event.ok()));
             }
+        }
+        if let Some(events) = &self.watch {
+            selector = selector.recv(events, |event| Woke::Watched(event.ok()));
         }
         if let Some(counting) = &self.counting {
             selector = selector.recv(counting, |counts| Woke::Counted(counts.ok()));
@@ -446,6 +469,7 @@ impl Worker {
                 });
             }
         }
+        self.watch();
     }
 
     // Asks for a service, browsing afresh so that every answer is news.
@@ -512,6 +536,7 @@ impl Worker {
         let Some(name) = instance_name(&resolved.fullname, service) else {
             return;
         };
+        self.notice(service, &resolved);
         let now = self.now;
         self.shared
             .lock()
@@ -610,35 +635,6 @@ impl Worker {
             home.map(|home| format!(" home={home}")).unwrap_or_default()
         ));
         self.changed = true;
-    }
-
-    // The name the library has moved to, when it has.
-    fn hear_library(&mut self, event: DaemonEvent) -> Option<String> {
-        match event {
-            // It has only the one service to announce.
-            DaemonEvent::Announce(..) => {
-                self.awaiting = None;
-                self.was_announced = true;
-            }
-            DaemonEvent::NameChange(change)
-                if !matches!(change.rr_type, RRType::A | RRType::AAAA) =>
-            {
-                return self.renamed(&change.new_name);
-            }
-            _ => {}
-        }
-        None
-    }
-
-    // The library goes on answering for the first name too, with this home's
-    // port and record, when that name has capitals: a fresh daemon holds only
-    // the new one.
-    fn renamed(&self, fullname: &str) -> Option<String> {
-        let announcement = self.announcement.as_ref()?;
-        let name = instance_name(fullname, &announcement.service)
-            .filter(|name| *name != self.announced_as)?;
-        (self.log)(&format!("mDNS: announcing as \"{name}\""));
-        Some(name)
     }
 
     // Ends without a goodbye. After a rename the library's own could still

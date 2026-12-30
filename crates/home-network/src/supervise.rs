@@ -30,6 +30,7 @@ pub(crate) fn run(
     let mut wait = None;
     // The name the next worker takes over, and whether it was announced.
     let mut carried = None;
+    let mut asked_again = None;
     loop {
         let started = Instant::now();
         // Caught, so that this thread's own failure is noticed too.
@@ -42,6 +43,7 @@ pub(crate) fn run(
                     if let Some((name, announced)) = carried.take() {
                         worker.carry_on(name, announced);
                     }
+                    worker.asked_again = asked_again;
                     worker
                 }
             };
@@ -56,6 +58,10 @@ pub(crate) fn run(
             // name.
             Ok(Ok(Ended::Joined(name) | Ended::Renamed(name))) => {
                 carried = Some((name, false));
+                continue;
+            }
+            Ok(Ok(Ended::Contested(name, at))) => {
+                (carried, asked_again) = (Some((name, false)), Some(at));
                 continue;
             }
             // With a wait that grows, as for a failure, while it goes on: the
