@@ -14,6 +14,9 @@ use sanctum_manager::{App, AppEvent, Handle, Manager, Priority, Settings, Timing
 use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{Listener, Stream};
 
+#[path = "run/discovery.rs"]
+mod discovery;
+
 /// How long anything that should happen at once may take.
 const SOON: Duration = Duration::from_secs(10);
 
@@ -156,6 +159,8 @@ fn settings(folder: &Folder, reports: &Reports, behaviour: &str) -> Settings {
         port: Some(4555),
         speaker_port: Some(4556),
         plain_http: true,
+        // The home's network is left alone, but by the tests of it.
+        network: None,
         timing: Timing {
             first_wait: Duration::from_millis(100),
             longest_wait: Duration::from_millis(800),
@@ -558,6 +563,8 @@ fn arguments(settings: &Settings) -> Vec<std::ffi::OsString> {
     if settings.plain_http {
         arguments.push("--plain-http".into());
     }
+    // Run as a program, it would look for devices on the home's network.
+    arguments.push("--no-discovery".into());
     for (name, path) in [
         ("--data", &settings.data),
         ("--node", &settings.node),
