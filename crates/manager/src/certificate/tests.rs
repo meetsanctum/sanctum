@@ -305,6 +305,48 @@ fn a_damaged_note_of_the_last_signing_stops_nothing() {
 }
 
 #[test]
+fn a_disk_that_takes_nothing_stops_no_signing() {
+    let folder = Folder::new();
+    // A clock that ran ahead, so that the CA is to be signed again too.
+    let ca = folder.open(unsure(NOW + 365 * DAY)).unwrap();
+    let before = ca.certificate();
+    // In the way of what is written before it takes a file's place.
+    let blocked = ["signing.json.partial", "host-ca.json.partial"].map(|name| {
+        let path = folder.0.join(name);
+        std::fs::create_dir(&path).unwrap();
+        path
+    });
+
+    let issued = issue(&ca, right(NOW));
+
+    assert_eq!(dates(&issued.certificate).0, NOW - HOUR);
+    assert_ne!(issued.ca, before);
+    assert_eq!(public_key(&issued.ca), public_key(&before));
+    assert!(!folder.0.join("signing.json").exists());
+    // Remembered all the same, by a clock that restarted behind.
+    assert_eq!(dates(&issue(&ca, unsure(0)).certificate).0, NOW - HOUR);
+    for path in blocked {
+        std::fs::remove_dir(path).unwrap();
+    }
+    // Kept as soon as there is room, and the CA is whole on the disk.
+    issue(&ca, unsure(0));
+    let restarted = folder.open(unsure(0)).unwrap();
+    assert_eq!(restarted.certificate(), before);
+    assert_eq!(
+        dates(&issue(&restarted, unsure(0)).certificate).0,
+        NOW - HOUR
+    );
+}
+
+#[test]
+fn a_ca_that_cannot_be_kept_is_not_made() {
+    let folder = Folder::new();
+    std::fs::create_dir(folder.0.join("host-ca.json.partial")).unwrap();
+
+    assert!(folder.open(right(NOW)).is_err());
+}
+
+#[test]
 fn a_right_clock_signs_the_cas_key_again_when_its_dates_were_wrong_or_end() {
     // Made by a clock that ran a year ahead, and one that ends within a year.
     for made in [NOW + 365 * DAY, NOW - 19 * 365 * DAY - 10 * DAY] {

@@ -112,6 +112,8 @@ pub struct Authority {
 struct State {
     ca: Ca,
     last_signed_at: u64,
+    /// Whether the file has that too.
+    is_noted: bool,
 }
 
 impl Authority {
@@ -134,6 +136,7 @@ impl Authority {
             state: Mutex::new(State {
                 ca,
                 last_signed_at: last.map_or(0, |last| last.last_signed_at),
+                is_noted: true,
             }),
         })
     }
@@ -162,9 +165,15 @@ impl Authority {
         } else {
             now.at.max(state.last_signed_at)
         };
-        if at != state.last_signed_at {
-            files::write(&self.signing_file, &Signing { last_signed_at: at })?;
+        if at != state.last_signed_at || !state.is_noted {
             state.last_signed_at = at;
+            // The home goes without HTTPS otherwise, as on a full disk, and
+            // this only helps a clock that restarts behind.
+            let noted = files::write(&self.signing_file, &Signing { last_signed_at: at });
+            state.is_noted = noted.is_ok();
+            if let Err(error) = noted {
+                say!("couldn't keep when a certificate was last signed: {error}");
+            }
         }
         if now.is_right && state.ca.needs_signing(at) {
             state.ca = state.ca.signed_again(&self.file, at)?;
@@ -204,7 +213,11 @@ impl Ca {
     fn signed_again(&self, file: &Path, at: u64) -> io::Result<Self> {
         let name = self.certificate.tbs_certificate().subject().clone();
         let ca = Self::sign_own(self.key.clone(), name, at)?;
-        ca.keep(file)?;
+        // It serves all the same: the file has the key, and the next start
+        // signs it again.
+        if let Err(error) = ca.keep(file) {
+            say!("couldn't keep the host CA's new certificate: {error}");
+        }
         Ok(ca)
     }
 
