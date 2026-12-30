@@ -19,6 +19,8 @@ use serde_json::{Value, json};
 mod answers;
 #[path = "run/apps.rs"]
 mod apps;
+#[path = "run/boxes.rs"]
+mod boxes;
 #[path = "run/discovery.rs"]
 mod discovery;
 
