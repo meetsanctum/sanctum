@@ -116,7 +116,10 @@ export type BoxCalls = {
   write(connection: number, bytes: Uint8Array): void;
 
   /**
-   * Closes a connection, once what was written has gone. No event follows.
+   * Closes a connection, once what was written has gone. No event follows. A
+   * device has 5 seconds to take it and close its side: some systems tell it
+   * nothing of the closing before that, so an app says so in what it writes, as
+   * a WebSocket does.
    */
   close(connection: number): void;
 

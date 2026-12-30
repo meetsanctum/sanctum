@@ -192,7 +192,9 @@ fn a_connection_the_app_closes_sends_the_rest_and_says_nothing_more() {
     );
     let mut stream = device.accept();
     let _ = stream.write_all(b"unheard");
-    assert_eq!(rest(&mut stream), (vec![9; 1_000_000], false));
+    // Where the end stays open, the connection is cut once its time is over.
+    let is_cut = !sanctum_platform::tcp::ABORTS_ONCE_SHUT;
+    assert_eq!(rest(&mut stream), (vec![9; 1_000_000], is_cut));
     assert_eq!(program.answer(), "timer");
 }
 
@@ -523,7 +525,7 @@ fn a_connection_too_many_is_refused_and_opens_once_there_is_room() {
          }
          if (event.type === 'connected' && ++open >= 128) {
            say(open);
-           if (open === 128) { next(); box.close(to); next(); }
+           if (open === 128) { next(); box.write(to, new Uint8Array(1)); box.close(to); next(); }
          }"
     .replace("PORT", &device.port.to_string());
     let mut program = with(&device, &work);
@@ -536,16 +538,17 @@ fn a_connection_too_many_is_refused_and_opens_once_there_is_room() {
     }
     thread::sleep(Duration::from_millis(100));
     assert!(device.is_alone());
-    // The device closes the one the app closed. No other has ended.
-    let is_ended = |socket: &mut TcpStream| {
+    // The device closes the one the app closed, which brought a byte.
+    let is_quiet = |socket: &mut TcpStream| {
         socket.set_nonblocking(true).unwrap();
-        matches!(socket.read(&mut [0]), Ok(0))
+        let read = socket.read(&mut [0]);
+        read.is_err_and(|error| error.kind() == ErrorKind::WouldBlock)
     };
-    let ended = sockets.iter_mut().position(is_ended).unwrap();
-    drop(sockets.swap_remove(ended));
+    let closed = sockets.iter_mut().position(|socket| !is_quiet(socket));
+    drop(sockets.swap_remove(closed.unwrap()));
     let _again = device.accept();
     assert_eq!(program.answer(), 129);
-    assert!(!sockets.iter_mut().any(is_ended));
+    assert!(sockets.iter_mut().all(is_quiet));
     assert!(device.is_alone());
 }
 

@@ -36,9 +36,6 @@ pub const CONNECT: Duration = Duration::from_secs(30);
 /// How long a connection the app closed may take to send the rest and hear that
 /// the device closed it too.
 pub const CLOSE: Duration = Duration::from_secs(5);
-/// How long until such a connection is looked at again, where the system has to
-/// be asked whether the device has everything.
-pub const LOOK_AGAIN: Duration = Duration::from_millis(20);
 /// Bytes written to one device that it hasn't taken. Past it that connection
 /// ends, and not the box. All a box's together have `WAITING_BYTES`, apart from
 /// the core's.
