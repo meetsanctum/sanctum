@@ -103,6 +103,16 @@ type Connection = {
   beats?: NodeJS.Timeout;
 };
 
+// A system refuses a path longer than its sockets take with a bare EINVAL, as
+// macOS does past 104 bytes.
+function listenError(error: NodeJS.ErrnoException, path: string) {
+  if (error.code !== "EINVAL") return error;
+  return new Error(
+    `The app's socket can't be made at ${path} (${Buffer.byteLength(path)} bytes): a shorter folder for apps' sockets is needed.`,
+    { cause: error },
+  );
+}
+
 function errorOf(outcome: Extract<Outcome, { ok: false }>) {
   if (outcome.code === "invalid_request" || outcome.code === "unavailable") {
     return new ActionCallError(outcome.code);
@@ -493,9 +503,11 @@ export function createAppLink(options: {
         if (error.code !== "ENOENT") throw error;
       });
       await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
+        const failed = (error: NodeJS.ErrnoException) =>
+          reject(listenError(error, options.socket));
+        server.once("error", failed);
         server.listen(options.socket, () => {
-          server.off("error", reject);
+          server.off("error", failed);
           resolve();
         });
       });

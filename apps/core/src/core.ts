@@ -284,6 +284,8 @@ export function createCore(
             kitDir: config.kitDir,
             version: config.version,
             manager: manager!,
+            appSockets:
+              replaced.moduleOptions?.appSockets ?? config.appSocketsDir,
             shippedApps: () => shipped,
             installAdded: (pkg) => installAdded(pkg),
             hostId: manager!.hostId,

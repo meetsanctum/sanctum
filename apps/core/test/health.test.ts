@@ -42,6 +42,7 @@ describe("loadConfig", () => {
       packagesDir: "/packages",
       kitDir: "/app/kit",
       managerSocket: "../manager/data/manager.sock",
+      stopsWithInput: false,
       // A new home starts with these, and adds the rest.
       newHomeApps: [
         "sanctum.moods",
