@@ -138,6 +138,23 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+`sanctum` runs a whole home without Docker, the core and the apps that have a
+bundle for the box, from a checkout. Build both, then start it with a data
+folder of its own, here for this computer alone:
+
+```sh
+pnpm build
+cargo build --release -p sanctum-manager -p sanctum-box
+target/release/sanctum run --node "$(which node)" \
+  --core apps/core/dist/index.js --kit packages/ui-sdk/dist/kit \
+  --apps catalog/apps --data /tmp/sanctum-home \
+  --this-computer-only --no-discovery
+```
+
+The core's own client is tested against both programs with
+`node --test crates/manager/tests/client.test.mjs`, once the core and the debug
+builds of both are there.
+
 Use focused runs while iterating, such as `pnpm --filter @meetsanctum/core
 test`, then the full set before you finish. After changing an app's actions,
 events, settings or widgets, run `pnpm manifest` and commit the regenerated

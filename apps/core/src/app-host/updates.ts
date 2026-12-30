@@ -81,9 +81,8 @@ export type AppUpdateManager = Pick<
   | "keptAppCopy"
 >;
 
-// A manager that keeps no copies has nothing to go back to and runs one build of an
-// app at a time, so a new build starts on the data as it is, with no row: a failure
-// is any app's, and a start cut short begins as this one did.
+// A manager that keeps no copies has nothing to go back to: a new build starts on the
+// data as it is, with no row, and a start cut short begins as this one did.
 
 const defaultTurnPauseMs = 5_000;
 const defaultSettleMs = 1_000;
