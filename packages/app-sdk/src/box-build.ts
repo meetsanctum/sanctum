@@ -131,7 +131,9 @@ export async function buildBox(
     format: "iife",
     platform: "neutral",
     mainFields: ["module", "main"],
-    conditions: ["import", "default"],
+    // esbuild itself takes a library's build for `import` or for `require`, as
+    // each asks for it: named here, one would count for both.
+    conditions: [],
     // The engine's own waits don't go through `then`, where the call in
     // progress is followed, so they are compiled to promises.
     target,

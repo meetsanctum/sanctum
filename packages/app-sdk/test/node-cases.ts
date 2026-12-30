@@ -236,6 +236,11 @@ export function* answers(): Generator<string> {
 }
 
 function* buffers(): Generator<string> {
+  // Longer than the parts its text is made in.
+  for (const encoding of ["latin1", "utf16le"] as const) {
+    const text = some(20_002).toString(encoding);
+    yield `long ${encoding} ${text.length} ${createHash("sha256").update(text).digest("hex")}`;
+  }
   for (let size = 0; size < 40; size += 1) {
     const bytes = some(size);
     for (const encoding of [
