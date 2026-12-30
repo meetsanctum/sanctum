@@ -99,7 +99,7 @@ impl Running {
 }
 
 /// Changes several rows, a table and its index in each transaction, and says
-/// which one is done. It never closes its database.
+/// which one is done.
 const WORK: &str = "
     const { n } = state();
     for (let i = n + 1; i <= n + 9; i++) {
@@ -111,6 +111,8 @@ const WORK: &str = "
       box.log(`committed ${i}`);
       if (i % 4 === 0) { box.syncDatabase(); box.log(`synced ${i}`); }
     }
+    // Every other time it closes its database, which puts all of it on the disk.
+    if ((n / 9) % 2) { box.closeDatabase(); box.log(`synced ${n + 9}`); }
     box.end(0, '');";
 
 /// Says which transaction the database is at, once all of it is as it left it.
@@ -183,7 +185,10 @@ impl Chance {
 
 /// The files as a power cut after these steps may leave them. What was synced
 /// is there. Of the rest any part is, in whole sectors, whatever came first.
-fn after_power_cut(steps: &[Step], chance: &mut Chance) -> Files {
+///
+/// Where a folder can't be synced, the system itself sees to what comes and goes
+/// in it, as Windows does.
+fn after_power_cut(steps: &[Step], syncs_folders: bool, chance: &mut Chance) -> Files {
     let mut files = Files::new();
     for (at, step) in steps.iter().enumerate() {
         let later = &steps[at + 1..];
@@ -193,7 +198,7 @@ fn after_power_cut(steps: &[Step], chance: &mut Chance) -> Files {
                 later.iter().any(is_it)
             }
             Step::Created(_) | Step::Deleted(_) => {
-                later.iter().any(|step| matches!(step, Step::SyncedFolder))
+                !syncs_folders || later.iter().any(|step| matches!(step, Step::SyncedFolder))
             }
             _ => continue,
         };
@@ -238,6 +243,7 @@ struct Stopped {
 
 fn stopped_at(steps: &[Step], count: usize, chance: &mut Chance) -> Vec<Stopped> {
     let done = &steps[..count];
+    let syncs_folders = steps.iter().any(|step| matches!(step, Step::SyncedFolder));
     let mut files = Files::new();
     done.iter().for_each(|step| apply(&mut files, step));
     let committed = last(done, "committed");
@@ -258,7 +264,7 @@ fn stopped_at(steps: &[Step], count: usize, chance: &mut Chance) -> Vec<Stopped>
     for _ in 0..2 {
         all.push(Stopped {
             what: format!("a power cut after step {count}"),
-            files: after_power_cut(done, chance),
+            files: after_power_cut(done, syncs_folders, chance),
             at: (last(done, "synced"), committed + 1),
         });
     }
@@ -274,8 +280,9 @@ fn a_box_stopped_at_any_step_leaves_its_database_whole() {
 
     let running = Running::new();
     let (steps, ()) = watched(&data, || {
-        // The second start finds the first one's log.
-        for transactions in [9, 18] {
+        // The second start finds the first one's log, and closes its database.
+        // The third opens one that was closed.
+        for transactions in [9, 18, 27] {
             let (said, ended) = running.run(&work, &data);
             assert_eq!(ended["code"], 0, "{ended}");
             assert!(said.ends_with(&transactions.to_string()), "{said}");
@@ -285,6 +292,13 @@ fn a_box_stopped_at_any_step_leaves_its_database_whole() {
     let count = |is: fn(&Step) -> bool| steps.iter().filter(|step| is(step)).count();
     assert!(count(|step| matches!(step, Step::Wrote(..))) > 200);
     assert!(count(|step| matches!(step, Step::Synced(0))) > 3);
+    // The journal of a new database, and the log of one that is closed.
+    assert!(count(|step| matches!(step, Step::Deleted(1))) > 0);
+    assert!(count(|step| matches!(step, Step::Deleted(2))) > 0);
+    let can_sync = fs::File::open(&folder).and_then(|folder| folder.sync_all());
+    if can_sync.is_ok() {
+        assert!(count(|step| matches!(step, Step::SyncedFolder)) > 3);
+    }
 
     let mut chance = Chance(1);
     let stops: Vec<_> = (0..=steps.len())

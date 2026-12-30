@@ -171,6 +171,11 @@ function oddValues(query, log) {
     "SELECT * FROM nope",
     "SELECT 1; SELECT 2",
     "SELECT 1; -- and nothing more",
+    // To the digits that every system's own functions agree on.
+    "SELECT ceil(1.2), floor(-1.2), trunc(-1.7), mod(7, 3), sign(-2), pi() > 3.14",
+    "SELECT round(sqrt(2), 12), round(pow(2, 0.5), 12), round(exp(1), 12), round(ln(10), 12)",
+    "SELECT round(log(1000), 12), round(log2(8), 12), round(sin(1), 12), round(atan2(1, 2), 12)",
+    "SELECT sqrt(-1), ln(0), acos(2), degrees(radians(180))",
   ]) {
     for (const method of ["all", "values", "get"]) ask(sql, [], method);
   }
@@ -325,11 +330,42 @@ test("a database is one program's at a time, and free once that is killed", asyn
   assert.deepEqual(await third.close(), ["open"]);
 });
 
+test("no other SQLite gets at a database while a box has it, nor a box at another's", async (t) => {
+  const app = await install(t);
+  const holds = "query('SELECT 1', [], 'all'); log('open');";
+  const box = await inBox(app, holds);
+  while (!box.logs.length) await delay(5);
+  const before = await stat(`${app.data}-wal`);
+  assert.throws(() => {
+    const file = new Database(app.data, { timeout: 0 });
+    try {
+      file.prepare("SELECT * FROM items").all();
+    } finally {
+      file.close();
+    }
+  });
+  // It would have put the log in the database and deleted it.
+  assert.equal((await stat(`${app.data}-wal`)).size, before.size);
+  await box.kill();
+
+  const file = new Database(app.data);
+  assert.deepEqual(file.prepare("SELECT * FROM items").all(), []);
+  const refused = await inBox(app, holds);
+  const { code, reason } = await refused.ended;
+  await refused.kill();
+  assert.equal(code, 1);
+  assert.equal(reason, "Error: The database is in use already");
+  file.close();
+  const again = await inBox(app, `${holds} box.end(0, "");`);
+  assert.deepEqual(await again.close(), ["open"]);
+});
+
 test("a log that waits fits the database, whatever the limit is by now", async (t) => {
   const app = await install(t);
   const made = await inBox(app, 'box.end(0, "");');
   await made.close();
-  // 40 MB that never got from the log to the database, as after a kill.
+  // 80 MB, the index with them, that never got from the log to the database, as
+  // after a kill.
   const file = new Database(app.data);
   file.pragma("wal_autocheckpoint = 0");
   const insert = file.prepare("INSERT INTO items VALUES (?, ?)");
@@ -341,7 +377,19 @@ test("a log that waits fits the database, whatever the limit is by now", async (
   file.close();
   await rm(join(left, "app.db-shm"), { force: true });
   assert.ok((await stat(join(left, "app.db"))).size < 1_000_000);
-  assert.ok((await stat(join(left, "app.db-wal"))).size > 40_000_000);
+  assert.ok((await stat(join(left, "app.db-wal"))).size > 80_000_000);
+
+  // Also when the next transaction changes all of it, which takes as much log.
+  const same = join(app.folder, "same");
+  await cp(left, same, { recursive: true });
+  const all = await inBox(
+    { ...app, data: join(same, "app.db") },
+    `query("UPDATE items SET value = upper(value)", [], "run");
+     log(query("SELECT min(value) = max(value), count(*) FROM items", [], "get").rows.join());
+     box.end(0, "");`,
+    90,
+  );
+  assert.deepEqual(await all.close(), ["1,400"]);
 
   const box = await inBox(
     { ...app, data: join(left, "app.db") },

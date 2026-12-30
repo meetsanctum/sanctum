@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use support::{APP, Ended, Program};
 
 const TOO_LONG: &str = "It worked for over 2 seconds without a pause";
-const TOO_MUCH_MEMORY: &str = "It went over its 64 MB of memory";
+const TOO_MUCH_MEMORY: &str = "It went over its 16 MB of memory";
 const FULL: &str = "The database is full: the app's data has reached its limit";
 
 const TABLE: &str = "CREATE TABLE items (id INTEGER PRIMARY KEY, value, note TEXT);";
@@ -303,8 +303,15 @@ fn a_statement_that_does_not_end_is_stopped() {
 
 #[test]
 fn opening_may_take_the_time_to_load_and_no_more() {
-    // Works for longer than a turn may, in a turn.
-    let slow = "CREATE TABLE t AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT 25000000) SELECT count(*) AS c FROM n;";
+    // How long this computer counts, for one that takes longer than a turn may
+    // and much less than there is to load.
+    let counts = evaluate(
+        "const at = Date.now(); q(`${numbers(1000000)} SELECT count(*) FROM n`); return Date.now() - at;",
+    );
+    let rows = 5_000 * 1_000_000 / counts.as_u64().unwrap().max(1);
+    let slow = format!(
+        "CREATE TABLE t AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT {rows}) SELECT count(*) AS c FROM n;"
+    );
     let endless = "CREATE TABLE t AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n;";
     let late = format!(
         "{HELPERS} box.listen(() => {{ const at = Date.now(); box.openDatabase('migrations');
@@ -313,10 +320,10 @@ fn opening_may_take_the_time_to_load_and_no_more() {
     std::thread::scope(|scope| {
         scope.spawn(|| {
             let mut program = Program::new();
-            program.start_with_data(&late, &[slow], 64);
+            program.start_with_data(&late, &[&slow], 64);
             let answer = program.answer();
-            assert_eq!(answer[1], json!([[25_000_000]]));
-            assert!(answer[0].as_u64() > Some(100), "{answer}");
+            assert_eq!(answer[1], json!([[rows]]));
+            assert!(answer[0].as_u64() > Some(2_000), "{answer}");
         });
         scope.spawn(|| {
             let mut program = Program::new();
@@ -342,12 +349,16 @@ fn what_sqlite_holds_counts_as_the_apps_memory() {
         for work in works {
             scope.spawn(move || {
                 let mut program = Program::new();
+                // Little, so that a slow computer fills it in time.
+                program.memory_mb = 16;
                 program.start_with_data(&opened(work), &[TABLE], 64);
                 assert_eq!(program.ended(APP).reason, TOO_MUCH_MEMORY, "{work}");
             });
         }
     });
 }
+
+const MB: u64 = 1024 * 1024;
 
 #[test]
 fn a_full_database_says_so_and_goes_on() {
@@ -359,7 +370,7 @@ fn a_full_database_says_so_and_goes_on() {
              const fill = () => { for (;;) { q(row, [100000]); kept++; } };
              const full = [caught(fill), caught(() => q(row, [100000]))];
              const inside = q('SELECT count(*), sum(length(value)) FROM items')[0];
-             const many = caught(() => q('UPDATE items SET value = randomblob(100000)'));
+             const many = caught(() => q('UPDATE items SET value = randomblob(200000)'));
              const after = [box.inTransaction(), q('SELECT count(*), sum(length(value)) FROM items')[0]];
              q('DELETE FROM items WHERE id % 2'); q(row, [100000]);
              const left = q('SELECT count(*) FROM items')[0][0];
@@ -373,34 +384,97 @@ fn a_full_database_says_so_and_goes_on() {
     assert_eq!(said["full"], json!([FULL, FULL]));
     assert_eq!(said["many"], FULL);
     let kept = said["kept"].as_u64().unwrap();
-    // Three fourths of 32 MB, less what goes to the pages themselves.
-    assert!((220..=251).contains(&kept), "{kept}");
+    // 32 MB, less what goes to the pages themselves.
+    assert!((310..=335).contains(&kept), "{kept}");
     assert_eq!(said["inside"], json!([kept, kept * 100_000]));
     assert_eq!(said["after"], json!([false, said["inside"]]));
     assert_eq!(said["left"], kept / 2 + 1);
-    assert!(size(&program) <= 32 * 1024 * 1024, "{}", size(&program));
+    assert!(size(&program) <= 32 * MB, "{}", size(&program));
+}
+
+/// Fills the table with small rows, some in each turn, then does this.
+fn filled(until: &str, then: &str) -> String {
+    format!(
+        "{HELPERS} box.openDatabase('migrations');
+         const full = () => {{
+           const rows = `${{numbers(20000)}} INSERT INTO items (value) SELECT hex(randomblob(50)) FROM n`;
+           const over = caught(() => {{ q(rows); }});
+           return over === `{FULL}` || {until};
+         }};
+         box.listen(() => {{ if (!full()) return box.setTimer(0); {then} }}); box.setTimer(0);"
+    )
 }
 
 #[test]
-fn the_log_stays_within_the_limit_too() {
+fn a_full_database_lets_go_of_every_other_row() {
     let mut program = Program::new();
     program.start_with_data(
-        &opened(
-            "for (let n = 0; n < 200; n++) q('INSERT INTO items (value) VALUES (zeroblob(50000))');
-             q('BEGIN');
-             const over = caught(() => { for (;;) q('UPDATE items SET value = randomblob(50000)'); });
-             const zeroes = q('SELECT count(*) FROM items WHERE value = zeroblob(50000)')[0][0];
-             q('DELETE FROM items WHERE id > 10'); box.syncDatabase();
-             q('UPDATE items SET value = randomblob(50000)'); box.syncDatabase();
-             say([over, box.inTransaction(), zeroes, q('SELECT count(*) FROM items')[0][0]]);",
+        &filled(
+            "false",
+            "const count = () => q('SELECT count(*) FROM items')[0][0];
+             const before = count();
+             q('DELETE FROM items WHERE id % 2');
+             const between = `${numbers(20000)} INSERT INTO items (id, value) SELECT 2 * i - 1, hex(randomblob(50)) FROM n`;
+             say([before, count(), caught(() => { q(between); })]);",
         ),
         &[TABLE],
         32,
     );
-    // 10 MB fit the database, and not its log.
-    // The transaction is undone, and the app goes on.
-    assert_eq!(program.answer(), json!([FULL, false, 200, 10]));
-    assert!(size(&program) <= 32 * 1024 * 1024, "{}", size(&program));
+    let said = program.answer();
+    let (before, after) = (said[0].as_u64().unwrap(), said[1].as_u64().unwrap());
+    assert!(before > 200_000, "{said}");
+    assert_eq!(after, before / 2);
+    // And has room again where they were.
+    assert_eq!(said[2], "fine");
+    // The log, which held every page, is cut back.
+    assert!(size(&program) <= 40 * MB, "{}", size(&program));
+}
+
+#[test]
+fn a_migration_may_write_a_large_table_anew() {
+    // As drizzle-kit does it.
+    let anew = "PRAGMA foreign_keys=OFF;--> statement-breakpoint
+        CREATE TABLE __new_items (id INTEGER PRIMARY KEY, value TEXT NOT NULL, note TEXT);--> statement-breakpoint
+        INSERT INTO __new_items (id, value, note) SELECT id, value, note FROM items;--> statement-breakpoint
+        DROP TABLE items;--> statement-breakpoint
+        ALTER TABLE __new_items RENAME TO items;--> statement-breakpoint
+        PRAGMA foreign_keys=ON;";
+    let mut program = Program::new();
+    let count = "q('SELECT count(*), sum(length(value)) FROM items')[0]";
+    let say = format!("say({count}); box.closeDatabase(); box.end(0, '');");
+    // About 14 MB.
+    program.start_with_data(
+        &filled("q('SELECT max(id) FROM items')[0][0] >= 120000", &say),
+        &[TABLE],
+        32,
+    );
+    assert_eq!(program.answer(), json!([120_000, 12_000_000]));
+    program.ended(APP);
+    assert!(size(&program) > 12 * MB, "{}", size(&program));
+    program.start_with_data(&opened(&say), &[TABLE, anew], 32);
+    assert_eq!(program.answer(), json!([120_000, 12_000_000]));
+}
+
+#[test]
+fn the_log_takes_one_transaction_over_everything() {
+    let mut program = Program::new();
+    program.start_with_data(
+        &opened(
+            "for (let n = 0; n < 500; n++) q('INSERT INTO items (value) VALUES (zeroblob(50000))');
+             q('BEGIN');
+             // However often it changes them, each page is in the log once.
+             for (let n = 0; n < 4; n++) q('UPDATE items SET value = randomblob(50000)');
+             const inside = box.inTransaction();
+             q('ROLLBACK'); q('UPDATE items SET note = 1 WHERE id = 1');
+             say([inside, q('SELECT count(*) FROM items WHERE value = zeroblob(50000)')]);",
+        ),
+        &[TABLE],
+        32,
+    );
+    // 25 MB fit the database, and its log as well.
+    assert_eq!(program.answer(), json!([true, [[500]]]));
+    // What was undone leaves its log at the next commit.
+    assert!(size(&program) <= 33 * MB, "{}", size(&program));
 }
 
 #[test]
@@ -448,7 +522,7 @@ fn reopened(before: &[&str], rows: &str, after: &[&str]) -> Value {
         &format!(
             "{HELPERS} box.listen(() => {{}});
              const said = caught(() => box.openDatabase('migrations'));
-             box.openDatabase(null);
+             box.closeDatabase(); box.openDatabase(null);
              say([said, q('SELECT count(*) FROM __drizzle_migrations')[0][0],
                q(`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE '\\\\_%' ESCAPE '\\\\'`).flat()]);"
         ),
@@ -507,6 +581,39 @@ fn migrations_that_cannot_be_applied_change_nothing() {
 }
 
 #[test]
+fn a_migration_may_add_a_column_that_sqlite_checks() {
+    let tables = "CREATE TABLE a (id INTEGER PRIMARY KEY, n INTEGER);--> statement-breakpoint
+        CREATE TABLE b (id INTEGER PRIMARY KEY, n INTEGER) STRICT;--> statement-breakpoint
+        INSERT INTO a VALUES (1, 5);--> statement-breakpoint
+        INSERT INTO b VALUES (1, 5);";
+    for (column, reason) in [
+        ("a ADD COLUMN more INTEGER CHECK (more > 0)", "fine"),
+        (
+            "a ADD COLUMN more INTEGER DEFAULT 0 CHECK (more > 0)",
+            "CHECK constraint failed",
+        ),
+        (
+            "a ADD COLUMN more INTEGER GENERATED ALWAYS AS (n + 1) VIRTUAL NOT NULL",
+            "fine",
+        ),
+        (
+            "a ADD COLUMN more INTEGER GENERATED ALWAYS AS (nullif(n, 5)) VIRTUAL NOT NULL",
+            "NOT NULL constraint failed",
+        ),
+        ("b ADD COLUMN more TEXT DEFAULT 'x'", "fine"),
+        (
+            "b ADD COLUMN more INTEGER DEFAULT 'x'",
+            "type mismatch on DEFAULT",
+        ),
+    ] {
+        let add = format!("ALTER TABLE {column};");
+        let said = reopened(&[tables], "", &[tables, &add]);
+        let applied = if reason == "fine" { 2 } else { 1 };
+        assert_eq!(said, json!([reason, applied, ["a", "b"]]), "{column}");
+    }
+}
+
+#[test]
 fn a_broken_foreign_key_stops_the_migrations() {
     let tables = "CREATE TABLE rooms (id TEXT PRIMARY KEY);--> statement-breakpoint\nCREATE TABLE lamps (id, room TEXT REFERENCES rooms(id) ON DELETE CASCADE);";
     let rows = "q(`INSERT INTO rooms VALUES ('a')`); q(`INSERT INTO lamps VALUES (1, 'a')`);";
@@ -555,6 +662,7 @@ fn migrations_come_from_the_package_alone() {
         json!(""),
         json!("dist/box.js"),
         json!("migrations\0"),
+        json!("x".repeat(1025)),
     ];
     if link(&outside, &package.join("linked")) {
         folders.push(json!("linked"));
@@ -574,13 +682,14 @@ fn migrations_come_from_the_package_alone() {
     assert_eq!(program.answer(), json!([[], [["items"]]]));
 }
 
-/// A link to a folder, where this computer lets a test make one.
+/// A link to a folder, where this computer lets a test make one. The `ln` that
+/// comes with Git for Windows makes a copy instead.
 fn link(to: &std::path::Path, at: &std::path::Path) -> bool {
     let made = std::process::Command::new("ln")
         .arg("-s")
         .args([to, at])
         .status();
-    made.is_ok_and(|status| status.success())
+    made.is_ok_and(|status| status.success()) && at.is_symlink()
 }
 
 #[test]

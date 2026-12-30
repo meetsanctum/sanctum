@@ -70,6 +70,7 @@ const WORK: &str = "
         try { if (box.inTransaction()) q('ROLLBACK'); } catch {}
       }
     }
+    box.closeDatabase();
     box.end(0, '');";
 
 #[test]
@@ -153,5 +154,6 @@ fn a_disk_that_fails_once_is_told_and_loses_nothing() {
     println!("Failed reads, writes, cuts, syncs and deletes: {counts:?}");
     assert!(counts[Use::Read as usize] > 5 && counts[Use::Write as usize] > 50);
     assert!(counts[Use::Sync as usize] > 5);
+    assert!(counts[Use::Cut as usize] > 0 && counts[Use::Delete as usize] > 0);
     let _ = fs::remove_dir_all(folder);
 }

@@ -110,6 +110,9 @@ const around = (suite) => (suite ? [...around(suite.outer), suite] : []);
 
 export async function run(report) {
   for (const { name, work, suite } of tests) {
+    // As between two of an app's events: a box may work for two seconds
+    // without a pause, and a file's tests together may take longer.
+    await wait(0);
     const suites = around(suite);
     const failures = [];
     const attempt = async (work) => {

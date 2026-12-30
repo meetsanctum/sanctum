@@ -2,11 +2,12 @@
 //! the box; this gives it the one file it may have, with the log beside it, and
 //! counts what they take. It asks for a file by number, never by name.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use sanctum_platform::database_lock;
 use sha2::{Digest, Sha256};
 use wasmtime::{Caller, Linker, Result};
 
@@ -32,12 +33,11 @@ const FAILED: i32 = 3;
 /// The files of one box's database.
 #[derive(Default)]
 pub struct Database {
-    /// Its path, and the bytes it may take with its log.
+    /// Its path, and the bytes the database may take without its log.
     place: Option<(PathBuf, u64)>,
     files: [Option<Open>; 3],
-    /// What the database had with its log when it was opened. What waits in the
-    /// log always fits the database, also under a limit that is lower by now.
-    had: u64,
+    /// The most bytes each file may have.
+    most: [u64; 3],
     /// A sync failed. The system may forget what it couldn't write and call the
     /// next one done, so this box changes nothing any more.
     has_failed: bool,
@@ -58,15 +58,6 @@ impl Database {
             place,
             ..Self::default()
         }
-    }
-
-    /// The most bytes a file may have. The database and its log have a part
-    /// each: when one is full the other still has its own, so that rows can be
-    /// deleted, and what the log holds always fits the database.
-    fn most(&self, file: usize) -> u64 {
-        let limit = self.place.as_ref().map_or(0, |(_, limit)| *limit);
-        let log = limit / limits::LOG_PART;
-        if file == DATA { limit - log } else { log }
     }
 
     /// Tells a test what became of a file.
@@ -97,23 +88,34 @@ impl Database {
 
     /// Takes the database for this box alone. Answers how many KB it may have.
     fn take(&mut self) -> Result<i32, String> {
-        let Some((path, _)) = &self.place else {
+        let Some((path, limit)) = &self.place else {
             return Err("This box has no database".into());
         };
+        let limit = *limit;
         let failed = |error: io::Error| format!("The database's file: {error}");
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder).map_err(failed)?;
         }
         self.open(DATA, true).map_err(failed)?;
-        self.had = self.size(DATA as u32).unwrap_or(0) + self.size(LOG as u32).unwrap_or(0);
-        let Some(data) = &self.files[DATA] else {
+        let Some(data) = &mut self.files[DATA] else {
             return Err(failed(ErrorKind::NotFound.into()));
         };
-        match data.file.try_lock() {
-            Ok(()) => Ok((self.most(DATA) / 1024) as i32),
-            Err(fs::TryLockError::WouldBlock) => Err("The database is in use already".into()),
-            Err(fs::TryLockError::Error(error)) => Err(failed(error)),
-        }
+        database_lock::lock(&data.file).map_err(|error| match error {
+            TryLockError::WouldBlock => "The database is in use already".into(),
+            TryLockError::Error(error) => failed(error),
+        })?;
+        // Only now: until then another program may have been at work on it.
+        data.size = data.file.metadata().map_err(failed)?.len();
+        let had = data.size;
+        let waits = self.size(LOG as u32).unwrap_or(0);
+        // What the database had, and what waits in its log, always fits, also
+        // under a limit that is lower by now. And the log always takes one
+        // transaction that changes every page: a full database has to let go
+        // of rows, and a migration may write a table anew.
+        let pages = limit.max(had).div_ceil(limits::PAGE);
+        let log = pages * (limits::PAGE + limits::PAGE_HEAD) + limits::LOG_WAITS;
+        self.most = [limit.max(had + waits), log, limit];
+        Ok((limit / 1024) as i32)
     }
 
     fn open(&mut self, file: usize, create: bool) -> io::Result<()> {
@@ -176,11 +178,8 @@ impl Database {
 
     fn write(&mut self, file: u32, bytes: &[u8], at: u64) -> io::Result<()> {
         self.may_change()?;
-        let mut most = self.most(file as usize);
-        if file as usize == DATA {
-            most = most.max(self.had);
-        }
         let end = at.saturating_add(bytes.len() as u64);
+        let most = self.most.get(file as usize).copied().unwrap_or(0);
         let open = self.get(file)?;
         // One that was larger to begin with may keep its size.
         if end > most.max(open.size) {
@@ -262,16 +261,14 @@ impl Database {
     /// Puts a file's coming or going on the disk. Not every system can, and one
     /// that can't does so by itself.
     fn sync_folder(&self) {
-        let folder = self
-            .place
-            .as_ref()
-            .and_then(|(path, _)| path.parent())
-            .map(File::open);
-        if let Some(Ok(folder)) = folder {
-            let _ = folder.sync_all();
-        }
+        let folder = self.place.as_ref().and_then(|(path, _)| path.parent());
+        let synced = folder.map(|folder| File::open(folder)?.sync_all());
         #[cfg(test)]
-        self.keep(Step::SyncedFolder);
+        if let Some(Ok(())) = synced {
+            self.keep(Step::SyncedFolder);
+        }
+        #[cfg(not(test))]
+        let _ = synced;
     }
 }
 
@@ -365,8 +362,13 @@ pub fn link(linker: &mut Linker<Host>) -> Result<()> {
     })?;
     linker.func_wrap(BOX, "migrations", |mut call: Call, at: u32, length: u32| {
         let (memory, host) = parts(&mut call)?;
-        let folder = String::from_utf8_lossy(read(memory, at, length)?);
-        let found = migrations(&host.app.package, &folder);
+        // It becomes a part of what is said about each file in it.
+        let found = if length > limits::FOLDER_BYTES {
+            Err("The name of its migrations' folder is over 1 KB".into())
+        } else {
+            let folder = String::from_utf8_lossy(read(memory, at, length)?);
+            migrations(&host.app.package, &folder)
+        };
         Ok(answer(host, found))
     })?;
     linker.func_wrap(

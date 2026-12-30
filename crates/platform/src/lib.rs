@@ -6,6 +6,7 @@
 #[cfg(feature = "box-engine")]
 pub mod box_engine;
 pub mod data_folder;
+pub mod database_lock;
 pub mod host;
 pub mod network;
 pub mod open_files;

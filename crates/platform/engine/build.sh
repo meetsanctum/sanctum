@@ -79,9 +79,10 @@ flags=(
   -ffile-prefix-map="$work"=.
   -I"$work/quickjs" -I"$work/sqlite"
 )
-# Nothing of a system's, no file but the program's, sorts in memory alone, and
-# no text in double quotes. The rest are better-sqlite3's settings, which an
-# app's file has in Node: a commit is on the disk with the next checkpoint.
+# Nothing of a system's, no file but the program's, and sorts in memory alone.
+# What a statement means is as in Node, whose better-sqlite3 has the same
+# settings for that: no text in double quotes, foreign keys on, a commit on the
+# disk with the next checkpoint. README.md says what differs.
 sqlite_flags=(
   -Os -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3
   -DSQLITE_STMTJRNL_SPILL=-1 -DSQLITE_OMIT_LOAD_EXTENSION
@@ -90,6 +91,7 @@ sqlite_flags=(
   -DSQLITE_OMIT_PROGRESS_CALLBACK -DSQLITE_DQS=0
   -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_FOREIGN_KEYS=1
   -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_LIKE_DOESNT_MATCH_BLOBS
+  -DSQLITE_ENABLE_MATH_FUNCTIONS
 )
 clang="$work/sdk/bin/clang"
 # -w: warnings in its source aren't ours to fix.

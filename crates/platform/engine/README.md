@@ -14,6 +14,16 @@ layer is in `database.c`: a database has its file, its log and, for a moment as
 it is made, a journal. The box program keeps those three and counts their
 bytes. There are no temporary files, no other databases and no extensions.
 
+Beside better-sqlite3, which apps' databases have in Node, this SQLite:
+
+- has no full-text search (FTS3, FTS4, FTS5), R-Tree or Geopoly tables, no
+  `dbstat`, `soundex()`, `percentile()` or `median()`, and no `'localtime'`,
+- takes no `LIMIT` or `ORDER BY` on `UPDATE` and `DELETE`: SQLite's single
+  source file can't switch that on,
+- sorts, and keeps what a statement needs to undo itself, in memory alone,
+- keeps 2 MB of a database's pages in memory, not 16, and gathers no STAT4
+  statistics, so a query may take another way to the same rows.
+
 [`build.sh`](build.sh) makes it from sources and a compiler it pins, and CI
 checks that it comes out the same. Run it after changing either C
 file, and commit both. The platform crate's build then compiles and embeds it for the system

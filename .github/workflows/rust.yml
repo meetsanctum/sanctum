@@ -11,6 +11,10 @@ on:
       - rust-toolchain.toml
       - crates/box/**
       - crates/platform/engine/**
+      - catalog/apps/energy/**
+      - catalog/apps/moods/**
+      - catalog/apps/natural-light/**
+      - catalog/apps/weather/**
       - packages/app-sdk/src/box*
       - packages/app-sdk/src/clock.ts
       - packages/app-sdk/src/date-format.ts
@@ -29,6 +33,10 @@ on:
       - rust-toolchain.toml
       - crates/box/**
       - crates/platform/engine/**
+      - catalog/apps/energy/**
+      - catalog/apps/moods/**
+      - catalog/apps/natural-light/**
+      - catalog/apps/weather/**
       - packages/app-sdk/src/box*
       - packages/app-sdk/src/clock.ts
       - packages/app-sdk/src/date-format.ts

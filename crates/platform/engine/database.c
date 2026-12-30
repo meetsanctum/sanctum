@@ -2,7 +2,7 @@
 // file it reaches only through the program. shim.c includes this.
 //
 // The program knows three files by number, the database, its write-ahead log
-// and its rollback journal, and keeps their size within the app's limit. Here
+// and its rollback journal, and keeps the size of each within a limit. Here
 // is what an app's statements may do. An app that got past that could still
 // reach nothing but its own file.
 
@@ -226,7 +226,9 @@ static int authorize(void *opaque, int action, const char *first,
     if (is_migrating && first &&
         (!sqlite3_stricmp(first, "foreign_keys") ||
          !sqlite3_stricmp(first, "defer_foreign_keys") ||
-         !sqlite3_stricmp(first, "foreign_key_check")))
+         !sqlite3_stricmp(first, "foreign_key_check") ||
+         // ALTER TABLE looks with it whether a new column's rules hold.
+         !sqlite3_stricmp(first, "quick_check")))
       return SQLITE_OK;
     return SQLITE_DENY;
   default:
@@ -469,6 +471,25 @@ CALL(inTransaction) {
   return JS_NewBool(ctx, !sqlite3_get_autocommit(database));
 }
 
+// SQLite's own rule, which Node's keeps: the log goes to the database once it
+// holds this many pages.
+enum { FULL_LOG = 1000 };
+// Bytes after which the log isn't written over from its beginning but cut.
+enum { LARGE_LOG = 8 * 1024 * 1024 };
+
+// After each commit. One that changed much leaves a log as large as that, and
+// so does one that was undone. What fails here is tried again after the next.
+static int committed(void *opaque, sqlite3 *database, const char *name,
+                     int pages) {
+  bool is_large = host_file_size(LOG_FILE) > LARGE_LOG;
+  if (is_large || pages >= FULL_LOG)
+    sqlite3_wal_checkpoint_v2(
+        database, name,
+        is_large ? SQLITE_CHECKPOINT_TRUNCATE : SQLITE_CHECKPOINT_PASSIVE, NULL,
+        NULL);
+  return SQLITE_OK;
+}
+
 CALL(syncDatabase) {
   if (!is_open(ctx)) return JS_EXCEPTION;
   refusal = DONE;
@@ -648,7 +669,14 @@ static bool set_up(JSContext *ctx, int32_t kilobytes) {
   sqlite3_finalize(size);
   sqlite3_snprintf(sizeof(limit), limit, "PRAGMA max_page_count = %lld",
                    (int64_t)kilobytes * 1024 / page);
-  return ran(ctx, limit);
+  if (!ran(ctx, limit)) return false;
+  sqlite3_wal_hook(database, committed, NULL);
+  // The log has room for one transaction that changes every page, besides a
+  // little: not for a whole one more that a killed box left there.
+  if (host_file_size(LOG_FILE) > LARGE_LOG)
+    sqlite3_wal_checkpoint_v2(database, NULL, SQLITE_CHECKPOINT_TRUNCATE, NULL,
+                              NULL);
+  return true;
 }
 
 static bool opened(JSContext *ctx, JSValueConst folder) {

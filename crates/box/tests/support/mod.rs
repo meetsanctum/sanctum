@@ -68,6 +68,8 @@ pub struct Ended {
 pub struct Program {
     pub child: Child,
     pub folder: Folder,
+    /// Of an app with a database.
+    pub memory_mb: u32,
     input: Option<ChildStdin>,
     reports: Receiver<Value>,
     /// The log lines passed over, with the app that logged each.
@@ -117,6 +119,7 @@ impl Program {
             input: child.stdin.take(),
             child,
             folder: Folder::new(),
+            memory_mb: 64,
             reports,
             logs: Vec::new(),
             others: Vec::new(),
@@ -159,7 +162,7 @@ impl Program {
         let package = self.folder.package(APP, bundle);
         write_migrations(&package.join("migrations"), migrations);
         let start = json!({ "id": APP, "package": package, "core": self.folder.join("core"),
-            "memoryMb": 64, "data": self.data(), "dataMb": data_mb });
+            "memoryMb": self.memory_mb, "data": self.data(), "dataMb": data_mb });
         self.say(&json!({ "start": start }).to_string());
     }
 
@@ -225,7 +228,8 @@ impl Program {
 
     /// What the app in `bundle` evaluates to: it says so in its log as JSON.
     pub fn answer(&mut self) -> Value {
-        serde_json::from_str(&self.log(APP)).unwrap()
+        let line = self.log(APP);
+        serde_json::from_str(&line).unwrap_or_else(|_| panic!("the app said: {line}"))
     }
 
     /// Waits for the program itself to end.

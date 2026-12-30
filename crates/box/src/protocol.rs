@@ -32,10 +32,15 @@ pub struct Start {
     pub package: PathBuf,
     /// The path of the core's socket for this app.
     pub core: PathBuf,
-    /// The memory in its manifest.
+    /// The memory in its manifest. What a statement sorts is in it too, and what
+    /// it needs to undo itself: its box ends when one UPDATE works out new
+    /// values for a table about as large as this, or an index is made of
+    /// columns of more than half of it.
     pub memory_mb: u32,
-    /// The path of its database's file, and the MB it may take with its log.
-    /// Both or neither: an app without them has no database.
+    /// The path of its database's file, and the MB that may take. Both or
+    /// neither: an app without them has no database. Its log comes on top, up
+    /// to as much again and 8 MB, while a transaction changes all there is. So
+    /// an app can take about twice this for a while.
     pub data: Option<PathBuf>,
     pub data_mb: Option<u32>,
 }
@@ -126,8 +131,8 @@ fn checked(order: Order) -> Result<Order, String> {
             (Some(data), Some(_)) if !data.is_absolute() => {
                 return Err("an app's data is an absolute path".into());
             }
-            // Less leaves its log no room for what goes in between two times
-            // that it is emptied, and 1 TB is past any home's disk.
+            // No app needs to have less than 32 MB, and 1 TB is past any
+            // home's disk.
             (Some(_), Some(32..=1_048_576)) => {}
             (Some(_), Some(_)) => return Err("an app's data is 32 to 1048576 MB".into()),
             _ => return Err("an app's data comes with its limit, dataMb".into()),
