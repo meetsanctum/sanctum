@@ -67,8 +67,9 @@ pub(crate) enum Ended {
     Stopped,
     /// The library's thread is gone.
     LibraryGone,
-    /// A network has been joined, to announce on from the start.
-    Joined,
+    /// A network has been joined: a fresh daemon is to announce this name
+    /// there, probing for it from the start.
+    Joined(String),
     /// The name is another's: a daemon that holds no other is to announce
     /// this one.
     Renamed(String),
@@ -278,7 +279,9 @@ impl Worker {
         loop {
             if self.step() {
                 (self.log)("mDNS: a new network; announcing from the start");
-                return Ended::Joined;
+                let name = self.announced_as.clone();
+                self.leave_quietly();
+                return Ended::Joined(name);
             }
             let woke = self.wait(commands);
             self.tick(clock);
@@ -616,8 +619,9 @@ impl Worker {
     }
 
     // Ends without a goodbye. After a rename the library's own could still
-    // name the first name, another's; after a flood the home is to stay
-    // listed. A daemon on no interface sends none.
+    // name the first name, another's, and on a network just joined one could
+    // take another home of that name off it; after a flood the home is to
+    // stay listed. A daemon on no interface sends none.
     fn leave_quietly(&mut self) {
         self.registered = None;
         let _ = retrying(|| self.daemon.disable_interface(IfKind::All));

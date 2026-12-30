@@ -1,5 +1,6 @@
 //! Rounds over mDNS itself.
 
+use std::cell::Cell;
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,8 +9,8 @@ use std::time::{Duration, Instant};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 
 use super::wire::{
-    GROUP, Lines, device, hears, is_answer, listener, local, name, packet_that, questions, record,
-    response, says, start, text, wait_for,
+    GROUP, Lines, Local, device, hears, is_answer, listener, local, name, packet_that, questions,
+    record, response, says, start, text, wait_for,
 };
 use crate::addresses::{HostNetworks, Subnet};
 use crate::announce::Announcement;
@@ -184,23 +185,19 @@ fn keeps_its_name_when_its_own_last_announcement_arrives_late() {
     let _ = raw.shutdown();
 }
 
-// A network that is joined may have another home of the same name on it.
-#[test]
-fn announces_from_the_start_on_a_network_it_joins() {
-    let Some(local) = local() else { return };
-    const SERVICE: &str = "_sanctum-test._tcp";
-    const NAME: &str = "Sanctum test joined";
-    let socket = device(&local);
+/// A home announced under `name`, on a computer that joins a second network
+/// once the flag is set.
+fn joining(local: &Local, name: &str, host_id: &str) -> (HomeNetwork, Arc<AtomicBool>) {
     let joined = Arc::new(AtomicBool::new(false));
     let config = {
-        let (name, subnet, joined) = (local.name.clone(), local.subnet, joined.clone());
+        let (interface, subnet, joined) = (local.name.clone(), local.subnet, joined.clone());
         let other = Subnet {
             address: Ipv4Addr::new(192, 0, 2, 1),
             netmask: Ipv4Addr::new(255, 255, 255, 0),
         };
         Config {
             port: local.port,
-            physical: Arc::new(move |interface, _| interface == name),
+            physical: Arc::new(move |found, _| found == interface),
             networks: Box::new(move || HostNetworks {
                 home: std::iter::once(subnet)
                     .chain(joined.load(Ordering::Relaxed).then_some(other))
@@ -211,28 +208,39 @@ fn announces_from_the_start_on_a_network_it_joins() {
     };
     let options = Options {
         announcement: Some(Announcement {
-            service: SERVICE.to_string(),
-            name: NAME.to_string(),
-            host_id: "test-host-0006".to_string(),
+            service: "_sanctum-test._tcp".to_string(),
+            name: name.to_string(),
+            host_id: host_id.to_string(),
             home_id: None,
             claimed: false,
             port: 4994,
         }),
         log: Arc::new(|_| {}),
     };
-    let host = HomeNetwork::start_on(config, options).unwrap();
+    (HomeNetwork::start_on(config, options).unwrap(), joined)
+}
+
+/// Whether a packet probes for `name`: a question with records to claim.
+fn probes(packet: &[u8], name: &str) -> bool {
+    !is_answer(packet) && packet.len() > 12 && packet[8..10] != [0, 0] && says(packet, name)
+}
+
+// A network that is joined may have another home of the same name on it.
+#[test]
+fn announces_from_the_start_on_a_network_it_joins() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    const NAME: &str = "Sanctum test joined";
+    let socket = device(&local);
+    let (host, joined) = joining(&local, NAME, "test-host-0006");
     let (raw, events) = listener(&local, SERVICE);
     host.report(true, None);
-    // Whether it is a probe for the name: a question with records to claim.
-    let probe = |packet: &[u8]| {
-        !is_answer(packet) && packet.len() > 12 && packet[8..10] != [0, 0] && says(packet, NAME)
-    };
     packet_that(&socket, |packet| {
         is_answer(packet) && says(packet, "claimed=1")
     });
 
     joined.store(true, Ordering::Relaxed);
-    let probed = packet_that(&socket, probe);
+    let probed = packet_that(&socket, |packet| probes(packet, NAME));
     assert!(says(&probed, "claimed=1"));
     packet_that(&socket, |packet| {
         is_answer(packet) && says(packet, "claimed=1")
@@ -243,6 +251,56 @@ fn announces_from_the_start_on_a_network_it_joins() {
         ServiceEvent::ServiceRemoved(_, name) if name.starts_with("Sanctum test joined.")
     )));
     let _ = raw.shutdown();
+}
+
+#[test]
+fn keeps_its_new_name_and_says_no_goodbye_on_a_network_it_joins() {
+    let Some(local) = local() else { return };
+    const SERVICE: &str = "_sanctum-test._tcp";
+    const NAME: &str = "Sanctum test moved";
+    const RENAMED: &str = "Sanctum test moved (2)";
+    // As the first name is written: its length first, which "(2)" changes.
+    let first_name = format!("{}{NAME}", char::from(u8::try_from(NAME.len()).unwrap()));
+    // An answer that takes a PTR or SRV record back: a TTL of nothing.
+    let goodbye = |packet: &[u8]| {
+        is_answer(packet)
+            && packet
+                .windows(8)
+                .any(|part| matches!(part, [0, 12 | 33, 0 | 0x80, 1, 0, 0, 0, 0]))
+    };
+    let socket = device(&local);
+    let (host, joined) = joining(&local, NAME, "test-host-0009");
+
+    // A device that claims the name while it is probed for.
+    let claim = response(SERVICE, NAME, None);
+    packet_that(&socket, |packet| {
+        if probes(packet, &first_name) {
+            socket
+                .send_to(&claim, SocketAddrV4::new(GROUP, local.port))
+                .unwrap();
+        }
+        is_answer(packet) && says(packet, RENAMED)
+    });
+    // A fresh daemon takes the new name over. Its word of a report says that
+    // it has announced, so that what comes next is the joining.
+    host.report(true, None);
+    packet_that(&socket, |packet| {
+        is_answer(packet) && says(packet, RENAMED) && says(packet, "claimed=1")
+    });
+    while socket.recv(&mut [0; 9_000]).is_ok() {}
+
+    joined.store(true, Ordering::Relaxed);
+    let probed = Cell::new(false);
+    packet_that(&socket, |packet| {
+        assert!(!goodbye(packet), "a goodbye on joining");
+        assert!(!says(packet, &first_name), "the first name again");
+        probed.set(probed.get() || probes(packet, RENAMED));
+        probed.get() && is_answer(packet) && says(packet, RENAMED)
+    });
+
+    // Stopping does say it, under the new name.
+    host.stop();
+    packet_that(&socket, |packet| goodbye(packet) && says(packet, RENAMED));
 }
 
 #[test]

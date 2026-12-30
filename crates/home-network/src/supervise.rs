@@ -52,9 +52,9 @@ pub(crate) fn run(
         }
         let what = match ended {
             Ok(Ok(Ended::Stopped)) => return,
-            // Not a failure: the next one starts at once.
-            Ok(Ok(Ended::Joined)) => continue,
-            Ok(Ok(Ended::Renamed(name))) => {
+            // Not failures: the next one starts at once, and probes for the
+            // name.
+            Ok(Ok(Ended::Joined(name) | Ended::Renamed(name))) => {
                 carried = Some((name, false));
                 continue;
             }
