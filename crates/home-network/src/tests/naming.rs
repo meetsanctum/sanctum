@@ -194,3 +194,52 @@ fn asks_for_its_name_again_when_it_hears_of_another_home_under_it() {
         let _ = raw.shutdown();
     }
 }
+
+#[test]
+fn reclaims_its_name_when_another_home_does_not_answer_for_it_again() {
+    const SERVICE: &str = "_sanctum-test._tcp";
+    for (searched, name, host_id) in [
+        (false, "Sanctum test reclaimed", "test-host-0017"),
+        (true, "Sanctum test retained", "test-host-0018"),
+    ] {
+        let Some(local) = local() else { return };
+        let socket = device(&local);
+        let group = SocketAddrV4::new(GROUP, local.port);
+        let lines = Lines::default();
+        let host = start(
+            &local,
+            Some(Announcement {
+                service: SERVICE.to_string(),
+                name: name.to_string(),
+                host_id: host_id.to_string(),
+                home_id: None,
+                claimed: false,
+                port: 4985,
+            }),
+            &lines,
+        );
+        if searched {
+            host.answer_within(Duration::ZERO, None, &[SERVICE]);
+        }
+        let (raw, _) = listener(&local, SERVICE);
+        while socket.recv(&mut [0; 9_000]).is_ok() {}
+
+        // The other home speaks only once. The fresh daemon hears no answer
+        // to its questions, so it can claim the original name again.
+        socket
+            .send_to(&response(SERVICE, name, Some(local.subnet.address)), group)
+            .unwrap();
+        let probed = Cell::new(false);
+        packet_that(&socket, |packet| {
+            assert!(!goodbye(packet), "a goodbye for the shared name");
+            if probes(packet, &written(name)) {
+                probed.set(true);
+            }
+            probed.get() && is_answer(packet) && says(packet, &written(name))
+        });
+        assert!(lines.has("another home is announced as"));
+        assert!(!lines.has("announcing as"));
+        host.stop();
+        let _ = raw.shutdown();
+    }
+}

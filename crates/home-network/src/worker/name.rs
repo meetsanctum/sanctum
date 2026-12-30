@@ -34,10 +34,10 @@ fn next_name(name: &str) -> String {
         .strip_suffix(')')
         .and_then(|rest| rest.rsplit_once(" ("))
         .and_then(|(base, number)| Some((base, number.parse::<u32>().ok()?)));
-    match numbered {
-        Some((base, number)) => format!("{base} ({})", number.saturating_add(1)),
-        None => format!("{name} (2)"),
-    }
+    let (base, number) = numbered.unwrap_or((name, 1));
+    let suffix = format!(" ({})", number.saturating_add(1));
+    let end = base.floor_char_boundary(63 - suffix.len());
+    format!("{}{suffix}", &base[..end])
 }
 
 // The library escapes a dot or backslash inside a label of a name.
@@ -210,6 +210,30 @@ mod tests {
     }
 
     #[test]
+    fn keeps_numbered_names_within_a_dns_label() {
+        assert_eq!(
+            next_name(&"a".repeat(60)),
+            format!("{} (2)", "a".repeat(59))
+        );
+        assert_eq!(
+            next_name(&"a".repeat(63)),
+            format!("{} (2)", "a".repeat(59))
+        );
+        assert_eq!(
+            next_name(&"é".repeat(30)),
+            format!("{} (2)", "é".repeat(29))
+        );
+        assert_eq!(
+            next_name(&format!("{} (9)", "a".repeat(59))),
+            format!("{} (10)", "a".repeat(58))
+        );
+        assert_eq!(
+            next_name(&format!("{}é (9)", "家".repeat(19))),
+            format!("{} (10)", "家".repeat(19))
+        );
+    }
+
+    #[test]
     fn leaves_a_claimed_name_and_asks_for_an_announced_one_once_a_minute() {
         let shared = Arc::new(Shared {
             inner: Mutex::new(Inner {
@@ -243,6 +267,9 @@ mod tests {
         assert_eq!(worker.ask_again_at(), Some(now));
         let before = now - Duration::from_secs(5);
         worker.asked_again = Some(before);
-        assert_eq!(worker.ask_again_at(), Some(before + AGAIN_AFTER));
+        assert_eq!(
+            worker.ask_again_at(),
+            Some(before + Duration::from_secs(60))
+        );
     }
 }
