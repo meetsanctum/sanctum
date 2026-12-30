@@ -234,8 +234,7 @@ impl Worker {
         retrying(|| daemon.enable_interface(physical.clone()))?;
         let monitor = retrying(|| daemon.monitor())?;
         let (announcement, services) = {
-            let mut inner = shared.lock();
-            inner.state = State::default();
+            let inner = shared.lock();
             let services = inner.book.services().map(str::to_string).collect();
             (inner.announcement.clone(), services)
         };
@@ -547,9 +546,11 @@ impl Worker {
             .filter(|address| !address.is_link_local())
             .collect();
         let reach = send_nothing(&from, self.config.port);
-        let before = self.access.state();
         let recovered = self.access.take(self.now, reach);
-        let state = self.access.state();
+        // What was said of the network before outlives a worker, so that
+        // each change is said once.
+        let before = self.shared.lock().state;
+        let state = self.access.next_state(before, reach);
         if state != before {
             self.shared.lock().state = state;
             match state {

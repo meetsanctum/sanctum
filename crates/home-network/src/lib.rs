@@ -32,6 +32,9 @@ use book::Book;
 use schedule::Clock;
 use worker::{Command, Config, Worker};
 
+/// mDNS's port.
+pub const PORT: u16 = mdns_sd::MDNS_PORT;
+
 const WAIT: Duration = Duration::from_secs(30);
 const MAX_SERVICES: usize = 64;
 
@@ -79,8 +82,17 @@ impl HomeNetwork {
     /// Announces, and waits to be asked what to look for. Fails when mDNS's
     /// port can't be opened.
     pub fn start(options: Options) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Self::start_at(PORT, options)
+    }
+
+    /// [`start`](Self::start) on another port than mDNS's, which no device
+    /// listens on: for tests of what uses this.
+    pub fn start_at(
+        port: u16,
+        options: Options,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let config = Config {
-            port: mdns_sd::MDNS_PORT,
+            port,
             physical: Arc::new(sanctum_platform::network::is_physical),
             networks: Box::new(interfaces::host_networks),
         };

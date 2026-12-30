@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::apps::{self, AppId, Kept};
 use crate::audit::Audit;
 use crate::certificate::{Authority, Names, Now, Refusal};
+use crate::discovery::{Claimed, Discovery};
 use crate::run::Handle;
 use crate::say;
 use crate::server::{Request, Response};
@@ -30,6 +31,10 @@ pub struct Facts {
     pub apps: PathBuf,
     pub handle: Handle,
     pub audit: Arc<Audit>,
+    /// What the core reports of the home.
+    pub claimed: Claimed,
+    /// The home's network, unless the manager is told to leave it alone.
+    pub discovery: Option<Arc<Discovery>>,
 }
 
 pub fn answer(facts: &Facts, request: &Request) -> Response {
@@ -44,7 +49,7 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
         ("GET", ["api", "capabilities"]) => Response::ok(json!({
             "appContainers": false,
             "memoryLimits": false,
-            "discovery": false,
+            "discovery": facts.discovery.is_some(),
             "lan": false,
             "portRanges": false,
             "deletesData": true,
@@ -72,10 +77,16 @@ pub fn answer(facts: &Facts, request: &Request) -> Response {
             Some(after) => Response::ok(facts.audit.after(after)),
             None => Response::error(400, "Invalid audit request"),
         },
-
-        // Nothing announces this home on the network, so there is nothing to
-        // keep, and the core says it again and again until it is taken.
-        ("PUT", ["api", "claimed"]) => Response::empty(),
+        ("GET", ["api", "discovery"]) => match &facts.discovery {
+            Some(discovery) => discovery.sightings(&request.query),
+            None => Response::error(503, "This manager doesn't look for devices"),
+        },
+        ("PUT", ["api", "claimed"]) => {
+            let reset = || facts.authority.replace(Now::read());
+            facts
+                .claimed
+                .put(facts.discovery.as_deref(), reset, &request.body)
+        }
         ("PUT", ["api", "displays"]) => Response::json(
             503,
             json!({ "error": "This host serves no wall displays", "code": "unavailable" }),
@@ -210,6 +221,8 @@ mod tests {
             apps: folder.join("apps"),
             handle: Handle::to_nobody(Arc::clone(&audit)),
             audit,
+            claimed: Claimed::new(folder.join("manager.json")),
+            discovery: None,
         };
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
         let response = answer(
@@ -343,8 +356,6 @@ mod tests {
         ] {
             assert_eq!(ask("DELETE", path), Response::empty());
         }
-        // Said again every few seconds for as long as it isn't taken.
-        assert_eq!(ask("PUT", "/api/claimed"), Response::empty());
     }
 
     #[test]
@@ -356,6 +367,8 @@ mod tests {
             ("GET", "/api/host/space", 503),
             ("POST", "/api/host/space/free", 503),
             ("PUT", "/api/displays", 503),
+            ("GET", "/api/discovery", 503),
+            ("PUT", "/api/claimed", 400),
             ("POST", "/api/update", 503),
             ("PUT", "/api/services/mosquitto", 404),
             ("PUT", "/api/apps/sanctum.example/container", 503),

@@ -104,6 +104,7 @@ pub enum Refusal {
 }
 
 pub struct Authority {
+    host_id: String,
     file: PathBuf,
     signing_file: PathBuf,
     state: Mutex<State>,
@@ -131,6 +132,7 @@ impl Authority {
             None
         });
         Ok(Self {
+            host_id: host_id.into(),
             file,
             signing_file,
             state: Mutex::new(State {
@@ -188,6 +190,14 @@ impl Authority {
             ca: state.ca.pem.clone(),
             not_after,
         })
+    }
+
+    /// A new CA in place of this one, for a host that was reset: every app that
+    /// pinned the old one checks the host again.
+    pub fn replace(&self, now: Now) -> io::Result<()> {
+        let mut state = self.lock();
+        state.ca = Ca::create(&self.file, &self.host_id, now.at)?;
+        Ok(())
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {

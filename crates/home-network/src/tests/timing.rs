@@ -113,3 +113,18 @@ fn waits_longer_while_failures_go_on() {
     // After running a while, a failure is a new one.
     assert_eq!(wait_after(wait, seconds(60)), seconds(1));
 }
+
+#[test]
+fn only_a_message_that_went_says_the_network_is_there_again() {
+    // A fresh worker, after one that had said it was refused.
+    let mut access = Access::default();
+    let mut said = State::Blocked;
+    let second = Duration::from_secs(1);
+    for (at, reach) in [(0, Reach::Refused), (1, Reach::Failed), (2, Reach::Refused)] {
+        access.take(at * second, Some(reach));
+        said = access.next_state(said, Some(reach));
+        assert_eq!(said, State::Blocked, "after {reach:?} at {at} s");
+    }
+    access.take(3 * second, Some(Reach::Sent));
+    assert_eq!(access.next_state(said, Some(Reach::Sent)), State::Open);
+}

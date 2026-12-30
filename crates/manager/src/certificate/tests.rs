@@ -382,3 +382,22 @@ fn the_host_has_its_loopback_names_and_no_link_local_ones() {
     assert!(!names.addresses.iter().any(|own| is_link_local(*own)));
     names.general().unwrap();
 }
+
+#[test]
+fn a_reset_makes_a_new_ca_that_is_kept() {
+    let folder = Folder::new();
+    let ca = folder.open(unsure(NOW)).unwrap();
+    let before = ca.certificate();
+
+    ca.replace(unsure(NOW)).unwrap();
+
+    assert_ne!(public_key(&ca.certificate()), public_key(&before));
+    let restarted = folder.open(unsure(NOW)).unwrap();
+    assert_eq!(restarted.certificate(), ca.certificate());
+
+    // One that can't be kept isn't used either.
+    let kept = ca.certificate();
+    std::fs::create_dir(folder.0.join("host-ca.json.partial")).unwrap();
+    assert!(ca.replace(unsure(NOW)).is_err());
+    assert_eq!(ca.certificate(), kept);
+}

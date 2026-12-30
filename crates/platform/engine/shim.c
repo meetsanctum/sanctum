@@ -50,6 +50,8 @@ void HOST(sha256)(const uint8_t *bytes, size_t length, uint8_t *to);
 int32_t HOST(parse_url)(const char *url, size_t length, const char *base,
                         size_t base_length);
 int64_t HOST(now)(void);
+// The seconds east of UTC, or INT32_MIN for a zone nobody knows.
+int32_t HOST(zone_offset)(const char *zone, size_t length, double at);
 
 // How much of the stack in its memory the engine uses before a call throws a
 // RangeError in the app, about 1500 calls deep. The build gives the stack more
@@ -387,6 +389,17 @@ CALL(parseUrl) {
   return result;
 }
 
+CALL(zoneOffset) {
+  double at;
+  size_t length;
+  if (!number_argument(ctx, arguments[1], &at)) return JS_EXCEPTION;
+  const char *zone = text_argument(ctx, arguments[0], &length);
+  if (!zone) return JS_EXCEPTION;
+  int32_t offset = host_zone_offset(zone, length, at);
+  JS_FreeCString(ctx, zone);
+  return offset == INT32_MIN ? JS_NULL : JS_NewInt32(ctx, offset);
+}
+
 // A box has no database: nothing is open, so closing it does nothing.
 CALL(noDatabase) {
   return JS_ThrowPlainError(ctx, "This box has no database");
@@ -415,6 +428,7 @@ static const JSCFunctionListEntry calls[] = {
     JS_CFUNC_DEF("encodeUtf8", 1, call_encodeUtf8),
     JS_CFUNC_DEF("decodeUtf8", 1, call_decodeUtf8),
     JS_CFUNC_DEF("parseUrl", 2, call_parseUrl),
+    JS_CFUNC_DEF("zoneOffset", 2, call_zoneOffset),
 };
 
 // Ends the box with what was thrown. Its text comes from the app, whose code

@@ -2,7 +2,7 @@
 //! programs apps run in: they come back when they crash, end when asked, are
 //! ended when they don't, and nothing outlives the manager.
 
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -13,9 +13,12 @@ use std::time::{Duration, Instant};
 use sanctum_manager::{App, AppEvent, Handle, Manager, Priority, Settings, Timing};
 use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{Listener, Stream};
+use serde_json::Value;
 
 #[path = "run/answers.rs"]
 mod answers;
+#[path = "run/discovery.rs"]
+mod discovery;
 
 /// How long anything that should happen at once may take.
 const SOON: Duration = Duration::from_secs(10);
@@ -159,6 +162,9 @@ fn settings(folder: &Folder, reports: &Reports, behaviour: &str) -> Settings {
         port: Some(4555),
         speaker_port: Some(4556),
         plain_http: true,
+        this_computer_only: true,
+        // The home's network is left alone, but by the tests of it.
+        network: None,
         timing: Timing {
             first_wait: Duration::from_millis(100),
             longest_wait: Duration::from_millis(800),
@@ -224,6 +230,20 @@ fn app(id: &str, reports: &Reports) -> App {
 
 fn started(id: &str) -> AppEvent {
     AppEvent::Started { id: id.into() }
+}
+
+/// Asks the manager as the core does: the status and body of its answer.
+fn ask(data: &Path, method: &str, path: &str, body: &str) -> (u16, Value) {
+    let mut socket = Stream::connect(data.join("manager.sock")).unwrap();
+    socket.set_timeout(Some(SOON)).unwrap();
+    let length = body.len();
+    let request = format!("{method} {path} HTTP/1.1\r\nContent-Length: {length}\r\n\r\n{body}");
+    socket.write_all(request.as_bytes()).unwrap();
+    let mut answer = String::new();
+    socket.read_to_string(&mut answer).unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let body = serde_json::from_str(body).unwrap_or(Value::Null);
+    (head[9..12].parse().unwrap(), body)
 }
 
 #[test]
@@ -558,9 +578,14 @@ fn a_group_that_does_not_end_with_its_input_is_ended() {
 /// The arguments of `sanctum run` for these settings.
 fn arguments(settings: &Settings) -> Vec<std::ffi::OsString> {
     let mut arguments: Vec<std::ffi::OsString> = vec!["run".into()];
-    if settings.plain_http {
-        arguments.push("--plain-http".into());
-    }
+    // Each keeps the core to this computer.
+    arguments.push(if settings.plain_http {
+        "--plain-http".into()
+    } else {
+        "--this-computer-only".into()
+    });
+    // Run as a program, it would look for devices on the home's network.
+    arguments.push("--no-discovery".into());
     for (name, path) in [
         ("--data", &settings.data),
         ("--node", &settings.node),
@@ -594,6 +619,7 @@ fn the_core_serves_plain_http_only_where_the_command_line_says_so() {
         let [core, ..] = reports.all(["core", "group", "group"]);
 
         assert_eq!(core.line("env CORE_PLAIN_HTTP="), told);
+        assert_eq!(core.line("env CORE_HOST="), Some("127.0.0.1"));
         assert_eq!(manager.running.stop(SOON), Ending::Code(0));
     }
 }

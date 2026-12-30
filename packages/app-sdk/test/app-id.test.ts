@@ -37,3 +37,15 @@ describe("an app's id that begins with a name Windows keeps for a device", () =>
     expect(id.parse(taken)).toBe(taken);
   });
 });
+
+describe("an app's id", () => {
+  it("has at most 128 characters, as the manager takes no longer one", () => {
+    const longest = `a.${"b".repeat(126)}`;
+
+    expect(id.parse(longest)).toBe(longest);
+    const result = id.safeParse(`${longest}b`);
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "use an id of at most 128 characters",
+    ]);
+  });
+});

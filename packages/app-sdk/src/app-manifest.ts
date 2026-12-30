@@ -110,6 +110,7 @@ export const mainPage = "main";
 export const appManifestSchema = z.object({
   id: z
     .string()
+    .max(128, "use an id of at most 128 characters")
     .regex(reverseDnsId, "use a reverse-DNS id such as sanctum.example")
     .regex(
       notADevice,
