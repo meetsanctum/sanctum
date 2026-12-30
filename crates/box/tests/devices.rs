@@ -745,3 +745,80 @@ fn it_connects_again_and_again() {
     }
     assert_eq!(program.ended(APP).reason, "Done");
 }
+
+/// Temporary: what a device still gets from a socket that is aborted, by what
+/// was done to the socket before. It fails so that its numbers are shown.
+#[test]
+fn measures_what_an_aborted_socket_still_sends() {
+    use std::io;
+    let zero = Some(Duration::ZERO);
+    type Before = fn(&TcpStream) -> io::Result<()>;
+    let ways: [(&str, Before); 7] = [
+        ("nothing", |_| Ok(())),
+        ("shut", |socket| socket.shutdown(Shutdown::Write)),
+        ("shut, linger again", |socket| {
+            socket.shutdown(Shutdown::Write)?;
+            SockRef::from(socket).set_linger(Some(Duration::ZERO))
+        }),
+        ("shut, shut reading", |socket| {
+            socket.shutdown(Shutdown::Write)?;
+            socket.shutdown(Shutdown::Read)
+        }),
+        ("shut, shut both", |socket| {
+            socket.shutdown(Shutdown::Write)?;
+            socket.shutdown(Shutdown::Both)
+        }),
+        ("shut, no room to send", |socket| {
+            socket.shutdown(Shutdown::Write)?;
+            SockRef::from(socket).set_send_buffer_size(0)
+        }),
+        ("shut 300 ms before", |socket| {
+            socket.shutdown(Shutdown::Write)?;
+            thread::sleep(Duration::from_millis(300));
+            Ok(())
+        }),
+    ];
+    let mut lines = Vec::new();
+    for (way, before) in ways {
+        for is_polled in [false, true] {
+            let device = Device::new();
+            let small = SockRef::from(&device.listener).set_recv_buffer_size(4_096);
+            small.unwrap();
+            let mut app = TcpStream::connect((Ipv4Addr::LOCALHOST, device.port)).unwrap();
+            SockRef::from(&app).set_linger(zero).unwrap();
+            app.set_nonblocking(true).unwrap();
+            let mut stream = device.accept();
+            let mut taken = 0;
+            while let Ok(length) = app.write(&vec![7; 1_000_000 - taken]) {
+                taken += length;
+                if taken == 1_000_000 {
+                    break;
+                }
+            }
+            thread::sleep(Duration::from_millis(100));
+            let done = before(&app).map_err(|error| error.kind());
+            thread::sleep(Duration::from_millis(100));
+            if is_polled {
+                let mut poll = mio::Poll::new().unwrap();
+                let mut app = mio::net::TcpStream::from_std(app);
+                let all = mio::Interest::READABLE | mio::Interest::WRITABLE;
+                poll.registry()
+                    .register(&mut app, mio::Token(1), all)
+                    .unwrap();
+                let mut events = mio::Events::with_capacity(8);
+                poll.poll(&mut events, zero).unwrap();
+                drop(app);
+            } else {
+                drop(app);
+            }
+            thread::sleep(Duration::from_millis(100));
+            let had = stream.peek(&mut vec![0; 2_000_000]).ok();
+            let (all, is_cut) = rest(&mut stream);
+            lines.push(format!(
+                "{way}, polled {is_polled}: {done:?}, taken {taken}, had {had:?}, came {}, cut {is_cut}",
+                all.len()
+            ));
+        }
+    }
+    panic!("\n{}", lines.join("\n"));
+}
