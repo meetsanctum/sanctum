@@ -25,6 +25,17 @@ fn written(name: &str) -> String {
     format!("{}{name}", char::from(u8::try_from(name.len()).unwrap()))
 }
 
+// An answer that gives this name this port: an SRV record's priority and
+// weight, both nothing, and then its port.
+fn answers_for(packet: &[u8], name: &str, port: u16) -> bool {
+    let [high, low] = port.to_be_bytes();
+    is_answer(packet)
+        && says(packet, &written(name))
+        && packet
+            .windows(6)
+            .any(|part| part == [0, 0, 0, 0, high, low])
+}
+
 /// Whether a packet asks for the service type, or probes for a name of it.
 fn asks(packet: &[u8]) -> bool {
     !is_answer(packet) && says(packet, "_sanctum-test")
@@ -60,13 +71,23 @@ fn never_claims_a_name_it_has_heard_another_home_under() {
             host.answer_within(Duration::ZERO, None, &[SERVICE]);
         }
 
-        // The other home answers whatever is asked.
+        // The other home answers whatever is asked. A search asks only once
+        // before the home probes, where its own watch asks twice, so with a
+        // search one lost answer leaves the name to be probed for. It is never
+        // to be answered for.
         packet_that(&socket, |packet| {
-            assert!(!probes(packet, &written(name)), "probed for a taken name");
+            assert!(
+                searched || !probes(packet, &written(name)),
+                "probed for a taken name"
+            );
+            assert!(
+                !answers_for(packet, name, 4987),
+                "answered for a taken name"
+            );
             if asks(packet) {
                 socket.send_to(&other, group).unwrap();
             }
-            is_answer(packet) && says(packet, &renamed)
+            answers_for(packet, &renamed, 4987)
         });
         assert!(lines.has(&format!("announcing as \"{renamed}\"")));
         host.stop();
@@ -98,19 +119,29 @@ fn takes_the_next_name_itself_when_it_hears_while_probing_that_this_one_is_taken
         &lines,
     );
 
+    // When the name was first probed for, and the next one last.
     let claimed = Cell::new(None);
+    let probed = Cell::new(None);
     packet_that(&socket, |packet| {
+        assert!(
+            !answers_for(packet, NAME, 4986),
+            "answered for the taken name"
+        );
         if claimed.get().is_none() && probes(packet, &written(NAME)) {
             claimed.set(Some(Instant::now()));
         }
         if claimed.get().is_some() && asks(packet) {
             socket.send_to(&other, group).unwrap();
         }
-        claimed.get().is_some() && probes(packet, &written(&renamed))
+        if probes(packet, &written(&renamed)) {
+            probed.set(Some(Instant::now()));
+        }
+        answers_for(packet, &renamed, 4986)
     });
-    // The library would be probing for the next name within a second or so. A
-    // fresh daemon asks who is there for two seconds first.
-    let moved = claimed.get().unwrap().elapsed();
+    // The library would have the next name announced within a second or so of
+    // the claim. A fresh daemon asks who is there for two seconds before it
+    // probes. The library may get one probe of its own out first.
+    let moved = probed.get().unwrap() - claimed.get().unwrap();
     assert!(moved >= Duration::from_secs(2), "moved on after {moved:?}");
     assert!(lines.has(&format!("announcing as \"{renamed}\"")));
     host.stop();
