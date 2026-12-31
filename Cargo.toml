@@ -12,7 +12,7 @@ publish = false
 [workspace.dependencies]
 getrandom = "0.4"
 httparse = "1"
-if-addrs = "0.15"
+if-addrs = "0.16"
 libc = "0.2"
 mio = { version = "1", default-features = false }
 sanctum-platform = { path = "crates/platform" }
