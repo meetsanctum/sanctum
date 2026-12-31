@@ -50,7 +50,7 @@ fn a_connection_carries_bytes_both_ways() {
     let mut stream = device.accept();
     assert_eq!(
         program.answer(),
-        json!({ "type": "connected", "connection": 1 })
+        json!({ "type": "connected", "connection": 1, "address": "127.0.0.1" })
     );
     let mut hello = [0; 5];
     stream.read_exact(&mut hello).unwrap();
@@ -76,7 +76,10 @@ fn a_device_that_refuses_closes_the_connection_with_the_reason() {
     let event = program.answer();
     assert_eq!(event["type"], "closed");
     assert!(
-        event["error"].as_str().unwrap().contains("refused"),
+        event["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("ECONNREFUSED: "),
         "{event}"
     );
 }

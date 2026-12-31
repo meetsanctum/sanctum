@@ -11,7 +11,8 @@ const ROOM: usize = 32;
 
 #[derive(Debug, PartialEq)]
 pub enum Event {
-    Connected(u64),
+    /// Open, and for one to a device, from which address of this computer.
+    Connected(u64, Option<String>),
     Data(u64, Vec<u8>),
     Closed(u64, Option<String>),
     Stop(u64),
@@ -94,7 +95,7 @@ impl Inbox {
     /// Takes back every event of a connection to a device.
     pub fn forget_device(&self, connection: u64) {
         self.lock().devices.retain(|(_, event)| {
-            !matches!(event, Event::Connected(id) | Event::Data(id, _) | Event::Closed(id, _)
+            !matches!(event, Event::Connected(id, _) | Event::Data(id, _) | Event::Closed(id, _)
                 if *id == connection)
         });
     }
@@ -172,14 +173,17 @@ mod tests {
     #[test]
     fn what_arrived_first_comes_first() {
         let inbox = Inbox::default();
-        assert!(inbox.push(Event::Connected(1)));
+        assert!(inbox.push(Event::Connected(1, None)));
         let due = Instant::now();
         std::thread::sleep(Duration::from_millis(2));
-        assert!(inbox.push(Event::Connected(2)));
+        assert!(inbox.push(Event::Connected(2, None)));
 
-        assert_eq!(inbox.next(Some(due)), Next::Event(Event::Connected(1)));
+        assert_eq!(
+            inbox.next(Some(due)),
+            Next::Event(Event::Connected(1, None))
+        );
         assert_eq!(inbox.next(Some(due)), Next::Due);
-        assert_eq!(inbox.next(None), Next::Event(Event::Connected(2)));
+        assert_eq!(inbox.next(None), Next::Event(Event::Connected(2, None)));
     }
 
     #[test]
@@ -188,7 +192,7 @@ mod tests {
         std::thread::scope(|scope| {
             let adding = scope.spawn(|| {
                 (0..)
-                    .take_while(|id| inbox.push(Event::Connected(*id)))
+                    .take_while(|id| inbox.push(Event::Connected(*id, None)))
                     .count()
             });
             while inbox.lock().events.len() < ROOM {

@@ -134,7 +134,7 @@ fn read(
     thread::Builder::new()
         .name("connection writer".into())
         .spawn(move || write(&writing, writer, sent))?;
-    inbox.push(Event::Connected(id));
+    inbox.push(Event::Connected(id, None));
     let mut buffer = vec![0; CHUNK];
     loop {
         match reader.read(&mut buffer) {

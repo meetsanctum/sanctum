@@ -210,7 +210,7 @@ impl Devices {
             registry.register(&mut socket, Token(id as usize), interest)?;
             Ok(socket)
         };
-        let socket = start().map_err(|error| error.to_string())?;
+        let socket = start().map_err(|error| failure(&error))?;
         Ok((socket, to))
     }
 
@@ -274,7 +274,8 @@ impl Devices {
             }
             for id in late {
                 let seconds = limits::CONNECT.as_secs();
-                let reason = format!("The device didn't connect within {seconds} seconds");
+                let reason =
+                    format!("ETIMEDOUT: The device didn't connect within {seconds} seconds");
                 self.over(&mut state, id, Some(reason));
             }
         }
@@ -288,7 +289,7 @@ impl Devices {
         match link.step(id, &self.inbox, &mut state.waiting) {
             Ok(Step::Going) => {}
             Ok(Step::Ended) => self.over(state, id, None),
-            Err(error) => self.over(state, id, Some(error.to_string())),
+            Err(error) => self.over(state, id, Some(failure(&error))),
         }
     }
 
@@ -437,6 +438,23 @@ impl Devices {
     }
 }
 
+/// What the system says went wrong, after the name Node has for it on every
+/// system: the words differ, and their language may.
+fn failure(error: &io::Error) -> String {
+    let name = match error.kind() {
+        io::ErrorKind::ConnectionRefused => "ECONNREFUSED",
+        io::ErrorKind::ConnectionReset => "ECONNRESET",
+        io::ErrorKind::ConnectionAborted => "ECONNABORTED",
+        io::ErrorKind::HostUnreachable => "EHOSTUNREACH",
+        io::ErrorKind::NetworkUnreachable => "ENETUNREACH",
+        io::ErrorKind::NetworkDown => "ENETDOWN",
+        io::ErrorKind::TimedOut => "ETIMEDOUT",
+        io::ErrorKind::BrokenPipe => "EPIPE",
+        _ => return error.to_string(),
+    };
+    format!("{name}: {error}")
+}
+
 /// Why the app can't connect there, or no longer is connected.
 fn refusal(to: SocketAddrV4) -> String {
     format!("The app may not reach {to}")
@@ -514,9 +532,10 @@ impl Link {
                 // What a turn writes goes together already. Without it, it is
                 // only slower.
                 let _ = socket.set_nodelay(true);
+                let from = socket.local_addr()?.ip().to_string();
                 self.phase = Phase::Open(socket);
+                inbox.push_device(Event::Connected(id, Some(from)));
             }
-            inbox.push_device(Event::Connected(id));
         }
         self.send(waiting)?;
         self.receive(id, inbox)
@@ -660,7 +679,10 @@ mod tests {
         let (listener, port, inbox, devices) = device();
         devices.connect(1, b"127.0.0.1", port.into()).unwrap();
         let (mut socket, _) = listener.accept().unwrap();
-        assert_eq!(next(&inbox), Next::Event(Event::Connected(1)));
+        assert_eq!(
+            next(&inbox),
+            Next::Event(Event::Connected(1, Some("127.0.0.1".into())))
+        );
         assert!(devices.opened(1));
         socket.set_write_timeout(Some(SOON)).unwrap();
         socket.write_all(&[7; 40_000]).unwrap();
@@ -707,7 +729,10 @@ mod tests {
         let (listener, port, inbox, devices) = device();
         devices.connect(1, b"127.0.0.1", port.into()).unwrap();
         let (mut socket, _) = listener.accept().unwrap();
-        assert_eq!(next(&inbox), Next::Event(Event::Connected(1)));
+        assert_eq!(
+            next(&inbox),
+            Next::Event(Event::Connected(1, Some("127.0.0.1".into())))
+        );
         socket.set_read_timeout(Some(SOON)).unwrap();
         socket.write_all(PANIC).unwrap();
         let failed = "The box program failed: as the test asked".into();

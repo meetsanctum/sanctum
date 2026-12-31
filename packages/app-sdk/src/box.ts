@@ -1,11 +1,11 @@
 import { z } from "zod";
 
+import { toHex } from "./box-buffer.js";
 import type { BoxEvent } from "./box-calls.js";
 import { timerRan } from "./box-globals.js";
 import { box } from "./box-host.js";
 import { links } from "./box-links.js";
 import { callStore } from "./box-promises.js";
-import { toHex } from "./box-web.js";
 import { defineApp } from "./index.js";
 import { hostSession, type CoreConnection } from "./runner-session.js";
 import { createAppStorage } from "./storage-calls.js";
@@ -81,7 +81,7 @@ export function runBox(load: () => Promise<{ default?: unknown }>) {
         void session?.shutdown(event.withinMs);
         return;
       case "connected":
-        links.get(event.connection)?.connected();
+        links.get(event.connection)?.connected(event.address);
         return;
       case "data":
         links.get(event.connection)?.data(event.bytes);

@@ -74,6 +74,21 @@ fn a_turn_that_does_not_end_is_stopped() {
             later("const b = new Uint8Array(4e7); for (;;) box.sha256(b);"),
         ),
         (
+            "encrypting",
+            later(
+                "const b = new Uint8Array(1e6), k = b.slice(0, 32), n = b.slice(0, 12);
+                 for (;;) box.seal(k, n, n, b);",
+            ),
+        ),
+        (
+            "an HMAC",
+            later("const b = new Uint8Array(4e7); for (;;) box.hmac('sha512', b.slice(0, 9), b);"),
+        ),
+        (
+            "signing",
+            later("const s = new Uint8Array(32); for (;;) box.ed25519Sign(s, s);"),
+        ),
+        (
             "timers it clears again",
             later("for (;;) box.clearTimer(box.setTimer(9));"),
         ),

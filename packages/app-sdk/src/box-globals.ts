@@ -1,3 +1,4 @@
+import { BoxBuffer } from "./box-buffer.js";
 import { box } from "./box-host.js";
 import { addLanguages } from "./box-intl.js";
 import {
@@ -8,9 +9,14 @@ import {
 } from "./box-promises.js";
 import {
   BoxAbortController,
-  BoxBuffer,
+  BoxAbortSignal,
   boxConsole,
+  BoxDOMException,
+  BoxTextDecoder,
+  BoxTextEncoder,
   BoxURL,
+  performance,
+  structuredClone,
 } from "./box-web.js";
 import { BoxWebSocket } from "./box-websocket.js";
 
@@ -18,19 +24,31 @@ import { BoxWebSocket } from "./box-websocket.js";
 // bundle runs.
 
 const timers = new Map<number, () => void>();
-/** The timer each interval waits for, by the interval's id: its first one's. */
-const intervals = new Map<number, number>();
 
-function setTimeout(
+/** What Node's `setTimeout` answers: a box runs on without its timers. */
+class BoxTimer {
+  /** The box's timer it waits for: an interval waits for one after another. */
+  constructor(public id: number) {}
+  ref() {
+    return this;
+  }
+  unref() {
+    return this;
+  }
+}
+
+function start(work: () => void, ms: number) {
+  const call = currentCall();
+  const id = box.setTimer(ms);
+  timers.set(id, () => runAs(call, work));
+  return id;
+}
+
+const setTimeout = (
   work: (...args: unknown[]) => void,
   ms = 0,
   ...args: unknown[]
-) {
-  const call = currentCall();
-  const timer = box.setTimer(ms);
-  timers.set(timer, () => runAs(call, () => work(...args)));
-  return timer;
-}
+) => new BoxTimer(start(() => work(...args), ms));
 
 function setInterval(
   work: (...args: unknown[]) => void,
@@ -39,21 +57,17 @@ function setInterval(
 ) {
   // As Node's, so that one of 0 ms leaves room for anything else.
   const every = ms >= 1 ? ms : 1;
-  const id = setTimeout(run, every);
-  function run() {
-    intervals.set(id, setTimeout(run, every));
+  const run = () => {
+    timer.id = start(run, every);
     work(...args);
-  }
-  intervals.set(id, id);
-  return id;
+  };
+  const timer = new BoxTimer(start(run, every));
+  return timer;
 }
 
 /** Clears an interval too, as Node's and the web's do. */
-function clearTimeout(id: number | undefined) {
-  if (id === undefined) return;
-  const timer = intervals.get(id) ?? id;
-  intervals.delete(id);
-  if (timers.delete(timer)) box.clearTimer(timer);
+function clearTimeout(timer: BoxTimer | null | undefined) {
+  if (timer && timers.delete(timer.id)) box.clearTimer(timer.id);
 }
 
 /** Runs the work of a timer that ran out. */
@@ -74,6 +88,12 @@ Object.assign(globalThis, {
   Buffer: BoxBuffer,
   URL: BoxURL,
   AbortController: BoxAbortController,
+  AbortSignal: BoxAbortSignal,
+  DOMException: BoxDOMException,
+  TextDecoder: BoxTextDecoder,
+  TextEncoder: BoxTextEncoder,
+  performance,
+  structuredClone,
   WebSocket: BoxWebSocket,
 });
 addLanguages();

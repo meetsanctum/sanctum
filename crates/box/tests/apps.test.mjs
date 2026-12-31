@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { buildBox } from "../../../packages/app-sdk/dist/box-build.js";
 import { answers } from "../../../packages/app-sdk/test/intl-cases.ts";
+import { answers as nodeAnswers } from "../../../packages/app-sdk/test/node-cases.ts";
 import { emptyHome } from "../../../packages/app-testkit/dist/box.js";
 import { createCorePeer } from "../../../packages/app-testkit/dist/core-peer.js";
 import { bundleTests } from "./app-tests/build.mjs";
@@ -313,6 +314,14 @@ async function testBundle(t, entry = "index.ts") {
   return readFile(outfile, "utf8");
 }
 
+/** What a box logged but its last line, against what Node answers. */
+function assertSame(box, answers) {
+  const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
+  let asked = 0;
+  for (const answer of answers) assert.equal(answered[asked++], answer);
+  assert.equal(asked, answered.length);
+}
+
 test("dates, numbers, lists and names' order are as Node writes them", async (t) => {
   const box = await run(t, {
     packageDir: testApp,
@@ -322,10 +331,19 @@ test("dates, numbers, lists and names' order are as Node writes them", async (t)
   const started = await Promise.race([box.start(), box.ended]);
   assert.deepEqual(started, { ok: true });
   await box.logged("done");
-  const answered = box.logs.slice(0, -1).flatMap((line) => JSON.parse(line));
-  let asked = 0;
-  for (const answer of answers(Intl)) assert.equal(answered[asked++], answer);
-  assert.equal(asked, answered.length);
+  assertSame(box, answers(Intl));
+});
+
+test("keys, hashes, ciphers and Buffers are as Node's", async (t) => {
+  const box = await run(t, {
+    packageDir: testApp,
+    bundle: await testBundle(t, "node.ts"),
+  });
+  assert.deepEqual(await box.prepared(), { ready: true });
+  const started = await Promise.race([box.start(), box.ended]);
+  assert.deepEqual(started, { ok: true });
+  await box.logged("done");
+  assertSame(box, nodeAnswers());
 });
 
 const waits = [
@@ -398,24 +416,28 @@ test("an app whose stop hook never ends stops at its deadline", async (t) => {
   assert.deepEqual(box.logs, ["stop:shutdown"]);
 });
 
-// Shelly's own tests run in a box too, with the devices they need
-// (catalog/apps/shelly/test/boxed.ts).
-test("shelly starts, and starts again on the database it has", async (t) => {
-  const packageDir = join(root, "catalog/apps/shelly");
-  const bundle = await readFile(join(packageDir, "dist/box.js"), "utf8");
-  const folder = await install(t, { packageDir, bundle });
-  // What a driver says as it starts.
-  const calls = {
-    ...emptyHome(),
-    present: async () => undefined,
-    found: async () => undefined,
-  };
-  for (let n = 0; n < 2; n++) {
-    const box = await run(t, { folder, calls });
-    assert.deepEqual(await box.prepared(), { ready: true });
-    assert.deepEqual(await box.start(), { ok: true });
-    await box.core.beat();
-    await box.stopWell();
-    assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
-  }
-});
+// The drivers' own tests run in a box too, with the devices they need
+// (packages/app-testkit/src/boxed-driver.ts).
+for (const name of ["apple-home-devices", "esphome", "shelly"]) {
+  test(`${name} starts, and starts again on the database it has`, async (t) => {
+    const packageDir = join(root, "catalog/apps", name);
+    const bundle = await readFile(join(packageDir, "dist/box.js"), "utf8");
+    const folder = await install(t, { packageDir, bundle });
+    // What a driver says as it starts.
+    const calls = {
+      ...emptyHome(),
+      present: async () => undefined,
+      found: async () => undefined,
+    };
+    for (let n = 0; n < 2; n++) {
+      const box = await run(t, { folder, calls });
+      assert.deepEqual(await box.prepared(), { ready: true });
+      assert.deepEqual(await box.start(), { ok: true });
+      await box.core.beat();
+      await box.stopWell();
+      if (name === "esphome" || existsSync(databaseOf(folder))) {
+        assert.deepEqual(rowsIn(folder, "SELECT 1 AS one"), [{ one: 1 }]);
+      }
+    }
+  });
+}

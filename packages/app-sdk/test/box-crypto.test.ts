@@ -33,11 +33,11 @@ describe("a box's createHash", () => {
 
   it("refuses what it doesn't do, naming it", () => {
     expect(() => createHash("md5")).toThrow("not md5");
-    expect(() => createHash("sha256").digest()).toThrow("not undefined");
-    expect(() => createHash("sha256").digest("base64")).toThrow("not base64");
-    const bytes = new Uint8Array(1) as unknown as string;
-    expect(() => createHash("sha256").update(bytes)).toThrow("only text");
-    expect(() => createHash("sha256").update("ab", "hex")).toThrow("only text");
+    expect(() => createHash("sha256").update("ab", "hex")).toThrow(
+      "takes no encoding",
+    );
+    const hash = createHash("sha256");
+    expect(() => hash.digest("base64url")).toThrow("no base64url encoding");
   });
 });
 

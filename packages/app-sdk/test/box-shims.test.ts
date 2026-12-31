@@ -26,9 +26,58 @@ const parts = (url: URL) => ({
   parseUrl: (url, base) =>
     URL.canParse(url, base) ? parts(new URL(url, base)) : null,
 };
-const { BoxBuffer, BoxURL } = await import("../src/box-web.js");
+const { BoxBuffer } = await import("../src/box-buffer.js");
+const { BoxURL } = await import("../src/box-web.js");
 
 describe("a box's Buffer", () => {
+  it("decodes byte ranges with Node's bounds", () => {
+    const bytes = Buffer.from("\x01lamp\0aabbccddeeff\0Zürich");
+    const ours = BoxBuffer.from(bytes);
+    const ranges = [
+      [undefined, undefined],
+      [1, 5],
+      [6, 18],
+      [-3, 5],
+      [0, -1],
+      [5, 1],
+      [0, 100],
+      [100, undefined],
+      [1.9, 5.9],
+      [NaN, NaN],
+      [-Infinity, Infinity],
+      [2 ** 32, undefined],
+      [20, 21],
+    ];
+    for (const encoding of ["utf8", "hex", "base64", "ascii"] as const) {
+      for (const [start, end] of ranges) {
+        expect(ours.toString(encoding, start, end)).toBe(
+          bytes.toString(encoding, start, end),
+        );
+      }
+    }
+  });
+
+  it("leaves bytes unchanged when an integer write is rejected", () => {
+    const writes: ((to: InstanceType<typeof BoxBuffer> | Buffer) => number)[] =
+      [
+        (to) => to.writeUInt8(-1),
+        (to) => to.writeUInt8(256),
+        (to) => to.writeUInt16LE(-1, 1),
+        (to) => to.writeUInt16BE(2 ** 16, 1),
+        (to) => to.writeUInt32LE(-1, 1),
+        (to) => to.writeUInt32BE(2 ** 32, 1),
+        (to) => to.writeBigUInt64LE(-1n, 1),
+        (to) => to.writeBigUInt64BE(1n << 64n, 1),
+      ];
+    for (const write of writes) {
+      const bytes = Buffer.from("0123456789abcdef", "hex");
+      for (const to of [BoxBuffer.from(bytes), Buffer.from(bytes)]) {
+        expect(() => write(to)).toThrow(RangeError);
+        expect([...to]).toEqual([...bytes]);
+      }
+    }
+  });
+
   it.each(["", "a", "ab", "abc", "abcd", "Zürich → 8°C", "\0\x7f"])(
     "writes %j as Node does",
     (text) => {
@@ -52,14 +101,28 @@ describe("a box's Buffer and encodings", () => {
     expect(BoxBuffer.byteLength("Zürich", encoding)).toBe(7);
   });
 
-  it("writes hex, and reads none", () => {
-    expect(BoxBuffer.from([0, 10, 255]).toString("hex")).toBe("000aff");
-    const refusal = "A box's Buffer has no hex encoding";
-    expect(() => BoxBuffer.from("ab", "hex")).toThrow(refusal);
-    expect(() => BoxBuffer.byteLength("ab", "hex")).toThrow(refusal);
+  it.each([
+    ["hex", "000aff"],
+    ["hex", "000AFF0"],
+    ["hex", "00zz11"],
+    ["hex", ""],
+    ["base64", "-_-_"],
+    ["base64", "+/ +/\n"],
+    ["base64", "YWJj=YWJj"],
+    ["base64", "Y"],
+    ["ascii", "Noise_NN"],
+    ["ascii", "Zürich"],
+  ] as const)("reads %s %j as Node does", (encoding, text) => {
+    const [ours, nodes] = [
+      BoxBuffer.from(text, encoding),
+      Buffer.from(text, encoding),
+    ];
+    expect([...ours]).toEqual([...nodes]);
+    expect(ours.toString(encoding)).toBe(nodes.toString(encoding));
+    expect(BoxBuffer.byteLength(text, encoding)).toBe(nodes.length);
   });
 
-  it.each(["latin1", "ucs2", "base64url"])(
+  it.each(["base64url", "utf-32"])(
     "refuses %s rather than answer wrong text",
     (encoding) => {
       const refusal = `A box's Buffer has no ${encoding} encoding`;

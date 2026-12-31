@@ -4,93 +4,6 @@ import { box } from "./box-host.js";
 // What the SDK, the apps and their libraries use of Node and the web that the
 // JavaScript language doesn't have: each only as far as they use it.
 
-const alphabet =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-function toBase64(bytes: Uint8Array) {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 3) {
-    const left = bytes.length - at;
-    const group =
-      (bytes[at]! << 16) | ((bytes[at + 1] ?? 0) << 8) | (bytes[at + 2] ?? 0);
-    for (let digit = 0; digit < 4; digit += 1) {
-      text += digit <= left ? alphabet[(group >> (18 - 6 * digit)) & 63]! : "=";
-    }
-  }
-  return text;
-}
-
-function fromBase64(text: string) {
-  const bytes: number[] = [];
-  let group = 0;
-  let bits = 0;
-  for (const character of text) {
-    const value = alphabet.indexOf(character);
-    if (value < 0) continue;
-    group = ((group << 6) | value) & 0xffffff;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((group >> bits) & 255);
-    }
-  }
-  return bytes;
-}
-
-export const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-// Another encoding throws, rather than pass for UTF-8 and answer wrong text.
-function isBase64(encoding: unknown) {
-  if (encoding === "base64") return true;
-  if (encoding === undefined || encoding === "utf8" || encoding === "utf-8") {
-    return false;
-  }
-  throw new Error(`A box's Buffer has no ${String(encoding)} encoding`);
-}
-
-/** Node's `Buffer`, for UTF-8 and base64, and written as hex. */
-export class BoxBuffer extends Uint8Array {
-  // Uint8Array's `from` takes other things, so its types are looser here.
-  static override from(
-    value: any,
-    encodingOrOffset?: any,
-    length?: number,
-  ): BoxBuffer {
-    if (typeof value === "string") {
-      const bytes = isBase64(encodingOrOffset)
-        ? fromBase64(value)
-        : box.encodeUtf8(value);
-      return new BoxBuffer(bytes);
-    }
-    // As Node's: a view of an ArrayBuffer's part, else a copy.
-    return value instanceof ArrayBuffer
-      ? new BoxBuffer(value, encodingOrOffset, length)
-      : new BoxBuffer(value);
-  }
-
-  static byteLength(text: string, encoding?: string) {
-    return (isBase64(encoding) ? fromBase64(text) : box.encodeUtf8(text))
-      .length;
-  }
-
-  static concat(list: readonly Uint8Array[]) {
-    const size = list.reduce((sum, part) => sum + part.length, 0);
-    const whole = new BoxBuffer(size);
-    let at = 0;
-    for (const part of list) {
-      whole.set(part, at);
-      at += part.length;
-    }
-    return whole;
-  }
-
-  override toString(encoding?: string): string {
-    if (encoding === "hex") return toHex(this);
-    return isBase64(encoding) ? toBase64(this) : box.decodeUtf8(this);
-  }
-}
-
 // application/x-www-form-urlencoded, as URLSearchParams writes a query.
 const encodeQuery = (text: string) =>
   encodeURIComponent(text)
@@ -235,39 +148,225 @@ export class BoxURL {
   }
 }
 
-class Signal {
-  aborted = false;
-  reason: unknown;
-  onabort: (() => void) | null = null;
-  readonly listeners = new Set<() => void>();
+/** The web's `DOMException`: an error known by its name. */
+export class BoxDOMException extends Error {
+  override readonly name: string;
 
-  addEventListener(_type: "abort", listener: () => void) {
-    this.listeners.add(listener);
+  constructor(message = "", name = "Error") {
+    super(message);
+    this.name = name;
   }
-  removeEventListener(_type: "abort", listener: () => void) {
-    this.listeners.delete(listener);
+}
+
+let aborts = 0;
+let abortSignal: (signal: BoxAbortSignal, reason?: unknown) => void;
+
+/**
+ * The web's `AbortSignal`. One made of others hears from them only while
+ * someone listens to it, and asks them otherwise, so one that is forgotten
+ * leaves nothing with a signal that lives on.
+ */
+export class BoxAbortSignal {
+  readonly #listeners = new Set<() => void>();
+  #onabort: (() => void) | null = null;
+  #sources: readonly BoxAbortSignal[] = [];
+  #abort: { reason: unknown; order: number } | undefined;
+  readonly #hear = () => this.#tell();
+
+  static abort(reason?: unknown) {
+    const signal = new BoxAbortSignal();
+    abortSignal(signal, reason);
+    return signal;
   }
+
+  static timeout(ms: number) {
+    const signal = new BoxAbortSignal();
+    setTimeout(() => {
+      const message = "The operation was aborted due to timeout";
+      abortSignal(signal, new BoxDOMException(message, "TimeoutError"));
+    }, ms);
+    return signal;
+  }
+
+  static any(sources: Iterable<BoxAbortSignal>) {
+    const signal = new BoxAbortSignal();
+    signal.#sources = [...sources];
+    return signal;
+  }
+
+  static {
+    // Only its controller aborts one.
+    abortSignal = (signal, reason) => {
+      if (signal.#aborted()) return;
+      if (reason === undefined) {
+        const message = "This operation was aborted";
+        reason = new BoxDOMException(message, "AbortError");
+      }
+      signal.#abort = { reason, order: (aborts += 1) };
+      signal.#tell();
+    };
+  }
+
+  /** The first of what aborted it. */
+  #aborted(): { reason: unknown; order: number } | undefined {
+    if (this.#abort || this.#sources.length === 0) return this.#abort;
+    const [first] = this.#sources
+      .flatMap((source) => source.#aborted() ?? [])
+      .sort((a, b) => a.order - b.order);
+    return (this.#abort = first);
+  }
+
+  #tell() {
+    this.#aborted();
+    const told = [...this.#listeners];
+    this.#listeners.clear();
+    this.#leaveSources();
+    for (const listener of told) {
+      try {
+        listener();
+      } catch (error) {
+        // As on the web: the others hear it, and it is nobody's to catch.
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  }
+
+  #leaveSources() {
+    for (const source of this.#sources) {
+      source.removeEventListener("abort", this.#hear);
+    }
+  }
+
+  set onabort(listener: (() => void) | null) {
+    if (this.#onabort) this.removeEventListener("abort", this.#onabort);
+    this.#onabort = listener;
+    if (listener) this.addEventListener("abort", listener);
+  }
+
+  get aborted() {
+    return this.#aborted() !== undefined;
+  }
+
+  get reason() {
+    return this.#aborted()?.reason;
+  }
+
   throwIfAborted() {
     if (this.aborted) throw this.reason;
+  }
+
+  /** Each listener is told once, as there is one abort at most. */
+  addEventListener(_type: "abort", listener: () => void) {
+    if (this.aborted) return;
+    if (this.#listeners.size === 0) {
+      for (const source of this.#sources) {
+        source.addEventListener("abort", this.#hear);
+      }
+    }
+    this.#listeners.add(listener);
+  }
+
+  removeEventListener(_type: "abort", listener: () => void) {
+    if (this.#listeners.delete(listener) && this.#listeners.size === 0) {
+      this.#leaveSources();
+    }
   }
 }
 
 export class BoxAbortController {
-  readonly signal = new Signal();
+  readonly signal = new BoxAbortSignal();
 
   abort(reason?: unknown) {
-    const { signal } = this;
-    if (signal.aborted) return;
-    signal.aborted = true;
-    if (reason === undefined) {
-      reason = new Error("This operation was aborted");
-      (reason as Error).name = "AbortError";
-    }
-    signal.reason = reason;
-    signal.onabort?.();
-    for (const listener of [...signal.listeners]) listener();
-    signal.listeners.clear();
+    abortSignal(this.signal, reason);
   }
+}
+
+/** What Node's own waits fail with where a signal ends them. */
+export const abortError = ({ reason }: BoxAbortSignal) =>
+  Object.assign(new Error("The operation was aborted", { cause: reason }), {
+    name: "AbortError",
+    code: "ABORT_ERR",
+  });
+
+export class BoxTextEncoder {
+  encode(text = "") {
+    return box.encodeUtf8(text);
+  }
+}
+
+/** The text, or null where the bytes aren't UTF-8. */
+export function utf8Of(bytes: Uint8Array) {
+  const text = box.decodeUtf8(bytes);
+  // Bytes that aren't became replacement characters, which could also have
+  // been sent as such.
+  if (text.includes("\ufffd")) {
+    const again = box.encodeUtf8(text);
+    if (
+      again.length !== bytes.length ||
+      again.some((byte, at) => byte !== bytes[at])
+    ) {
+      return null;
+    }
+  }
+  return text;
+}
+
+/** The web's `TextDecoder`, for whole texts in UTF-8. */
+export class BoxTextDecoder {
+  readonly #isFatal: boolean;
+  readonly #keepsMark: boolean;
+
+  constructor(
+    label = "utf-8",
+    {
+      fatal = false,
+      ignoreBOM = false,
+    }: { fatal?: boolean; ignoreBOM?: boolean } = {},
+  ) {
+    if (!/^utf-?8$/i.test(label)) {
+      throw new RangeError(`A box's TextDecoder is for UTF-8, not "${label}"`);
+    }
+    this.#isFatal = fatal;
+    this.#keepsMark = ignoreBOM;
+  }
+
+  decode(bytes = new Uint8Array(0), options: { stream?: boolean } = {}) {
+    if (!(bytes instanceof Uint8Array) || options.stream) {
+      throw new TypeError("A box's TextDecoder takes whole texts' bytes");
+    }
+    const text = this.#isFatal ? utf8Of(bytes) : box.decodeUtf8(bytes);
+    if (text === null) throw new TypeError("The bytes aren't UTF-8");
+    return !this.#keepsMark && text.startsWith("\ufeff") ? text.slice(1) : text;
+  }
+}
+
+const startedAt = Date.now();
+let elapsed = 0;
+
+/**
+ * The web's `performance`, for how long something took. A box has only the
+ * home's clock: set back, the time stands still, and set ahead, it jumps.
+ */
+export const performance = {
+  now: () => (elapsed = Math.max(elapsed, Date.now() - startedAt)),
+};
+
+/** The web's `structuredClone`, for plain objects, lists and simple values. */
+export function structuredClone<T>(value: T): T {
+  if (typeof value === "function" || typeof value === "symbol") {
+    throw new Error("A box's structuredClone copies data only");
+  }
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) return value.map(structuredClone) as T;
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new Error("A box's structuredClone copies plain objects and lists");
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, part]) => [key, structuredClone(part)]),
+  ) as T;
 }
 
 const words = (value: unknown) => {

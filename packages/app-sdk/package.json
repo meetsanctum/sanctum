@@ -73,6 +73,7 @@
     "@meetsanctum/typescript-config": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
     "esbuild": "^0.28.2",
+    "fast-srp-hap": "2.0.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.5"
   }

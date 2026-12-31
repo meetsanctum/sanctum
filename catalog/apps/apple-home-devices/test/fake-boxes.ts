@@ -48,8 +48,9 @@ export class FakeBox {
   readonly name: string;
   readonly model: string;
   readonly host: string;
-  readonly address: string;
-  readonly airplayPort: number;
+  address: string;
+  airplayPort: number;
+  companionPort = 49153;
   /** The code on screen for each protocol's open pairing. */
   readonly showing = new Map<Protocol, string>();
   /** How many of its pairings are open now. */
@@ -133,7 +134,7 @@ export class FakeBox {
         name: this.name,
         host: this.host,
         addresses: [this.address],
-        port: 49153,
+        port: this.companionPort,
         txt: { rpMd: this.model },
       });
     }
@@ -219,7 +220,9 @@ export class FakeBox {
   // gets a code of its own that the screen doesn't show.
   private dead: string | null = null;
 
-  pair<Service extends Protocol>(protocol: Service): Pairing<Service> {
+  pair<Service extends Protocol>(
+    protocol: Service,
+  ): Pairing<Service> & { code: string } {
     if (!this.reachable) throw new Unreachable("connect ECONNREFUSED");
     if (!this.allowsPairing)
       throw new NotAllowed("HTTP 470 from /pair-pin-start");
@@ -241,6 +244,7 @@ export class FakeBox {
       }
     };
     return {
+      code,
       finish: async (given) => {
         if (closed) throw new Error("The pairing is closed");
         const expired = this.showing.get(protocol) !== code;
