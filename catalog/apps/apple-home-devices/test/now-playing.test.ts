@@ -589,6 +589,7 @@ describe("sleep and wake", () => {
       () => core.reports.slice(from).some((r) => r.availability === "online"),
       "connected again",
     );
+    await core.until(() => stateOf(core, box)?.on === false, "off");
     await wait(timings.wakeMs * 2);
     expect(stateOf(core, box)?.on).toBe(false);
     await core.until(() => box.players.length === 0, "player closed");
