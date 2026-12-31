@@ -1,7 +1,7 @@
 import { MediaPlayerState, VoiceAssistantEvent } from "esphome-client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { add, announce, startHome } from "./homes.js";
+import { add, announce, online, ready, startHome } from "./homes.js";
 import { player, voicePe } from "./voice-pe.js";
 
 // A smart speaker, such as the Home Assistant Voice PE: a device with a voice
@@ -72,7 +72,7 @@ describe("a smart speaker", () => {
   it("follows its voice requests and declines each, once added and after it reconnects", async () => {
     home = await startHome();
     const device = await speaker();
-    const key = await add(home.core, device);
+    await add(home.core, device);
     await home.core.until(() => device.voiceFollowed, "its requests followed");
 
     const declinedRun = [
@@ -99,7 +99,7 @@ describe("a smart speaker", () => {
       "its run ended",
     );
     expect(device.voiceMessages).toEqual([...declinedRun, ...declinedRun]);
-    expect(home.core.availability.get(key)).toBe("online");
+    await online(home.core, device);
   });
 
   it("plays, pauses, stops, is set louder and muted", async () => {
@@ -268,7 +268,7 @@ describe("a smart speaker", () => {
     home = await startHome();
     const device = await voicePe(home, { startsConversation: true });
     const key = await add(home.core, device);
-    await home.core.until(() => device.voiceFollowed, "its requests followed");
+    await ready(home.core, device);
 
     const url = "http://192.168.1.20:4180/a/which.flac";
     await home.core.command(key, "audio", "audio", {
@@ -290,7 +290,7 @@ describe("a smart speaker", () => {
     home = await startHome();
     const device = await voicePe(home, { startsConversation: true });
     const key = await add(home.core, device);
-    await home.core.until(() => device.voiceFollowed, "its requests followed");
+    await ready(home.core, device);
 
     const first = "http://192.168.1.20:4180/a/first.flac";
     const second = "http://192.168.1.20:4180/a/second.flac";
@@ -330,7 +330,7 @@ describe("a smart speaker", () => {
     home = await startHome();
     const device = await voicePe(home);
     const key = await add(home.core, device);
-    await home.core.until(() => device.voiceFollowed, "its requests followed");
+    await ready(home.core, device);
 
     const url = "http://192.168.1.20:4180/a/which.flac";
     await home.core.command(key, "audio", "audio", {

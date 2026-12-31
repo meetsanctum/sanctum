@@ -3,7 +3,7 @@ import { afterEach } from "vitest";
 
 import type { FakeDevice } from "./fake-device.js";
 import { FakeDevice as Device, newKey } from "./fake-device.js";
-import { add, announce, app, migrationsFolder } from "./homes.js";
+import { add, announce, app, migrationsFolder, online } from "./homes.js";
 import { entitiesOf, keyOf, nextMac } from "./support.js";
 
 // The capability test suite, with each device played by a fake ESPHome
@@ -39,7 +39,9 @@ describeDriver({
     });
     devices.set(keyOf(device.options.mac), device);
     await announce(core, device);
-    return add(core, device);
+    const key = await add(core, device);
+    await online(core, device);
+    return key;
   },
   async unplug(key) {
     await devices.get(key)!.unplug();

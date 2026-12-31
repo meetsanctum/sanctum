@@ -77,6 +77,12 @@ async function run(t, { calls = emptyHome(), ...app }) {
   const socket = join(folder, `${randomUUID().slice(0, 8)}.sock`);
   const { id } = JSON.parse(await readFile(manifest, "utf8"));
   const core = await createCorePeer({ socket, calls });
+  // A test out of time goes on by itself, its hooks run already: nothing
+  // would end a box it started now.
+  if (t.signal.aborted) {
+    await core.close();
+    throw t.signal.reason;
+  }
 
   const child = spawn(program, { stdio: ["pipe", "pipe", "inherit"] });
   const logs = [];

@@ -93,3 +93,18 @@ export async function add(core: DriverCore, device: FakeDevice) {
   await core.add(key, device.psk ? { key: device.psk } : {});
   return key;
 }
+
+/** Waits until the core sees a device online, from when on it takes commands. */
+export async function online(core: DriverCore, device: FakeDevice) {
+  const key = keyOf(device.options.mac);
+  await core.until(() => core.availability.get(key) === "online", "online");
+}
+
+/**
+ * Waits until an added speaker is online and its voice requests are
+ * followed, which begins while the driver still sets it up.
+ */
+export async function ready(core: DriverCore, device: FakeDevice) {
+  await core.until(() => device.voiceFollowed, "its requests followed");
+  await online(core, device);
+}
