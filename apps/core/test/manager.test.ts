@@ -321,8 +321,10 @@ describe("what the manager can do", () => {
       child.once("close", resolve);
     });
     try {
+      // Its start, tsx and all, which a busy computer draws out; only the
+      // exit after it is held to a short time.
       await vi.waitFor(() => expect(output).toContain("closed"), {
-        timeout: 10_000,
+        timeout: 60_000,
       });
       await vi.waitFor(() => expect(child.exitCode).toBe(0), {
         timeout: 2_000,
@@ -331,7 +333,7 @@ describe("what the manager can do", () => {
       child.kill();
       await exited;
     }
-  }, 20_000);
+  }, 75_000);
 });
 
 describe("what's staged for this core", () => {

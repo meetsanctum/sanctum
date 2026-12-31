@@ -1,7 +1,7 @@
 import { MediaPlayerState, VoiceAssistantEvent } from "esphome-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { add, startHome } from "./homes.js";
+import { add, ready, startHome } from "./homes.js";
 import { voicePe } from "./voice-pe.js";
 
 // A smart speaker's requests, once the core takes them: the driver asks the
@@ -27,7 +27,7 @@ async function speaker(
   home = await startHome(undefined, coreOptions);
   const device = await voicePe(home, options);
   const key = await add(home.core, device);
-  await home.core.until(() => device.voiceFollowed, "its requests followed");
+  await ready(home.core, device);
   return { device, key };
 }
 
