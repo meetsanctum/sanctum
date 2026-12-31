@@ -2,7 +2,7 @@ import { createServer, type AddressInfo, type Socket } from "node:net";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { newKey } from "./fake-device.js";
-import { add, startHome } from "./homes.js";
+import { add, online, startHome } from "./homes.js";
 import { keyOf, nextMac } from "./support.js";
 
 // Devices that break off their handshake or send nonsense in it, as anything
@@ -54,6 +54,7 @@ const takesKeyForWrong = new Set([
 it.each(Object.entries(ways))("goes on when a device %s", async (name, way) => {
   const good = await home.plugIn({ kind: "light" });
   await add(home.core, good);
+  await online(home.core, good);
 
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
