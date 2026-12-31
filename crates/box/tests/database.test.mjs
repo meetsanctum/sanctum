@@ -34,10 +34,17 @@ const program =
   process.env.SANCTUM_BOX ?? join(root, "target", "debug", "sanctum-box");
 const id = "sanctum.example";
 
-/** A package with a migration, and a folder for its database. */
+/**
+ * A package with a migration, and a folder for its database, until the test
+ * is over: boxes still running then are killed first.
+ */
 async function install(t) {
   const folder = await mkdtemp(join(tmpdir(), "box-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  const boxes = [];
+  t.after(async () => {
+    for (const box of boxes) await box.kill();
+    await rm(folder, { recursive: true, force: true });
+  });
   const files = {
     "sanctum-app.json": "{}",
     "migrations/meta/_journal.json": JSON.stringify({
@@ -55,7 +62,8 @@ async function install(t) {
     await mkdir(dirname(join(folder, name)), { recursive: true });
     await writeFile(join(folder, name), text);
   }
-  return { folder, data: join(folder, "data", "app.db") };
+  const data = join(folder, "data", "app.db");
+  return { folder, data, boxes, signal: t.signal };
 }
 
 /** Runs code in a box, with `query` and `log`. */
@@ -69,6 +77,9 @@ async function inBox(app, code, dataMb = 64) {
      box.openDatabase("migrations");
      ${code}`,
   );
+  // A test out of time goes on by itself, its hooks run already: nothing
+  // would end a box it started now.
+  app.signal.throwIfAborted();
   const child = spawn(program, { stdio: ["pipe", "pipe", "inherit"] });
   const logs = [];
   let end;
@@ -89,9 +100,16 @@ async function inBox(app, code, dataMb = 64) {
     dataMb,
   };
   child.stdin.write(`${JSON.stringify({ start })}\n`);
-  return {
+  const box = {
     logs,
     ended,
+    /** Waits until the app has logged something, or its box is over. */
+    async logged() {
+      while (!logs.length) {
+        const over = await Promise.race([ended, delay(1)]);
+        assert.equal(over, undefined, over?.reason);
+      }
+    },
     async kill() {
       child.kill("SIGKILL");
       await over;
@@ -104,6 +122,8 @@ async function inBox(app, code, dataMb = 64) {
       return logs;
     },
   };
+  app.boxes.push(box);
+  return box;
 }
 
 // Runs on both sides, so it uses only the language. It keeps odd values in
@@ -287,10 +307,7 @@ test("a program killed while an app writes loses nothing committed", async (t) =
   const kills = 40;
   for (let kill = 0; kill < kills; kill++) {
     const box = await inBox(app, longWork);
-    while (!box.logs.length) {
-      const over = await Promise.race([box.ended, delay(1)]);
-      assert.equal(over, undefined, over?.reason);
-    }
+    await box.logged();
     await delay((kill * 7) % 60);
     await box.kill();
     const said = Number(box.logs.at(-1));
@@ -319,7 +336,7 @@ test("a database is one program's at a time, and free once that is killed", asyn
   const app = await install(t);
   const holds = "query('SELECT 1', [], 'all'); log('open');";
   const first = await inBox(app, holds);
-  while (!first.logs.length) await delay(5);
+  await first.logged();
   const second = await inBox(app, holds);
   const { code, reason } = await second.ended;
   await second.kill();
@@ -334,7 +351,7 @@ test("no other SQLite gets at a database while a box has it, nor a box at anothe
   const app = await install(t);
   const holds = "query('SELECT 1', [], 'all'); log('open');";
   const box = await inBox(app, holds);
-  while (!box.logs.length) await delay(5);
+  await box.logged();
   const before = await stat(`${app.data}-wal`);
   assert.throws(() => {
     const file = new Database(app.data, { timeout: 0 });
