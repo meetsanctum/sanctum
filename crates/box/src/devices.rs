@@ -210,7 +210,7 @@ impl Devices {
             registry.register(&mut socket, Token(id as usize), interest)?;
             Ok(socket)
         };
-        let socket = start().map_err(|error| error.to_string())?;
+        let socket = start().map_err(|error| failure(&error))?;
         Ok((socket, to))
     }
 
@@ -274,7 +274,8 @@ impl Devices {
             }
             for id in late {
                 let seconds = limits::CONNECT.as_secs();
-                let reason = format!("The device didn't connect within {seconds} seconds");
+                let reason =
+                    format!("ETIMEDOUT: The device didn't connect within {seconds} seconds");
                 self.over(&mut state, id, Some(reason));
             }
         }
@@ -288,7 +289,7 @@ impl Devices {
         match link.step(id, &self.inbox, &mut state.waiting) {
             Ok(Step::Going) => {}
             Ok(Step::Ended) => self.over(state, id, None),
-            Err(error) => self.over(state, id, Some(error.to_string())),
+            Err(error) => self.over(state, id, Some(failure(&error))),
         }
     }
 
@@ -435,6 +436,23 @@ impl Devices {
             let _ = waits.thread.join();
         }
     }
+}
+
+/// What the system says went wrong, after the name Node has for it on every
+/// system: the words differ, and their language may.
+fn failure(error: &io::Error) -> String {
+    let name = match error.kind() {
+        io::ErrorKind::ConnectionRefused => "ECONNREFUSED",
+        io::ErrorKind::ConnectionReset => "ECONNRESET",
+        io::ErrorKind::ConnectionAborted => "ECONNABORTED",
+        io::ErrorKind::HostUnreachable => "EHOSTUNREACH",
+        io::ErrorKind::NetworkUnreachable => "ENETUNREACH",
+        io::ErrorKind::NetworkDown => "ENETDOWN",
+        io::ErrorKind::TimedOut => "ETIMEDOUT",
+        io::ErrorKind::BrokenPipe => "EPIPE",
+        _ => return error.to_string(),
+    };
+    format!("{name}: {error}")
 }
 
 /// Why the app can't connect there, or no longer is connected.

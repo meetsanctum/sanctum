@@ -3,9 +3,9 @@
 `engine.wasm` is the JavaScript engine each app in a box runs in, compiled to
 WebAssembly: [QuickJS-ng](https://github.com/quickjs-ng/quickjs) 0.19.0,
 [SQLite](https://sqlite.org) 3.55.0, [`shim.c`](shim.c), which gives the app
-its calls, and [`database.c`](database.c), the calls that have to do with its
-database. All it imports are the functions of the box program that these two
-name, so nothing in it can ask a system for a file, the environment or the
+its calls, with [`encryption.c`](encryption.c), those for encryption, and
+[`database.c`](database.c), those that have to do with its database. All it
+imports are the functions of the box program that these three name, so nothing in it can ask a system for a file, the environment or the
 network.
 
 SQLite runs inside too, so what an app's statements do to it stays in that
@@ -25,13 +25,13 @@ Beside better-sqlite3, which apps' databases have in Node, this SQLite:
   statistics, so a query may take another way to the same rows.
 
 [`build.sh`](build.sh) makes it from sources and a compiler it pins, and CI
-checks that it comes out the same. Run it after changing either C
+checks that it comes out the same. Run it after changing a C
 file, and commit both. The platform crate's build then compiles and embeds it for the system
 the box program runs on.
 
 ## Licences
 
-`shim.c`, `database.c` and `build.sh` are Sanctum's. What else is in `engine.wasm`:
+`shim.c`, `encryption.c`, `database.c` and `build.sh` are Sanctum's. What else is in `engine.wasm`:
 
 - QuickJS-ng is under the [MIT licence](LICENSE-quickjs-ng).
 - SQLite is in the [public domain](https://sqlite.org/copyright.html). Its

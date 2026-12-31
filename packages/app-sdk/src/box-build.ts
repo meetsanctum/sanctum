@@ -20,7 +20,12 @@ const sibling = (name: string) => {
 
 // What a box's bundle gets in place of each module of Node's.
 const replacements: Record<string, string> = {
+  buffer: "box-node-buffer",
   crypto: "box-node-crypto",
+  events: "box-node-events",
+  net: "box-node-net",
+  "stream/web": "box-node-stream-web",
+  "timers/promises": "box-node-timers-promises",
   util: "box-node-util",
 };
 
@@ -106,6 +111,8 @@ export async function buildBox(
       "async-generator": false,
       "for-await": false,
     },
+    // The one thing of `process` that libraries use.
+    define: { "process.nextTick": "queueMicrotask" },
     logLevel: "silent",
     plugins: [nodeReplacements(root), shakeZod],
   });

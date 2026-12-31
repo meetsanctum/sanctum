@@ -16,6 +16,7 @@ mod crashes;
 mod database;
 mod device_calls;
 mod devices;
+mod encryption;
 mod ending;
 mod engine;
 #[cfg(test)]

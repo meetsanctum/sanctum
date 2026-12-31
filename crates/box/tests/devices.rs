@@ -76,7 +76,10 @@ fn a_device_that_refuses_closes_the_connection_with_the_reason() {
     let event = program.answer();
     assert_eq!(event["type"], "closed");
     assert!(
-        event["error"].as_str().unwrap().contains("refused"),
+        event["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("ECONNREFUSED: "),
         "{event}"
     );
 }

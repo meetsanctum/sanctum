@@ -14,6 +14,7 @@ use crate::connection::{Connection, Connections};
 use crate::database::{self, Database};
 use crate::device_calls;
 use crate::devices::Devices;
+use crate::encryption;
 use crate::ending::Ending;
 use crate::inbox::Inbox;
 use crate::limits;
@@ -502,6 +503,7 @@ pub fn linker(engine: &Engine) -> Result<Linker<Host>> {
         },
     )?;
     device_calls::add(&mut linker)?;
+    encryption::add(&mut linker)?;
     linker.func_wrap(
         BOX,
         "zone_offset",

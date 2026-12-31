@@ -18,10 +18,11 @@
     "sanctum-app.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && sanctum-pages build",
+    "build": "tsc -p tsconfig.build.json && sanctum-pages build && sanctum-app box",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json",
     "test": "vitest run && sanctum-app manifest --check",
+    "test:box": "vitest run test/broken test/conformance test/driver test/keys test/listening test/older test/record test/speaker -t '^(?!.*(removed while it starts|as a delivery error))'",
     "manifest": "sanctum-app manifest",
     "clean": "rm -rf dist pages .turbo",
     "db:generate": "drizzle-kit generate"

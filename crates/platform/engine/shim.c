@@ -427,6 +427,7 @@ CALL(zoneOffset) {
 }
 
 #include "database.c"
+#include "encryption.c"
 
 // The arguments each takes come as undefined where the app gives fewer.
 static const JSCFunctionListEntry calls[] = {
@@ -448,6 +449,15 @@ static const JSCFunctionListEntry calls[] = {
     JS_CFUNC_DEF("random", 1, call_random),
     JS_CFUNC_DEF("sha256", 1, call_sha256),
     JS_CFUNC_DEF("sha1", 1, call_sha1),
+    JS_CFUNC_DEF("sha512", 1, call_sha512),
+    JS_CFUNC_DEF("hmac", 3, call_hmac),
+    JS_CFUNC_DEF("x25519Public", 1, call_x25519Public),
+    JS_CFUNC_DEF("x25519", 2, call_x25519),
+    JS_CFUNC_DEF("ed25519Public", 1, call_ed25519Public),
+    JS_CFUNC_DEF("ed25519Sign", 2, call_ed25519Sign),
+    JS_CFUNC_DEF("ed25519Verify", 3, call_ed25519Verify),
+    JS_CFUNC_DEF("seal", 4, call_seal),
+    JS_CFUNC_DEF("open", 4, call_open),
     JS_CFUNC_DEF("encodeUtf8", 1, call_encodeUtf8),
     JS_CFUNC_DEF("decodeUtf8", 1, call_decodeUtf8),
     JS_CFUNC_DEF("parseUrl", 2, call_parseUrl),

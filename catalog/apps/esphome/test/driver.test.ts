@@ -466,6 +466,26 @@ describe("its connection", () => {
     );
   });
 
+  it("says a silent device is offline when its heartbeat expires", async () => {
+    home = await startHome({ firstPauseMs: 1_000, longestPauseMs: 1_000 });
+    const device = await home.plugIn();
+    const key = await add(home.core, device);
+    await home.core.until(
+      () =>
+        home.core.availability.get(key) === "online" &&
+        home.core.latest(key, "switch-relay") !== undefined,
+      "online with its first state",
+    );
+    expect(device.activeConnections).toBe(1);
+
+    device.answersPings = false;
+
+    await home.core.until(
+      () => home.core.availability.get(key) === "offline",
+      "offline after no heartbeat",
+    );
+  });
+
   it("never says a device that sleeps is offline", async () => {
     home = await startHome();
     const device = await home.plugIn({ sleeps: true });

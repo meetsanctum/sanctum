@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import vm from "node:vm";
 
+import { encryptionCalls } from "./box-encryption.js";
 import { createCorePeer, type PeerCalls } from "./core-peer.js";
 
 // A box for tests: an app's bundle runs in a JavaScript context that has only
@@ -100,8 +101,9 @@ const inside = `(function (cross) {
   const names = [
     "app", "end", "log", "connectCore", "connect", "write", "close", "openDatabase",
     "query", "inTransaction", "syncDatabase", "closeDatabase", "setTimer",
-    "clearTimer", "random", "sha1", "sha256", "encodeUtf8", "decodeUtf8", "parseUrl",
-    "zoneOffset",
+    "clearTimer", "random", "sha1", "sha256", "sha512", "hmac",
+    "x25519Public", "x25519", "ed25519Public", "ed25519Sign", "ed25519Verify",
+    "seal", "open", "encodeUtf8", "decodeUtf8", "parseUrl", "zoneOffset",
   ];
   const calls = {};
   for (const name of names) calls[name] = (...args) => call(name, ...args);
@@ -196,7 +198,9 @@ export async function startBox(options: {
     link.on("data", (chunk: Buffer) =>
       send({ type: "data", connection }, chunk),
     );
-    link.on("error", (error) => (failure = error.message));
+    link.on("error", (error: NodeJS.ErrnoException) => {
+      failure = error.code ? `${error.code}: ${error.message}` : error.message;
+    });
     link.on("close", () => {
       if (!connections.delete(connection)) return;
       send({ type: "closed", connection, error: failure });
@@ -337,6 +341,7 @@ export async function startBox(options: {
     sha256: (bytes: Uint8Array) => ({
       bytes: createHash("sha256").update(Buffer.from(bytes)).digest(),
     }),
+    ...encryptionCalls,
     encodeUtf8: (text: string) => ({ bytes: Buffer.from(text, "utf8") }),
     decodeUtf8: (bytes: Uint8Array) => ({
       value: Buffer.from(bytes).toString("utf8"),

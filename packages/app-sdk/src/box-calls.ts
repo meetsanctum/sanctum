@@ -51,7 +51,10 @@ export type BoxEvent =
   /** Bytes that arrived on it, cut anywhere. */
   | { type: "data"; connection: number; bytes: Uint8Array }
   /**
-   * It is over, or never opened: `error` says why when something failed.
+   * It is over, or never opened: `error` says why when something failed. Where
+   * the network or the device failed it starts with Node's name for that and a
+   * colon, as in "ECONNREFUSED: …": ECONNREFUSED, ECONNRESET, ECONNABORTED,
+   * EHOSTUNREACH, ENETUNREACH, ENETDOWN, ETIMEDOUT or EPIPE.
    * Nothing more arrives for it.
    */
   | { type: "closed"; connection: number; error?: string }
@@ -189,6 +192,70 @@ export type BoxCalls = {
    * which is defined with it.
    */
   sha1(bytes: Uint8Array): Uint8Array;
+
+  /** The SHA-512 of the bytes, as 64 bytes. */
+  sha512(bytes: Uint8Array): Uint8Array;
+
+  // The calls from here to `open` fail on a key, nonce, seed or signature of
+  // another length than theirs, and on over 1 MB of anything but what is
+  // hashed.
+
+  /** The HMAC of the bytes with this hash: 32 or 64 bytes. */
+  hmac(
+    hash: "sha256" | "sha512",
+    key: Uint8Array,
+    bytes: Uint8Array,
+  ): Uint8Array;
+
+  /** The public key of a secret of 32 bytes, for X25519 (RFC 7748). */
+  x25519Public(secret: Uint8Array): Uint8Array;
+
+  /**
+   * The 32 bytes both sides come to, from the secret of one and the public key
+   * of the other. Fails where they are all zeros: a few public keys lead there
+   * with every secret.
+   */
+  x25519(secret: Uint8Array, theirPublic: Uint8Array): Uint8Array;
+
+  /** The public key of a seed of 32 bytes, for Ed25519 (RFC 8032). */
+  ed25519Public(seed: Uint8Array): Uint8Array;
+
+  /** The signature of the bytes, as 64 bytes. */
+  ed25519Sign(seed: Uint8Array, bytes: Uint8Array): Uint8Array;
+
+  /**
+   * Whether the key signed the bytes so. It is strict: a signature written in
+   * another way doesn't count, nor does a key or a signature with a point of
+   * small order, which could hold for other bytes too.
+   */
+  ed25519Verify(
+    publicKey: Uint8Array,
+    bytes: Uint8Array,
+    signature: Uint8Array,
+  ): boolean;
+
+  /**
+   * The bytes encrypted with ChaCha20-Poly1305 (RFC 8439), and their tag of 16
+   * bytes at the end, which vouches for `extra` too. The key has 32 bytes and
+   * the nonce 12, and a key takes each nonce once.
+   */
+  seal(
+    key: Uint8Array,
+    nonce: Uint8Array,
+    extra: Uint8Array,
+    bytes: Uint8Array,
+  ): Uint8Array;
+
+  /**
+   * What `seal` was given, or null where the tag doesn't hold. Fails on fewer
+   * bytes than a tag has.
+   */
+  open(
+    key: Uint8Array,
+    nonce: Uint8Array,
+    extra: Uint8Array,
+    sealed: Uint8Array,
+  ): Uint8Array | null;
 
   /** The text as UTF-8. */
   encodeUtf8(text: string): Uint8Array;

@@ -6,15 +6,16 @@ import {
   type DriverDiscovery,
 } from "@meetsanctum/app-sdk";
 import { buildBox } from "@meetsanctum/app-sdk/box-build";
-import type { CallBody, DriverHook } from "@meetsanctum/app-sdk/protocol";
 import {
-  createCorePeer,
-  emptyHome,
-  type PeerCalls,
-} from "@meetsanctum/app-testkit/box";
+  driverHooks,
+  type CallBody,
+  type DriverHook,
+} from "@meetsanctum/app-sdk/protocol";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import {
   copyFile,
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -24,70 +25,87 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
 
-import type { DriverOptions } from "../src/driver.js";
-import { createShellyApp } from "../src/index.js";
+import { emptyHome } from "./box.js";
+import { callsBehind } from "./context-calls.js";
+import { createCorePeer } from "./core-peer.js";
 
-// The app in the box program, behind the same definition the app has in this
-// process: each hook goes to the box as the core sends it, and what the app
-// asks of the core there is asked of the context the hook was given here. So
-// the driver's own tests run its bundle in the real engine, its connections to
-// the fake Shellys opened by the program.
+// A driver app in the box program, behind the same definition the app has in
+// this process: each hook goes to the box as the core sends it, and what the
+// app asks of the core there is asked of the core its context came from here.
+// So a driver's own tests run its bundle in the real engine, its connections to
+// their fake devices opened by the program.
 
-const packageDir = fileURLToPath(new URL("..", import.meta.url));
+export type BoxedDriver = {
+  /**
+   * The box program: its `devices-here` example, which lets an app reach fake
+   * devices on this computer.
+   */
+  program: string;
+  packageDir: string;
+  /**
+   * The module the box runs, in the package, in place of the built app: it
+   * makes the app with the options in `globalThis.appOptions`.
+   */
+  entry: string;
+  /** What a test sets, such as its timings: plain data. */
+  options: unknown;
+  /** The app those options make in this process. */
+  app: AppDefinition;
+};
 
-let bundled: Promise<string> | undefined;
+const bundles = new Map<string, Promise<string>>();
 
 /** The app's bundle, made once for each test file. */
-function bundle() {
-  bundled ??= (async () => {
-    const folder = await mkdtemp(join(tmpdir(), "shelly-"));
-    try {
-      const outfile = join(folder, "box.js");
-      await buildBox(packageDir, { entry: "test/box-entry.ts", outfile });
-      return await readFile(outfile, "utf8");
-    } finally {
-      await rm(folder, { recursive: true, force: true });
-    }
-  })();
-  return bundled;
+function bundleOf({ packageDir, entry }: BoxedDriver) {
+  let bundle = bundles.get(packageDir);
+  if (!bundle) {
+    bundle = (async () => {
+      const folder = await mkdtemp(join(tmpdir(), "boxed-"));
+      try {
+        const outfile = join(folder, "box.js");
+        await buildBox(packageDir, { entry, outfile });
+        return await readFile(outfile, "utf8");
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    })();
+    bundles.set(packageDir, bundle);
+  }
+  return bundle;
 }
 
-/** The core's calls the driver makes, asked of its context in this process. */
-const callsOf = (ctx: AppContext): PeerCalls => ({
-  ...emptyHome(),
-  devices: () => ctx.devices.list() as never,
-  register: (input) => ctx.devices.register(input),
-  report: (input) => ctx.devices.report(input),
-  present: (input) => ctx.devices.present(input),
-  problem: (input) => ctx.devices.problem(input),
-  found: (input) => ctx.devices.found(input),
-  secret: (name) => ctx.secrets.get(name),
-  putSecret: ({ name, value }) => ctx.secrets.set(name, value),
-  removeSecret: (name) => ctx.secrets.delete(name),
-});
+// An app's database between its runs on one core, as the test core keeps one
+// for an app in this process.
+const databases = new WeakMap<AppContext, Buffer>();
 
-async function openBox(
-  program: string,
-  options: DriverOptions,
-  ctx: AppContext,
-) {
-  const folder = await mkdtemp(join(tmpdir(), "shelly-"));
+async function openBox(boxed: BoxedDriver, ctx: AppContext) {
+  const { app, packageDir } = boxed;
+  const bundle = await bundleOf(boxed);
+  const folder = await mkdtemp(join(tmpdir(), "boxed-"));
   const socket = join(folder, "core.sock");
+  const manifest = "sanctum-app.json";
   await mkdir(join(folder, "dist"));
-  await copyFile(
-    join(packageDir, "sanctum-app.json"),
-    join(folder, "sanctum-app.json"),
-  );
+  await copyFile(join(packageDir, manifest), join(folder, manifest));
+  const migrations = join(packageDir, "migrations");
+  if (existsSync(migrations)) {
+    await cp(migrations, join(folder, "migrations"), { recursive: true });
+  }
   await writeFile(
     join(folder, "dist", "box.js"),
-    `globalThis.shellyOptions = ${JSON.stringify(options)};\n${await bundle()}`,
+    `globalThis.appOptions = ${JSON.stringify(boxed.options)};\n${bundle}`,
   );
+  const data = join(folder, "data", "app.db");
+  const kept = databases.get(ctx);
+  if (kept) {
+    await mkdir(join(folder, "data"));
+    await writeFile(data, kept);
+  }
   const core = await createCorePeer({
     socket,
     calls: {
-      ...callsOf(ctx),
+      ...emptyHome(),
+      ...callsBehind(ctx),
       follow: (name) =>
         ctx.events.on(name as never, async (event) => {
           await call({ kind: "event", event });
@@ -95,8 +113,8 @@ async function openBox(
     },
     deadlineMs: 30_000,
   });
-  const child = spawn(program, { stdio: ["pipe", "pipe", "inherit"] });
-  const id = createShellyApp().id;
+  const child = spawn(boxed.program, { stdio: ["pipe", "pipe", "inherit"] });
+  const { id } = app;
   const order = (value: object) =>
     child.stdin.write(`${JSON.stringify(value)}\n`);
 
@@ -168,7 +186,7 @@ async function openBox(
     order({
       start: {
         ...{ id, package: folder, core: socket, memoryMb: 64 },
-        ...{ data: join(folder, "data", "app.db"), dataMb: 32 },
+        ...{ data, dataMb: 32 },
         reach: reach(),
       },
     });
@@ -183,9 +201,7 @@ async function openBox(
 
   return {
     allow,
-    start: () => call({ kind: "start", reason: "started" }),
-    hook: (hook: DriverHook, params?: unknown) =>
-      call({ kind: "driver", hook, params }),
+    call,
     async stop() {
       try {
         await call({ kind: "stop", reason: "shutdown" });
@@ -195,6 +211,7 @@ async function openBox(
         if (reason !== "Stopped" || wrong.length > 0) {
           throw new Error([reason, ...wrong].join("; "));
         }
+        if (existsSync(data)) databases.set(ctx, await readFile(data));
       } finally {
         await close();
       }
@@ -202,45 +219,41 @@ async function openBox(
   };
 }
 
-export function boxedApp(
-  program: string,
-  options: DriverOptions,
-): AppDefinition {
-  const app = createShellyApp(options);
+export function boxedDriver(boxed: BoxedDriver): AppDefinition {
+  const { app } = boxed;
   let box: Awaited<ReturnType<typeof openBox>> | undefined;
-  const running = () => {
+  const call = (body: CallBody) => {
     if (!box) throw new Error("The box isn't running");
-    return box;
+    return box.call(body);
   };
+  const hook =
+    (name: DriverHook) => async (_ctx: AppContext, params: unknown) =>
+      call({ kind: "driver", hook: name, params });
+  const hooks = driverHooks
+    .filter((name) => app.driver && Object.hasOwn(app.driver, name))
+    .map((name) => [name, hook(name)]);
   return {
     ...app,
     async start(ctx) {
-      box = await openBox(program, options, ctx);
+      box = await openBox(boxed, ctx);
       // Hooks may come from here on: the app's runner has them wait.
-      await box.start();
+      await box.call({ kind: "start", reason: "started" });
     },
     async stop() {
       const was = box;
       box = undefined;
       await was?.stop();
     },
-    driver: {
-      ...app.driver!,
-      async command(_ctx, command) {
-        await running().hook("command", command);
-      },
-      async discovered(_ctx, discovery) {
-        await running().allow(discovery);
-        await running().hook("discovered", discovery);
-      },
-      add: async (_ctx, add) => (await running().hook("add", add)) as never,
-      async cancelAdd(_ctx, cancel) {
-        await running().hook("cancelAdd", cancel);
-      },
-      repair: async (_ctx, repair) =>
-        (await running().hook("repair", repair)) as never,
-      async remove(_ctx, removal) {
-        await running().hook("remove", removal);
+    actions: app.actions.map((action) => ({
+      ...action,
+      run: (_ctx, input) => call({ kind: "action", action: action.id, input }),
+    })),
+    driver: app.driver && {
+      ...app.driver,
+      ...Object.fromEntries(hooks),
+      async discovered(ctx: AppContext, discovery: DriverDiscovery) {
+        await box?.allow(discovery);
+        await hook("discovered")(ctx, discovery);
       },
     },
   };
