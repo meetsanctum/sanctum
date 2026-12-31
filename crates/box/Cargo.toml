@@ -14,7 +14,7 @@ getrandom.workspace = true
 hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
 if-addrs.workspace = true
 # The time zones' rules and nothing of the system's.
-jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 mio = { workspace = true, features = ["net", "os-poll"] }
 sanctum-platform = { workspace = true, features = ["box-engine"] }
 serde.workspace = true
