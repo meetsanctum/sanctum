@@ -582,8 +582,13 @@ describe("sleep and wake", () => {
     // tvOS keeps a paused item's controls on Companion while it sleeps.
     box.playing = { ...box.playing, state: "paused" };
     await core.stop();
+    const from = core.reports.length;
     await core.start();
     await core.discovered({ found: box.sightings(), lost: [] });
+    await core.until(
+      () => core.reports.slice(from).some((r) => r.availability === "online"),
+      "connected again",
+    );
     await core.until(() => stateOf(core, box)?.on === false, "off");
     await wait(timings.wakeMs * 2);
     expect(stateOf(core, box)?.on).toBe(false);
@@ -676,7 +681,9 @@ describe("drops and restarts", () => {
     await core.discovered({ found: box.sightings(), lost: [] });
     try {
       await core.until(
-        () => box.links.length === 1 && box.playerAttempts > attempts,
+        () =>
+          core.reports.slice(from).some((r) => r.availability === "online") &&
+          box.playerAttempts > attempts,
         "Companion connected and player opening",
       );
       await wait(30);
