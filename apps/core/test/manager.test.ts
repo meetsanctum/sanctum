@@ -15,6 +15,10 @@ import { piStatus } from "./manager-support.js";
 
 type Received = { method?: string; url?: string; body: unknown };
 
+// How long a child process may take to start: Node with the tsx loader can
+// take many seconds on a busy computer.
+const childStartsMs = 60_000;
+
 // A manager listening on a Unix socket, answering with `status`, and with
 // the host's id when asked for it.
 function listen(socketPath: string, status = 204, putAnswer?: object) {
@@ -321,10 +325,9 @@ describe("what the manager can do", () => {
       child.once("close", resolve);
     });
     try {
-      // Its start, tsx and all, which a busy computer draws out; only the
-      // exit after it is held to a short time.
+      // Only the exit after its start is held to a short time.
       await vi.waitFor(() => expect(output).toContain("closed"), {
-        timeout: 60_000,
+        timeout: childStartsMs,
       });
       await vi.waitFor(() => expect(child.exitCode).toBe(0), {
         timeout: 2_000,
@@ -448,9 +451,8 @@ describe("the manager client", () => {
       child.once("close", resolve);
     });
     try {
-      // Starting Node with the tsx loader can take seconds on a busy runner.
       await vi.waitFor(() => expect(output).toContain("manager: waiting"), {
-        timeout: 10_000,
+        timeout: childStartsMs,
       });
       // The child has no server yet; only its retry should keep it alive.
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -462,7 +464,7 @@ describe("the manager client", () => {
       child.kill();
       await exited;
     }
-  }, 20_000);
+  }, 75_000);
 
   it("reports the claimed state once the manager answers", async () => {
     const { client, logs, socketPath } = await setUp();
