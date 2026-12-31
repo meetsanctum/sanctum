@@ -683,8 +683,12 @@ describe("a lost pairing", () => {
       "both links tried and pairing lost",
     );
     reports.mockClear();
+    const from = core.reports.length;
     for (const id of companion) box.known.get("companion")!.add(id);
-    await core.until(() => box.links.length === 1, "Companion again");
+    await core.until(
+      () => core.reports.slice(from).some((r) => r.availability === "online"),
+      "Companion again",
+    );
     const tries = box.playerAttempts;
     await core.until(() => box.playerAttempts > tries, "player tried again");
     expect(reports).not.toHaveBeenCalledWith({ key: box.key, problem: null });

@@ -129,6 +129,7 @@ it.each(["changes a bit of its answer", "sends a megabyte of nonsense"])(
     const { core, box, airplay, companion } = await start(livingRoom());
     await added(core, box);
     await core.until(() => box.players.length === 1, "player open");
+    const from = core.reports.length;
     for (const [line, count] of [
       [companion, () => box.connects],
       [airplay, () => box.playersOpened],
@@ -150,6 +151,10 @@ it.each(["changes a bit of its answer", "sends a megabyte of nonsense"])(
     await core.until(
       () => stateOf(core, box)?.media?.title === "Weather",
       "said what plays",
+    );
+    await core.until(
+      () => core.reports.slice(from).some((r) => r.availability === "online"),
+      "takes commands again",
     );
     await core.command(box.key, "media", "media", { volumeStep: "up" });
     expect(box.pressed).toEqual(["up"]);

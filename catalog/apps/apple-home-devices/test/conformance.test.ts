@@ -39,7 +39,12 @@ describeDriver({
     const attempt = await core.startAdd(box.key);
     await attempt.answer({ airplayCode: box.code("airplay") });
     await attempt.answer({ companionCode: box.code("companion") });
-    await core.until(() => box.links.length === 1, `${box.name} connected`);
+    // Its state can come from the player before the app has the connection
+    // that takes commands.
+    await core.until(
+      () => core.availability.get(box.key) === "online",
+      `${box.name} online`,
+    );
     await core.until(
       () => core.latest(box.key, "media") !== undefined,
       `${box.name} said its state`,
