@@ -1,7 +1,7 @@
 import nodesEvents from "node:events";
 import nodesNet from "node:net";
 import nodesTimers from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { BoxCalls } from "../src/box-calls.js";
 import { links } from "../src/box-links.js";
@@ -21,6 +21,9 @@ let connections = 0;
   close: (connection) => void calls.push(["close", connection]),
   parseUrl: (url) => (URL.canParse(url) ? ({} as never) : null),
 };
+const util = await import("../src/box-node-util.js");
+const { default: assert } = await import("../src/box-node-assert.js");
+const { Stream } = await import("../src/box-node-stream.js");
 const oursEvents = await import("../src/box-node-events.js");
 const oursNet = await import("../src/box-node-net.js");
 const oursTimers = await import("../src/box-node-timers-promises.js");
@@ -320,6 +323,76 @@ describe("a box's Socket", () => {
     expect(calls.filter(([what]) => what === "write")).toEqual([]);
   });
 
+  it("says where the connection goes from and to", () => {
+    const { socket, link } = opened();
+    const heard: unknown[] = [];
+    socket.once("connect", () => heard.push(socket.localAddress));
+    link.connected("192.0.2.9");
+    expect([...heard, socket.remoteAddress]).toEqual(["192.0.2.9", to.host]);
+  });
+
+  it("holds back what arrives while it's paused, the end too", async () => {
+    const { socket, said, link } = opened();
+    link.connected();
+    said.length = 0;
+    let isFirst = true;
+    socket.on("data", () => {
+      if (isFirst) socket.pause();
+      isFirst = false;
+    });
+    for (const byte of [1, 2, 3]) link.data(new Uint8Array([byte]));
+    link.closed();
+    await soon();
+    expect(said).toMatchObject([["data", { 0: 1 }]]);
+    socket.resume();
+    await soon();
+    expect(said.slice(1)).toMatchObject([
+      ["data", { 0: 2 }],
+      ["data", { 0: 3 }],
+      ["end", undefined],
+      ["close", false],
+    ]);
+  });
+
+  it("says nothing it held back once it was let go of", async () => {
+    const { socket, said, link } = opened();
+    link.connected();
+    socket.pause();
+    link.data(new Uint8Array([1]));
+    socket.resume().destroy();
+    await soon();
+    expect(said.map((each) => (each as unknown[])[0])).toEqual([
+      "connect",
+      "close",
+    ]);
+  });
+
+  it("says when nothing went either way for a time", async () => {
+    vi.useFakeTimers();
+    try {
+      const { socket, link } = opened();
+      let timeouts = 0;
+      socket.setTimeout(100, () => (timeouts += 1));
+      vi.advanceTimersByTime(90);
+      link.connected();
+      vi.advanceTimersByTime(90);
+      link.data(new Uint8Array(1));
+      vi.advanceTimersByTime(90);
+      socket.write(new Uint8Array(1));
+      vi.advanceTimersByTime(99);
+      expect(timeouts).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect([timeouts, socket.destroyed]).toEqual([1, false]);
+      socket.setTimeout(100, () => (timeouts += 1)).setTimeout(0);
+      vi.advanceTimersByTime(1_000);
+      socket.setTimeout(100).destroy();
+      vi.advanceTimersByTime(1_000);
+      expect(timeouts).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("refuses what it doesn't do", () => {
     const { socket } = opened();
     expect(() => socket.write("text" as never)).toThrow("only bytes");
@@ -339,5 +412,43 @@ describe("a box's Socket", () => {
     "::1/a",
   ])("knows whether %j is an IPv6 address", (text) => {
     expect(oursNet.isIPv6(text)).toBe(nodesNet.isIPv6(text));
+  });
+});
+
+describe("a box's small modules", () => {
+  it("make a promise of what takes a callback", async () => {
+    const half = util.promisify(
+      (of: number, done: (error: unknown, half?: number) => void) =>
+        of % 2 === 0 ? done(null, of / 2) : done(new Error("odd")),
+    );
+    expect(await half(4)).toBe(2);
+    await expect(half(3)).rejects.toThrow("odd");
+  });
+
+  it("make a class of a stream as it was done before classes", () => {
+    function Own(this: object) {
+      (Stream as unknown as () => void).call(this);
+    }
+    util.inherits(Own, Stream);
+    const own = new (
+      Own as unknown as new () => { emit(name: string): void }
+    )();
+    expect(own).toBeInstanceOf(Stream);
+    expect(() => own.emit("close")).toThrow("Stream has no emit");
+  });
+
+  it("check what has to hold", () => {
+    assert(1, "holds");
+    assert.strictEqual("a", "a");
+    expect(() => assert(0, "fails")).toThrow("fails");
+    expect(() => assert.strictEqual(1, 2)).toThrow("1 is not 2");
+  });
+
+  it("go on after what is already waiting", async () => {
+    const order: string[] = [];
+    const later = oursTimers.setImmediate().then(() => order.push("later"));
+    await Promise.resolve().then(() => order.push("first"));
+    await later;
+    expect(order).toEqual(["first", "later"]);
   });
 });

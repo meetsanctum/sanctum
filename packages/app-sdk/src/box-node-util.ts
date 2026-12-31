@@ -1,5 +1,26 @@
 // What a box's bundle gets for "node:util".
 
+type Callback = (error: unknown, answer?: unknown) => void;
+
+/** A function that takes a callback last, as one that answers a promise. */
+export const promisify =
+  (work: (...args: any[]) => unknown) =>
+  (...args: unknown[]) =>
+    new Promise((resolve, reject) => {
+      const done: Callback = (error, answer) =>
+        error ? reject(error) : resolve(answer);
+      work(...args, done);
+    });
+
+/** What classes were made of before `class`. */
+export function inherits(
+  heir: { prototype: object; super_?: unknown },
+  from: { prototype: object },
+) {
+  heir.super_ = from;
+  Object.setPrototypeOf(heir.prototype, from.prototype);
+}
+
 /**
  * Node's `isDeepStrictEqual` for plain objects, arrays, Maps, Sets, Dates,
  * regular expressions and bytes.

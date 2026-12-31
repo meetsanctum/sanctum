@@ -149,7 +149,9 @@ impl<'a> Sealed<'a> {
     fn event(&mut self, event: Event) -> Result<(), Ending> {
         let host = self.store.data_mut();
         match event {
-            Event::Connected(id) if host.opened(id) => self.deliver(CONNECTED, id, None),
+            Event::Connected(id, from) if host.opened(id) => {
+                self.deliver(CONNECTED, id, from.map(String::into_bytes))
+            }
             Event::Data(id, bytes) if host.takes(id) => self.deliver(DATA, id, Some(bytes)),
             Event::Closed(id, error) if host.closed(id) => {
                 self.deliver(CLOSED, id, error.map(String::into_bytes))

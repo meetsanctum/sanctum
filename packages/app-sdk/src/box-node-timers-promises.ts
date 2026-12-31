@@ -24,4 +24,6 @@ function wait<T>(
   });
 }
 
-export { wait as setTimeout };
+const setImmediate = <T>(value?: T) => wait(0, value);
+
+export { setImmediate, wait as setTimeout };

@@ -296,6 +296,63 @@ export class BoxTextEncoder {
   }
 }
 
+/** The text, or null where the bytes aren't UTF-8. */
+export function utf8Of(bytes: Uint8Array) {
+  const text = box.decodeUtf8(bytes);
+  // Bytes that aren't became replacement characters, which could also have
+  // been sent as such.
+  if (text.includes("\ufffd")) {
+    const again = box.encodeUtf8(text);
+    if (
+      again.length !== bytes.length ||
+      again.some((byte, at) => byte !== bytes[at])
+    ) {
+      return null;
+    }
+  }
+  return text;
+}
+
+/** The web's `TextDecoder`, for whole texts in UTF-8. */
+export class BoxTextDecoder {
+  readonly #isFatal: boolean;
+  readonly #keepsMark: boolean;
+
+  constructor(
+    label = "utf-8",
+    {
+      fatal = false,
+      ignoreBOM = false,
+    }: { fatal?: boolean; ignoreBOM?: boolean } = {},
+  ) {
+    if (!/^utf-?8$/i.test(label)) {
+      throw new RangeError(`A box's TextDecoder is for UTF-8, not "${label}"`);
+    }
+    this.#isFatal = fatal;
+    this.#keepsMark = ignoreBOM;
+  }
+
+  decode(bytes = new Uint8Array(0), options: { stream?: boolean } = {}) {
+    if (!(bytes instanceof Uint8Array) || options.stream) {
+      throw new TypeError("A box's TextDecoder takes whole texts' bytes");
+    }
+    const text = this.#isFatal ? utf8Of(bytes) : box.decodeUtf8(bytes);
+    if (text === null) throw new TypeError("The bytes aren't UTF-8");
+    return !this.#keepsMark && text.startsWith("\ufeff") ? text.slice(1) : text;
+  }
+}
+
+const startedAt = Date.now();
+let elapsed = 0;
+
+/**
+ * The web's `performance`, for how long something took. A box has only the
+ * home's clock: set back, the time stands still, and set ahead, it jumps.
+ */
+export const performance = {
+  now: () => (elapsed = Math.max(elapsed, Date.now() - startedAt)),
+};
+
 /** The web's `structuredClone`, for plain objects, lists and simple values. */
 export function structuredClone<T>(value: T): T {
   if (typeof value === "function" || typeof value === "symbol") {

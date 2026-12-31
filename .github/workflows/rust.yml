@@ -12,6 +12,7 @@ on:
       - crates/box/**
       - catalog/apps/shelly/**
       - crates/platform/engine/**
+      - catalog/apps/apple-home-devices/**
       - catalog/apps/energy/**
       - catalog/apps/esphome/**
       - catalog/apps/moods/**
@@ -37,6 +38,7 @@ on:
       - crates/box/**
       - catalog/apps/shelly/**
       - crates/platform/engine/**
+      - catalog/apps/apple-home-devices/**
       - catalog/apps/energy/**
       - catalog/apps/esphome/**
       - catalog/apps/moods/**
@@ -126,6 +128,7 @@ jobs:
       - run: >-
           pnpm turbo run build
           --filter=@meetsanctum/app-testkit
+          --filter=./catalog/apps/apple-home-devices
           --filter=./catalog/apps/energy
           --filter=./catalog/apps/esphome
           --filter=./catalog/apps/moods
@@ -140,6 +143,7 @@ jobs:
       - run: cargo build --locked --package sanctum-box --example devices-here
       - run: >-
           pnpm --workspace-concurrency=1
+          --filter @meetsanctum/apple-home-devices
           --filter @meetsanctum/esphome
           --filter @meetsanctum/shelly
           test:box

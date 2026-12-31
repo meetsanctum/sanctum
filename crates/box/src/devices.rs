@@ -532,9 +532,10 @@ impl Link {
                 // What a turn writes goes together already. Without it, it is
                 // only slower.
                 let _ = socket.set_nodelay(true);
+                let from = socket.local_addr()?.ip().to_string();
                 self.phase = Phase::Open(socket);
+                inbox.push_device(Event::Connected(id, Some(from)));
             }
-            inbox.push_device(Event::Connected(id));
         }
         self.send(waiting)?;
         self.receive(id, inbox)
@@ -678,7 +679,10 @@ mod tests {
         let (listener, port, inbox, devices) = device();
         devices.connect(1, b"127.0.0.1", port.into()).unwrap();
         let (mut socket, _) = listener.accept().unwrap();
-        assert_eq!(next(&inbox), Next::Event(Event::Connected(1)));
+        assert_eq!(
+            next(&inbox),
+            Next::Event(Event::Connected(1, Some("127.0.0.1".into())))
+        );
         assert!(devices.opened(1));
         socket.set_write_timeout(Some(SOON)).unwrap();
         socket.write_all(&[7; 40_000]).unwrap();
@@ -725,7 +729,10 @@ mod tests {
         let (listener, port, inbox, devices) = device();
         devices.connect(1, b"127.0.0.1", port.into()).unwrap();
         let (mut socket, _) = listener.accept().unwrap();
-        assert_eq!(next(&inbox), Next::Event(Event::Connected(1)));
+        assert_eq!(
+            next(&inbox),
+            Next::Event(Event::Connected(1, Some("127.0.0.1".into())))
+        );
         socket.set_read_timeout(Some(SOON)).unwrap();
         socket.write_all(PANIC).unwrap();
         let failed = "The box program failed: as the test asked".into();

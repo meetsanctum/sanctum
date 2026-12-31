@@ -20,10 +20,13 @@ const sibling = (name: string) => {
 
 // What a box's bundle gets in place of each module of Node's.
 const replacements: Record<string, string> = {
+  assert: "box-node-assert",
   buffer: "box-node-buffer",
   crypto: "box-node-crypto",
   events: "box-node-events",
+  http: "box-node-http",
   net: "box-node-net",
+  stream: "box-node-stream",
   "stream/web": "box-node-stream-web",
   "timers/promises": "box-node-timers-promises",
   util: "box-node-util",
@@ -49,6 +52,32 @@ const nodeReplacements = (packageDir: string): Plugin => ({
     });
   },
 });
+
+// Files of libraries that a box can't run, by how their path ends, and what it
+// gets for each.
+const insteadOf: { file: RegExp; contents: string }[] = [
+  {
+    file: /[\\/]fast-srp-hap[\\/]jsbn[\\/]jsbn\.js$/,
+    contents: `module.exports = require(${JSON.stringify(sibling("box-big-integer"))}).BigInteger;`,
+  },
+  // Null is what the library itself has where there are no files.
+  {
+    file: /[\\/]protobufjs[\\/]src[\\/]util[\\/]fs\.js$/,
+    contents: "module.exports = null;",
+  },
+];
+
+const replaceFiles: Plugin = {
+  name: "files",
+  setup(build) {
+    for (const { file, contents } of insteadOf) {
+      build.onLoad({ filter: file }, ({ path }) => ({
+        contents,
+        resolveDir: dirname(path),
+      }));
+    }
+  },
+};
 
 // esbuild keeps all of a namespace that a module hands on, as zod's `z` is, 64
 // languages of error messages included. Imported as the module's own namespace,
@@ -102,7 +131,9 @@ export async function buildBox(
     format: "iife",
     platform: "neutral",
     mainFields: ["module", "main"],
-    conditions: ["import", "default"],
+    // esbuild itself takes a library's build for `import` or for `require`, as
+    // each asks for it: named here, one would count for both.
+    conditions: [],
     // The engine's own waits don't go through `then`, where the call in
     // progress is followed, so they are compiled to promises.
     target,
@@ -114,7 +145,7 @@ export async function buildBox(
     // The one thing of `process` that libraries use.
     define: { "process.nextTick": "queueMicrotask" },
     logLevel: "silent",
-    plugins: [nodeReplacements(root), shakeZod],
+    plugins: [nodeReplacements(root), replaceFiles, shakeZod],
   });
   const { code } = await transform(
     liftForOfHeads(bundled.outputFiles[0]!.text),

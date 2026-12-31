@@ -56,6 +56,33 @@ function fromHex(text: string) {
 const fromLatin1 = (text: string) =>
   Array.from({ length: text.length }, (_, at) => text.charCodeAt(at) & 255);
 
+/**
+ * Text of one character for each code, in parts a call can take. A device may
+ * send megabytes in one message, all read in one turn: `apply` takes a fifth of
+ * the time that spreading the codes does.
+ */
+function charactersOf(codes: Uint8Array | Uint16Array) {
+  let text = "";
+  for (let at = 0; at < codes.length; at += 4096) {
+    const part = codes.subarray(at, at + 4096) as ArrayLike<number>;
+    text += String.fromCharCode.apply(null, part as number[]);
+  }
+  return text;
+}
+
+const utf16: Encoding = {
+  read: (text) =>
+    new Uint8Array(
+      Uint16Array.from({ length: text.length }, (_, at) => text.charCodeAt(at))
+        .buffer,
+    ),
+  // A copy, as a view of 16-bit numbers starts at an even place.
+  write: (bytes) => {
+    const whole = bytes.slice(0, bytes.length & ~1);
+    return charactersOf(new Uint16Array(new Uint8Array(whole).buffer));
+  },
+};
+
 type Encoding = {
   read: (text: string) => Uint8Array | number[];
   write: (bytes: Uint8Array) => string;
@@ -64,6 +91,7 @@ const utf8: Encoding = {
   read: (text) => box.encodeUtf8(text),
   write: (bytes) => box.decodeUtf8(bytes),
 };
+const latin1: Encoding = { read: fromLatin1, write: charactersOf };
 const encodings = new Map<unknown, Encoding>([
   [undefined, utf8],
   ["utf8", utf8],
@@ -75,9 +103,13 @@ const encodings = new Map<unknown, Encoding>([
     {
       read: fromLatin1,
       write: (bytes) =>
-        Array.from(bytes, (byte) => String.fromCharCode(byte & 127)).join(""),
+        charactersOf(Uint8Array.from(bytes, (byte) => byte & 127)),
     },
   ],
+  ["latin1", latin1],
+  ["binary", latin1],
+  ["utf16le", utf16],
+  ["ucs2", utf16],
 ]);
 
 // Another encoding throws, rather than pass for UTF-8 and answer wrong text.
@@ -88,17 +120,18 @@ function encodingOf(name: unknown) {
 }
 
 type Ending = "LE" | "BE";
-type Numbers = "UInt16" | "UInt32" | "Float" | "Double";
+type Bytes = "UInt8" | "Int8";
+type Numbers = `${"UInt" | "Int"}${"16" | "32"}` | "Float" | "Double";
 type Read<T> = (offset?: number) => T;
 /** Answers where the number ends. */
 type Write<T> = (value: T, offset?: number) => number;
 
 export interface BoxBuffer
   extends
-    Record<`read${"UInt8" | `${Numbers}${Ending}`}`, Read<number>>,
-    Record<`write${"UInt8" | `${Numbers}${Ending}`}`, Write<number>>,
-    Record<`readBigUInt64${Ending}`, Read<bigint>>,
-    Record<`writeBigUInt64${Ending}`, Write<bigint>> {}
+    Record<`read${Bytes | `${Numbers}${Ending}`}`, Read<number>>,
+    Record<`write${Bytes | `${Numbers}${Ending}`}`, Write<number>>,
+    Record<`readBig${"UInt" | "Int"}64${Ending}`, Read<bigint>>,
+    Record<`writeBig${"UInt" | "Int"}64${Ending}`, Write<bigint>> {}
 
 export class BoxBuffer extends Uint8Array {
   // Uint8Array's `from` takes other things, so its types are looser here.
@@ -119,8 +152,11 @@ export class BoxBuffer extends Uint8Array {
       : new BoxBuffer(value);
   }
 
-  static alloc(size: number, ...more: unknown[]) {
-    if (more.length > 0) throw new Error("A box's Buffer.alloc fills with 0");
+  static alloc(size: number, fill = 0) {
+    return new BoxBuffer(size).fill(fill);
+  }
+
+  static allocUnsafe(size: number) {
     return new BoxBuffer(size);
   }
 
@@ -154,6 +190,103 @@ export class BoxBuffer extends Uint8Array {
     return encodingOf(encoding).write(this.subarray(start, end));
   }
 
+  /** Writes text and answers its length: where Node's cuts it, this throws. */
+  write(text: string, at = 0, encoding?: string) {
+    this.set(encodingOf(encoding).read(text), at);
+    return BoxBuffer.byteLength(text, encoding);
+  }
+
+  /** The same under the name by which `protobufjs` knows Buffers. */
+  utf8Write(text: string, at?: number) {
+    return this.write(text, at);
+  }
+
+  // Uint8Array's own would take text for 0, and find it nowhere.
+  override fill(value: number, start?: number, end?: number) {
+    if (typeof value !== "number") {
+      throw new TypeError("A box's Buffer fills with a number");
+    }
+    return super.fill(value, start, end);
+  }
+
+  override indexOf(value: number | string | Uint8Array, from = 0) {
+    if (typeof value === "number") return super.indexOf(value & 255, from);
+    const wanted = typeof value === "string" ? box.encodeUtf8(value) : value;
+    const first = from < 0 ? Math.max(0, this.length + from) : from;
+    if (wanted.length === 0) return Math.min(first, this.length);
+    const last = this.length - wanted.length;
+    for (let at = super.indexOf(wanted[0]!, first); at >= 0 && at <= last;) {
+      if (wanted.every((byte, next) => this[at + next] === byte)) return at;
+      at = super.indexOf(wanted[0]!, at + 1);
+    }
+    return -1;
+  }
+
+  override includes(value: number | string | Uint8Array, from?: number) {
+    return this.indexOf(value, from) >= 0;
+  }
+
+  override lastIndexOf(): never {
+    throw new Error("A box's Buffer has no lastIndexOf");
+  }
+
+  /** Turns each two bytes around. */
+  swap16() {
+    // Plainly, as there may be millions of them.
+    const { length } = this;
+    if (length % 2 !== 0) {
+      throw new RangeError("Only pairs of bytes can be turned around");
+    }
+    for (let at = 0; at < length; at += 2) {
+      const first = this[at]!;
+      this[at] = this[at + 1]!;
+      this[at + 1] = first;
+    }
+    return this;
+  }
+
+  readUIntBE(offset: number, size: number) {
+    return this.#place(offset, size).reduce((sum, byte) => sum * 256 + byte, 0);
+  }
+
+  readUIntLE(offset: number, size: number) {
+    return this.#place(offset, size).reduceRight(
+      (sum, byte) => sum * 256 + byte,
+      0,
+    );
+  }
+
+  writeUIntBE(value: number, offset: number, size: number) {
+    const place = this.#place(offset, size);
+    if (!Number.isInteger(value) || value < 0 || value >= 256 ** size) {
+      throw new RangeError(`${value} is no number of ${size} bytes`);
+    }
+    for (let at = size - 1, left = value; at >= 0; at -= 1) {
+      place[at] = left % 256;
+      left = Math.floor(left / 256);
+    }
+    return offset + size;
+  }
+
+  writeUIntLE(value: number, offset: number, size: number) {
+    const end = this.writeUIntBE(value, offset, size);
+    this.#place(offset, size).reverse();
+    return end;
+  }
+
+  /** The bytes of a number of up to 6, as far as it is whole in JavaScript. */
+  #place(offset: number, size: number) {
+    if (!(
+      size >= 1 &&
+      size <= 6 &&
+      offset >= 0 &&
+      offset + size <= this.length
+    )) {
+      throw new RangeError(`No ${size} bytes of a number at ${offset}`);
+    }
+    return new Uint8Array(this.buffer, this.byteOffset + offset, size);
+  }
+
   /** As Node's, a view of the same bytes, unlike Uint8Array's. */
   override slice(start?: number, end?: number) {
     return this.subarray(start, end) as BoxBuffer & Uint8Array<ArrayBuffer>;
@@ -183,15 +316,23 @@ export const bufferOf = ({ buffer, byteOffset, byteLength }: Uint8Array) =>
 // end, as Node does.
 const numbers = {
   UInt8: "Uint8",
+  Int8: "Int8",
   UInt16: "Uint16",
+  Int16: "Int16",
   UInt32: "Uint32",
+  Int32: "Int32",
   BigUInt64: "BigUint64",
+  BigInt64: "BigInt64",
   Float: "Float32",
   Double: "Float64",
 } as const;
 
 for (const [name, kind] of Object.entries(numbers)) {
-  const size = Number(/\d+$/.exec(kind)![0]) / 8;
+  const bits = BigInt(/\d+$/.exec(kind)![0]);
+  const size = Number(bits) / 8;
+  const isSigned = !kind.includes("Uint");
+  const lowest = isSigned ? -(2n ** (bits - 1n)) : 0n;
+  const highest = 2n ** (isSigned ? bits - 1n : bits) - 1n;
   for (const ending of size === 1 ? [""] : ["LE", "BE"]) {
     const isLittle = ending === "LE";
     const view = ({ buffer, byteOffset, byteLength }: BoxBuffer) =>
@@ -204,9 +345,7 @@ for (const [name, kind] of Object.entries(numbers)) {
       },
       [`write${name}${ending}`](this: BoxBuffer, value: never, offset = 0) {
         // A whole number that doesn't fit throws, as Node's does.
-        const max =
-          name === "BigUInt64" ? (1n << 64n) - 1n : 2 ** (size * 8) - 1;
-        if (!kind.startsWith("Float") && (value < 0 || value > max)) {
+        if (!kind.startsWith("Float") && (value < lowest || value > highest)) {
           throw new RangeError(`${String(value)} is no ${name}`);
         }
         view(this)[`set${kind}`](offset, value, isLittle);

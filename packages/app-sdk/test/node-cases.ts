@@ -236,15 +236,30 @@ export function* answers(): Generator<string> {
 }
 
 function* buffers(): Generator<string> {
+  // Longer than the parts its text is made in.
+  for (const encoding of ["latin1", "utf16le"] as const) {
+    const text = some(20_002).toString(encoding);
+    yield `long ${encoding} ${text.length} ${createHash("sha256").update(text).digest("hex")}`;
+  }
   for (let size = 0; size < 40; size += 1) {
     const bytes = some(size);
-    for (const encoding of ["hex", "base64", "ascii", "utf8"] as const) {
+    for (const encoding of [
+      "hex",
+      "base64",
+      "ascii",
+      "latin1",
+      "binary",
+      "utf16le",
+      "ucs2",
+      "utf8",
+    ] as const) {
       const text = bytes.toString(encoding);
       yield `${encoding} ${size} ${JSON.stringify(text)}`;
       if (encoding === "utf8") continue;
       yield `${encoding} ${size} ${Buffer.from(text, encoding).toString("hex")}`;
     }
     const [from, to] = [size % 7, size % 11];
+    yield `part ${size} ${bytes.toString("latin1", from, to) === bytes.subarray(from, to).toString("latin1")}`;
     const shared = bytes.slice(from, to);
     if (shared.length > 0) shared[0] = 7;
     const room = Buffer.alloc(6);
@@ -269,9 +284,41 @@ function* buffers(): Generator<string> {
       tried(() => bytes.readFloatBE(at)),
       tried(() => bytes.readDoubleLE(at)),
       tried(() => bytes.readDoubleBE(at)),
+      tried(() => bytes.readInt8(at)),
+      tried(() => bytes.readInt16LE(at)),
+      tried(() => bytes.readInt16BE(at)),
+      tried(() => bytes.readInt32LE(at)),
+      tried(() => bytes.readInt32BE(at)),
+      tried(() => bytes.readBigInt64LE(at)),
+      tried(() => bytes.readBigInt64BE(at)),
+      ...[1, 3, 6].flatMap((size) => [
+        tried(() => bytes.readUIntLE(at, size)),
+        tried(() => bytes.readUIntBE(at, size)),
+      ]),
     ].join(" ");
   }
+  const signed = [
+    ["Int8", 8],
+    ["Int16LE", 16],
+    ["Int16BE", 16],
+    ["Int32LE", 32],
+    ["Int32BE", 32],
+  ] as const;
+  const bigSigned = ["BigInt64LE", "BigInt64BE"] as const;
+  // The lowest and the highest that fit, and those next to them that don't.
   const writes: ((to: Buffer) => number)[] = [
+    ...signed.flatMap(([kind, bits]) =>
+      [-1, 0].flatMap((off) => [
+        (to: Buffer) => to[`write${kind}`](-(2 ** (bits - 1)) + off, 1),
+        (to: Buffer) => to[`write${kind}`](2 ** (bits - 1) + off, 1),
+      ]),
+    ),
+    ...bigSigned.flatMap((kind) =>
+      [-1n, 0n].flatMap((off) => [
+        (to: Buffer) => to[`write${kind}`](-(2n ** 63n) + off, 1),
+        (to: Buffer) => to[`write${kind}`](2n ** 63n + off, 1),
+      ]),
+    ),
     (to) => to.writeUInt8(200, 15),
     (to) => to.writeUInt8(256),
     (to) => to.writeUInt8(-1),
@@ -289,10 +336,44 @@ function* buffers(): Generator<string> {
     (to) => to.writeFloatBE(-1e30, 12),
     (to) => to.writeDoubleLE(Math.PI, 8),
     (to) => to.writeDoubleBE(-0, 9),
+    (to) => to.writeInt8(-128, 3),
+    (to) => to.writeInt8(128),
+    (to) => to.writeInt16LE(-2, 1),
+    (to) => to.writeInt32BE(-(2 ** 31), 12),
+    (to) => to.writeInt32BE(2 ** 31),
+    (to) => to.writeBigInt64BE(-2n, 8),
+    (to) => to.writeUIntLE(0x123456, 2, 3),
+    (to) => to.writeUIntBE(0x123456789abc, 10, 6),
+    (to) => to.writeUIntBE(0x1000000, 0, 3),
+    (to) => to.writeUIntBE(1, 14, 3),
+    (to) => to.write("Zürich"),
+    (to) => to.write("8°C", 12),
+    (to) => to.write("abcd", 3, "hex"),
   ];
   for (const [n, write] of writes.entries()) {
-    const to = Buffer.alloc(16);
+    // Not zeros, so that a refused write that left some shows.
+    const to = Buffer.alloc(16, 0x5a);
     const wrote = tried(() => write(to));
     yield `write ${n} ${wrote} ${to.toString("hex")}`;
   }
+
+  const text = Buffer.from("a sound of sounds\r\n\r\nand");
+  for (const wanted of ["sound", "\r\n\r\n", "", "sounds of", "and", 0x6f]) {
+    for (const from of [undefined, 0, 3, 20, 24, 99, -3, -99]) {
+      yield `find ${JSON.stringify(wanted)} ${from} ${text.indexOf(wanted, from)} ${text.includes(wanted, from)}`;
+    }
+  }
+  yield `find ${text.indexOf(Buffer.from("sounds"))} ${text.indexOf(Buffer.from("soundz"))}`;
+  yield `fill ${Buffer.alloc(3, 7).toString("hex")} ${Buffer.alloc(5).fill(300, 1, 3).toString("hex")}`;
+  yield `turned ${Buffer.from("010203040506", "hex").swap16().toString("hex")} ${tried(() => Buffer.alloc(3).swap16())}`;
+
+  const mark = Buffer.from("efbbbf41", "hex");
+  const broken = Buffer.from("41ff42", "hex");
+  for (const options of [{}, { ignoreBOM: true }, { fatal: true }]) {
+    const decoder = new TextDecoder("utf-8", options);
+    for (const bytes of [mark, broken, some(0)]) {
+      yield `decode ${JSON.stringify(options)} ${JSON.stringify(tried(() => decoder.decode(bytes)))}`;
+    }
+  }
+  yield `decode ${new TextDecoder().decode()} ${tried(() => new TextDecoder("no-such"))}`;
 }

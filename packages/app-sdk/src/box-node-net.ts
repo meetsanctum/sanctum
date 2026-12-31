@@ -18,36 +18,112 @@ function failure(text: string) {
 export class Socket extends EventEmitter {
   destroyed = false;
   connecting = false;
+  remoteAddress: string | undefined;
+  localAddress: string | undefined;
   #connection: number | undefined;
   // Its events come as the call that opened it, as Node's do.
   #call: unknown;
   /** What was written before it was open. */
   #waiting: { bytes: Uint8Array; written: Written | undefined }[] = [];
+  #idle: { ms: number; timer?: ReturnType<typeof setTimeout> } = { ms: 0 };
+  /** What came while it was paused, in order. */
+  #held: (() => void)[] | undefined;
 
-  connect({ host, port }: { host: string; port: number }) {
+  connect(
+    { host, port }: { host: string; port: number },
+    connected?: () => void,
+  ) {
     if (this.#connection !== undefined) {
       throw new Error("A box's Socket connects once");
     }
+    if (connected) this.once("connect", connected);
     this.connecting = true;
+    this.#touch();
     this.#call = currentCall();
     this.#connection = box.connect(host, port);
     links.set(this.#connection, {
-      connected: () =>
+      connected: (address) =>
         runAs(this.#call, () => {
           this.connecting = false;
+          this.remoteAddress = host;
+          this.localAddress = address;
+          this.#touch();
           const waiting = this.#waiting;
           this.#waiting = [];
           for (const { bytes, written } of waiting) this.write(bytes, written);
           this.emit("connect");
         }),
       data: (bytes) =>
-        runAs(this.#call, () => this.emit("data", bufferOf(bytes))),
+        this.#come(() => {
+          this.#touch();
+          this.emit("data", bufferOf(bytes));
+        }),
       closed: (error) =>
-        runAs(this.#call, () => {
+        this.#come(() => {
           if (error === undefined) this.emit("end");
           this.destroy(error === undefined ? undefined : failure(error));
         }),
     });
+    return this;
+  }
+
+  #come(event: () => void) {
+    if (this.#held) this.#held.push(event);
+    else runAs(this.#call, event);
+  }
+
+  /** Holds back what arrives. The device can go on sending meanwhile. */
+  pause() {
+    this.#held ??= [];
+    return this;
+  }
+
+  resume() {
+    queueMicrotask(() => {
+      const held = this.#held;
+      this.#held = undefined;
+      while (held?.length) {
+        const event = held.shift()!;
+        if (this.destroyed) return;
+        runAs(this.#call, event);
+        if (this.#held) {
+          this.#held = [...held, ...this.#held];
+          return;
+        }
+      }
+    });
+    return this;
+  }
+
+  /** Emits `timeout` once nothing went either way for so long; 0 stops it. */
+  setTimeout(ms: number, timedOut?: () => void) {
+    this.#idle.ms = ms;
+    if (timedOut) {
+      if (ms > 0) this.once("timeout", timedOut);
+      else this.off("timeout", timedOut);
+    }
+    this.#touch();
+    return this;
+  }
+
+  #touch() {
+    const { ms, timer } = this.#idle;
+    clearTimeout(timer);
+    if (ms > 0 && !this.destroyed) {
+      this.#idle.timer = setTimeout(() => this.emit("timeout"), ms);
+    }
+  }
+
+  /** The box always sends at once. */
+  setNoDelay(_noDelay?: boolean) {
+    return this;
+  }
+
+  /**
+   * A box asks no device whether it is still there: an app that has to know
+   * asks it in the device's own way.
+   */
+  setKeepAlive(_keepAlive?: boolean, _afterMs?: number) {
     return this;
   }
 
@@ -67,6 +143,7 @@ export class Socket extends EventEmitter {
       this.#refuse(written);
       return false;
     }
+    this.#touch();
     box.write(this.#connection, bytes);
     if (written) queueMicrotask(written);
     return true;
@@ -84,6 +161,8 @@ export class Socket extends EventEmitter {
     if (this.destroyed) return this;
     this.destroyed = true;
     this.connecting = false;
+    this.#held = undefined;
+    this.#touch();
     if (this.#connection !== undefined && links.delete(this.#connection)) {
       box.close(this.#connection);
     }

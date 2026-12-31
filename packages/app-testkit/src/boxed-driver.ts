@@ -1,5 +1,6 @@
 import {
   ActionError,
+  lanRanges,
   type ActionErrorCode,
   type AppContext,
   type AppDefinition,
@@ -137,7 +138,9 @@ async function openBox(boxed: BoxedDriver, ctx: AppContext) {
     ]);
 
   // As the core does, from what its network announces: each device's address
-  // and port, and no call about one before the box may reach it.
+  // and port, and the ports devices hand out for a session where the app asks
+  // for them. No call about a device comes before the box may reach it.
+  const ranges = lanRanges(app.permissions.map((each) => each.id));
   let count = 0;
   const addresses = new Set<string>();
   const ports = new Set<number>();
@@ -145,7 +148,10 @@ async function openBox(boxed: BoxedDriver, ctx: AppContext) {
   const reach = () => ({
     count,
     addresses: [...addresses],
-    ports: [...ports],
+    ports: [
+      ...ports,
+      ...ranges.flatMap(({ from, to }) => (from < to ? [[from, to]] : [])),
+    ],
   });
   async function allow({ found }: DriverDiscovery) {
     for (const each of found) {
