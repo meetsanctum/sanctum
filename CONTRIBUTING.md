@@ -155,6 +155,11 @@ The core's own client is tested against both programs with
 `node --test crates/manager/tests/client.test.mjs`, once the core and the debug
 builds of both are there.
 
+A whole home, with the core and the catalog's apps, is tested with
+`node --test crates/manager/tests/home/home.test.mjs`, once `pnpm build` and the
+debug builds are done. It serves this computer alone, switches pretend lights,
+and ends the apps and each program to see them come back.
+
 Use focused runs while iterating, such as `pnpm --filter @meetsanctum/core
 test`, then the full set before you finish. After changing an app's actions,
 events, settings or widgets, run `pnpm manifest` and commit the regenerated
