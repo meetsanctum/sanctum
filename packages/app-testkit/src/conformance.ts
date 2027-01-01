@@ -30,6 +30,12 @@ function emptyHome(manifest: StaticManifest): PeerCalls {
         // The app starts while the manager is still bringing Ollama up.
         return { http: { url: "http://127.0.0.1:1" } };
       }
+      if (name === "matter-server") {
+        // No controller listens on this private socket in the test container.
+        return {
+          unix: { path: "/run/sanctum/matter-server-unreachable.sock" },
+        };
+      }
       if (name !== "zigbee2mqtt") throw new ActionError("not_found");
       // An unreachable broker keeps the Zigbee driver waiting.
       return {

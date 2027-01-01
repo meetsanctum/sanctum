@@ -276,7 +276,12 @@ export function registerDeviceRoutes(
   // Answers go in the body, never the address, and reach only the driver.
   app.post("/api/devices/add", async (request): Promise<AddResult> => {
     const { actor, who } = admitted(request.principal!, addRule, "device.add");
-    const result = await options.found.add(actor, who, request.body);
+    const result = await options.found.add(
+      actor,
+      who,
+      request.body,
+      request.protocol === "https",
+    );
     if ("added" in result) return { added: shownTo(request, result.added) };
     return "asks" in result
       ? pickAsking(result, language(request.principal))

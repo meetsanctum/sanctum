@@ -4,6 +4,7 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/catalog/apps/*/package.json",
         "$TURBO_ROOT$/deploy/install.sh",
         "$TURBO_ROOT$/deploy/compose.yml"
       ]
@@ -17,6 +18,7 @@
         "@meetsanctum/assistant#build",
         "@meetsanctum/energy#build",
         "@meetsanctum/esphome#build",
+        "@meetsanctum/matter#build",
         "@meetsanctum/moods#build",
         "@meetsanctum/natural-light#build",
         "@meetsanctum/ollama#build",

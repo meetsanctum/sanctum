@@ -29,6 +29,7 @@ COPY catalog/apps/apple-home-devices/package.json catalog/apps/apple-home-device
 COPY catalog/apps/assistant/package.json catalog/apps/assistant/package.json
 COPY catalog/apps/energy/package.json catalog/apps/energy/package.json
 COPY catalog/apps/esphome/package.json catalog/apps/esphome/package.json
+COPY catalog/apps/matter/package.json catalog/apps/matter/package.json
 COPY catalog/apps/moods/package.json catalog/apps/moods/package.json
 COPY catalog/apps/natural-light/package.json catalog/apps/natural-light/package.json
 COPY catalog/apps/ollama/package.json catalog/apps/ollama/package.json
