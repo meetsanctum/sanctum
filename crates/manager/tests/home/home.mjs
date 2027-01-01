@@ -152,6 +152,11 @@ export async function startHome(t) {
   let child;
   let ended;
   let token;
+  // What to end if the test fails or runs out of time.
+  const seen = new Set();
+
+  const over = () =>
+    Promise.race([ended, delay(patience, "still running", { ref: false })]);
 
   const home = {
     data,
@@ -178,25 +183,27 @@ export async function startHome(t) {
         child.once("close", (code, signal) => done(code ?? signal));
       });
       await this.answers();
+      await this.programs();
     },
 
     /** Waits until the core serves the home. */
     answers: () =>
       until("the core", async () => {
-        const answer = await fetch(`${address}/api/health`).catch(() => null);
+        const answer = await fetch(`${address}/api/health`, {
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => null);
         return answer && (await answer.json()).phase === "running";
       }),
 
     /** Asks the manager to stop, as Ctrl-C does, and waits until it has. */
     async stop() {
       child.kill(isWindows ? "SIGINT" : "SIGTERM");
-      const late = delay(patience, "still running", { ref: false });
-      return Promise.race([ended, late]);
+      return over();
     },
     /** Ends the manager with no chance to do anything. */
     async kill() {
       child.kill("SIGKILL");
-      await ended;
+      return over();
     },
 
     /** The programs the manager started, by what they run. */
@@ -207,6 +214,7 @@ export async function startHome(t) {
       const running = (what) =>
         mine.filter(({ command }) => command.includes(what));
       const [core] = running(coreFile);
+      for (const { pid } of mine) seen.add(pid);
       return {
         manager: child.pid,
         core: core?.pid,
@@ -217,6 +225,7 @@ export async function startHome(t) {
     async ask(method, path, body) {
       const answer = await fetch(`${address}${path}`, {
         method,
+        signal: AbortSignal.timeout(patience),
         headers: {
           ...(body ? { "content-type": "application/json" } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -306,9 +315,14 @@ export async function startHome(t) {
   };
 
   t.after(async () => {
-    if (child) {
-      const code = await home.stop();
-      if (code === "still running") child.kill("SIGKILL");
+    if (child?.exitCode === null && child.signalCode === null) {
+      await home.programs();
+      if ((await home.stop()) === "still running") await home.kill();
+    }
+    // By their commands too: an id can be another program's by now.
+    for (const { pid, command } of await left([...seen])) {
+      const isMine = command.includes(coreFile) || command.includes(built);
+      if (isMine) process.kill(pid, "SIGKILL");
     }
     await rm(folder, { recursive: true, force: true, maxRetries: 5 });
   });

@@ -8,7 +8,10 @@ import { test } from "node:test";
 
 import { furnish, left, lights, moods, startHome, until } from "./home.mjs";
 
-test("a home starts from nothing, and its apps work, go and come back", async (t) => {
+// However it ends, `startHome` ends every program it started.
+const limit = { timeout: 180_000 };
+
+test("a home works, and comes back whatever ends", limit, async (t) => {
   const home = await startHome(t);
   await home.claim();
   const preinstalled = [moods, "sanctum.natural-light", "sanctum.weather"];
