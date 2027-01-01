@@ -6,7 +6,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { furnish, left, lights, moods, startHome, until } from "./home.mjs";
+import {
+  furnish,
+  isWindows,
+  left,
+  lights,
+  moods,
+  startHome,
+  until,
+} from "./home.mjs";
 
 // However it ends, `startHome` ends every program it started.
 const limit = { timeout: 180_000 };
@@ -44,29 +52,34 @@ test("a home works, and comes back whatever ends", limit, async (t) => {
   });
 
   await t.test("one is turned off and on, and removed and added", async () => {
-    await home.post(`/api/apps/${lights}/off`, { off: true });
-    await until("it to end", async () =>
-      home.said().includes(`${lights} ended with exit code 0`),
+    await home.ends(lights, () =>
+      home.post(`/api/apps/${lights}/off`, { off: true }),
     );
     await home.post(`/api/apps/${lights}/off`, { off: false });
     await home.stands(lights, "running");
 
-    await home.post("/api/apps/sanctum.energy/remove", {});
+    await home.ends("sanctum.energy", () =>
+      home.post("/api/apps/sanctum.energy/remove", {}),
+    );
     assert.equal(await home.app("sanctum.energy"), undefined);
     await home.add("sanctum.energy");
   });
 
   await t.test("an app that fails comes back, and it counts", async () => {
     // The core waits longer after each failure, half a minute after a third.
-    for (const how of ["throw", "fill"]) {
-      const [run, failures] = [
-        await home.lightsRun(),
-        await home.failures(lights),
-      ];
+    for (const [how, last] of [
+      ["throw", "crashed"],
+      ["fill", "out_of_memory"],
+    ]) {
+      const run = await home.lightsRun();
+      const { recent } = await home.failures(lights);
       const { boxes } = await home.programs();
       await home.act(lights, "example.fail", { how });
       await home.lightsRun(run);
-      assert.equal(await home.failures(lights), failures + 1, how);
+      assert.deepEqual(await home.failures(lights), {
+        recent: recent + 1,
+        last,
+      });
       assert.deepEqual((await home.programs()).boxes, boxes, how);
     }
     await press();
@@ -84,8 +97,8 @@ test("a home works, and comes back whatever ends", limit, async (t) => {
       for (const { id } of await home.apps()) {
         await home.stands(id, "running");
       }
-      assert.equal(await home.failures(lights), failures);
-      assert.equal(await home.failures(moods), 0);
+      assert.deepEqual(await home.failures(lights), failures);
+      assert.equal((await home.failures(moods)).recent, 0);
       await press();
     },
   );
@@ -115,7 +128,7 @@ test("a home works, and comes back whatever ends", limit, async (t) => {
         const all = [manager, core, ...boxes.map(({ pid }) => pid)];
         assert.equal((await left(all)).length, 4);
         const code = await home[end]();
-        if (end === "stop") assert.equal(code, 0);
+        if (end === "stop" && !isWindows) assert.equal(code, 0);
         await until(
           "its programs to end",
           async () => (await left(all)).length === 0,

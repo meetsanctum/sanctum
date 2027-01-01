@@ -23,7 +23,7 @@ import { promisify } from "node:util";
 
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const built = process.env.SANCTUM_BUILT ?? join(root, "target", "debug");
-const isWindows = process.platform === "win32";
+export const isWindows = process.platform === "win32";
 const program = (name) => join(built, isWindows ? `${name}.exe` : name);
 const from = (path) => createRequire(join(root, path, "package.json"));
 const load = (path) => import(pathToFileURL(path));
@@ -99,6 +99,15 @@ export async function left(pids) {
   return (await processes()).filter(({ pid }) => pids.includes(pid));
 }
 
+/** Ends a process, which may have ended by now. */
+function end(pid) {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+}
+
 /** The folder of built apps for a home: the catalog's, and the test's lights. */
 async function buildApps(folder) {
   const apps = join(folder, "built");
@@ -145,24 +154,43 @@ export async function startHome(t) {
   // Short, since the paths of sockets must be.
   const folder = await mkdtemp(join(isWindows ? tmpdir() : "/tmp", "sh-"));
   const data = join(folder, "d");
-  const apps = await buildApps(folder);
+  let isOver = false;
+  let building;
+  let child;
+  // What to end if the test fails or runs out of time.
+  const seen = new Set();
+  t.after(async () => {
+    isOver = true;
+    if (child?.exitCode === null && child.signalCode === null) {
+      await home.programs();
+      if ((await home.stop()) === "still running") await home.kill();
+    }
+    // By their commands too: an id can be another program's by now.
+    for (const { pid, command } of await left([...seen])) {
+      const isMine = command.includes(coreFile) || command.includes(built);
+      if (isMine) end(pid);
+    }
+    // A build that still runs would write to the folder again.
+    await building?.catch(() => undefined);
+    await rm(folder, { recursive: true, force: true, maxRetries: 5 });
+  });
+  building = buildApps(folder);
+  const apps = await building;
   const [port, speakerPort] = await freePorts();
   const address = `http://127.0.0.1:${port}`;
   let said = "";
-  let child;
   let ended;
   let token;
-  // What to end if the test fails or runs out of time.
-  const seen = new Set();
 
   const over = () =>
     Promise.race([ended, delay(patience, "still running", { ref: false })]);
 
   const home = {
     data,
-    said: () => said,
 
     async run() {
+      // A test that ran out of time goes on beside its clean-up.
+      if (isOver) throw new Error("The test is over");
       child = spawn(
         program("sanctum"),
         [
@@ -195,9 +223,12 @@ export async function startHome(t) {
         return answer && (await answer.json()).phase === "running";
       }),
 
-    /** Asks the manager to stop, as Ctrl-C does, and waits until it has. */
+    /**
+     * Asks the manager to stop, and waits until it has. Node can't ask on
+     * Windows, where this ends it.
+     */
     async stop() {
-      child.kill(isWindows ? "SIGINT" : "SIGTERM");
+      child.kill(isWindows ? "SIGKILL" : "SIGTERM");
       return over();
     },
     /** Ends the manager with no chance to do anything. */
@@ -299,10 +330,19 @@ export async function startHome(t) {
         return app?.state === state && app;
       });
     },
-    /** How often an app failed lately, by the core's count. */
+    /** How often an app failed lately, by the core's count, and how last. */
     async failures(id) {
       const { running } = await home.get(`/api/apps/${id}/running`);
-      return running.restarts.recent;
+      const { recent, last } = running.restarts;
+      return { recent, last: last?.failure };
+    },
+    /** Does something that stops an app, and waits until its run ended well. */
+    async ends(id, work) {
+      const before = said.length;
+      await work();
+      await until(`${id} to end`, () =>
+        said.slice(before).includes(`${id} ended with exit code 0`),
+      );
     },
     /** Adds an app the home could have, and waits until it runs. */
     async add(id) {
@@ -314,18 +354,6 @@ export async function startHome(t) {
     },
   };
 
-  t.after(async () => {
-    if (child?.exitCode === null && child.signalCode === null) {
-      await home.programs();
-      if ((await home.stop()) === "still running") await home.kill();
-    }
-    // By their commands too: an id can be another program's by now.
-    for (const { pid, command } of await left([...seen])) {
-      const isMine = command.includes(coreFile) || command.includes(built);
-      if (isMine) process.kill(pid, "SIGKILL");
-    }
-    await rm(folder, { recursive: true, force: true, maxRetries: 5 });
-  });
   await home.run();
   return home;
 }

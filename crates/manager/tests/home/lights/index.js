@@ -41,7 +41,8 @@ const fail = defineAction({
     setTimeout(() => {
       if (how === "throw") throw new Error("On purpose");
       const held = [];
-      for (;;) held.push(new Array(100_000).fill(how));
+      // Four times the memory it may have, should nothing stop it.
+      for (let n = 0; n < 64; n++) held.push(new Uint8Array(8 << 20).fill(1));
     }, 10);
     return {};
   },
