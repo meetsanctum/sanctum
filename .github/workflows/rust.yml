@@ -154,8 +154,8 @@ jobs:
         env:
           SANCTUM_BOX: ${{ github.workspace }}/target/debug/examples/devices-here
 
-  # The core's own client of the manager, with the manager and box program in
-  # place of the made-up ones its tests have.
+  # The core's own client of the manager, and a whole home with the catalog's
+  # apps, with the manager and box program in place of made-up ones.
   client:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -170,7 +170,18 @@ jobs:
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
-      - run: pnpm turbo run build --filter=@meetsanctum/core
+      - run: >-
+          pnpm turbo run build
+          --filter=@meetsanctum/core
+          --filter=@meetsanctum/ui-sdk
+          --filter=./catalog/apps/apple-home-devices
+          --filter=./catalog/apps/energy
+          --filter=./catalog/apps/esphome
+          --filter=./catalog/apps/moods
+          --filter=./catalog/apps/natural-light
+          --filter=./catalog/apps/shelly
+          --filter=./catalog/apps/weather
       - run: rustup toolchain install
       - run: cargo build --locked --package sanctum-manager --package sanctum-box
       - run: node --test --test-timeout=60000 crates/manager/tests/client.test.mjs
+      - run: node --test --test-timeout=180000 crates/manager/tests/home/home.test.mjs

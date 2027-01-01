@@ -293,8 +293,8 @@ export function createSupervisor(options: {
     startAgain(entry, generation, failures.length);
   }
 
-  // What it ran in ended, as the manager says, and took it along. That says
-  // nothing of the app, so it isn't counted and never given up on for it.
+  // The manager reports a runtime failure, rather than the app's own. It
+  // isn't counted against the app, which is never given up on for it.
   function spared(entry: InstalledApp) {
     const supervision = of(entry);
     if (supervision.isEnded || entry.off) return;
@@ -305,7 +305,7 @@ export function createSupervisor(options: {
       ...supervision.spared.filter((when) => at - when < failureWindowMs),
       at,
     ];
-    log(`apps: ${entry.app.id} ended with what it ran in`);
+    log(`apps: ${entry.app.id} stopped by a runtime failure`);
     become(entry, "restarting", {
       spared: times,
       waitingFor: undefined,

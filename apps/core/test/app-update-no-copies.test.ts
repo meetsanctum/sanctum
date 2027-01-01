@@ -65,6 +65,111 @@ describe("updates without data copies", () => {
     expect(rowOf(core)).toBeUndefined();
   });
 
+  it("retries the new build on the data it wrote before its start failed", async () => {
+    const home = await versions({
+      migrationsFolder: join(fixtureApps, "notes", "migrations"),
+    });
+    const begin = vi.fn(async () => {
+      throw new ManagerRefusal("no copies", 409, "no_copies");
+    });
+    home.manager.beginAppUpdate = begin;
+    await running(await home.coreWith(version("1.0.0")), id);
+    home.calls.length = 0;
+    home.containers.length = 0;
+    const seen: Seen = [];
+    const data: unknown[] = [];
+    let starts = 0;
+
+    const core = await home.coreWith(
+      version("2.0.0", {
+        seen,
+        start: async (ctx) => {
+          if (++starts === 1) {
+            await ctx.storage.db.run(
+              sql`INSERT INTO notes (text) VALUES ('from the failed start')`,
+            );
+            throw new Error("The first start failed");
+          }
+          data.push(await ctx.storage.db.all(sql`SELECT text FROM notes`));
+        },
+      }),
+    );
+    await running(core, id);
+
+    expect(starts).toBe(2);
+    expect(seen).toEqual([
+      { reason: "updated", from: "1.0.0" },
+      { reason: "updated", from: "1.0.0" },
+    ]);
+    expect(data).toEqual([[["from the failed start"]]]);
+    expect(home.containers).toEqual(["2.0.0+test", "2.0.0+test"]);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(home.calls.filter((call) => /BEGIN|COMMIT|UNDO/.test(call))).toEqual(
+      [],
+    );
+    expect(rowOf(core)).toBeUndefined();
+    expect(committedOf(core)).toMatchObject({
+      version: "2.0.0",
+      folder: "2.0.0+test",
+    });
+    expect(versionEntries(core)).toMatchObject([
+      { action: "version.update", outcome: "ok" },
+    ]);
+  });
+
+  it("retries the new build when writing its commit fails", async () => {
+    const home = await versions();
+    home.manager.beginAppUpdate = async () => {
+      throw new ManagerRefusal("no copies", 409, "no_copies");
+    };
+    await running(await home.coreWith(version("1.0.0")), id);
+    let finish!: () => void;
+    const ready = new Promise<void>((done) => {
+      finish = done;
+    });
+    const seen: Seen = [];
+    const core = await home.coreWith(
+      version("2.0.0", {
+        seen,
+        start: () => ready,
+      }),
+    );
+    const record = core.activity.for.bind(core.activity);
+    let failed = false;
+    const writer = vi
+      .spyOn(core.activity, "for")
+      .mockImplementation((source) => {
+        const write = record(source);
+        return (entry, ...rest) => {
+          if (!failed && entry.action === "version.update") {
+            failed = true;
+            throw new Error("The activity write failed");
+          }
+          return write(entry, ...rest);
+        };
+      });
+    finish();
+    try {
+      await running(core, id);
+
+      expect(failed).toBe(true);
+      expect(seen).toEqual([
+        { reason: "updated", from: "1.0.0" },
+        { reason: "updated", from: "1.0.0" },
+      ]);
+      expect(committedOf(core)).toMatchObject({
+        version: "2.0.0",
+        folder: "2.0.0+test",
+      });
+      expect(rowOf(core)).toBeUndefined();
+      expect(versionEntries(core)).toMatchObject([
+        { action: "version.update", outcome: "ok" },
+      ]);
+    } finally {
+      writer.mockRestore();
+    }
+  });
+
   it("keeps a first move waiting until its existing database can be imported", async () => {
     const home = await versions();
     const before = await home.ranInTheCore(version("1.0.0"));

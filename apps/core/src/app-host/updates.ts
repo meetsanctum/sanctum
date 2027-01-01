@@ -671,7 +671,6 @@ export function createAppUpdates(options: {
       const row = rowOf(appId);
       const moved = inPlace.get(appId);
       if (moved && !row) {
-        inPlace.delete(appId);
         recordEnd(manifest, "version.update", "ok", {
           from: moved.fromVersion,
           to: moved.toVersion,
@@ -716,6 +715,7 @@ export function createAppUpdates(options: {
 
     /** The commit is on the disk, so the manager can let go. A later pass catches up. */
     committed(row: AppUpdateRow | undefined, entry: InstalledApp) {
+      inPlace.delete(entry.manifest.id);
       if (row?.status === "restored" && row.retryAt) {
         tryAgainLater(entry, row);
       }
