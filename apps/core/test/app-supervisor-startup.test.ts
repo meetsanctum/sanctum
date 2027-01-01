@@ -23,10 +23,45 @@ describe("an app's supervised startup", () => {
       folder: "1.0.0+test",
       memoryMb: 128,
       dataMb: 256,
+      priority: "background",
       keep: true,
     });
     expect(phase()).toBe("starting");
   });
+
+  it.each(["system", "driver", "ordinary"] as const)(
+    "chooses the priority of a %s app in the core",
+    async (kind) => {
+      const startAppContainer = vi.fn(async () => ({ kept: false }));
+      const { entry, supervisor } = setUp({ startAppContainer });
+      entry.origin = kind === "system" ? "system" : "official";
+      entry.manifest = {
+        ...manifest,
+        permissions:
+          kind === "driver"
+            ? [
+                {
+                  id: "devices.register",
+                  reason: "Connect devices",
+                  needed: true,
+                  asked: null,
+                  startsOn: true,
+                },
+              ]
+            : [],
+      };
+
+      await supervisor.launch(entry);
+
+      expect(startAppContainer).toHaveBeenCalledWith(
+        manifest.id,
+        expect.objectContaining({
+          priority: kind === "ordinary" ? "background" : "high",
+        }),
+      );
+      supervisor.end(entry);
+    },
+  );
 
   it("keeps one that asks for a range of ports, switched on or not, waiting for a manager that takes ranges", async () => {
     let ranges = false;
@@ -87,7 +122,12 @@ describe("an app's supervised startup", () => {
     expect(startAppContainer).toHaveBeenCalledTimes(2);
     expect(startAppContainer.mock.calls[1]).toEqual([
       manifest.id,
-      { folder: "1.0.0+test", memoryMb: 128, dataMb: 256 },
+      {
+        folder: "1.0.0+test",
+        memoryMb: 128,
+        dataMb: 256,
+        priority: "background",
+      },
     ]);
   });
 

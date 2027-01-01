@@ -12,6 +12,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::run::Handle;
+use crate::running::State;
+use crate::starts::Starts;
 use crate::{files, say};
 
 /// The longest id, which fits every system's file names.
@@ -51,6 +53,11 @@ impl AppId {
     fn data(&self, apps: &Path) -> PathBuf {
         apps.join(&self.0)
     }
+}
+
+/// The file of an app's database, in the folder of every app's data.
+pub fn database(apps: &Path, app: &AppId) -> PathBuf {
+    app.data(apps).join("app.db")
 }
 
 /// Whether Windows takes a file of this name, whatever follows its first dot,
@@ -141,7 +148,7 @@ fn share(((before, from), (after, to)): ((Used, Instant), (Used, Instant))) -> O
 
 /// The bytes of the files in a folder and in those inside it, not of what
 /// links in it lead to. None if there is no such folder.
-fn bytes_in(folder: &Path) -> Option<u64> {
+pub fn bytes_in(folder: &Path) -> Option<u64> {
     let mut bytes = 0;
     let mut folders = vec![folder.to_owned()];
     if !fs::symlink_metadata(folder).ok()?.is_dir() {
@@ -169,16 +176,20 @@ fn bytes_in(folder: &Path) -> Option<u64> {
 pub enum Kept {
     /// It runs.
     Running,
-    /// Its data is being deleted, or the manager is stopping.
+    /// Another request about it isn't done.
     Busy,
     Failed(io::Error),
 }
 
 /// Deletes an app's data from the folder `apps`. It is gone for good once this
 /// returns, and so it is if there was none.
-pub fn delete_data(handle: &Handle, apps: &Path, app: &AppId) -> Result<(), Kept> {
+pub fn delete_data(starts: &Starts, app: &AppId) -> Result<(), Kept> {
     // It can't start while this is held.
-    let _held = handle.hold(app.as_str())?;
+    let _turn = starts.turns.take(app.as_str()).ok_or(Kept::Busy)?;
+    if matches!(starts.handle.state(app.as_str()), State::Running) {
+        return Err(Kept::Running);
+    }
+    let apps = &starts.data;
     remove(&app.data(apps)).map_err(Kept::Failed)?;
     // Also when it was gone already: a power cut may have come before the last
     // time was on the disk.
@@ -189,7 +200,7 @@ pub fn delete_data(handle: &Handle, apps: &Path, app: &AppId) -> Result<(), Kept
 
 /// Removes a folder with all in it. A link goes itself, and never what it
 /// leads to.
-fn remove(folder: &Path) -> io::Result<()> {
+pub fn remove(folder: &Path) -> io::Result<()> {
     let removed = fs::symlink_metadata(folder).and_then(|about| {
         if about.is_dir() {
             fs::remove_dir_all(folder)
@@ -326,6 +337,74 @@ mod tests {
         assert!(!data.exists());
         assert_eq!(bytes_in(&data), None);
         assert!(folder.apps().join("sanctum.example-two").exists());
+    }
+
+    #[test]
+    fn starting_and_deleting_data_wait_for_the_same_apps_turn() {
+        use std::sync::{Arc, Barrier};
+
+        use crate::audit::Audit;
+        use crate::packages::Package;
+
+        let folder = Folder::new("turns");
+        let audit = Arc::new(Audit::open(folder.0.join("audit.json")).unwrap());
+        let mut starts = Starts::of_nobody(&folder.0, audit.clone());
+        starts.handle = Handle::to_idle(audit);
+        let app = AppId::parse("sanctum.example").unwrap();
+        starts.packages.insert(
+            app.as_str().into(),
+            Package {
+                version: "1.0.0".into(),
+                folder: "1.0.0+test".into(),
+                path: folder.0.join("package"),
+            },
+        );
+        let data = database(&folder.apps(), &app);
+        // Once its turn is free, start refuses the oversized data without a program.
+        fs::File::create(&data)
+            .unwrap()
+            .set_len(100 * 1024 * 1024)
+            .unwrap();
+        let body = br#"{"folder":"1.0.0+test","memoryMb":64,"dataMb":32}"#;
+        let barrier = Barrier::new(2);
+        let turn = starts.turns.take(app.as_str()).unwrap();
+        thread::scope(|scope| {
+            let (done, heard) = mpsc::sync_channel(1);
+            let (starts, app, barrier) = (&starts, &app, &barrier);
+            let request = scope.spawn(move || {
+                barrier.wait();
+                done.send(starts.start(app, body).status).unwrap();
+            });
+            barrier.wait();
+            assert!(matches!(
+                heard.recv_timeout(Duration::from_millis(100)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ));
+            assert!(data.exists());
+            drop(turn);
+            assert_eq!(heard.recv_timeout(Duration::from_secs(2)).unwrap(), 409);
+            request.join().unwrap();
+        });
+
+        let turn = starts.turns.take(app.as_str()).unwrap();
+        thread::scope(|scope| {
+            let (done, heard) = mpsc::sync_channel(1);
+            let (starts, app, barrier) = (&starts, &app, &barrier);
+            let request = scope.spawn(move || {
+                barrier.wait();
+                done.send(delete_data(starts, app)).unwrap();
+            });
+            barrier.wait();
+            assert!(matches!(
+                heard.recv_timeout(Duration::from_millis(100)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ));
+            assert!(data.exists());
+            drop(turn);
+            assert!(heard.recv_timeout(Duration::from_secs(2)).unwrap().is_ok());
+            request.join().unwrap();
+        });
+        assert!(!data.exists());
     }
 
     #[test]

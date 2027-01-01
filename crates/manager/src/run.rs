@@ -7,26 +7,29 @@
 //! ever waits. A group's program writes as fast as it likes, though, so its
 //! news has a few places in that queue and no more.
 
-use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sanctum_platform::program::{Ending, Program};
 use sanctum_platform::socket::{self, Listener};
 
 use crate::api::{self, Facts};
-use crate::apps::{Asked, Kept as KeptData, Used};
+use crate::apps::Used;
 use crate::audit::{Audit, Entry};
 use crate::certificate::{Authority, Now};
 use crate::discovery::{self, Claimed, Discovery, Network};
 use crate::folders::Folders;
-use crate::groups::{App, AppEvent, Command, Input, Priority, Said, harmless, logged, written};
-use crate::keep::{Kept, Pipes, how};
+use crate::groups::{AppEvent, Priority, Said};
+use crate::keep::{Kept, how};
 use crate::logs::Log;
+use crate::packages::{self, Packages};
+use crate::reach::{IsHome, Named, Reach};
+use crate::running::{Answer, Group, Refused, Run, Start, State};
 use crate::server::{self, Server};
+use crate::starts::{Starts, Turns};
 use crate::threads::Vital;
 use crate::{say, state};
 
@@ -36,10 +39,6 @@ const PASSED_ON: [&str; 3] = ["TMPDIR", "TEMP", "TMP"];
 
 /// How long to wait, once a program has ended, for the rest of its output.
 const LAST_OUTPUT: Duration = Duration::from_secs(1);
-
-/// How many pieces of news from a group's program may wait in the queue. While
-/// they do, no more of its output is read, and the pipe holds it back.
-const WAITING_NEWS: usize = 64;
 
 /// What `sanctum run` is told.
 pub struct Settings {
@@ -51,6 +50,12 @@ pub struct Settings {
     pub core: PathBuf,
     /// The program apps run in.
     pub box_program: PathBuf,
+    /// The folder of built apps this home can run; none for no apps.
+    pub apps: Option<PathBuf>,
+    /// The built modules apps' pages import; without them no page is served.
+    pub kit: Option<PathBuf>,
+    /// Which addresses can be a home's.
+    pub is_home: IsHome,
     /// The core's port, where not its usual one.
     pub port: Option<u16>,
     /// The port smart speakers fetch from, where not the usual one.
@@ -98,12 +103,20 @@ enum Event {
     Stop,
     Ended(Which, u64, Ending),
     Said(Priority, u64, Said),
-    Start(Priority, App),
-    StopApp(String, Duration),
+    /// Whether one already running goes on comes with it.
+    Start(Box<Start>, bool, Answer),
+    Reach(String, u64, Named, Reach, Answer),
+    /// Answered once it has ended.
+    StopApp(String, Duration, SyncSender<()>),
+    /// Its program doesn't end it.
+    Stuck(String),
+    Forget(String),
+    AskState(String, SyncSender<State>),
     AskUsage(String, SyncSender<Used>),
-    Hold(String, SyncSender<Result<(), KeptData>>),
-    LetGo(String),
 }
+
+/// How long the manager may take to look something up.
+const LOOK: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy)]
 enum Which {
@@ -121,14 +134,55 @@ impl Handle {
         let _ = self.0.send(Event::Stop);
     }
 
-    /// Runs an app in one of the groups.
-    pub fn start_app(&self, group: Priority, app: App) {
-        let _ = self.0.send(Event::Start(group, app));
+    /// Starts an app. One already running goes on if it is the same and may,
+    /// with the reach it has here.
+    pub(crate) fn start(&self, start: Start, keep: bool, limit: Duration) -> Result<Run, Refused> {
+        self.ask(limit, |answer| Event::Start(Box::new(start), keep, answer))
     }
 
-    /// Stops an app, which has `within` to end by itself.
-    pub fn stop_app(&self, id: impl Into<String>, within: Duration) {
-        let _ = self.0.send(Event::StopApp(id.into(), within));
+    /// Changes what this run of an app may reach.
+    pub(crate) fn reach(
+        &self,
+        id: &str,
+        run: u64,
+        policy: Named,
+        reach: Reach,
+        limit: Duration,
+    ) -> Result<Run, Refused> {
+        self.ask(limit, |answer| {
+            Event::Reach(id.into(), run, policy, reach, answer)
+        })
+    }
+
+    fn ask(&self, limit: Duration, event: impl FnOnce(Answer) -> Event) -> Result<Run, Refused> {
+        let (answer, heard) = mpsc::sync_channel(1);
+        let _ = self.0.send(event(answer));
+        heard.recv_timeout(limit).unwrap_or(Err(Refused::Late))
+    }
+
+    /// Stops an app, which has `within` to end by itself, and waits for that.
+    /// Whether it has ended after `limit`.
+    pub(crate) fn stop_app(&self, id: &str, within: Duration, limit: Duration) -> bool {
+        let (answer, over) = mpsc::sync_channel(1);
+        let _ = self.0.send(Event::StopApp(id.into(), within, answer));
+        over.recv_timeout(limit).is_ok()
+    }
+
+    /// Ends the program an app is in, which failed to end it.
+    pub(crate) fn end_program_of(&self, id: &str) {
+        let _ = self.0.send(Event::Stuck(id.into()));
+    }
+
+    /// Forgets how an app ended.
+    pub(crate) fn forget(&self, id: &str) {
+        let _ = self.0.send(Event::Forget(id.into()));
+    }
+
+    /// How an app stands. It runs, for all anyone knows, if nobody says.
+    pub(crate) fn state(&self, id: &str) -> State {
+        let (answer, heard) = mpsc::sync_channel(1);
+        let _ = self.0.send(Event::AskState(id.into(), answer));
+        heard.recv_timeout(LOOK).unwrap_or(State::Running)
     }
 
     /// Keeps something the manager did for Activity.
@@ -141,15 +195,6 @@ impl Handle {
     pub(crate) fn ask_usage(&self, id: &str, answer: SyncSender<Used>) {
         let _ = self.0.send(Event::AskUsage(id.into(), answer));
     }
-
-    /// Keeps an app that isn't running from starting, until what this returns
-    /// is dropped.
-    pub(crate) fn hold(&self, id: &str) -> Result<Held, KeptData> {
-        let (answer, heard) = mpsc::sync_channel(1);
-        let _ = self.0.send(Event::Hold(id.into(), answer));
-        heard.recv().unwrap_or(Err(KeptData::Busy))?;
-        Ok(Held(self.clone(), id.into()))
-    }
 }
 
 #[cfg(test)]
@@ -158,28 +203,19 @@ impl Handle {
     pub(crate) fn to_nobody(audit: Arc<Audit>) -> Self {
         Self(mpsc::channel().0, audit)
     }
-}
 
-/// An app that can't start.
-pub(crate) struct Held(Handle, String);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        let _ = self.0.0.send(Event::LetGo(std::mem::take(&mut self.1)));
+    /// Of a manager with no running apps, answering state requests alone.
+    pub(crate) fn to_idle(audit: Arc<Audit>) -> Self {
+        let (sender, events) = mpsc::channel();
+        std::thread::spawn(move || {
+            while let Ok(event) = events.recv() {
+                if let Event::AskState(_, answer) = event {
+                    let _ = answer.send(State::Unknown);
+                }
+            }
+        });
+        Self(sender, audit)
     }
-}
-
-/// A group's program and the apps in it.
-struct Group {
-    priority: Priority,
-    program: Kept,
-    log: Log,
-    input: Option<Input>,
-    /// The places the program's news takes in the queue. Dropping this lets
-    /// its reader go on, and drop what it would have queued.
-    news: Option<Receiver<()>>,
-    apps: BTreeMap<String, u64>,
-    asked: Asked,
 }
 
 /// The manager of one data folder.
@@ -195,8 +231,8 @@ pub struct Manager {
     core_input: Option<std::process::ChildStdin>,
     groups: [Group; 2],
     next_run: u64,
-    /// The apps that can't start for now.
-    held: HashSet<String>,
+    /// The count of the last reach a program was told.
+    last_reach: u64,
     audit: Arc<Audit>,
 }
 
@@ -228,12 +264,25 @@ impl Manager {
         let audit = Arc::new(Audit::open(folders.audit())?);
         let host_id = state::host_id(&folders.state_file())?;
         let discovery = discovery::begin(settings, &folders.state_file(), &host_id)?;
+        let packages = match &settings.apps {
+            Some(built) => packages::lay_out(built, &folders.packages())?,
+            None => Packages::new(),
+        };
+        let handle = Handle(sender.clone(), Arc::clone(&audit));
         let facts = Facts {
             authority: Authority::open(folders.root(), &host_id, Now::read())?,
             host_id,
             started: Instant::now(),
-            apps: folders.apps(),
-            handle: Handle(sender.clone(), Arc::clone(&audit)),
+            starts: Starts {
+                handle,
+                packages,
+                data: folders.apps(),
+                sockets: folders.sockets(),
+                manager: state::random_id()?,
+                is_home: settings.is_home,
+                turns: Turns::default(),
+                told: Mutex::default(),
+            },
             audit: Arc::clone(&audit),
             claimed: Claimed::new(folders.state_file()),
             discovery: discovery.clone(),
@@ -255,15 +304,8 @@ impl Manager {
             if priority == Priority::Background {
                 program = program.background();
             }
-            Ok::<_, io::Error>(Group {
-                priority,
-                program: kept(name, program),
-                log: Log::open(folders.logs().join(file))?,
-                input: None,
-                news: None,
-                apps: BTreeMap::new(),
-                asked: Asked::default(),
-            })
+            let log = Log::open(folders.logs().join(file))?;
+            Ok::<_, io::Error>(Group::new(priority, kept(name, program), log))
         };
         let groups = [
             group(Priority::High, "the apps' program", "apps.log")?,
@@ -292,7 +334,7 @@ impl Manager {
             core_input: None,
             groups,
             next_run: 0,
-            held: HashSet::new(),
+            last_reach: 0,
             audit,
         })
     }
@@ -355,14 +397,21 @@ impl Manager {
             }
             let priority = group.priority;
             let (output_done, output_closed) = mpsc::channel::<()>();
+            let events = self.sender.clone();
             let ended = ended(Which::Group(priority));
             if let Some(pipes) = group.program.start_if_due(move |serial, ending| {
                 // All messages sent by the reader precede the exit event.
                 // A child holding stdout open cannot delay a restart forever.
                 let _ = output_closed.recv_timeout(LAST_OUTPUT);
                 ended(serial, ending);
-            }) && let Err(error) = group.listen(pipes, self.sender.clone(), output_done)
-            {
+            }) {
+                let serial = pipes.serial;
+                let tell = move |said| {
+                    let _ = events.send(Event::Said(priority, serial, said));
+                };
+                let Err(error) = group.listen(pipes, tell, output_done) else {
+                    continue;
+                };
                 // Left running, it would take apps nobody hears of.
                 say!("can't talk to {}: {error}; ending it", group.program.name);
                 group.program.end();
@@ -395,69 +444,59 @@ impl Manager {
                     group.said(said, apps);
                 }
             }
-            Event::Start(_, App { id, .. }) if self.held.contains(&id) => apps(AppEvent::Ended {
-                id,
-                code: None,
-                reason: "its data is being deleted".into(),
-            }),
-            Event::Start(priority, app) => {
+            Event::Start(start, keep, answer) => {
                 self.next_run += 1;
-                let run = self.next_run;
-                let group = self.group(priority);
-                let id = app.id.clone();
-                match &group.input {
-                    Some(input) => {
-                        input.send(&Command::Start(app));
-                        group.apps.entry(id).or_insert(run);
+                self.last_reach += 1;
+                let (run, count) = (self.next_run, self.last_reach);
+                // A changed priority must stop the old run before moving groups.
+                let elsewhere = self.groups.iter().any(|group| {
+                    group.priority != start.0 && group.state(&start.1.id) == State::Running
+                });
+                if elsewhere {
+                    let _ = answer.try_send(Err(Refused::Runs));
+                    return;
+                }
+                for group in &mut self.groups {
+                    if group.priority != start.0 {
+                        group.forget(&start.1.id);
                     }
-                    None => apps(AppEvent::Ended {
-                        id,
-                        code: None,
-                        reason: format!("{} isn't running", group.program.name),
-                    }),
+                }
+                self.group(start.0).start(*start, keep, run, count, answer);
+            }
+            Event::Reach(id, run, policy, reach, answer) => {
+                self.last_reach += 1;
+                let count = self.last_reach;
+                let mut groups = self.groups.iter_mut();
+                let policy = |group: &mut Group| {
+                    group.reach(&id, run, policy.clone(), reach.clone(), count, &answer)
+                };
+                if !groups.any(policy) {
+                    let _ = answer.try_send(Err(Refused::Over));
                 }
             }
-            Event::StopApp(id, within) => {
-                let group = self
-                    .groups
-                    .iter()
-                    .find(|group| group.apps.contains_key(&id));
-                match group.and_then(|group| group.input.as_ref()) {
-                    Some(input) => input.send(&Command::Stop {
-                        id,
-                        within_ms: within.as_millis().try_into().unwrap_or(u64::MAX),
-                    }),
-                    None => apps(AppEvent::Ended {
-                        id,
-                        code: None,
-                        reason: "it isn't running".into(),
-                    }),
+            Event::StopApp(id, within, answer) => {
+                let mut groups = self.groups.iter_mut();
+                if !groups.any(|group| group.stop(&id, within, &answer)) {
+                    let _ = answer.try_send(());
                 }
+            }
+            Event::Stuck(id) => {
+                let runs = |group: &&Group| group.state(&id) == State::Running;
+                if let Some(group) = self.groups.iter().find(runs) {
+                    say!("{} doesn't end {id}; ending it", group.program.name);
+                    group.program.end();
+                }
+            }
+            Event::Forget(id) => self.groups.iter_mut().for_each(|group| group.forget(&id)),
+            Event::AskState(id, answer) => {
+                let states = self.groups.iter().map(|group| group.state(&id));
+                let known = states.into_iter().find(|state| *state != State::Unknown);
+                let _ = answer.try_send(known.unwrap_or(State::Unknown));
             }
             Event::AskUsage(id, answer) => {
-                let group = self
-                    .groups
+                self.groups
                     .iter_mut()
-                    .find(|group| group.apps.contains_key(&id));
-                if let Some(group) = group
-                    && let Some(input) = &group.input
-                {
-                    input.send(&Command::Usage { id: id.clone() });
-                    group.asked.add(id, answer);
-                }
-            }
-            Event::Hold(id, answer) => {
-                let runs = self.groups.iter().any(|group| group.apps.contains_key(&id));
-                let _ = answer.send(if runs {
-                    Err(KeptData::Running)
-                } else if self.held.insert(id) {
-                    Ok(())
-                } else {
-                    Err(KeptData::Busy)
-                });
-            }
-            Event::LetGo(id) => {
-                self.held.remove(&id);
+                    .any(|group| group.ask_usage(&id, &answer));
             }
         }
     }
@@ -473,6 +512,8 @@ impl Manager {
     /// then stops answering.
     fn stop(mut self, apps: &mut impl FnMut(AppEvent)) {
         say!("stopping");
+        // Whoever waits for an answer hears that none comes.
+        drop(std::mem::replace(&mut self.events, mpsc::channel().1));
         // No more news is taken, so no reader may wait to queue it: a program
         // whose output isn't read can't end by itself.
         for group in &mut self.groups {
@@ -497,77 +538,6 @@ impl Manager {
         }
         self.server.close();
         say!("stopped");
-    }
-}
-
-impl Group {
-    /// Takes the pipes of the program just started.
-    fn listen(
-        &mut self,
-        pipes: Pipes,
-        events: Sender<Event>,
-        output_done: Sender<()>,
-    ) -> io::Result<()> {
-        self.log.follow(pipes.stderr);
-        self.input = pipes.stdin.map(Input::new).transpose()?;
-        let (places, news): (SyncSender<()>, _) = mpsc::sync_channel(WAITING_NEWS);
-        self.news = Some(news);
-        let (priority, serial, log) = (self.priority, pipes.serial, &self.log);
-        log.read_whole(pipes.stdout, move |log, line| {
-            // Dropped only after the reader has forwarded its last message.
-            let _output_done = &output_done;
-            match serde_json::from_slice::<Said>(line) {
-                // Written here: however much apps log, none of it waits in
-                // memory.
-                Ok(Said::Log { id, line }) => log.line(logged(&id, &line).as_bytes()),
-                Ok(said) => {
-                    // Waits while the queue has no place for it.
-                    if places.send(()).is_ok() {
-                        let _ = events.send(Event::Said(priority, serial, said));
-                    }
-                }
-                // Kept with what else it writes.
-                Err(_) => log.line(line),
-            }
-        })
-    }
-
-    /// Takes in news of an app, which counts only for one that is in this
-    /// program.
-    fn said(&mut self, said: Said, apps: &mut impl FnMut(AppEvent)) {
-        match said {
-            Said::Started { id } if self.apps.contains_key(&id) => apps(AppEvent::Started { id }),
-            Said::Ended { id, code, reason } if self.apps.remove(&id).is_some() => {
-                self.asked.forget(&id);
-                let reason = harmless(&id, &reason);
-                apps(AppEvent::Ended { id, code, reason });
-            }
-            Said::Usage { id, mut used } if self.apps.contains_key(&id) => {
-                used.run = self.apps[&id];
-                self.asked.answer(&id, used);
-            }
-            Said::Started { id } | Said::Ended { id, .. } | Said::Usage { id, .. } => {
-                let id = written(&id);
-                let left_out = format!("left out news of {id}, which isn't in this program");
-                self.log.line(left_out.as_bytes());
-            }
-            // Written by the reader, as it arrived.
-            Said::Log { .. } => {}
-        }
-    }
-
-    /// The program is gone, and every app in it with it.
-    fn gone(&mut self, reason: &str, apps: &mut impl FnMut(AppEvent)) {
-        self.input = None;
-        self.news = None;
-        self.asked.clear();
-        for (id, _) in std::mem::take(&mut self.apps) {
-            apps(AppEvent::Ended {
-                id,
-                code: None,
-                reason: reason.into(),
-            });
-        }
     }
 }
 
@@ -607,6 +577,9 @@ fn core_options(settings: &Settings) -> Vec<(&'static str, String)> {
     let is_alone = settings.this_computer_only || settings.plain_http;
     let host = if is_alone { "127.0.0.1" } else { "0.0.0.0" };
     let mut options = vec![("CORE_HOST", host.into())];
+    if let Some(kit) = settings.kit.as_ref().and_then(|kit| kit.to_str()) {
+        options.push(("CORE_KIT_DIR", kit.into()));
+    }
     if let Some(port) = settings.port {
         options.push(("CORE_PORT", port.to_string()));
     }
@@ -631,6 +604,9 @@ mod tests {
             node: this.clone(),
             core: this.clone(),
             box_program: this,
+            apps: None,
+            kit: None,
+            is_home: crate::reach::is_home,
             port: None,
             speaker_port: None,
             plain_http: false,
@@ -663,43 +639,5 @@ mod tests {
                 .collect();
             assert_eq!(options, told);
         }
-    }
-
-    #[test]
-    fn an_app_cannot_start_while_its_data_is_being_deleted() {
-        let data = std::env::temp_dir().join(format!("sm-held-{}", std::process::id()));
-        let mut manager = Manager::new(&settings(data.clone())).unwrap();
-        let start = || {
-            let app = App {
-                id: "sanctum.example".into(),
-                package: String::new(),
-                core: String::new(),
-                memory_mb: 64,
-            };
-            Event::Start(Priority::High, app)
-        };
-        let hold = |manager: &mut Manager| {
-            let (answer, heard) = mpsc::sync_channel(1);
-            manager.take(Event::Hold("sanctum.example".into(), answer), &mut |_| {});
-            heard.recv().unwrap()
-        };
-        let why = |manager: &mut Manager| {
-            let mut ended = String::new();
-            manager.take(start(), &mut |event| match event {
-                AppEvent::Ended { reason, .. } => ended = reason,
-                AppEvent::Started { .. } => {}
-            });
-            ended
-        };
-
-        assert!(hold(&mut manager).is_ok());
-        assert_eq!(why(&mut manager), "its data is being deleted");
-        assert!(matches!(hold(&mut manager), Err(KeptData::Busy)));
-        manager.take(Event::LetGo("sanctum.example".into()), &mut |_| {});
-        // Its program isn't up in this test, which is the next thing to say.
-        assert_eq!(why(&mut manager), "the apps' program isn't running");
-
-        manager.server.close();
-        std::fs::remove_dir_all(data).unwrap();
     }
 }

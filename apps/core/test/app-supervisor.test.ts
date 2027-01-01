@@ -145,6 +145,38 @@ describe("an app's supervisor", () => {
       expect(entry.supervision!.lastFailure).toBe("out_of_memory");
     });
 
+    it("starts one again without counting it when what it ran in ended, however often", async () => {
+      const { entry, supervisor, started, phase } = setUp({
+        appContainer: async () => ({ state: "stopped", blameless: true }),
+      });
+      // Each pause of the four, and the last again from then on.
+      for (const pauseMs of [1_000, 5_000, 30_000, 120_000, 120_000, 120_000]) {
+        supervisor.started(entry);
+        const before = started.length;
+
+        supervisor.lost(entry, false);
+        await passes(pauseMs - 1);
+
+        expect(phase()).toBe("restarting");
+        expect(started).toHaveLength(before);
+        await passes(1);
+        expect(started).toHaveLength(before + 1);
+      }
+      expect(supervisor.restartsOf(entry)).toEqual({ recent: 0 });
+    });
+
+    it("doesn't count one whose end took what it ran in along before it said hello", async () => {
+      const { entry, supervisor, phase } = setUp({
+        appContainer: async () => ({ state: "stopped", blameless: true }),
+      });
+
+      await supervisor.launch(entry);
+      await passes(1_000);
+
+      expect(phase()).toBe("restarting");
+      expect(supervisor.restartsOf(entry)).toEqual({ recent: 0 });
+    });
+
     it("waits a moment for the kernel's word on one killed outright", async () => {
       let outOfMemory = false;
       const { entry, supervisor } = setUp({

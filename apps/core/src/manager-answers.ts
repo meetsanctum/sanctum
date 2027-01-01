@@ -257,6 +257,8 @@ export const appContainer = z.object({
   state: z.enum(["running", "stopped", "none"]),
   exitCode: z.number().optional(),
   outOfMemory: z.boolean().optional(),
+  // What it ran in ended, which was no doing of the app's.
+  blameless: z.boolean().optional(),
 });
 
 export const appUsage = z.object({

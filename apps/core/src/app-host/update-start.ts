@@ -19,6 +19,8 @@ export function createUpdateStart(options: {
   checkFallback: (appId: string, row: AppUpdateRow) => Promise<void>;
   undoFailed: (entry: InstalledApp, row: AppUpdateRow) => void;
   launch: (entry: InstalledApp, row: AppUpdateRow) => void;
+  // The manager keeps no copies, so the new build starts on its data as it is.
+  startInPlace: (entry: InstalledApp, row: AppUpdateRow) => void;
 }) {
   const { manager, log, isCurrent, isMove, recovered } = options;
   const toldWaits = new Set<string>();
@@ -84,6 +86,11 @@ export function createUpdateStart(options: {
     } catch (error) {
       if (!isCurrent(entry)) return "left";
       const refusal = error instanceof ManagerRefusal ? error : undefined;
+      if (refusal?.code === "no_copies" && !row.restores && !isMove(row)) {
+        forget(row);
+        options.startInPlace(entry, row);
+        return "began";
+      }
       if (!toldWaits.has(row.id)) {
         toldWaits.add(row.id);
         log(`apps: ${appId} waits for its update (${String(error)})`);

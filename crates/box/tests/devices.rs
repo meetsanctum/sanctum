@@ -513,6 +513,7 @@ fn connections_have_an_end() {
         let ended = Ended {
             code: 1,
             reason: reason.into(),
+            cause: "app".into(),
         };
         assert_eq!(program.ended(APP), ended, "{work}");
         // Others go on.

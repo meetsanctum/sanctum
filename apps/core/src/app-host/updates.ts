@@ -24,7 +24,11 @@ import type { InstalledApp } from "./installed.js";
 import { appUpdates } from "./schema.js";
 import type { AppSettingsStore } from "./settings.js";
 import type { AppVersions } from "./versions.js";
-import { canRunPackage, createUpdatePackages } from "./update-packages.js";
+import {
+  canRunFrom,
+  canRunPackage,
+  createUpdatePackages,
+} from "./update-packages.js";
 import { createAppUpdateProgress } from "./update-progress.js";
 import { createUpdateRecovery } from "./update-recovery.js";
 import { createUpdateTurns } from "./update-turns.js";
@@ -80,6 +84,9 @@ export type AppUpdateManager = Pick<
   | "appUpdates"
   | "keptAppCopy"
 >;
+
+// A manager that keeps no copies has nothing to go back to: a new build starts on the
+// data as it is, with no row, and a start cut short begins as this one did.
 
 const defaultTurnPauseMs = 5_000;
 const defaultSettleMs = 1_000;
@@ -138,14 +145,10 @@ export function createAppUpdates(options: {
   // version that fails is tried again, as on a first move, since going back
   // would start what can't run.
   const noWayBack = new Set<string>();
+  // The builds starting without a copy, by their apps' ids, until they commit.
+  const inPlace = new Map<string, AppUpdateRow>();
   const staysOnNew = (row: AppUpdateRow) =>
     isMove(row) || noWayBack.has(row.id);
-
-  // Whether this core can run the version in that folder. One whose manifest
-  // can't be read throws, so the caller tries again before it decides.
-  async function canRun(appId: string, folder: string) {
-    return canRunPackage(await options.loadPackage(appId, folder));
-  }
 
   // Go back confirms a data copy. It cannot approve network access that
   // the current version gave up when it committed.
@@ -317,7 +320,7 @@ export function createAppUpdates(options: {
       if (
         !isMove(row) &&
         !row.restores &&
-        !(await canRun(appId, row.fromFolder))
+        !(await canRunFrom(options.loadPackage, appId, row.fromFolder))
       ) {
         noWayBack.add(row.id);
       }
@@ -341,6 +344,13 @@ export function createAppUpdates(options: {
           .run();
       });
       log(`apps: ${appId} starts on ${row.toVersion}, from ${row.fromVersion}`);
+      host.launch(entry, true);
+    },
+    startInPlace(entry, row) {
+      const appId = entry.manifest.id;
+      inPlace.set(appId, row);
+      forget(appId);
+      log(`apps: ${appId} starts on ${row.toVersion}, without a copy`);
       host.launch(entry, true);
     },
   });
@@ -562,6 +572,7 @@ export function createAppUpdates(options: {
       const row = rowOf(appId);
       if (row?.status === "undoing" || row?.status === "canceling")
         return "its data hasn't been restored";
+      if (inPlace.get(appId)?.toFolder === folder) return undefined;
       const last = versions.last(appId);
       // A loaded retry gets its new waiting row only once arrive runs.
       const isRetryPending =
@@ -647,6 +658,10 @@ export function createAppUpdates(options: {
           update: row.id,
         };
       }
+      const moved = inPlace.get(entry.manifest.id);
+      if (moved?.toFolder === entry.apartIn) {
+        return { info: { reason: "updated", from: moved.fromVersion } };
+      }
       return { info: versions.startInfo(entry.manifest) };
     },
 
@@ -654,6 +669,13 @@ export function createAppUpdates(options: {
     committing(manifest: StaticManifest) {
       const appId = manifest.id;
       const row = rowOf(appId);
+      const moved = inPlace.get(appId);
+      if (moved && !row) {
+        recordEnd(manifest, "version.update", "ok", {
+          from: moved.fromVersion,
+          to: moved.toVersion,
+        });
+      }
       const span = row && { from: row.fromVersion, to: row.toVersion };
       if (row?.status === "starting" && row.restores) {
         recordEnd(manifest, "version.back", "ok", span!);
@@ -693,6 +715,7 @@ export function createAppUpdates(options: {
 
     /** The commit is on the disk, so the manager can let go. A later pass catches up. */
     committed(row: AppUpdateRow | undefined, entry: InstalledApp) {
+      inPlace.delete(entry.manifest.id);
       if (row?.status === "restored" && row.retryAt) {
         tryAgainLater(entry, row);
       }

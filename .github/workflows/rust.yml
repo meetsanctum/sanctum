@@ -9,7 +9,9 @@ on:
       - "**/Cargo.toml"
       - Cargo.lock
       - rust-toolchain.toml
+      - apps/core/src/manager*.ts
       - crates/box/**
+      - crates/manager/**
       - catalog/apps/shelly/**
       - crates/platform/engine/**
       - catalog/apps/apple-home-devices/**
@@ -35,7 +37,9 @@ on:
       - "**/Cargo.toml"
       - Cargo.lock
       - rust-toolchain.toml
+      - apps/core/src/manager*.ts
       - crates/box/**
+      - crates/manager/**
       - catalog/apps/shelly/**
       - crates/platform/engine/**
       - catalog/apps/apple-home-devices/**
@@ -149,3 +153,35 @@ jobs:
           test:box
         env:
           SANCTUM_BOX: ${{ github.workspace }}/target/debug/examples/devices-here
+
+  # The core's own client of the manager, and a whole home with the catalog's
+  # apps, with the manager and box program in place of made-up ones.
+  client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          pnpm turbo run build
+          --filter=@meetsanctum/core
+          --filter=@meetsanctum/ui-sdk
+          --filter=./catalog/apps/apple-home-devices
+          --filter=./catalog/apps/energy
+          --filter=./catalog/apps/esphome
+          --filter=./catalog/apps/moods
+          --filter=./catalog/apps/natural-light
+          --filter=./catalog/apps/shelly
+          --filter=./catalog/apps/weather
+      - run: rustup toolchain install
+      - run: cargo build --locked --package sanctum-manager --package sanctum-box
+      - run: node --test --test-timeout=60000 crates/manager/tests/client.test.mjs
+      - run: node --test --test-timeout=180000 crates/manager/tests/home/home.test.mjs

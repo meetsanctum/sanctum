@@ -68,14 +68,13 @@ fn health() -> String {
     answer[9..12].to_owned()
 }
 
-/// Speaks the groups' protocol. An app's id says what its start does, and it
-/// reaches "the core" at the test's socket, where one is given.
+/// Speaks the groups' protocol. An app's id says what its start does, and what
+/// it was told goes to the test's socket, which the data folder names.
 fn group() {
-    // Said where the data folder asks for it, as the manager's own tests do.
-    let mut held = Vec::new();
-    if let Ok(socket) = std::fs::read_to_string("stand-in") {
-        held.push(connect(socket.trim(), "group"));
-    }
+    let socket = std::fs::read_to_string("stand-in").unwrap();
+    let mut held = vec![connect(&socket, "group")];
+    writeln!(held[0], "process {}", std::process::id()).unwrap();
+    writeln!(held[0], "ready").unwrap();
     if Path::new("flood").exists() {
         return flood();
     }
@@ -86,27 +85,38 @@ fn group() {
         if let Some(start) = command.get("start") {
             let id = start["id"].as_str().unwrap();
             match id {
-                "crash" => {
+                "sanctum.crash" => {
                     for n in 0..512 {
                         say(json!({ "log": { "id": id, "line": format!("last {n}") } }));
                     }
                     say(json!({ "ended": { "id": id, "code": 7, "reason": "app finished" } }));
                     std::process::exit(5);
                 }
-                "hang" => hang = true,
+                "sanctum.hang" => hang = true,
                 _ => {}
             }
-            held.push(connect(start["core"].as_str().unwrap(), id));
+            let mut test = connect(&socket, id);
+            writeln!(test, "start {start}\nready").unwrap();
+            held.push(test);
+            if let Some(count) = start["reach"].get("count") {
+                say(json!({ "reaches": { "id": id, "count": count } }));
+            }
             say(json!({ "started": { "id": id } }));
             say(json!({ "log": { "id": id, "line": "up" } }));
             println!("not a message");
-            if id == "impostor" {
-                // News of an app that isn't its own, named by its package.
-                let other = start["package"].as_str().unwrap();
+            if id == "sanctum.full" {
+                let reason = "it went past its 64 MB of memory";
+                say(json!({
+                    "ended": { "id": id, "code": 1, "reason": reason, "cause": "memory" }
+                }));
+            }
+            if id == "sanctum.impostor" {
+                // News of an app that isn't its own.
+                let other = "sanctum.victim";
                 say(json!({ "started": { "id": other } }));
                 say(json!({ "ended": { "id": other, "code": 9, "reason": "not so" } }));
             }
-            if id == "chatter" {
+            if id == "sanctum.chatter" {
                 // Far more news than a pipe holds, then word that it was all
                 // taken.
                 for _ in 0..20_000 {
@@ -114,7 +124,7 @@ fn group() {
                 }
                 writeln!(held.last_mut().unwrap(), "all taken").unwrap();
             }
-            if id == "forger" {
+            if id == "sanctum.forger" {
                 // As an app might write, to pass for another or for the
                 // manager.
                 let forged = "boom\nsanctum.other: forged\u{1b}[2J";
@@ -135,8 +145,19 @@ fn group() {
             say(json!({
                 "usage": { "id": id, "memoryBytes": 5_000_000, "processorMs": ms as u64 }
             }));
+        } else if let Some(reach) = command.get("reach") {
+            let id = reach["id"].as_str().unwrap();
+            let mut test = connect(&socket, "reach");
+            writeln!(test, "reach {reach}\nready").unwrap();
+            // One says nothing.
+            if id != "sanctum.mute" {
+                say(json!({ "reaches": { "id": id, "count": reach["count"] } }));
+            }
         } else if let Some(stop) = command.get("stop") {
             let id = stop["id"].as_str().unwrap();
+            if id == "sanctum.hang" {
+                continue;
+            }
             let reason = format!("stopped within {}", stop["withinMs"]);
             say(json!({ "ended": { "id": id, "code": 0, "reason": reason } }));
         }

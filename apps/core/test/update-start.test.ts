@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { appUpdates } from "../src/app-host/schema.js";
 import { ManagerRefusal } from "../src/manager.js";
 import { deferredResult } from "./support.js";
+import type { ApartPackage } from "../src/app-host/loader.js";
 import type { InstalledApp } from "../src/app-host/installed.js";
 import { createAppSettings } from "../src/app-host/settings.js";
 import { createAppUpdates } from "../src/app-host/updates.js";
@@ -34,6 +35,11 @@ function setup() {
   const versions = createAppVersions(db);
   const log = vi.fn();
   const launch = vi.fn();
+  const loadPackage = vi.fn<
+    (appId: string, folder: string) => Promise<ApartPackage>
+  >(async () => {
+    throw new Error("No previous package");
+  });
   function openUpdates() {
     const updates = createAppUpdates({
       db,
@@ -43,9 +49,7 @@ function setup() {
       settings: createAppSettings(db),
       log,
       now: () => new Date(),
-      loadPackage: async () => {
-        throw new Error("No previous package");
-      },
+      loadPackage,
       settleMs: 50,
       turnPauseMs: 100,
     });
@@ -61,8 +65,8 @@ function setup() {
   }
   const updates = openUpdates();
 
-  function arrive(id = "sanctum.example") {
-    versions.started({ ...manifest, id });
+  function arrive(id = "sanctum.example", folder?: string) {
+    versions.started({ ...manifest, id }, { folder });
     const entry = {
       manifest: { ...manifest, id, version: "2.0.0" },
       apartIn: "2.0.0+test",
@@ -71,7 +75,18 @@ function setup() {
     return entry;
   }
 
-  return { db, begin, undo, held, launch, log, updates, arrive, openUpdates };
+  return {
+    db,
+    begin,
+    undo,
+    held,
+    launch,
+    log,
+    updates,
+    arrive,
+    openUpdates,
+    loadPackage,
+  };
 }
 
 it("lets the next app update after a failed copy releases the slot", async () => {
@@ -268,4 +283,56 @@ it("moves past an app-specific conflict while retrying a busy slot", async () =>
     second.manifest.id,
   ]);
   expect(launch).toHaveBeenCalledExactlyOnceWith(second, true);
+});
+
+it("starts without copies when the previous package is gone", async () => {
+  const { db, begin, launch, updates, arrive, loadPackage } = setup();
+  loadPackage.mockRejectedValue(
+    Object.assign(new Error("Package is gone"), { code: "ENOENT" }),
+  );
+  begin.mockRejectedValue(new ManagerRefusal("No copies", 409, "no_copies"));
+  const entry = arrive("sanctum.example", "1.0.0+test");
+
+  await vi.advanceTimersByTimeAsync(50);
+
+  expect(loadPackage).toHaveBeenCalledExactlyOnceWith(
+    entry.manifest.id,
+    "1.0.0+test",
+  );
+  expect(begin).toHaveBeenCalledOnce();
+  expect(launch).toHaveBeenCalledExactlyOnceWith(entry, true);
+  expect(db.select().from(appUpdates).all()).toEqual([]);
+  expect(updates.startOf(entry).info).toEqual({
+    reason: "updated",
+    from: "1.0.0",
+  });
+});
+
+it("retries other package read failures before asking to update", async () => {
+  const { begin, launch, arrive, loadPackage } = setup();
+  loadPackage.mockRejectedValue(
+    Object.assign(new Error("Not readable"), { code: "EACCES" }),
+  );
+  arrive("sanctum.example", "1.0.0+test");
+
+  await vi.advanceTimersByTimeAsync(150);
+
+  expect(loadPackage.mock.calls.length).toBeGreaterThan(1);
+  expect(begin).not.toHaveBeenCalled();
+  expect(launch).not.toHaveBeenCalled();
+});
+
+it("keeps a first move waiting when the manager cannot import its database", async () => {
+  const { db, begin, launch, arrive } = setup();
+  begin.mockRejectedValue(new ManagerRefusal("No copies", 409, "no_copies"));
+  arrive();
+
+  await vi.advanceTimersByTimeAsync(150);
+
+  expect(begin.mock.calls.length).toBeGreaterThan(1);
+  expect(begin.mock.calls[0]?.[1]).toMatchObject({
+    moves: "sanctum.example.db",
+  });
+  expect(db.select().from(appUpdates).get()?.status).toBe("waiting");
+  expect(launch).not.toHaveBeenCalled();
 });

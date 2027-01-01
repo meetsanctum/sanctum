@@ -21,7 +21,7 @@ fn later(work: &str) -> String {
 }
 
 /// Each app in a program of its own, all at once.
-fn ends(apps: &[(&str, String)], memory_mb: u32, reason: &str) {
+fn ends(apps: &[(&str, String)], memory_mb: u32, reason: &str, cause: &str) {
     std::thread::scope(|scope| {
         for (name, bundle) in apps {
             scope.spawn(move || {
@@ -30,6 +30,7 @@ fn ends(apps: &[(&str, String)], memory_mb: u32, reason: &str) {
                 program.started(APP);
                 let since = Instant::now();
                 let ended = program.ended(APP);
+                assert_eq!(ended.cause, cause, "{name}");
                 assert_eq!((ended.code, ended.reason.as_str()), (1, reason), "{name}");
                 // The limit, a little for the clock, and more for a busy computer.
                 let within = Duration::from_secs(6);
@@ -92,7 +93,7 @@ fn a_turn_that_does_not_end_is_stopped() {
             later("for (;;) box.clearTimer(box.setTimer(9));"),
         ),
     ];
-    ends(&apps, 64, TOO_LONG);
+    ends(&apps, 64, TOO_LONG, "app");
 }
 
 #[test]
@@ -140,7 +141,7 @@ fn memory_has_an_end() {
     ];
     // Little enough to fill well before the time runs out, on a slow computer
     // too.
-    ends(&apps, 16, TOO_MUCH_MEMORY);
+    ends(&apps, 16, TOO_MUCH_MEMORY, "memory");
 }
 
 #[test]

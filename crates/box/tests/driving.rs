@@ -17,6 +17,20 @@ fn ended(code: i64, reason: &str) -> Ended {
     Ended {
         code,
         reason: reason.into(),
+        cause: "app".into(),
+    }
+}
+
+#[test]
+fn an_app_cannot_disguise_its_exit_as_a_program_or_memory_failure() {
+    for reason in [
+        "Its program runs 64 apps already",
+        "It went over its 64 MB of memory",
+    ] {
+        let bundle = format!("sanctumBox.end(1, {reason:?});");
+        let ended = end_of(&bundle);
+        assert_eq!(ended.reason, reason);
+        assert_eq!(ended.cause, "app");
     }
 }
 
@@ -55,7 +69,10 @@ fn an_app_too_many_is_answered_with_its_end() {
         program.start(id, STOPS);
     }
     program.start("more", STOPS);
-    let refused = ended(1, "Its program runs 64 apps already");
+    let refused = Ended {
+        cause: "program".into(),
+        ..ended(1, "Its program runs 64 apps already")
+    };
     assert_eq!(program.ended("more"), refused);
     // Not said of one that runs, and there is room once one has ended.
     program.started("app0");

@@ -5,6 +5,7 @@
 //! apps/         a folder of data for each app, its database app.db in it
 //! core/         the core's data: its database, the home's key, a file per app
 //! logs/         what the core and the programs apps run in say
+//! packages/     the apps that can run: a folder for each, one for its build in it
 //! s/            where the core listens for apps
 //! audit.json    what the manager did on its own, for Activity
 //! host-ca.json  the host's certificate authority, its key with it
@@ -34,12 +35,20 @@ impl Folders {
         let folders = Self {
             root: std::path::absolute(root)?,
         };
+        // The programs are told of files in it as text.
+        if folders.root.to_str().is_none() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the data folder's path isn't text",
+            ));
+        }
         folders.check_length(socket::longest_path())?;
         data_folder::create(&folders.root)?;
         for folder in [
             folders.apps(),
             folders.core(),
             folders.logs(),
+            folders.packages(),
             folders.sockets(),
         ] {
             data_folder::create(folder)?;

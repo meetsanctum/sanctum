@@ -447,6 +447,7 @@ export function createManagerClient(options: {
         folder: string;
         memoryMb: number;
         dataMb: number;
+        priority?: "high" | "background";
         keep?: boolean;
         lan?: LanPolicy;
       },

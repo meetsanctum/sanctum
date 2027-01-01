@@ -4,6 +4,8 @@ use std::any::Any;
 use std::fmt;
 use std::time::Duration;
 
+use serde::Serialize;
+
 use crate::limits;
 
 /// Why a box is over: what the manager hears, and what stops the engine when a
@@ -12,6 +14,20 @@ use crate::limits;
 pub struct Ending {
     pub code: i32,
     pub reason: String,
+    pub cause: Cause,
+}
+
+/// What ended a box. An app must not be able to bring about `Program` at will:
+/// what ends for it starts again without counting against the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Cause {
+    /// The app: it ended itself, was stopped, failed or went past a limit.
+    App,
+    /// The app went past its memory.
+    Memory,
+    /// This program, which failed at its own work or had no room for the app.
+    Program,
 }
 
 impl Ending {
@@ -19,6 +35,15 @@ impl Ending {
         Self {
             code: 1,
             reason: reason.into(),
+            cause: Cause::App,
+        }
+    }
+
+    /// This program couldn't do its part.
+    pub fn at_fault(reason: impl Into<String>) -> Self {
+        Self {
+            cause: Cause::Program,
+            ..Self::failed(reason)
         }
     }
 
@@ -29,7 +54,7 @@ impl Ending {
             .map(String::as_str)
             .or_else(|| panic.downcast_ref::<&str>().copied())
             .unwrap_or("no reason given");
-        Self::failed(format!("The box program failed: {said}"))
+        Self::at_fault(format!("The box program failed: {said}"))
     }
 
     pub fn stopped_late() -> Self {
@@ -37,7 +62,10 @@ impl Ending {
     }
 
     pub fn memory(megabytes: u32) -> Self {
-        Self::failed(format!("It went over its {megabytes} MB of memory"))
+        Self {
+            cause: Cause::Memory,
+            ..Self::failed(format!("It went over its {megabytes} MB of memory"))
+        }
     }
 
     pub fn time(limit: Duration) -> Self {

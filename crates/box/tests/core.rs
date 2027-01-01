@@ -118,7 +118,8 @@ fn writes_nobody_takes_end_the_box_and_not_the_others() {
         program.ended(APP),
         Ended {
             code: 1,
-            reason: "It wrote over 16 MB that nobody has taken".into()
+            reason: "It wrote over 16 MB that nobody has taken".into(),
+            cause: "app".into(),
         }
     );
     assert!(since.elapsed() < Duration::from_secs(5));

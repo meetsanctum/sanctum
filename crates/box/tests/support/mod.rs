@@ -65,6 +65,7 @@ impl Drop for Folder {
 pub struct Ended {
     pub code: i64,
     pub reason: String,
+    pub cause: String,
 }
 
 pub struct Program {
@@ -276,9 +277,11 @@ impl Program {
 
     pub fn ended(&mut self, id: &str) -> Ended {
         let ended = self.report("ended", id);
+        let reason = ended["reason"].as_str().unwrap().to_owned();
         Ended {
             code: ended["code"].as_i64().unwrap(),
-            reason: ended["reason"].as_str().unwrap().to_owned(),
+            reason,
+            cause: ended["cause"].as_str().unwrap().to_owned(),
         }
     }
 
